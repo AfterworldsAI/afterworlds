@@ -40,3 +40,4 @@ docs/sources/community/dnd-5e-srd-markdown/** -text
 # The approved, hash-pinned C24 schema patch: a unified diff's blank context
 # lines are a single space by format, so whitespace checks do not apply.
 review-15d-m1/native-c24/schema36.patch -text -whitespace
+review-15d-m1/native-c25/schema37.patch -text -whitespace

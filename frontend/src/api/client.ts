@@ -412,6 +412,20 @@ export const api = {
       { method: "POST", body: JSON.stringify(body) },
     ),
 
+  // Heroic Inspiration's standing hidden-roll preference, offered once the
+  // GameMaster has given the character Heroic Inspiration (null: saved).
+  setRpgHeroicInspirationPreference: (
+    storyId: string,
+    body: {
+      expected_sheet_revision: number;
+      heroic_inspiration_hidden_reroll: "reroll_natural_1" | null;
+    },
+  ) =>
+    request<RpgSheetView>(
+      `/api/stories/${storyId}/rpg/sheet/heroic-inspiration-preference`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+
   // Only One Base AC, recorded between rolls: one of base_armor_class_options.
   setRpgBaseArmorClass: (
     storyId: string,

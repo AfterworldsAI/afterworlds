@@ -13,7 +13,27 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c24.json`** (SHA-256 `b7216657…acdb`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c25.json`** (SHA-256 `f0bb90a4…d54c`)
+— the CRD Issue 15d C25 successor for the same official-order release at
+representation schema 37 (`10d8d40c…93ac`, registered lift
+`5d-lift-schema-36-to-37`), oracle identity `64c513fe…4482`,
+projection `bca371d8-c6cb-56de-a846-c5a08bf1e119`. On 18 December 2026 (Pacific) Codex
+approved the C25 preview (SHA-256 `97e3e382…df86`, native packet run on
+`fb8428f3`) and its source readings for recording, under the Owner's
+standing delegation to approve recordings of verified SRD data; the Owner
+did not approve it personally.
+`review-15d-m1/recording-c25/record_successor.py` recorded it natively on the
+C24 successor (2026-12-19 UTC). The `checks-actions-rests` and `classes`
+batches were excised, and their exact approved C25 proposals accepted in
+their place. That added 8 facts on 6 components: the GameMaster's Heroic
+Inspiration award, Aura of Protection, Aura Expansion, Aura of Courage,
+Aura of Devotion and Mindless Rage. Only the touched batches' reviewer,
+time and rule differ from the reviewed preview (`97e3e382…`, a
+simulation, preserved). The other twenty-two batches' rows equal C24's.
+Record: `review-15d-m1/recording-c25/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c24.json`** (SHA-256
+`b7216657…acdb`). What follows describes it as it was accepted
 — the CRD Issue 15d C24 successor for the same official-order release at
 representation schema 36 (`4b003105…7952`, registered lift
 `5d-lift-schema-35-to-36`), oracle identity `2752ad81…f367`,

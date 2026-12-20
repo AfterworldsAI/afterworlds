@@ -3649,6 +3649,20 @@ class FactFamily(StrEnum):
     KILL_TEMPORARY_HIT_POINTS = "kill_temporary_hit_points"
     #: Schema 36. A fall slowed to a rate, with no damage on landing.
     SLOWED_DESCENT = "slowed_descent"
+    #: Schema 37, CRD Issue 15d C25. The GameMaster may give Heroic Inspiration.
+    HEROIC_INSPIRATION_AWARD = "heroic_inspiration_award"
+    #: Schema 37. An aura a class feature radiates from its holder.
+    FEATURE_AURA = "feature_aura"
+    #: Schema 37. A bonus to saving throws for the holder and its allies in it.
+    AURA_SAVE_BONUS = "aura_save_bonus"
+    #: Schema 37. How many such auras one creature benefits from, and who picks.
+    AURA_BENEFIT_EXCLUSIVITY = "aura_benefit_exclusivity"
+    #: Schema 37. Another feature's aura becomes a larger Emanation.
+    AURA_SIZE_REPLACEMENT = "aura_size_replacement"
+    #: Schema 37. Immunity to a condition while in another feature's aura.
+    AURA_CONDITION_IMMUNITY = "aura_condition_immunity"
+    #: Schema 37. Immunity to conditions while another feature's effect is active.
+    CONDITION_IMMUNITY_WHILE_ACTIVE = "condition_immunity_while_active"
 
 
 # ---------------------------------------------------------------------------
@@ -8557,6 +8571,151 @@ class SlowedDescentFact:
 
 
 @dataclass(frozen=True, kw_only=True)
+class HeroicInspirationAwardFact:
+    """Schema 37 (CRD Issue 15d C25): the GameMaster can give the subject
+    Heroic Inspiration. *"Your GM can give you Heroic Inspiration for a variety
+    of reasons."* (``Playing the Game``).
+
+    **What it deliberately does not state.** Whether and why to give it: the
+    printed reasons (*"Typically, GMs award it when you do something
+    particularly heroic, in character, or entertaining"*) are the GameMaster's
+    latitude, kept as prose on the same component under its accepted
+    ``gamemaster_latitude`` reason. Holding more than one is the limit's
+    (:class:`HeroicInspirationLimitFact`). **Why not**
+    :class:`HeroicInspirationGainFact`: a species trait's gain on finishing a
+    rest, required; this gain has no trigger the code can observe. No field:
+    the family is the whole claim. Sits only on a general rule, at most once
+    per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.HEROIC_INSPIRATION_AWARD
+
+
+@dataclass(frozen=True, kw_only=True)
+class FeatureAuraFact:
+    """Schema 37 (CRD Issue 15d C25): the holder radiates an aura in an
+    ``emanation_ft``-foot Emanation that originates from it, inactive while
+    the holder has ``inactive_while_holder_has``. Aura of Protection: *"You
+    radiate a protective, unseeable aura in a 10-foot Emanation that originates
+    from you. The aura is inactive while you have the Incapacitated
+    condition."*
+
+    What the aura does is its own facts beside it
+    (:class:`AuraSaveBonusFact`, :class:`AuraBenefitExclusivityFact`) or on the
+    features naming it (:class:`AuraSizeReplacementFact`,
+    :class:`AuraConditionImmunityFact`). **Why not** :class:`ClauseAuraFact`:
+    a stat block clause, addressed by entry and section. *"unseeable"* is not
+    stated. Sits only on a class feature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FEATURE_AURA
+
+    emanation_ft: int
+    inactive_while_holder_has: ConditionKind
+
+
+@dataclass(frozen=True, kw_only=True)
+class AuraSaveBonusFact:
+    """Schema 37 (CRD Issue 15d C25): the holder and its allies in the
+    component's aura gain a bonus to saving throws equal to the holder's
+    ``modifier`` modifier, at least ``minimum``. Aura of Protection: *"You and
+    your allies in the aura gain a bonus to saving throws equal to your
+    Charisma modifier (minimum bonus of +1)."*
+
+    **Who is an ally** is the scene's. **Why not** :class:`AbilityCheckBonusFact`:
+    checks, the subject's own modifier, and no aura. Sits only on a class
+    feature, at most once per component, beside the ``feature_aura`` it is
+    the benefit of."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.AURA_SAVE_BONUS
+
+    modifier: AbilityScore
+    minimum: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class AuraBenefitExclusivityFact:
+    """Schema 37 (CRD Issue 15d C25): a creature benefits from at most
+    ``at_most`` auras of this feature at a time, and (``beneficiary_chooses``)
+    the creature chooses which while in them. Aura of Protection: *"If another
+    Paladin is present, a creature can benefit from only one Aura of Protection
+    at a time; the creature chooses which aura while in them."*
+
+    The choice is the beneficiary's, a decision point, not the holders'.
+    **Why not** :class:`HeroicInspirationLimitFact`: a cap on a resource held.
+    Sits only on a class feature, at most once per component, beside the
+    ``feature_aura`` it limits."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.AURA_BENEFIT_EXCLUSIVITY
+
+    at_most: int
+    beneficiary_chooses: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class AuraSizeReplacementFact:
+    """Schema 37 (CRD Issue 15d C25): for the holder of this feature, the aura
+    whose ``feature_aura`` sits on ``of`` is an ``emanation_ft``-foot
+    Emanation instead. Aura Expansion: *"Your Aura of Protection is now a
+    30-foot Emanation."*
+
+    Everything else of the aura stays its own. **Why not**
+    :class:`EffectDurationReplacementFact`: a duration. That ``of`` holds a
+    ``feature_aura`` on another class feature is relational and checked by
+    the representation validator. Sits only on a class feature, at most once
+    per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.AURA_SIZE_REPLACEMENT
+
+    of: ComponentReference
+    emanation_ft: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class AuraConditionImmunityFact:
+    """Schema 37 (CRD Issue 15d C25): the holder and its allies have Immunity
+    to ``condition`` while in the aura whose ``feature_aura`` sits on
+    ``aura``; and an ally that has ``condition`` when it enters that aura is
+    unaffected by it while there. Aura of Courage: *"You and your allies have
+    Immunity to the Frightened condition while in your Aura of Protection. If
+    a Frightened ally enters the aura, that condition has no effect on that
+    ally while there."*
+
+    **The second sentence is part of the meaning**: the condition is not
+    ended, only without effect while the ally is in the aura. The aura's
+    reach and when it is inactive are the named aura's own. **Why not**
+    :class:`ConditionEffectFact`: a standing immunity an accepted reader
+    credits unconditionally. That ``aura`` holds a ``feature_aura`` on another
+    class feature is relational. Sits only on a class feature, at most once per
+    component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.AURA_CONDITION_IMMUNITY
+
+    condition: ConditionKind
+    aura: ComponentReference
+
+
+@dataclass(frozen=True, kw_only=True)
+class ConditionImmunityWhileActiveFact:
+    """Schema 37 (CRD Issue 15d C25): the subject has Immunity to each of
+    ``conditions`` while the effect of ``while_active`` is active; and if it
+    has one of them when it enters that effect, that condition ends on it.
+    Mindless Rage: *"You have Immunity to the Charmed and Frightened conditions
+    while your Rage is active. If you're Charmed or Frightened when you enter
+    your Rage, the condition ends on you."*
+
+    **The second sentence is part of the meaning**: entering the effect ends
+    the condition, unlike an aura's. **Why not** :class:`ConditionEffectFact`:
+    a standing immunity an accepted reader credits unconditionally.
+    ``conditions`` is non-empty, in :class:`ConditionKind` order. That
+    ``while_active`` names another class feature's component is relational.
+    Sits only on a class feature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CONDITION_IMMUNITY_WHILE_ACTIVE
+
+    conditions: tuple[ConditionKind, ...]
+    while_active: ComponentReference
+
+
+@dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
     ``skills`` may be made as an ``ability`` check instead, while the effect
@@ -9810,6 +9969,13 @@ MechanicalFact = (
     | UsesUntilRestFact
     | KillTemporaryHitPointsFact
     | SlowedDescentFact
+    | HeroicInspirationAwardFact
+    | FeatureAuraFact
+    | AuraSaveBonusFact
+    | AuraBenefitExclusivityFact
+    | AuraSizeReplacementFact
+    | AuraConditionImmunityFact
+    | ConditionImmunityWhileActiveFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -14295,6 +14461,11 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     UsesUntilRestFact: {"uses": 1},
     KillTemporaryHitPointsFact: {"minimum": 1, "also_others_within_ft": 1},
     SlowedDescentFact: {"feet_per_round": 1},
+    # Schema 37 (CRD Issue 15d C25): distances, floors and counts.
+    FeatureAuraFact: {"emanation_ft": 1},
+    AuraSaveBonusFact: {"minimum": 1},
+    AuraBenefitExclusivityFact: {"at_most": 1},
+    AuraSizeReplacementFact: {"emanation_ft": 1},
 }
 
 
@@ -14937,6 +15108,14 @@ def _rule_uses_until_rest(fact: UsesUntilRestFact) -> list[str]:
     return []
 
 
+def _rule_condition_immunity_while_active(
+    fact: ConditionImmunityWhileActiveFact,
+) -> list[str]:
+    if not _in_order(fact.conditions, list(ConditionKind)):
+        return ["an immunity names each condition once, in condition order"]
+    return []
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -14992,6 +15171,8 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     # Schema 36 (CRD Issue 15d C24), likewise.
     FactFamily.ABILITY_CHECK_BONUS: _rule_ability_check_bonus,
     FactFamily.USES_UNTIL_REST: _rule_uses_until_rest,
+    # Schema 37 (CRD Issue 15d C25), likewise.
+    FactFamily.CONDITION_IMMUNITY_WHILE_ACTIVE: (_rule_condition_immunity_while_active),
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -15351,6 +15532,29 @@ _FACT_BUILDERS.update(
 )
 _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_36_FACT_CLASSES}
+)
+
+#: The seven families schema 37 admitted (CRD Issue 15d C25), on the same terms.
+_SCHEMA_37_FACT_CLASSES: tuple[type[Any], ...] = (
+    HeroicInspirationAwardFact,
+    FeatureAuraFact,
+    AuraSaveBonusFact,
+    AuraBenefitExclusivityFact,
+    AuraSizeReplacementFact,
+    AuraConditionImmunityFact,
+    ConditionImmunityWhileActiveFact,
+)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_37_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_37_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_37_FACT_CLASSES}
 )
 
 #: Every family must declare a builder and an invariant checker. A family added
@@ -15714,7 +15918,16 @@ assert (
 #: No vocabulary member, no value object,
 #: no field on any accepted family and no component key, so every accepted fact
 #: key and provenance coordinate has the same canonical form under 35 and 36.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-36"
+#:
+#: Version ``37`` admits seven fact families (CRD Issue 15d C25):
+#: :class:`HeroicInspirationAwardFact`, :class:`FeatureAuraFact`,
+#: :class:`AuraSaveBonusFact`, :class:`AuraBenefitExclusivityFact`,
+#: :class:`AuraSizeReplacementFact`, :class:`AuraConditionImmunityFact` and
+#: :class:`ConditionImmunityWhileActiveFact`. No vocabulary member, no value
+#: object, no field on any accepted family and no component key, so every
+#: accepted fact key and provenance coordinate has the same canonical form
+#: under 36 and 37.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-37"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -16444,6 +16657,11 @@ def _introductions() -> tuple[_Introduction, ...]:
     rows.extend(
         _Introduction("fact_family", "FactFamily", family.value, SCHEMA_36)
         for family in _SCHEMA_36_FAMILIES
+    )
+    # Schema 37 adds seven families and nothing else.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_37)
+        for family in _SCHEMA_37_FAMILIES
     )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
@@ -17572,6 +17790,13 @@ _SCHEMA_36_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_36_FACT_CLASSES
 )
 
+SCHEMA_37 = "5d-representation-schema-37"
+
+#: The seven families schema 37 admitted, CRD Issue 15d C25.
+_SCHEMA_37_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_37_FACT_CLASSES
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -17668,6 +17893,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_34_FAMILIES, SCHEMA_34),
     (_SCHEMA_35_FAMILIES, SCHEMA_35),
     (_SCHEMA_36_FAMILIES, SCHEMA_36),
+    (_SCHEMA_37_FAMILIES, SCHEMA_37),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -18409,6 +18635,44 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_34,
             SCHEMA_35,
             SCHEMA_36,
+        }
+    ),
+    SCHEMA_37: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
+            SCHEMA_28,
+            SCHEMA_29,
+            SCHEMA_30,
+            SCHEMA_31,
+            SCHEMA_32,
+            SCHEMA_33,
+            SCHEMA_34,
+            SCHEMA_35,
+            SCHEMA_36,
+            SCHEMA_37,
         }
     ),
 }

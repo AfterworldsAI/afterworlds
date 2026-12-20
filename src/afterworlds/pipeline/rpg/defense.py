@@ -855,9 +855,13 @@ def refuse_feature_immunity(character: TurnCharacter, condition: ConditionKind) 
         and (raging or k != "classes.barbarian.path_of_the_berserker.mindless_rage")
         and bool(working(character, {k})),
     )
+    from afterworlds.pipeline.rpg import auras
+
     held = _held_keys(
         character, character.index, frozenset(CONDITION_IMMUNITY_FEATURES)
     )
+    # Typed (C25 as proposed), each is executed by :func:`.auras.immune`.
+    held -= auras.executable(character)
     if rage.active(character) is None:
         held.discard("classes.barbarian.path_of_the_berserker.mindless_rage")
     held = working(character, held)  # the auras are off while Incapacitated
@@ -894,6 +898,11 @@ def condition_immune(target: TurnSubject, condition: ConditionKind) -> bool:
     for eff in effective(target, index):
         if immune(facts_of(index, f"glossary.{eff.condition.value}")):
             return True
+    from afterworlds.pipeline.rpg import auras
+
+    # A typed aura or Mindless Rage, its own or a covering ally's (#231 M1).
+    if auras.immune(target, condition):
+        return True
     if isinstance(target, TurnCreature):
         return immune(facts_of(index, _template(target, index)))
     if condition in (target.stored.state.condition_immunities or ()):

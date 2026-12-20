@@ -672,7 +672,12 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: Restamped at schema 36 the same way: nine combat contributors, raw
 #: candidate C24 (CRD Issue 15d). Schema 35 (``SCHEMA_35_HASH``, bound into the
 #: recorded C23) stays its historical anchor.
-EXPECTED_SCHEMA_HASH = "4b00310536cf2a3d965e241577764e63f8b59e00457d4e2ba9375d49b4c57952"  # noqa: E501  # pragma: allowlist secret
+#:
+#: Restamped at schema 37 the same way: the Heroic Inspiration award, the
+#: Paladin auras and Mindless Rage, raw candidate C25 (CRD Issue 15d).
+#: Schema 36 (``SCHEMA_36_HASH``, bound into the recorded C24) stays its
+#: historical anchor.
+EXPECTED_SCHEMA_HASH = "10d8d40c70a181687ec4c9b00d59e9b75819c6f3234f5fe3b702489810a793ac"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:

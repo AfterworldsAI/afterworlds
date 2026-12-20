@@ -868,6 +868,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stories/{story_id}/rpg/sheet/heroic-inspiration-preference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Rpg Heroic Inspiration Preference */
+        post: operations["set_rpg_heroic_inspiration_preference_api_stories__story_id__rpg_sheet_heroic_inspiration_preference_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stories/{story_id}/rpg/sheet/base-armor-class": {
         parameters: {
             query?: never;
@@ -3287,6 +3304,25 @@ export interface components {
             schema_version: 1;
         };
         /**
+         * RpgHeroicInspirationPreferenceRequest
+         * @description Set Heroic Inspiration's standing hidden-roll preference when the view
+         *     offers it (``heroic_inspiration_preference_offered``), against the
+         *     reviewed revision: ``reroll_natural_1`` spends it on a hidden D20 Test's
+         *     natural 1; null saves it.
+         */
+        RpgHeroicInspirationPreferenceRequest: {
+            /** Expected Sheet Revision */
+            expected_sheet_revision: number;
+            /** Heroic Inspiration Hidden Reroll */
+            heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
          * RpgHitPointAskDTO
          * @description The evidence one level needs. ``die`` is null for the level that takes
          *     the class's level 1 amount.
@@ -3810,6 +3846,15 @@ export interface components {
             base_armor_class_options?: ("default" | "unarmored_defense" | "monk_unarmored_defense" | "draconic_resilience")[];
             /** Base Armor Class */
             base_armor_class?: ("default" | "unarmored_defense" | "monk_unarmored_defense" | "draconic_resilience") | null;
+            /** Heroic Inspiration */
+            heroic_inspiration?: boolean | null;
+            /** Heroic Inspiration Hidden Reroll */
+            heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
+            /**
+             * Heroic Inspiration Preference Offered
+             * @default false
+             */
+            heroic_inspiration_preference_offered: boolean;
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;
@@ -7913,6 +7958,77 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RpgPrimalPreferenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RpgSheetViewDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    set_rpg_heroic_inspiration_preference_api_stories__story_id__rpg_sheet_heroic_inspiration_preference_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RpgHeroicInspirationPreferenceRequest"];
             };
         };
         responses: {

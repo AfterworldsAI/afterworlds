@@ -77,6 +77,7 @@ __all__ = [
 ]
 
 _RULES = "play.damage_and_healing"
+_AURA = "classes.paladin.aura_of_protection"
 #: Features that change their holder's death saves (``classes.md``
 #: Survivor's Defy Death: Advantage, and 18-20 counts as a 20).
 DEATH_SAVE_CONTRIBUTORS: frozenset[str] = frozenset(
@@ -134,6 +135,10 @@ class PreparedDeathSave:
     advantage_sources: tuple[str, ...]
     disadvantage_sources: tuple[str, ...]
     certificate: Certificate
+    #: Aura of Protection's bonus from a covering ally (#231 M1): added to the
+    #: roll's total against the success minimum; natural 1 and 20 stay the
+    #: die's face. Its holder and certified digest, when one applies.
+    aura: tuple[int, str, dict[str, str]] | None = None
 
     @property
     def expression(self) -> str:
@@ -170,6 +175,17 @@ class RolledDeathSave:
                 "advantage_sources": list(p.advantage_sources),
                 "disadvantage_sources": list(p.disadvantage_sources),
                 "certificate": p.certificate.as_json(),
+                # Only a death save an aura covers carries these keys.
+                **(
+                    {
+                        "aura_of_protection": p.aura[0],
+                        "aura_holder": p.aura[1],
+                        "authorities": p.aura[2],
+                        "total": self.chosen + p.aura[0],
+                    }
+                    if p.aura is not None
+                    else {}
+                ),
             },
             sort_keys=True,
         )
@@ -214,6 +230,8 @@ def prepare(subject: TurnSubject) -> PreparedDeathSave:
         )
     if subject.stored.state.conditions is None:
         raise _refuse(RefusalKind.MISSING_STATE, "the subject records no conditions")
+    from afterworlds.pipeline.rpg.auras import save_bonus
+
     return PreparedDeathSave(
         subject=subject,
         rule=rule,
@@ -222,6 +240,7 @@ def prepare(subject: TurnSubject) -> PreparedDeathSave:
         advantage_sources=tuple(advantage),
         disadvantage_sources=tuple(disadvantage),
         certificate=certificate,
+        aura=save_bonus(subject),
     )
 
 
@@ -366,6 +385,7 @@ def roll(prepared: PreparedDeathSave, dice: DiceService) -> RolledDeathSave:
     death = subject.stored.state.death_state
     assert death is not None
     rule = prepared.rule
+    bonus = prepared.aura[0] if prepared.aura is not None else 0
     result = request(
         dice,
         prepared.expression,
@@ -373,6 +393,11 @@ def roll(prepared: PreparedDeathSave, dice: DiceService) -> RolledDeathSave:
             purpose=RollPurpose.SAVING_THROW,
             roller=(_kind(subject), str(subject.subject_id)),
             label="Death saving throw",
+            modifiers=(
+                (("Aura of protection", bonus, f"{_AURA}/aura_of_protection"),)
+                if bonus
+                else ()
+            ),
             dc=rule.success_minimum,
             naturals=((20, "critical_success"), (1, "critical_failure")),
             source_refs=(f"{_RULES}/death_saving_throws",),
@@ -388,7 +413,7 @@ def roll(prepared: PreparedDeathSave, dice: DiceService) -> RolledDeathSave:
     successes, failures = death.successes, death.failures
     if natural is not None and natural.failures:
         failures += natural.failures
-    elif face >= rule.success_minimum:
+    elif face + bonus >= rule.success_minimum:
         successes += 1
     else:
         failures += 1

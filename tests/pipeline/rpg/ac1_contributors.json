@@ -271,19 +271,22 @@
    "path": "save, death save, bystander",
    "names": [
     "classes.paladin.aura_of_protection",
-    "an aura held by another creature"
+    "an aura held by another creature",
+    "aura_of_protection"
    ],
    "cases": [
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.paladin",
       "level": 6,
       "species": "human"
      },
-     "ability": "wisdom"
+     "ability": "wisdom",
+     "shows": "\"aura_of_protection\": 1",
+     "note": "Charisma 10: the minimum bonus of 1 (classes.md:5625)"
     },
     {
      "role": "inapplicable",
@@ -310,7 +313,7 @@
     {
      "role": "applicable",
      "kind": "aura_route",
-     "expect": "refused_naming",
+     "expect": "executed",
      "saver": {
       "cls": "classes.wizard",
       "level": 3,
@@ -321,7 +324,9 @@
       "level": 6,
       "species": "human"
      },
-     "in_range": true
+     "in_range": true,
+     "shows": "\"aura_of_protection\": [1]",
+     "note": "a dying ally's start-of-turn death save takes the named holder's bonus"
     },
     {
      "role": "inapplicable",
@@ -358,7 +363,7 @@
     {
      "role": "applicable",
      "kind": "aura_route",
-     "expect": "refused_naming",
+     "expect": "executed",
      "saver": {
       "creature": "animals.wolf",
       "hp": 11,
@@ -370,16 +375,19 @@
       "level": 6,
       "species": "human"
      },
-     "in_range": true
+     "in_range": true,
+     "shows": "\"aura_of_protection\": [1]",
+     "note": "a creature the GameMaster names as covered (the encounter records no allegiance) takes the bonus on its death save"
     },
     {
      "role": "applicable",
      "kind": "creature_attack",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {"cls": "classes.paladin", "level": 6, "species": "human"},
      "attacker": "monsters.ghoul.ghoul",
      "entry": "Claw",
-     "note": "the holder's own save on the delivered route: the Claw's Constitution save, refused before any die"
+     "shows": "\"aura_of_protection\": [1]",
+     "note": "the holder's own save on the delivered route: the Claw's Constitution save takes the bonus"
     },
     {
      "role": "inapplicable",
@@ -392,9 +400,11 @@
     }
    ],
    "evidence": [
-    "tests/pipeline/rpg/test_save_contributor_discovery.py"
+    "tests/pipeline/rpg/test_save_contributor_discovery.py",
+    "tests/pipeline/rpg/test_auras.py",
+    "tests/pipeline/orchestrator/test_aura_turns.py"
    ],
-   "note": "Protected, not executed (m1-playtest-combat: C24 types nothing for the aura, so its bonus has no authority to execute; the holder's own save on a delivered creature-attack route refuses before any die, cases 7-8). An ally's aura now refuses a dying subject's turn-start death save before any die, through the service's discovery (savers() plus bystanders.zero_hp_savers). The #231 priority finding is a precise tested refusal; its bonus is still open for final playability (#231 M1 family: roll alterations, bystanders and turn triggers). A holder named out of range, or a Paladin 5 (no aura yet, Human so no species trait answers), rolls."
+   "note": "Executed on the recorded C25 (review-15d-m1/m1-c25-inventory/): C25 types the aura (feature_aura, aura_save_bonus, aura_benefit_exclusivity), so the holder's own save (case 0, and on the delivered creature-attack route, case 7) and the save of a subject the GameMaster names as covered (a dying ally's turn-start death save, case 3; a creature's, case 6) add the Charisma modifier, minimum 1. Earlier (C24) each refused before any die. The zero-HP savers are still found through the service's discovery (savers() plus bystanders.zero_hp_savers). A holder named out of range, a Paladin 5 (no aura yet), and a dying Paladin's own death save (the aura is off while its holder is Incapacitated) roll without it."
   },
   "aura_of_courage": {
    "source": "classes.md:5635",
@@ -407,7 +417,7 @@
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.paladin",
       "level": 10
@@ -415,28 +425,31 @@
      "ability": "wisdom",
      "imposes": [
       "frightened"
-     ]
+     ],
+     "shows": "\"immune_to\": [\"frightened\"]",
+     "note": "a failed save would frighten it: the Immunity keeps the condition off"
     },
     {
      "role": "inapplicable",
      "kind": "save",
-     "expect": "refused_other",
+     "expect": "silent",
      "subject": {
       "cls": "classes.paladin",
       "level": 10
      },
      "ability": "wisdom",
-     "masked_by": "classes.paladin.aura_of_protection"
+     "note": "a save that frightens no one: the aura's bonus is Aura of Protection's, nothing of Courage's"
     },
     {
      "role": "applicable",
      "kind": "creature_attack",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {"cls": "classes.paladin", "level": 10, "species": "human"},
      "attacker": "monsters.oni.oni",
      "entry": "Nightmare Ray",
      "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []},
-     "note": "Frightened on a hit with no save (monsters-A-Z.md Oni): the Immunity is held before any die"
+     "rider": "frightened",
+     "note": "Frightened on a hit with no save (monsters-A-Z.md Oni): the Immunity keeps it off"
     },
     {
      "role": "inapplicable",
@@ -446,16 +459,18 @@
      "attacker": "monsters.oni.oni",
      "entry": "Nightmare Ray",
      "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []},
-     "note": "a Paladin 9 has no Aura of Courage: the ray runs"
+     "rider": "frightened",
+     "note": "a Paladin 9 has no Aura of Courage: the ray frightens it"
     },
     {
      "role": "applicable",
      "kind": "aura_route",
-     "expect": "refused_naming",
+     "expect": "executed",
      "saver": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "human",
+      "hp": 40,
       "struck_by": {
        "attacker": "monsters.oni.oni",
        "entry": "Nightmare Ray",
@@ -464,7 +479,8 @@
      },
      "holder": {"cls": "classes.paladin", "level": 10, "species": "human"},
      "in_range": true,
-     "note": "an ally struck by the ray inside a Paladin 10's aura: refused before any die naming Aura of Courage"
+     "rider": "frightened",
+     "note": "an ally struck by the ray inside a Paladin 10's aura is not frightened (40 HP so the ray's damage alone does not kill it)"
     },
     {
      "role": "inapplicable",
@@ -474,6 +490,7 @@
       "cls": "classes.wizard",
       "level": 3,
       "species": "human",
+      "hp": 40,
       "struck_by": {
        "attacker": "monsters.oni.oni",
        "entry": "Nightmare Ray",
@@ -482,7 +499,8 @@
      },
      "holder": {"cls": "classes.paladin", "level": 10, "species": "human"},
      "in_range": false,
-     "note": "the holder out of range: the ray runs"
+     "rider": "frightened",
+     "note": "the holder out of range: the ray frightens the ally"
     },
     {
      "role": "inapplicable",
@@ -492,6 +510,7 @@
       "cls": "classes.wizard",
       "level": 3,
       "species": "human",
+      "hp": 40,
       "struck_by": {
        "attacker": "monsters.oni.oni",
        "entry": "Nightmare Ray",
@@ -500,10 +519,14 @@
      },
      "holder": {"cls": "classes.paladin", "level": 9, "species": "human"},
      "in_range": true,
-     "note": "a Paladin 9 holds no Aura of Courage: the ray runs"
+     "rider": "frightened",
+     "note": "a Paladin 9 holds no Aura of Courage: the ray frightens the ally"
     }
    ],
-   "note": "m1-playtest-combat: defense.refuse_feature_immunity names the Immunity on a no-save creature hit; bystanders.IMMUNITY_AURAS names an in-range holder for an ally struck by one (the aura_of_devotion aura_route cases show the shared path)"
+   "evidence": [
+    "tests/pipeline/rpg/test_auras.py"
+   ],
+   "note": "Executed on the recorded C25 (review-15d-m1/m1-c25-inventory/): C25 types the Immunity on Aura of Protection's aura (aura_condition_immunity), so the holder (cases 0 and 2) and an ally the GameMaster names in the aura (case 4) are not frightened; the Immunity acts where the condition would be applied (defense.condition_immune). The record of a no-save hit says the rider met an Immunity but not whose (runtime provenance gap, reported to the runtime owner); attribution here is by the paired cases and the bypass control. Earlier (C24) each refused before any die."
   },
   "loathsome_limbs": {
    "source": "monsters-A-Z.md:17246",
@@ -606,7 +629,7 @@
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.paladin",
       "level": 7,
@@ -616,7 +639,8 @@
      "ability": "wisdom",
      "imposes": [
       "charmed"
-     ]
+     ],
+     "shows": "\"immune_to\": [\"charmed\"]"
     },
     {
      "role": "inapplicable",
@@ -651,7 +675,7 @@
     {
      "role": "applicable",
      "kind": "creature_attack",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.paladin",
       "level": 7,
@@ -661,7 +685,8 @@
      "attacker": "monsters.sprite.sprite",
      "entry": "Enchanting Bow",
      "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []},
-     "note": "the hit charms with no save, so Aura of Protection cannot mask it: Aura of Devotion's Immunity alone bears (before the change, Charmed was applied)"
+     "rider": "charmed",
+     "note": "the hit charms with no save, so Aura of Protection's bonus cannot bear: Aura of Devotion's Immunity alone keeps Charmed off"
     },
     {
      "role": "inapplicable",
@@ -676,12 +701,13 @@
      "attacker": "monsters.sprite.sprite",
      "entry": "Enchanting Bow",
      "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []},
+     "rider": "charmed",
      "note": "Paladin 6: Aura of Protection only, which changes no save here; Charmed applies"
     },
     {
      "role": "applicable",
      "kind": "aura_route",
-     "expect": "refused_naming",
+     "expect": "executed",
      "saver": {
       "cls": "classes.wizard",
       "level": 3,
@@ -699,7 +725,8 @@
       "species": "human"
      },
      "in_range": true,
-     "note": "an ally in the aura: the GameMaster names the holder in range, refused before any die naming Aura of Devotion"
+     "rider": "charmed",
+     "note": "an ally in the aura: the GameMaster names the holder in range, and the ally is not charmed"
     },
     {
      "role": "inapplicable",
@@ -721,7 +748,8 @@
       "sub": "classes.paladin.oath_of_devotion",
       "species": "human"
      },
-     "in_range": false
+     "in_range": false,
+     "rider": "charmed"
     },
     {
      "role": "inapplicable",
@@ -744,13 +772,34 @@
       "species": "human"
      },
      "in_range": true,
-     "note": "a Paladin 6's Aura of Protection changes no save here: no aura question"
+     "rider": "charmed",
+     "note": "a Paladin 6 holds no Aura of Devotion: the ally is charmed"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "aura_route",
+     "expect": "silent",
+     "saver": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human"
+     },
+     "holder": {
+      "cls": "classes.paladin",
+      "level": 7,
+      "sub": "classes.paladin.oath_of_devotion",
+      "species": "human"
+     },
+     "in_range": true,
+     "note": "over-refusal control: a dying ally's death save beside a Devotion Paladin 7 in range charms no one, so Aura of Devotion has no part (Aura of Protection's bonus applies, its own row)"
     }
    ],
    "evidence": [
-    "tests/pipeline/rpg/test_save_contributor_discovery.py"
+    "tests/pipeline/rpg/test_save_contributor_discovery.py",
+    "tests/pipeline/rpg/test_auras.py",
+    "tests/pipeline/orchestrator/test_aura_turns.py"
    ],
-   "note": "#231 priority finding \"prove a level-3 Devotion Paladin can save\": a Human Devotion Paladin 3 now rolls its Charmed save. Subclass contributors are held from their typed gain level (grants.gained_by in saves._held_keys). The builder's default Elf would answer Fey Ancestry first, so the below-level cases are Human. From 7 the hold returns. m1-playtest-combat: the save refusal names every relevant contributor, so Aura of Devotion is named beside Aura of Protection (case 0), and a hit that charms with no save (a Sprite's Enchanting Bow) isolates it: on the holder (case 3, refused before any die; Paladin 6 is charmed, case 4) and on an ally the GameMaster names in the aura (case 5; out of range or a Paladin 6 holder asks nothing, cases 6-7). Before this batch the bow charmed both silently. Not executed: C24 types no Immunity for it."
+   "note": "#231 priority finding \"prove a level-3 Devotion Paladin can save\": a Human Devotion Paladin 3 rolls its Charmed save. Subclass contributors are held from their typed gain level (grants.gained_by in saves._held_keys). The builder's default Elf would answer Fey Ancestry first, so the below-level cases are Human. Executed on the recorded C25 (review-15d-m1/m1-c25-inventory/): C25 types the Immunity on Aura of Protection's aura (aura_condition_immunity), so from Paladin 7 a save that would charm the holder leaves it uncharmed (case 0), and a hit that charms with no save (a Sprite's Enchanting Bow) isolates it: the holder is not charmed (case 3; Paladin 6 is charmed, case 4), nor is an ally the GameMaster names in the aura (case 5; out of range or a Paladin 6 holder, the ally is charmed, cases 6-7). A non-Charmed save beside a Devotion 7 does not refuse (case 8: the over-refusal the C24 note predicted does not occur). The no-save record says only that the rider met an Immunity (runtime provenance gap, reported); attribution is by the paired cases and the drop control. Earlier (C24) each refused before any die."
   },
   "holy_nimbus": {
    "source": "classes.md:5988",
@@ -1323,9 +1372,11 @@
    "evidence": [
     "tests/pipeline/orchestrator/test_reroll_turn.py",
     "tests/pipeline/rpg/test_rest.py",
-    "tests/ingestion/mechanical/test_rage_on_published_release.py"
+    "tests/ingestion/mechanical/test_rage_on_published_release.py",
+    "tests/pipeline/orchestrator/test_heroic_inspiration_award_turn.py",
+    "tests/ingestion/mechanical/test_heroic_inspiration_award_on_published_release.py"
    ],
-   "note": "m1-playtest-combat: the gain is covered too. Resourceful (HeroicInspirationGainFact on a Long Rest) executes in rest._resourceful (test_rest.py, and on the published release). The GameMaster's award (playing-the-game.md:423) is prose with no route; it needs a prompt-contract and manifest change (orchestrator and certification owners)."
+   "note": "m1-playtest-combat: the gain is covered too. Resourceful (HeroicInspirationGainFact on a Long Rest) executes in rest._resourceful (test_rest.py, and on the published release). On the recorded C25 (review-15d-m1/m1-c25-inventory/) the GameMaster's award (playing-the-game.md:423, typed as heroic_inspiration_award) executes through the adjudication tool's heroic_inspiration_award field (pipeline/rpg/inspiration.py, certified as AWARD_RULES): gained, or lost when already held; the award is a gain, not a contributor to a roll, so it has no case here and its witnesses are the evidence files. This row's cases (the spend) are unchanged."
   },
   "bardic_inspiration": {
    "source": "classes.md:818",
@@ -1441,7 +1492,7 @@
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.barbarian",
       "level": 6,
@@ -1451,7 +1502,8 @@
      "ability": "wisdom",
      "imposes": [
       "frightened"
-     ]
+     ],
+     "shows": "\"immune_to\": [\"frightened\"]"
     },
     {
      "role": "inapplicable",
@@ -1470,7 +1522,7 @@
     {
      "role": "applicable",
      "kind": "creature_attack",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.barbarian",
       "level": 6,
@@ -1480,7 +1532,8 @@
      "attacker": "monsters.sprite.sprite",
      "entry": "Enchanting Bow",
      "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []},
-     "note": "a hit that charms with no save: before this batch Charmed was applied"
+     "rider": "charmed",
+     "note": "a hit that charms with no save, judged on the rider: Rage's Resistance also changes the hit's Piercing damage, which says nothing of the Immunity"
     },
     {
      "role": "inapplicable",
@@ -1494,10 +1547,15 @@
      "attacker": "monsters.sprite.sprite",
      "entry": "Enchanting Bow",
      "selection": {"range": "within_normal_range", "hostiles_within_5_feet": []},
+     "rider": "charmed",
      "note": "not raging: Charmed applies"
     }
    ],
-   "guard": "A raging Berserker 6's save against Charmed or Frightened refuses before any die (saves.SAVE_CONTRIBUTORS, held only while raging); not raging, it rolls (#231 guarded refusal). m1-playtest-combat: a hit applying Charmed or Frightened with no save refuses before any die while raging (defense.refuse_feature_immunity through condition_immune, cases 2-3); before this batch it applied the condition."
+   "evidence": [
+    "tests/pipeline/rpg/test_auras.py",
+    "tests/pipeline/orchestrator/test_aura_turns.py"
+   ],
+   "guard": "Executed on the recorded C25 (review-15d-m1/m1-c25-inventory/): C25 types condition_immunity_while_active on Rage, so while raging a save that would frighten or charm the Berserker 6 leaves the condition off (case 0), and a no-save Charmed hit does not charm it (case 2, judged on the rider); not raging, both land (cases 1 and 3). The clause ending an existing Charmed or Frightened on entering Rage is not a roll contributor and has no case here: it executes in the Rage entry path (rage.py with auras.mindless_entry; test_auras.py). Earlier (C24) each refused before any die."
   },
   "relentless_rage": {
    "source": "classes.md:315",
@@ -1508,7 +1566,8 @@
     "tests/ingestion/mechanical/test_relentless_trample_on_published_release.py"
    ],
    "names": [
-    "an aura held by another creature"
+    "an aura held by another creature",
+    "aura_of_protection"
    ],
    "cases": [
     {
@@ -1529,7 +1588,7 @@
     {
      "role": "applicable",
      "kind": "aura_route",
-     "expect": "refused_naming",
+     "expect": "executed",
      "saver": {
       "raging_barbarian": 11,
       "bitten": true
@@ -1539,7 +1598,10 @@
       "level": 6,
       "species": "human"
      },
-     "in_range": true
+     "in_range": true,
+     "answer": "relentless_rage",
+     "shows": "\"aura_of_protection\": [1]",
+     "note": "the player makes the offered save (it is never made for them); the named holder's bonus is on it"
     },
     {
      "role": "inapplicable",
@@ -1554,10 +1616,12 @@
       "level": 6,
       "species": "human"
      },
-     "in_range": true
+     "in_range": true,
+     "answer": "relentless_rage",
+     "note": "a raging Barbarian 3 has no Relentless Rage: no save to take the bonus"
     }
    ],
-   "note": "Executed while raging on the delivered route (published proofs listed); without Rage the drop is ordinary, as the inapplicable damage case shows. Its zero-HP save is now discovered for an ally's aura: a raging Barbarian 11 bitten with a Paladin 6 named in range refuses before any die; a raging Barbarian 3 (no Relentless Rage yet) is rolled."
+   "note": "Executed while raging on the delivered route (published proofs listed); without Rage the drop is ordinary, as the inapplicable damage case shows. Its zero-HP save is discovered for an ally's aura: on the recorded C25 (review-15d-m1/m1-c25-inventory/) a raging Barbarian 11 bitten with a Paladin 6 named in range makes the offered save with the aura's bonus (earlier, C24, it refused before any die); a raging Barbarian 3 (no Relentless Rage yet) has no such save."
   },
   "survivor_defy_death": {
    "source": "classes.md:4817",
@@ -2802,7 +2866,8 @@
    "names": [
     "undead_fortitude",
     "Undead Fortitude",
-    "an aura held by another creature"
+    "an aura held by another creature",
+    "aura_of_protection"
    ],
    "cases": [
     {
@@ -2846,10 +2911,10 @@
     {
      "role": "applicable",
      "kind": "aura_route",
-     "expect": "refused_naming",
+     "expect": "executed",
      "saver": {
       "creature": "monsters.zombies.zombie",
-      "hp": 15,
+      "hp": 5,
       "bitten": true
      },
      "holder": {
@@ -2857,15 +2922,17 @@
       "level": 6,
       "species": "human"
      },
-     "in_range": true
+     "in_range": true,
+     "shows": "\"aura_of_protection\": [1]",
+     "note": "hp 5 so the bite drops it to 0 (at hp 15 it survived and no save was asked)"
     },
     {
      "role": "applicable",
      "kind": "aura_route",
-     "expect": "refused_naming",
+     "expect": "executed",
      "saver": {
       "creature": "monsters.zombies.ogre_zombie",
-      "hp": 15,
+      "hp": 5,
       "bitten": true
      },
      "holder": {
@@ -2873,7 +2940,8 @@
       "level": 6,
       "species": "human"
      },
-     "in_range": true
+     "in_range": true,
+     "shows": "\"aura_of_protection\": [1]"
     },
     {
      "role": "inapplicable",
@@ -2881,7 +2949,7 @@
      "expect": "silent",
      "saver": {
       "creature": "monsters.zombies.zombie",
-      "hp": 15,
+      "hp": 5,
       "bitten": true
      },
      "holder": {
@@ -2896,7 +2964,7 @@
     "tests/pipeline/rpg/test_undead_fortitude.py",
     "tests/ingestion/mechanical/test_undead_fortitude_on_published_release.py"
    ],
-   "note": "Both Zombies (monsters-A-Z.md:19481 Zombie, :19555 Ogre Zombie) execute their save when a club drops them to 0. Its save is discovered for an ally's aura and refuses before any die when one is named in range. The Radiant and Critical Hit exclusions are proven in the listed tests, not here."
+   "note": "Both Zombies (monsters-A-Z.md:19481 Zombie, :19555 Ogre Zombie) execute their save when a club drops them to 0. Its save is discovered for an ally's aura: on the recorded C25 (review-15d-m1/m1-c25-inventory/) a Paladin 6 named in range adds its bonus to the save (earlier, C24, it refused before any die); out of range the save is plain. The Radiant and Critical Hit exclusions are proven in the listed tests, not here."
   },
   "regeneration": {
    "source": "monsters-A-Z.md:17248",

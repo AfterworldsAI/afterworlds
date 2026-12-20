@@ -26,6 +26,7 @@ function view(correction_held: boolean): RpgSheetView {
     asks: [],
     proposal: null,
     correction_held,
+    heroic_inspiration_preference_offered: false,
     advancement_available: false,
     advancement_blockers: [],
     primal_strength_options: ["perception", "stealth"],

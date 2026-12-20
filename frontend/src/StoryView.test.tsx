@@ -1319,6 +1319,7 @@ describe("StoryView held sheet correction (CRD Issue 15d)", () => {
     asks: [],
     proposal: null,
     correction_held: held,
+    heroic_inspiration_preference_offered: false,
     advancement_available: false,
     advancement_blockers: [],
     schema_version: 1,

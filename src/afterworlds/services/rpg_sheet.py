@@ -60,6 +60,7 @@ is :func:`advancement_blockers`.
 from __future__ import annotations
 
 import contextlib
+import json
 from dataclasses import dataclass, replace
 from typing import Any, Literal, get_args
 from uuid import UUID, uuid4
@@ -133,7 +134,9 @@ __all__ = [
     "repair",
     "review",
     "revise_character",
+    "heroic_preference_offered",
     "set_base_armor_class",
+    "set_heroic_inspiration_preference",
     "set_primal_strength",
     "settle",
     "settled_state",
@@ -497,6 +500,49 @@ class SheetReview:
     #: sheet's ``base_armor_class`` is the one recorded
     #: (:func:`validation.base_armor_class_choice`).
     base_armor_class_options: tuple[validation.BaseArmorClassChoice, ...] = ()
+    #: Heroic Inspiration's hidden-roll preference, offered to a character
+    #: that got Heroic Inspiration from the GameMaster and was never offered
+    #: it at gain (:func:`heroic_preference_offered`).
+    heroic_preference_offered: bool = False
+
+
+def _gm_awarded(session: Session, story_id: UUID, sheet_id: UUID) -> bool:
+    """Whether a delivered Turn's GameMaster award of Heroic Inspiration is
+    on this sheet's record (``rpg_roll_audit``: rolled back with any Turn
+    that failed, so only a delivered award counts)."""
+    from afterworlds.persistence.orm.rpg import RpgRollAuditORM
+    from afterworlds.pipeline.rpg import inspiration
+
+    # Keyed on the record's own provenance, whichever audit path wrote it
+    # (a Turn with no roll, after a contest, or beside a roll).
+    rows = session.scalars(
+        sa.select(RpgRollAuditORM.modifiers_json).where(
+            RpgRollAuditORM.story_id == str(story_id),
+            RpgRollAuditORM.character_id == str(sheet_id),
+            RpgRollAuditORM.modifiers_json.contains(inspiration.AWARD),
+        )
+    )
+    for raw in rows:
+        with contextlib.suppress(ValueError):
+            found = json.loads(raw)
+            if isinstance(found, dict) and found.get("operation") == inspiration.AWARD:
+                return True
+    return False
+
+
+def heroic_preference_offered(
+    session: Session, story_id: UUID, index: AuthorityIndex, stored: StoredCharacter
+) -> bool:
+    """Whether the sheet offers Heroic Inspiration's hidden-roll preference
+    (#231; Owner guidance: set at acquisition): the character first got Heroic
+    Inspiration from the GameMaster (an award on the record), the binding
+    types the award and the reroll, and no gain source (Resourceful, Heroic
+    Warrior) offers it at setup or advancement, whose choice stands."""
+    return (
+        not validation.heroic_inspiration_preference_offered(index, stored.state)
+        and validation.heroic_inspiration_award_allows_preference(index)
+        and _gm_awarded(session, story_id, stored.sheet_id)
+    )
 
 
 def _blocking(
@@ -1192,6 +1238,9 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         fallback_blocked=fallback_blocked,
         primal_strength_options=validation.primal_strength_options(index, state),
         base_armor_class_options=armor_class_legality.choices(index, state),
+        heroic_preference_offered=heroic_preference_offered(
+            session, story_id, index, stored
+        ),
         overlaps=(
             tuple(
                 proficiency_legality.overlap(pick, other)
@@ -1842,6 +1891,58 @@ def set_primal_strength(
         session,
         stored.sheet_id,
         stored.state.model_copy(update={"primal_strength_skills": chosen}),
+        expected_revision=expected_revision,
+        now=now,
+    )
+
+
+def set_heroic_inspiration_preference(
+    session: Session,
+    story_id: UUID,
+    value: Literal["reroll_natural_1"] | None,
+    *,
+    expected_revision: int,
+    now: str,
+) -> StoredCharacter:
+    """Set Heroic Inspiration's standing hidden-roll preference for a
+    character that got Heroic Inspiration from the GameMaster
+    (:func:`heroic_preference_offered`): ``reroll_natural_1`` spends it on a
+    hidden D20 Test's natural 1, ``None`` saves it (the default). A hidden roll
+    never asks; it reads this as stored.
+
+    Refused, with nothing written, exactly as the Primal Knowledge preference:
+    a revision other than the one reviewed; a roll or turn of the story in
+    progress (the same answer whatever it holds, so no hidden roll is
+    revealed); a character the sheet does not offer it to (a gain source's
+    choice is made at setup or advancement); a change while a correction
+    waits for the GameMaster. The preference already stored writes nothing."""
+    stored, index = _load(session, story_id, now=now)
+    if stored.revision != expected_revision:
+        raise StaleRevisionError(
+            f"the sheet is at revision {stored.revision}, not {expected_revision}"
+        )
+    if blocking_events(session, {str(story_id)}):
+        raise AffectedEventsPendingError(
+            "finish the roll or turn in progress before changing the sheet"
+        )
+    if not heroic_preference_offered(session, story_id, index, stored):
+        raise InvalidStateError(
+            (
+                StateFailure(
+                    FailureCode.INCONSISTENT,
+                    "heroic_inspiration_hidden_reroll",
+                    "This sheet offers no Heroic Inspiration hidden-roll "
+                    "preference to set.",
+                ),
+            )
+        )
+    if stored.state.heroic_inspiration_hidden_reroll == value:
+        return stored
+    _refuse_while_held(session, story_id, stored)
+    return revise_character(
+        session,
+        stored.sheet_id,
+        stored.state.model_copy(update={"heroic_inspiration_hidden_reroll": value}),
         expected_revision=expected_revision,
         now=now,
     )

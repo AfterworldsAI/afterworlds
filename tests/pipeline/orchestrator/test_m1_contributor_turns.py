@@ -444,55 +444,13 @@ def _enchanting_bow(sprite: TurnCreature, target: Any) -> dict[str, Any]:
     )
 
 
-@pytest.mark.parametrize(
-    ("spec", "names"),
-    [
-        pytest.param(
-            {
-                "cls": "classes.paladin",
-                "level": 7,
-                "sub": "classes.paladin.oath_of_devotion",
-                "species": "human",
-            },
-            "aura_of_devotion",
-            id="aura-of-devotion",
-        ),
-        pytest.param(
-            {
-                "cls": "classes.barbarian",
-                "level": 6,
-                "sub": "classes.barbarian.path_of_the_berserker",
-                "raging": True,
-            },
-            "mindless_rage",
-            id="mindless-rage",
-        ),
-    ],
-)
-def test_a_no_save_charm_on_an_immune_holder_fails_closed_before_any_die(
-    session_factory: Any,
-    monkeypatch: pytest.MonkeyPatch,
-    spec: dict[str, Any],
-    names: str,
-) -> None:
-    """m1-playtest-combat: a Sprite's Enchanting Bow charms on a hit with no
-    save, so Aura of Protection cannot mask it. Aura of Devotion
-    (classes.md:5978) and a raging Berserker's Mindless Rage (:361) give
-    Immunity to Charmed, untyped under C24: the Turn fails closed before any
-    die, naming it, with nothing written (it was charmed before)."""
-    sprite = _creature("monsters.sprite.sprite", hp=10)
-    rig, adjudication, _ = _story(session_factory, monkeypatch, spec, sprite)
-    try:
-        foe = _foe(sprite)
-        bow = _enchanting_bow(sprite, rig.sheet)
-        _refused_before_any_die(
-            rig,
-            adjudication,
-            [_edge("begin_turn", foe), bow, _edge("end_turn", foe)],
-            names,
-        )
-    finally:
-        rig.orch.close()
+# Historical: ``test_a_no_save_charm_on_an_immune_holder_fails_closed_before_
+# any_die`` (``aura-of-devotion``, ``mindless-rage``): a Sprite's Enchanting
+# Bow on a Devotion Paladin 7 or a raging Berserker 6 failed the Turn closed
+# before any die while C24 left Aura of Devotion and Mindless Rage untyped
+# (m1-playtest-combat). C25 types them and ``auras`` executes the Immunity, so
+# that Turn now plays: see ``test_aura_turns.py``. The C24 refusal stays shown
+# on the superseded index in ``tests/pipeline/rpg/test_auras.py``.
 
 
 def test_a_paladin_6_is_charmed_by_the_same_turn(

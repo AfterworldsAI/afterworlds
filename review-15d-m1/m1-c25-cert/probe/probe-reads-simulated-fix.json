@@ -1,0 +1,1407 @@
+{
+ "c24_projection": "6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57",
+ "c25_preview_projection": "bca371d8-c6cb-56de-a846-c5a08bf1e119",
+ "head_sandbox": ".claude-pr/m1-award-scratch/src-head",
+ "not_as_expected": [],
+ "preview_sha256": "97e3e38220680c1194017dc91cb729ec98c74eb845eef6dc853168d146bdbf86",
+ "rows": {
+  "award/c24": {
+   "as_expected": true,
+   "detail": "play.d20_tests/gaining_heroic_inspiration is prose under this binding: the GameMaster's Heroic Inspiration award is not typed, so it is not executed",
+   "expected": "refused",
+   "note": "C24 types no award: refused by name",
+   "refused": "missing_authority"
+  },
+  "award/c25-binding/c24-selected": {
+   "as_expected": true,
+   "detail": "the GameMaster's Heroic Inspiration award is certified for release 5.2.1-corpus.8781d4e0-a3b projection 6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57, not 5.2.1-corpus.8781d4e0-a3b projection bca371d8-c6cb-56de-a846-c5a08bf1e119",
+   "expected": "refused",
+   "note": "the preview binding while C24 stays certified: another release",
+   "refused": "incompatible_certification"
+  },
+  "award/c25/as-is": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "source:play.d20_tests/gaining_heroic_inspiration",
+     "source:play.d20_tests/only_one_heroic_inspiration"
+    ],
+    "effects": [
+     "set"
+    ],
+    "outcome": "gained"
+   },
+   "expected": "executed",
+   "note": "the real C25 award fact has no field; the runtime requires awarded_by"
+  },
+  "award/c25/without-awarded_by-check/gained": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "source:play.d20_tests/gaining_heroic_inspiration",
+     "source:play.d20_tests/only_one_heroic_inspiration"
+    ],
+    "effects": [
+     "set"
+    ],
+    "outcome": "gained"
+   },
+   "expected": "executed"
+  },
+  "award/c25/without-awarded_by-check/lost": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "source:play.d20_tests/gaining_heroic_inspiration",
+     "source:play.d20_tests/only_one_heroic_inspiration"
+    ],
+    "effects": [],
+    "outcome": "lost"
+   },
+   "expected": "executed"
+  },
+  "award/c25/without-awarded_by-check/override:play.d20_tests/gaining_heroic_inspiration": {
+   "as_expected": true,
+   "detail": "an override changed play.d20_tests/gaining_heroic_inspiration; this adapter is certified against the accepted source records and supplement S1 only",
+   "expected": "refused",
+   "refused": "incompatible_certification"
+  },
+  "award/c25/without-awarded_by-check/override:play.d20_tests/only_one_heroic_inspiration": {
+   "as_expected": true,
+   "detail": "an override changed play.d20_tests/only_one_heroic_inspiration; this adapter is certified against the accepted source records and supplement S1 only",
+   "expected": "refused",
+   "refused": "incompatible_certification"
+  },
+  "award/c25/without-awarded_by-check/unread-component-marked": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "source:play.d20_tests/gaining_heroic_inspiration",
+     "source:play.d20_tests/only_one_heroic_inspiration"
+    ],
+    "effects": [
+     "set"
+    ],
+    "outcome": "gained"
+   },
+   "expected": "executed",
+   "note": "over-refusal control: a component the award does not read is marked; a real override would also list play.d20_tests in index.overridden, which rerolls._certified refuses unless it is authentic S1"
+  },
+  "c24/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "detail": "an aura held by another creature can change this save and is not executable here: classes.paladin.aura_of_protection, classes.paladin.oath_of_devotion.aura_of_devotion",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "c24/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "detail": "an aura held by another creature can change this save and is not executable here: classes.paladin.aura_of_protection",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "c24/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "not executed (no bonus, not immune, not suppressed)",
+   "note": "on C24 the ally reader executes nothing; the operation's guard (bystanders.check_auras) refuses a named holder before it"
+  },
+  "c24/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "not executed (no bonus, not immune, not suppressed)",
+   "note": "on C24 the ally reader executes nothing; the operation's guard (bystanders.check_auras) refuses a named holder before it"
+  },
+  "c24/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "detail": "classes.barbarian.path_of_the_berserker.mindless_rage ends the character's charmed on entering Rage and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "c24/mindless/raging_immune": {
+   "as_expected": true,
+   "detail": "the target's classes.barbarian.path_of_the_berserker.mindless_rage gives it Immunity to the charmed condition and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "c24/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "not executed (no bonus, not immune, not suppressed)",
+   "note": "on C24 the ally reader executes nothing; the operation's guard (bystanders.check_auras) refuses a named holder before it"
+  },
+  "c24/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "detail": "the target's classes.paladin.aura_of_courage gives it Immunity to the frightened condition and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "c24/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "detail": "the target's classes.paladin.oath_of_devotion.aura_of_devotion gives it Immunity to the charmed condition and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "c24/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "detail": "feature or feat classes.paladin.aura_of_protection can change this save and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "c24/own_save/paladin6": {
+   "as_expected": true,
+   "detail": "feature or feat classes.paladin.aura_of_protection can change this save and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "c24/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "detail": "feature or feat classes.barbarian.path_of_the_berserker.mindless_rage can change this save and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "c24/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "not executed (no bonus, not immune, not suppressed)",
+   "note": "on C24 the ally reader executes nothing; the operation's guard (bystanders.check_auras) refuses a named holder before it"
+  },
+  "c25-binding-c24-selected/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "detail": "an aura held by another creature can change this save and is not executable here: classes.paladin.aura_of_protection, classes.paladin.oath_of_devotion.aura_of_devotion",
+   "expected": "refused",
+   "note": "outside an operation, nothing checks the release",
+   "refused": "unsupported_capability"
+  },
+  "c25-binding-c24-selected/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "detail": "an aura held by another creature can change this save and is not executable here: classes.paladin.aura_of_protection",
+   "expected": "refused",
+   "note": "outside an operation, nothing checks the release",
+   "refused": "unsupported_capability"
+  },
+  "c25-binding-c24-selected/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "refused, or not executed with the guard refusing",
+   "note": "outside an operation, nothing checks the release"
+  },
+  "c25-binding-c24-selected/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "detail": "death_saving_throw is certified for release 5.2.1-corpus.8781d4e0-a3b projection 6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57, not 5.2.1-corpus.8781d4e0-a3b projection bca371d8-c6cb-56de-a846-c5a08bf1e119",
+   "expected": "refused",
+   "note": "outside an operation, nothing checks the release",
+   "refused": "incompatible_certification"
+  },
+  "c25-binding-c24-selected/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "detail": "rage is certified for release 5.2.1-corpus.8781d4e0-a3b projection 6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57, not 5.2.1-corpus.8781d4e0-a3b projection bca371d8-c6cb-56de-a846-c5a08bf1e119",
+   "expected": "refused",
+   "note": "outside an operation, nothing checks the release",
+   "refused": "incompatible_certification"
+  },
+  "c25-binding-c24-selected/mindless/raging_immune": {
+   "as_expected": true,
+   "detail": "the target's classes.barbarian.path_of_the_berserker.mindless_rage gives it Immunity to the charmed condition and is not executable here",
+   "expected": "refused",
+   "note": "outside an operation, nothing checks the release",
+   "refused": "unsupported_capability"
+  },
+  "c25-binding-c24-selected/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "refused, or not executed with the guard refusing",
+   "note": "outside an operation, nothing checks the release"
+  },
+  "c25-binding-c24-selected/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "detail": "the target's classes.paladin.aura_of_courage gives it Immunity to the frightened condition and is not executable here",
+   "expected": "refused",
+   "note": "outside an operation, nothing checks the release",
+   "refused": "unsupported_capability"
+  },
+  "c25-binding-c24-selected/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "detail": "the target's classes.paladin.oath_of_devotion.aura_of_devotion gives it Immunity to the charmed condition and is not executable here",
+   "expected": "refused",
+   "note": "outside an operation, nothing checks the release",
+   "refused": "unsupported_capability"
+  },
+  "c25-binding-c24-selected/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "detail": "feature or feat classes.paladin.aura_of_protection can change this save and is not executable here",
+   "expected": "refused",
+   "note": "outside an operation, nothing checks the release",
+   "refused": "unsupported_capability"
+  },
+  "c25-binding-c24-selected/own_save/paladin6": {
+   "as_expected": true,
+   "detail": "feature or feat classes.paladin.aura_of_protection can change this save and is not executable here",
+   "expected": "refused",
+   "note": "outside an operation, nothing checks the release",
+   "refused": "unsupported_capability"
+  },
+  "c25-binding-c24-selected/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "detail": "feature or feat classes.barbarian.path_of_the_berserker.mindless_rage can change this save and is not executable here",
+   "expected": "refused",
+   "note": "outside an operation, nothing checks the release",
+   "refused": "unsupported_capability"
+  },
+  "c25-binding-c24-selected/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "refused, or not executed with the guard refusing",
+   "note": "outside an operation, nothing checks the release"
+  },
+  "c25/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "c25/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "c25/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "character:f2c46fd7-f8f3-4f81-99e4-4133adc01b8d/classes.paladin.aura_of_protection"
+    ]
+   },
+   "expected": "executed"
+  },
+  "c25/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "authorities": {
+     "character:f2c46fd7-f8f3-4f81-99e4-4133adc01b8d/classes.paladin.aura_of_protection": "11e928f039e460dd532920cf824da3063e0ca5ec08b653edc14038826c114ec4"
+    },
+    "bonus": 3
+   },
+   "expected": "executed"
+  },
+  "c25/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "feature:classes.barbarian.path_of_the_berserker.mindless_rage"
+    ],
+    "cleared": [
+     "charmed"
+    ]
+   },
+   "expected": "executed"
+  },
+  "c25/mindless/raging_immune": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "c25/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "c25/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "c25/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "c25/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "c25/own_save/paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "c25/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "executed"
+  },
+  "c25/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "certify_award/c24": {
+   "as_expected": true,
+   "executed": {
+    "adapter_version": "15b-d20-22",
+    "fingerprint": "3579333ebd4de71011bbccea953541be5fc5c94ba720e2b30ee96addb9685406",
+    "manifest_version": "15b-manifest-18",
+    "override_set_uuid": "521a6242-e6bc-5e76-9564-323c4c0deacb",
+    "package_uuid": "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+    "projection_uuid": "6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57",
+    "release_version": "5.2.1-corpus.8781d4e0-a3b",
+    "rules": "heroic_inspiration_award"
+   },
+   "expected": "executed"
+  },
+  "certify_award/c25-repinned": {
+   "as_expected": true,
+   "executed": {
+    "adapter_version": "15b-d20-22",
+    "fingerprint": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da",
+    "manifest_version": "15b-manifest-18",
+    "override_set_uuid": "521a6242-e6bc-5e76-9564-323c4c0deacb",
+    "package_uuid": "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+    "projection_uuid": "bca371d8-c6cb-56de-a846-c5a08bf1e119",
+    "release_version": "5.2.1-corpus.8781d4e0-a3b",
+    "rules": "heroic_inspiration_award"
+   },
+   "expected": "executed"
+  },
+  "certify_award/c25-repinned/override:play.d20_tests/gaining_heroic_inspiration": {
+   "as_expected": true,
+   "detail": "the GameMaster's Heroic Inspiration award rules differ from the authority this adapter was certified against (an override changed a governing component)",
+   "expected": "refused",
+   "refused": "incompatible_certification"
+  },
+  "certify_award/c25-repinned/override:play.d20_tests/only_one_heroic_inspiration": {
+   "as_expected": true,
+   "detail": "the GameMaster's Heroic Inspiration award rules differ from the authority this adapter was certified against (an override changed a governing component)",
+   "expected": "refused",
+   "refused": "incompatible_certification"
+  },
+  "certify_award/c25-repinned/unread-component-marked": {
+   "as_expected": true,
+   "executed": {
+    "adapter_version": "15b-d20-22",
+    "fingerprint": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da",
+    "manifest_version": "15b-manifest-18",
+    "override_set_uuid": "521a6242-e6bc-5e76-9564-323c4c0deacb",
+    "package_uuid": "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+    "projection_uuid": "bca371d8-c6cb-56de-a846-c5a08bf1e119",
+    "release_version": "5.2.1-corpus.8781d4e0-a3b",
+    "rules": "heroic_inspiration_award"
+   },
+   "expected": "executed"
+  },
+  "certify_award/c25-selected-pin-unmoved": {
+   "as_expected": true,
+   "detail": "the GameMaster's Heroic Inspiration award rules differ from the authority this adapter was certified against (an override changed a governing component)",
+   "expected": "refused",
+   "note": "selecting C25 without re-pinning AWARD_FINGERPRINT refuses the award",
+   "refused": "incompatible_certification"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "character:31c7d50d-310f-4cb3-aa2c-0a21392504d4/classes.paladin.aura_of_protection"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "authorities": {
+     "character:31c7d50d-310f-4cb3-aa2c-0a21392504d4/classes.paladin.aura_of_protection": "11e928f039e460dd532920cf824da3063e0ca5ec08b653edc14038826c114ec4"
+    },
+    "bonus": 3
+   },
+   "expected": "executed"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "detail": "classes.barbarian.path_of_the_berserker.mindless_rage ends the character's charmed on entering Rage and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/mindless/raging_immune": {
+   "as_expected": true,
+   "detail": "the target's classes.barbarian.path_of_the_berserker.mindless_rage gives it Immunity to the charmed condition and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/own_save/paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "detail": "feature or feat classes.barbarian.path_of_the_berserker.mindless_rage can change this save and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.barbarian.path_of_the_berserker.mindless_rage/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_expansion/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_expansion/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_expansion/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "character:ec1db2ee-d14b-4b8f-a5af-26805e09577c/classes.paladin.aura_of_protection"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_expansion/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "authorities": {
+     "character:ec1db2ee-d14b-4b8f-a5af-26805e09577c/classes.paladin.aura_of_protection": "11e928f039e460dd532920cf824da3063e0ca5ec08b653edc14038826c114ec4"
+    },
+    "bonus": 3
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_expansion/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "feature:classes.barbarian.path_of_the_berserker.mindless_rage"
+    ],
+    "cleared": [
+     "charmed"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_expansion/mindless/raging_immune": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_expansion/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_expansion/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_expansion/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_expansion/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "detail": "feature or feat classes.paladin.aura_of_protection can change this save and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.paladin.aura_expansion/own_save/paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_expansion/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_expansion/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_courage/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_courage/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_courage/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "character:70830ac5-2e36-4c7b-9fd2-e18658add4a9/classes.paladin.aura_of_protection"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_courage/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "authorities": {
+     "character:70830ac5-2e36-4c7b-9fd2-e18658add4a9/classes.paladin.aura_of_protection": "11e928f039e460dd532920cf824da3063e0ca5ec08b653edc14038826c114ec4"
+    },
+    "bonus": 3
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_courage/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "feature:classes.barbarian.path_of_the_berserker.mindless_rage"
+    ],
+    "cleared": [
+     "charmed"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_courage/mindless/raging_immune": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_courage/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_courage/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "detail": "the target's classes.paladin.aura_of_courage gives it Immunity to the frightened condition and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.paladin.aura_of_courage/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_courage/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_courage/own_save/paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_courage/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_courage/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_protection/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "detail": "an aura held by another creature can change this save and is not executable here: classes.paladin.aura_of_protection, classes.paladin.oath_of_devotion.aura_of_devotion",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.paladin.aura_of_protection/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "detail": "an aura held by another creature can change this save and is not executable here: classes.paladin.aura_of_protection",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.paladin.aura_of_protection/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "refused, or not executed with the guard refusing"
+  },
+  "override:classes.paladin.aura_of_protection/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "refused, or not executed with the guard refusing"
+  },
+  "override:classes.paladin.aura_of_protection/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "feature:classes.barbarian.path_of_the_berserker.mindless_rage"
+    ],
+    "cleared": [
+     "charmed"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_protection/mindless/raging_immune": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_protection/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "refused, or not executed with the guard refusing"
+  },
+  "override:classes.paladin.aura_of_protection/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "detail": "the target's classes.paladin.aura_of_courage gives it Immunity to the frightened condition and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.paladin.aura_of_protection/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "detail": "the target's classes.paladin.oath_of_devotion.aura_of_devotion gives it Immunity to the charmed condition and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.paladin.aura_of_protection/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "detail": "feature or feat classes.paladin.aura_of_protection can change this save and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.paladin.aura_of_protection/own_save/paladin6": {
+   "as_expected": true,
+   "detail": "feature or feat classes.paladin.aura_of_protection can change this save and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.paladin.aura_of_protection/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.aura_of_protection/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "refused, or not executed with the guard refusing"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "detail": "an aura held by another creature can change this save and is not executable here: classes.paladin.oath_of_devotion.aura_of_devotion",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "character:02ee2b9c-51a2-41bc-97ff-4f4bc3d20503/classes.paladin.aura_of_protection"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "authorities": {
+     "character:02ee2b9c-51a2-41bc-97ff-4f4bc3d20503/classes.paladin.aura_of_protection": "11e928f039e460dd532920cf824da3063e0ca5ec08b653edc14038826c114ec4"
+    },
+    "bonus": 3
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "feature:classes.barbarian.path_of_the_berserker.mindless_rage"
+    ],
+    "cleared": [
+     "charmed"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/mindless/raging_immune": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "refused, or not executed with the guard refusing"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "detail": "the target's classes.paladin.oath_of_devotion.aura_of_devotion gives it Immunity to the charmed condition and is not executable here",
+   "expected": "refused",
+   "refused": "unsupported_capability"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/own_save/paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "executed"
+  },
+  "override:classes.paladin.oath_of_devotion.aura_of_devotion/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "refused, or not executed with the guard refusing"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "character:b53e6abe-2039-4b7c-9efd-2469d306a5e4/classes.paladin.aura_of_protection"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "authorities": {
+     "character:b53e6abe-2039-4b7c-9efd-2469d306a5e4/classes.paladin.aura_of_protection": "11e928f039e460dd532920cf824da3063e0ca5ec08b653edc14038826c114ec4"
+    },
+    "bonus": 3
+   },
+   "expected": "executed"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "detail": "classes.barbarian.path_of_the_berserker.mindless_rage ends the character's charmed on entering Rage and is not executable here",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/mindless/raging_immune": {
+   "as_expected": true,
+   "detail": "the target's classes.barbarian.path_of_the_berserker.mindless_rage gives it Immunity to the charmed condition and is not executable here",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/own_save/paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "detail": "feature or feat classes.barbarian.path_of_the_berserker.mindless_rage can change this save and is not executable here",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.barbarian.path_of_the_berserker.mindless_rage/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_expansion/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_expansion/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_expansion/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "character:f9c055e6-409b-4fc2-a966-d1a2df5dc251/classes.paladin.aura_of_protection"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_expansion/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "authorities": {
+     "character:f9c055e6-409b-4fc2-a966-d1a2df5dc251/classes.paladin.aura_of_protection": "11e928f039e460dd532920cf824da3063e0ca5ec08b653edc14038826c114ec4"
+    },
+    "bonus": 3
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_expansion/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "feature:classes.barbarian.path_of_the_berserker.mindless_rage"
+    ],
+    "cleared": [
+     "charmed"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_expansion/mindless/raging_immune": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_expansion/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_expansion/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_expansion/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_expansion/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "detail": "feature or feat classes.paladin.aura_of_protection can change this save and is not executable here",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.paladin.aura_expansion/own_save/paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_expansion/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_expansion/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_courage/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_courage/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_courage/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "character:0a982a82-fb4b-48ec-9a03-2796a0d04737/classes.paladin.aura_of_protection"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_courage/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "authorities": {
+     "character:0a982a82-fb4b-48ec-9a03-2796a0d04737/classes.paladin.aura_of_protection": "11e928f039e460dd532920cf824da3063e0ca5ec08b653edc14038826c114ec4"
+    },
+    "bonus": 3
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_courage/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "feature:classes.barbarian.path_of_the_berserker.mindless_rage"
+    ],
+    "cleared": [
+     "charmed"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_courage/mindless/raging_immune": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_courage/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_courage/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "detail": "the target's classes.paladin.aura_of_courage gives it Immunity to the frightened condition and is not executable here",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.paladin.aura_of_courage/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_courage/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_courage/own_save/paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_courage/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_courage/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_protection/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "detail": "an aura held by another creature can change this save and is not executable here: classes.paladin.aura_of_protection, classes.paladin.oath_of_devotion.aura_of_devotion",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.paladin.aura_of_protection/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "detail": "an aura held by another creature can change this save and is not executable here: classes.paladin.aura_of_protection",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.paladin.aura_of_protection/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "refused or not executed"
+  },
+  "removed:classes.paladin.aura_of_protection/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "refused or not executed"
+  },
+  "removed:classes.paladin.aura_of_protection/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "feature:classes.barbarian.path_of_the_berserker.mindless_rage"
+    ],
+    "cleared": [
+     "charmed"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_protection/mindless/raging_immune": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_protection/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "refused or not executed"
+  },
+  "removed:classes.paladin.aura_of_protection/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "detail": "the target's classes.paladin.aura_of_courage gives it Immunity to the frightened condition and is not executable here",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.paladin.aura_of_protection/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "detail": "the target's classes.paladin.oath_of_devotion.aura_of_devotion gives it Immunity to the charmed condition and is not executable here",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.paladin.aura_of_protection/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "detail": "feature or feat classes.paladin.aura_of_protection can change this save and is not executable here",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.paladin.aura_of_protection/own_save/paladin6": {
+   "as_expected": true,
+   "detail": "feature or feat classes.paladin.aura_of_protection can change this save and is not executable here",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.paladin.aura_of_protection/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.aura_of_protection/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "refused or not executed"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/ally_guard/named_devotion7": {
+   "as_expected": true,
+   "detail": "an aura held by another creature can change this save and is not executable here: classes.paladin.oath_of_devotion.aura_of_devotion",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/ally_guard/named_paladin6": {
+   "as_expected": true,
+   "executed": null,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/ally_save/covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "character:2f327849-3f00-4692-a627-ba94a5c13c63/classes.paladin.aura_of_protection"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/death_save/ally_covered_by_paladin6": {
+   "as_expected": true,
+   "executed": {
+    "authorities": {
+     "character:2f327849-3f00-4692-a627-ba94a5c13c63/classes.paladin.aura_of_protection": "11e928f039e460dd532920cf824da3063e0ca5ec08b653edc14038826c114ec4"
+    },
+    "bonus": 3
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/mindless/rage_entry_ends_charmed": {
+   "as_expected": true,
+   "executed": {
+    "authorities": [
+     "feature:classes.barbarian.path_of_the_berserker.mindless_rage"
+    ],
+    "cleared": [
+     "charmed"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/mindless/raging_immune": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/no_save_hit/ally_covered_by_devotion7": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "refused or not executed"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/no_save_hit/courage10_frightened": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/no_save_hit/devotion7_charmed": {
+   "as_expected": true,
+   "detail": "the target's classes.paladin.oath_of_devotion.aura_of_devotion gives it Immunity to the charmed condition and is not executable here",
+   "expected": "refused or not executed",
+   "refused": "unsupported_capability"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/own_save/paladin18_expansion": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/own_save/paladin6": {
+   "as_expected": true,
+   "executed": {
+    "aura": 3,
+    "authorities": [
+     "feature:classes.paladin.aura_of_protection",
+     "source:classes.paladin"
+    ]
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/relentless_style_save/raging_berserker_charmed_save": {
+   "as_expected": true,
+   "executed": {
+    "aura": null,
+    "authorities": []
+   },
+   "expected": "executed"
+  },
+  "removed:classes.paladin.oath_of_devotion.aura_of_devotion/suppression/charmed_ally_under_devotion7": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "refused or not executed"
+  },
+  "typed/c24/classes.barbarian.path_of_the_berserker.mindless_rage": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "executed"
+  },
+  "typed/c24/classes.paladin.aura_expansion": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "executed"
+  },
+  "typed/c24/classes.paladin.aura_of_courage": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "executed"
+  },
+  "typed/c24/classes.paladin.aura_of_protection": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "executed"
+  },
+  "typed/c24/classes.paladin.oath_of_devotion.aura_of_devotion": {
+   "as_expected": true,
+   "executed": false,
+   "expected": "executed"
+  },
+  "typed/c25/classes.barbarian.path_of_the_berserker.mindless_rage": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "typed/c25/classes.paladin.aura_expansion": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "typed/c25/classes.paladin.aura_of_courage": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "typed/c25/classes.paladin.aura_of_protection": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  },
+  "typed/c25/classes.paladin.oath_of_devotion.aura_of_devotion": {
+   "as_expected": true,
+   "executed": true,
+   "expected": "executed"
+  }
+ },
+ "runtime_sha256": {
+  "pipeline/rpg/auras.py": "784c2aaf8dab6d418f8fbae7c5b986002310cfe205273b453de462129d1bc853",
+  "pipeline/rpg/capability.py": "ebe3b4a16faa2c3f9d3165d224f5202c0e2452d7cf0ba554961cab69002aae40",
+  "pipeline/rpg/conditions.py": "18e2f90aff4187e93457df242c0e82619f5e3647ded0d32fcf2df4ab2a7d812b",
+  "pipeline/rpg/defense.py": "db4e9cb6b91b5272d9b166783e41519fb8b8b962af07cba5ad4988af0f8ebc10",
+  "pipeline/rpg/inspiration.py": "99c97e76dffe4925e89dc1a822f06ca0a85ab00ecd159b922e5be0dc44a979ac",
+  "pipeline/rpg/lifecycle.py": "c866590e3988bf71fd9fcd7b52ea17d4d2dfa59e444be11dc77b6187c515ee63",
+  "pipeline/rpg/rage.py": "9755c09df0df22c4ae606d189a85eda61216da21025c46e2cbec07742ced4332",
+  "pipeline/rpg/saves.py": "c0045bc8c1c9ca4467f53ad5dd09066152a27198271b729597e34d435e8f81ea"
+ }
+}

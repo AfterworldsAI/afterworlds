@@ -35,6 +35,8 @@ from afterworlds.services.dnd5e_state.authority import (
 
 __all__ = [
     "ADAPTER_VERSION",
+    "AWARD_FINGERPRINT",
+    "AWARD_RULES",
     "MANIFEST",
     "MANIFEST_VERSION",
     "AdjudicationRefusal",
@@ -48,6 +50,7 @@ __all__ = [
     "Operation",
     "RefusalKind",
     "certify",
+    "certify_award",
     "certify_fall",
     "fall_governing",
     "governing_fingerprint",
@@ -164,8 +167,19 @@ __all__ = [
 #: an Aura of Devotion or Courage ally, a held feature's untyped condition
 #: Immunity, and Loathsome Limbs; every save contributor named), so the
 #: adapter version moves.
-MANIFEST_VERSION = "15b-manifest-17"
-ADAPTER_VERSION = "15b-d20-21"
+#: CRD Issue 15d (#231) M1 award, auras and Mindless Rage, on C25:
+#: ``-17`` and ``-21`` are on ``main``. The GameMaster's Heroic Inspiration
+#: award is a code-owned record under no operation, like a fall: the two
+#: rules it reads are pinned (:data:`AWARD_RULES`) and certified before any
+#: effect (:func:`certify_award`). The manifest gains that pin, so its version
+#: moves; no operation's governing set or fingerprint moved
+#: (``review-15d-m1/m1-c25-cert/``). Runtime behaviour changed (the award;
+#: Aura of Protection's save bonus, its ally and death-save cover; Courage's,
+#: Devotion's and Mindless Rage's Immunities; Mindless Rage's end on entry),
+#: each executed only where the binding types it, so the adapter version
+#: moves.
+MANIFEST_VERSION = "15b-manifest-18"
+ADAPTER_VERSION = "15b-d20-22"
 
 
 class RefusalKind(StrEnum):
@@ -508,8 +522,15 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C24 successor (schema 36), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C23
+#: Issue 15d C25 successor (schema 37), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C24
+#: (projection ``6f4cce5b-…``): C25 types the GameMaster's Heroic
+#: Inspiration award on ``play.d20_tests`` and Aura of Protection, Aura
+#: Expansion, Aura of Courage, Aura of Devotion and Mindless Rage on their
+#: feature records. No operation or fall fingerprint moved; the award pin
+#: moved (:data:`AWARD_FINGERPRINT`), and the auras are certified per subject
+#: before they execute (:func:`.auras.executable`)
+#: (``review-15d-m1/m1-c25-cert/recert/``). C24 was itself recertified from C23
 #: (projection ``4e35ede4-…``): C24 adds 12 facts on 9 components
 #: (Remarkable Athlete, Heroic Warrior, Heroic Rally, Thaumaturge,
 #: Magician, Slow Fall, Dark One's Blessing, Relentless Endurance and the
@@ -621,7 +642,7 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("6f4cce5b-dca9-5dca-bdc3-9dc9c64a0d57"),
+    UUID("bca371d8-c6cb-56de-a846-c5a08bf1e119"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -1450,6 +1471,22 @@ def fall_governing(index: AuthorityIndex, rules: str) -> Iterable[tuple[str, str
     yield from _every_component(index, _FALL_RECORDS.get(rules, ()))
 
 
+#: The GameMaster's Heroic Inspiration award (#231 M1): a code-owned record
+#: under no manifest operation (:mod:`.inspiration`; the occasion is the
+#: GameMaster's latitude, so no operation names it), certified as a fall is:
+#: the two shared rules it reads are pinned and certified before any effect
+#: (:func:`certify_award`). The award itself (the C25 proposal types it) and
+#: the limit of one, whose duplicate is lost with no one in the group lacking
+#: it. The reroll it later offers is every operation's (``_CHECK_PROCEDURE``).
+#: Pinned on the certified release (C25, which types the award; on C24,
+#: untyped, it was ``3579333e…``).
+AWARD_RULES: tuple[tuple[str, str], ...] = (
+    ("play.d20_tests", "gaining_heroic_inspiration"),
+    ("play.d20_tests", "only_one_heroic_inspiration"),
+)
+AWARD_FINGERPRINT = "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da"  # noqa: E501  # pragma: allowlist secret
+
+
 #: The per-subject grant components the C22 and C23 consumers fold in with no other
 #: hold behind them (#231 M1): per family, each source-reviewed component the
 #: certified release types it on and how many facts of it that component
@@ -1627,12 +1664,44 @@ def certify_fall(index: AuthorityIndex, rules: str) -> dict[str, str]:
     """The provenance of a fall's *rules* set (:data:`FALL_RULES`) under
     *index*, for the fall's record, or a typed refusal: another release, an
     absent governing component, or one an override changed."""
-    _require_release(index, f"a fall's {rules} rules")
-    fingerprint = _fingerprint(index, fall_governing(index, rules))
-    if fingerprint != FALL_FINGERPRINTS[rules]:
+    return _certify_pinned(
+        index,
+        f"a fall's {rules} rules",
+        rules,
+        fall_governing(index, rules),
+        FALL_FINGERPRINTS[rules],
+    )
+
+
+def certify_award(index: AuthorityIndex) -> dict[str, str]:
+    """The provenance of the GameMaster's Heroic Inspiration award's rules
+    (:data:`AWARD_RULES`) under *index*, or a typed refusal: another release,
+    an absent rule, or one an override changed. Whether the release types
+    the award is the reader's to check after this."""
+    return _certify_pinned(
+        index,
+        "the GameMaster's Heroic Inspiration award rules",
+        "heroic_inspiration_award",
+        AWARD_RULES,
+        AWARD_FINGERPRINT,
+    )
+
+
+def _certify_pinned(
+    index: AuthorityIndex,
+    what: str,
+    rules: str,
+    governing: Iterable[tuple[str, str]],
+    pin: str,
+) -> dict[str, str]:
+    """A pinned set outside :data:`MANIFEST`, certified as an operation's
+    governing set is; its provenance names *rules*."""
+    _require_release(index, what)
+    fingerprint = _fingerprint(index, governing)
+    if fingerprint != pin:
         raise AdjudicationRefusal(
             RefusalKind.INCOMPATIBLE_CERTIFICATION,
-            f"a fall's {rules} rules differ from the authority this adapter was "
+            f"{what} differ from the authority this adapter was "
             "certified against (an override changed a governing component)",
         )
     b = index.binding

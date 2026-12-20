@@ -134,6 +134,14 @@ def _story_probes(sid: str) -> list[tuple[str, str, dict[str, object] | None]]:
             f"/api/stories/{sid}/rpg/sheet/base-armor-class",
             {"expected_sheet_revision": 1, "base_armor_class": "default"},
         ),
+        (
+            "POST",
+            f"/api/stories/{sid}/rpg/sheet/heroic-inspiration-preference",
+            {
+                "expected_sheet_revision": 1,
+                "heroic_inspiration_hidden_reroll": "reroll_natural_1",
+            },
+        ),
         ("GET", f"/api/stories/{sid}/rpg/pending-interaction", None),
         (
             "POST",

@@ -363,19 +363,28 @@ def _alternative_grants(
     )
 
 
-def _known(state: Dnd5eCharacterState) -> set[str]:
-    return {a.spell_record_key for a in state.spell_access or ()}
+def _known(
+    state: Dnd5eCharacterState, replaced: frozenset[tuple[str, str]] = frozenset()
+) -> set[str]:
+    """Cantrips known from entries surviving the replacement of *replaced*
+    citations (a role pick removes both roles' entries: :func:`chosen`)."""
+    return {
+        a.spell_record_key
+        for a in state.spell_access or ()
+        if (a.source.record_key, a.source.component_key) not in replaced
+    }
 
 
 def choices(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Choice, ...]:
     """The picks offered for each faulty Order role and off-list class
     cantrip: every role, the bonus role with each list cantrip the
-    character does not already know."""
+    character does not know from an entry the pick leaves standing."""
     known = _known(state)
     out: list[Choice] = []
     for feature, role, alternative in _orders(index, state):
         if _role_failure(index, state, feature, role, alternative) is None:
             continue
+        surviving = _known(state, frozenset({(feature, role), (feature, alternative)}))
         options: list[Option] = []
         if _alternative_grants(index, feature, alternative):
             options.append(
@@ -383,7 +392,7 @@ def choices(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Choice, 
             )
         owner = _owner(index, state, feature)
         for spell in _list_cantrips(index, owner) if owner is not None else ():
-            if spell not in known:
+            if spell not in surviving:
                 options.append(
                     Option(
                         f"{ROLE_PREFIX}{feature}:{role}:{spell}",

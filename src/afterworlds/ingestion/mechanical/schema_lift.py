@@ -149,6 +149,8 @@ __all__ = [
     "SCHEMA_35_VERSION",
     "SCHEMA_36_HASH",
     "SCHEMA_36_VERSION",
+    "SCHEMA_37_HASH",
+    "SCHEMA_37_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -234,6 +236,8 @@ SCHEMA_35_VERSION = "5d-representation-schema-35"
 SCHEMA_35_HASH = "be0a9e577e75b53d0c02d6d632650bac5826975c54aaf83e30b3703e678a5787"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_36_VERSION = "5d-representation-schema-36"
 SCHEMA_36_HASH = "4b00310536cf2a3d965e241577764e63f8b59e00457d4e2ba9375d49b4c57952"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_37_VERSION = "5d-representation-schema-37"
+SCHEMA_37_HASH = "10d8d40c70a181687ec4c9b00d59e9b75819c6f3234f5fe3b702489810a793ac"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1266,6 +1270,27 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "element by element rather than asserting. A schema-35 declaration "
             "carrying a new family is refused by the introduction manifest, "
             "never flattened. The policy contract does not move with it."
+        ),
+    ),
+    (SCHEMA_36_VERSION, SCHEMA_36_HASH): SchemaLift(
+        lift_id="5d-lift-schema-36-to-37",
+        from_version=SCHEMA_36_VERSION,
+        from_hash=SCHEMA_36_HASH,
+        to_version=SCHEMA_37_VERSION,
+        to_hash=SCHEMA_37_HASH,
+        rationale=(
+            "Schema 37 admits seven families (CRD Issue 15d C25): "
+            "heroic_inspiration_award, feature_aura, aura_save_bonus, "
+            "aura_benefit_exclusivity, aura_size_replacement, "
+            "aura_condition_immunity and condition_immunity_while_active. "
+            "It adds no vocabulary member, no value object, no field to any "
+            "accepted family and no component key. No accepted component "
+            "states a fact of a new family, so every accepted payload -- and "
+            "its fact key and provenance coordinate -- is byte-identical "
+            "under both contracts, which verify_lift proves element by "
+            "element rather than asserting. A schema-36 declaration carrying "
+            "a new family is refused by the introduction manifest, never "
+            "flattened. The policy contract does not move with it."
         ),
     ),
 }
