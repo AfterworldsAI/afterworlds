@@ -222,7 +222,12 @@ def test_a_choice_over_its_count_is_refused() -> None:
         SkillGrant(skill=k, expertise=False, source=ROGUE_TRAITS) for k in picks
     )
     _refused(RefusalKind.INVALID_SELECTION, srd_character(_rogue(1, *grants)))
-    record, _ = _resolve(srd_character(_rogue(1, *grants[:4])), 10)
+    # Its Expertise made elsewhere, so none could double Athletics (#231 AC2).
+    expert = tuple(
+        SkillGrant(skill=k, expertise=True, source=ROGUE_EXPERTISE)
+        for k in (Skill.STEALTH, Skill.DECEPTION)
+    )
+    record, _ = _resolve(srd_character(_rogue(1, *grants[:4], *expert)), 10)
     assert record.total == 11  # Athletics from a valid Rogue pick: PB 2
 
 
@@ -405,7 +410,7 @@ def test_the_certificate_binds_the_exact_release_and_versions() -> None:
     binding = real_index().binding
     assert cert == {
         "manifest_version": "15b-manifest-18",
-        "adapter_version": "15b-d20-22",
+        "adapter_version": "15b-d20-23",
         "operation": "fixed_dc_check",
         "package_uuid": str(binding.package_uuid),
         "release_version": binding.release_version,
@@ -942,8 +947,16 @@ def test_a_skill_grant_its_choice_did_not_select_is_refused() -> None:
             ),
         ),
     )
+    # Athletics, its one proficiency, is all its Expertise can take (#231 AC2).
+    agreeing = _with(
+        agreeing,
+        skill_proficiencies=(
+            *(agreeing.skill_proficiencies or ()),
+            _athletics(ROGUE_EXPERTISE, True),
+        ),
+    )
     record, _ = _resolve(srd_character(agreeing), 10)
-    assert record.total == 11
+    assert record.total == 13  # 10 - 1 + 2 x PB 2
 
 
 def test_a_tool_grant_its_choice_did_not_select_is_refused(

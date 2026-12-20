@@ -77,8 +77,11 @@ def test_a_fall_is_one_shown_record_of_its_dice() -> None:
     assert provenance["damage"]["taken"] == 4
     assert provenance["prone"] == "applied"
     assert view.total == 4
+    points = hero.stored.state.hit_points
+    assert points is not None
     assert view.player_facing_summary == (
-        "Fell 10 ft, took 4 bludgeoning damage, landed Prone."
+        "Fell 10 ft, took 4 bludgeoning damage, landed Prone. Your Hit Points: "
+        f"{points.current} → {points.current - 4}."
     )
 
 
@@ -174,7 +177,7 @@ def test_a_fall_that_kills_leaves_no_prone() -> None:
     assert json.loads(record.modifiers_json)["prone"] == "dead"
     assert "prone" not in [e.target for e in record.sheet_effects]
     assert with_effects(hero, list(record.sheet_effects)).stored.state.death_state
-    assert view.player_facing_summary.endswith("died.")
+    assert view.player_facing_summary.endswith("died. Your Hit Points: 1 → 0.")
 
 
 # -- the Turn's guards (orchestrator ``_with_fall``) -----------------------

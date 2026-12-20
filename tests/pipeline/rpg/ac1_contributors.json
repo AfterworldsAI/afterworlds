@@ -50,6 +50,19 @@
     "\\btakes? damage\\b|\\bdamage (you|it) takes?\\b",
     "\\(\\w[\\w' ]*\\) checks?\\b"
    ]
+  },
+  {
+   "id": "fixed_increases",
+   "about": "a fixed ability score increase changes every roll that reads the score; stored scores are base scores (#231 M1, the capstone lead in review-15d-m1/m1-integrated-masks/)",
+   "files": [
+    "classes.md",
+    "feats.md",
+    "character-origins.md"
+   ],
+   "section": null,
+   "patterns": [
+    "\\bscores? increases? by \\d"
+   ]
   }
  ],
  "reasons": {
@@ -526,7 +539,99 @@
    "evidence": [
     "tests/pipeline/rpg/test_auras.py"
    ],
-   "note": "Executed on the recorded C25 (review-15d-m1/m1-c25-inventory/): C25 types the Immunity on Aura of Protection's aura (aura_condition_immunity), so the holder (cases 0 and 2) and an ally the GameMaster names in the aura (case 4) are not frightened; the Immunity acts where the condition would be applied (defense.condition_immune). The record of a no-save hit says the rider met an Immunity but not whose (runtime provenance gap, reported to the runtime owner); attribution here is by the paired cases and the bypass control. Earlier (C24) each refused before any die."
+   "note": "Executed on the recorded C25 (review-15d-m1/m1-c25-inventory/): C25 types the Immunity on Aura of Protection's aura (aura_condition_immunity), so the holder (cases 0 and 2) and an ally the GameMaster names in the aura (case 4) are not frightened; the Immunity acts where the condition would be applied (defense.condition_immune). Attribution here is by the paired cases and the bypass control; since M1 integrated play (adapter 15b-d20-23) the operation's audit also records the executed Immunity with its holder and certified digest (aura_immunities, service._with_immunities; delivered-Turn witness for Devotion and Mindless Rage in test_aura_turns.py, none for Courage). Earlier (C24) each refused before any die."
+  },
+  "body_and_mind": {
+   "source": "classes.md:5181",
+   "quote": "Your Dexterity and Wisdom scores increase by 4, to a maximum of 25.",
+   "path": "check, initiative (an ability score)",
+   "names": [
+    "classes.monk.body_and_mind"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "initiative",
+     "expect": "refused_naming",
+     "subject": {"cls": "classes.monk", "sub": "classes.monk.warrior_of_the_open_hand", "level": 20, "species": "human"}
+    },
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_naming",
+     "subject": {"cls": "classes.monk", "sub": "classes.monk.warrior_of_the_open_hand", "level": 20},
+     "ability": "dexterity",
+     "skill": "acrobatics",
+     "note": "the builder's own species, whose skill grant a changed species would orphan"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "initiative",
+     "expect": "silent",
+     "subject": {"cls": "classes.monk", "sub": "classes.monk.warrior_of_the_open_hand", "level": 19, "species": "human"},
+     "note": "a Monk 19 has no Body and Mind"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "silent",
+     "subject": {"cls": "classes.monk", "sub": "classes.monk.warrior_of_the_open_hand", "level": 20},
+     "ability": "strength",
+     "skill": "athletics",
+     "note": "Strength is not an ability it increases; the builder's own species"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_capstone_fixed_increases.py"
+   ],
+   "guard": "C25 types no increase and the sheet stores base scores, so before M1 integrated play every Dexterity and Wisdom read of a Monk 20 was 4 low with no refusal (silent omission). Now each affected read refuses before any die, naming it (grants, #231 M1); other abilities and a Monk 19 read as before. Its saves are masked first by Disciplined Survivor, so no save case is listed. Open: the increase itself."
+  },
+  "primal_champion": {
+   "source": "classes.md:347",
+   "quote": "Your Strength and Constitution scores increase by 4, to a maximum of 25.",
+   "path": "save, check (an ability score)",
+   "names": [
+    "classes.barbarian.primal_champion"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {"cls": "classes.barbarian", "sub": "classes.barbarian.path_of_the_berserker", "level": 20, "species": "human"},
+     "ability": "constitution"
+    },
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "refused_other",
+     "masked_by": "classes.barbarian.indomitable_might",
+     "subject": {"cls": "classes.barbarian", "sub": "classes.barbarian.path_of_the_berserker", "level": 20, "species": "human"},
+     "ability": "strength",
+     "skill": "athletics",
+     "note": "Indomitable Might's Strength-check hold refuses first"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {"cls": "classes.barbarian", "sub": "classes.barbarian.path_of_the_berserker", "level": 19, "species": "human"},
+     "ability": "constitution",
+     "note": "a Barbarian 19 has no Primal Champion"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {"cls": "classes.barbarian", "sub": "classes.barbarian.path_of_the_berserker", "level": 20, "species": "human"},
+     "ability": "wisdom",
+     "note": "Wisdom is not an ability it increases"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_capstone_fixed_increases.py"
+   ],
+   "guard": "C25 types no increase and the sheet stores base scores, so before M1 integrated play every Strength and Constitution read of a Barbarian 20 was 4 low with no refusal (silent omission). Now each affected read refuses before any die, naming it (grants, #231 M1); other abilities and a Barbarian 19 read as before. Open: the increase itself."
   },
   "loathsome_limbs": {
    "source": "monsters-A-Z.md:17246",
@@ -799,7 +904,7 @@
     "tests/pipeline/rpg/test_auras.py",
     "tests/pipeline/orchestrator/test_aura_turns.py"
    ],
-   "note": "#231 priority finding \"prove a level-3 Devotion Paladin can save\": a Human Devotion Paladin 3 rolls its Charmed save. Subclass contributors are held from their typed gain level (grants.gained_by in saves._held_keys). The builder's default Elf would answer Fey Ancestry first, so the below-level cases are Human. Executed on the recorded C25 (review-15d-m1/m1-c25-inventory/): C25 types the Immunity on Aura of Protection's aura (aura_condition_immunity), so from Paladin 7 a save that would charm the holder leaves it uncharmed (case 0), and a hit that charms with no save (a Sprite's Enchanting Bow) isolates it: the holder is not charmed (case 3; Paladin 6 is charmed, case 4), nor is an ally the GameMaster names in the aura (case 5; out of range or a Paladin 6 holder, the ally is charmed, cases 6-7). A non-Charmed save beside a Devotion 7 does not refuse (case 8: the over-refusal the C24 note predicted does not occur). The no-save record says only that the rider met an Immunity (runtime provenance gap, reported); attribution is by the paired cases and the drop control. Earlier (C24) each refused before any die."
+   "note": "#231 priority finding \"prove a level-3 Devotion Paladin can save\": a Human Devotion Paladin 3 rolls its Charmed save. Subclass contributors are held from their typed gain level (grants.gained_by in saves._held_keys). The builder's default Elf would answer Fey Ancestry first, so the below-level cases are Human. Executed on the recorded C25 (review-15d-m1/m1-c25-inventory/): C25 types the Immunity on Aura of Protection's aura (aura_condition_immunity), so from Paladin 7 a save that would charm the holder leaves it uncharmed (case 0), and a hit that charms with no save (a Sprite's Enchanting Bow) isolates it: the holder is not charmed (case 3; Paladin 6 is charmed, case 4), nor is an ally the GameMaster names in the aura (case 5; out of range or a Paladin 6 holder, the ally is charmed, cases 6-7). A non-Charmed save beside a Devotion 7 does not refuse (case 8: the over-refusal the C24 note predicted does not occur). Attribution is by the paired cases and the drop control; since M1 integrated play (adapter 15b-d20-23) the audit also records the executed Immunity with its holder and certified digest (aura_immunities; delivered-Turn witness in test_aura_turns.py). Earlier (C24) each refused before any die."
   },
   "holy_nimbus": {
    "source": "classes.md:5988",
@@ -5433,6 +5538,8 @@
   }
  },
  "hits": {
+  "classes.md:347": "primal_champion",
+  "classes.md:5181": "body_and_mind",
   "character-origins.md:152": "-forces_target_save",
   "character-origins.md:156": "dragonborn_resistance",
   "character-origins.md:172": "dwarven_resilience",

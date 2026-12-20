@@ -120,6 +120,18 @@ class EnemyNear(BaseModel):
     enemy: SubjectRef
 
 
+class AuraCoverage(BaseModel):
+    """The GameMaster's identification (CRD Issue 15d, #231 M1) that
+    *holder*'s save aura covers exactly *covers*, its allies in reach, for an
+    area effect whose one ``auras_in_range`` list could not say which of
+    several targets a holder covers. Code derives no allegiance or range."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    holder: SubjectRef
+    covers: tuple[SubjectRef, ...] = Field(min_length=1)
+
+
 class WeaponAttackSelection(BaseModel):
     """The GameMaster's selections for one ``weapon_attack``: identities and
     approved contextual facts only, never a number. Code validates each
@@ -249,6 +261,10 @@ class CreatureSaveEffectSelection(BaseModel):
     entry: str = Field(min_length=1)
     targets: tuple[SubjectRef, ...] = Field(min_length=1)
     auras_in_range: tuple[SubjectRef, ...] | None = None
+    #: #231 M1: per-target save-aura coverage (:class:`AuraCoverage`), for a
+    #: holder whose aura covers some of two or more targets. A holder is named
+    #: here or in ``auras_in_range``, not both. Null: not stated.
+    aura_coverage: tuple[AuraCoverage, ...] | None = None
     #: For an entry affecting "each enemy" in its area (a Sphinx's roars):
     #: the creatures in the area the GameMaster identifies as the source's
     #: enemies (bystander identification; no allegiance is derived). The
@@ -1952,6 +1968,7 @@ __all__ = [
     "DerivedRollTermResult",
     "DiceResult",
     "EnemyNear",
+    "AuraCoverage",
     "MechanicalDecisionEventPayload",
     "MechanicalDecisionOption",
     "MechanicalDecisionOptionSnapshot",

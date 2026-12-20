@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from afterworlds.ingestion.mechanical.representation import ConditionKind
 from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
@@ -612,6 +612,103 @@ def public_label(record: ResolvedAdjudicationRecord) -> str:
     return "Check"
 
 
+_RESPONSES = {
+    "resistance": "Resistance",
+    "immunity": "Immunity",
+    "vulnerability": "Vulnerability",
+}
+
+
+def own_damage(record: ResolvedAdjudicationRecord) -> list[str]:
+    """The player character's damage in a shown *record*: each hit as rolled
+    and as taken, the damage responses applied, and the character's current
+    Hit Points before and after. Only the character carries
+    ``hit_points_before`` (:mod:`.damage`), so a creature's damage and Hit
+    Points never appear here."""
+    hits: list[dict[str, Any]] = []
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            if "hit_points_before" in node and "taken" in node:
+                hits.append(node)
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(json.loads(record.modifiers_json))
+    if not hits:
+        return []
+    lines = []
+    for hit in hits:
+        applied = dict.fromkeys(_RESPONSES[r] for r in hit["responses"])
+        how = [f"rolled {hit['rolled']}", *(f"{r} applied" for r in applied)]
+        lines.append(f"You took {hit['taken']} damage ({'; '.join(how)}).")
+    before = hits[0]["hit_points_before"]
+    afters = [
+        json.loads(e.value_json)
+        for e in record.sheet_effects
+        if e.target == "current_hp"
+        and e.operation == "set"
+        and e.subject_kind == "character"
+    ]
+    after = afters[-1] if afters else before
+    lines.append(f"Your Hit Points: {before} → {after}.")
+    return lines
+
+
+def _with_damage(summary: str, record: ResolvedAdjudicationRecord) -> str:
+    lines = own_damage(record)
+    return f"{summary.rstrip('.')}. {' '.join(lines)}" if lines else summary
+
+
+def initiative_line(record: ResolvedAdjudicationRecord) -> str | None:
+    """A shown start or join's Initiative as the party saw it: each seen roll
+    and, for a start, the acting order. Unseen combatants are left out
+    entirely, and a creature is named only by the name it entered under. A
+    join's order also holds earlier combatants whose seen or unseen standing
+    this record does not carry, so a join shows its own rolls only."""
+    event = record.encounter_event
+    if event is None or event.kind not in ("start", "join"):
+        return None
+    facts = json.loads(record.modifiers_json)
+    names = {f"creature:{a['subject_id']}": a["name"] for a in facts["admitted"]}
+    unseen = {
+        f"{m['kind']}:{m['subject_id']}"
+        for r in facts["rolls"]
+        if r["unseen"]
+        for m in r["members"]
+    } | {
+        f"{p['member']['kind']}:{p['member']['subject_id']}"
+        for p in facts.get("placed", ())
+        if p["unseen"]
+    }
+
+    def who(ref: dict[str, str]) -> str:
+        if ref["kind"] == "character":
+            return "you"
+        return str(names.get(f"creature:{ref['subject_id']}", "another creature"))
+
+    rolled = [
+        f"{who(m)} {r['total']}"
+        for r in facts["rolls"]
+        if not r["unseen"]
+        for m in r["members"]
+    ]
+    if not rolled:
+        return None
+    line = f"{public_label(record)}. Initiative: {', '.join(rolled)}."
+    if event.kind == "start":
+        acting = [
+            f"{who(p['subject'])} ({p['total']})"
+            for p in facts["order"]
+            if f"{p['subject']['kind']}:{p['subject']['subject_id']}" not in unseen
+        ]
+        line += f" Acting order: {', '.join(acting)}."
+    return line
+
+
 if TYPE_CHECKING:
     from afterworlds.models.rules_package import ActiveRuleSlice
     from afterworlds.pipeline.rpg.dice import DiceService
@@ -1121,6 +1218,7 @@ class D20RulesSystemAdapter:
                 for r in (
                     *area.targets,
                     *(area.auras_in_range or ()),
+                    *(c.holder for c in area.aura_coverage or ()),
                     *(area.enemies_in_area or ()),
                 )
             }
@@ -1671,7 +1769,7 @@ class D20RulesSystemAdapter:
                 expression=saved.prepared.expression,
                 raw_rolls=saved.raw_rolls,
                 modifiers_json=provenance,
-                total=saved.chosen,
+                total=saved.total,
                 dc=saved.prepared.rule.success_minimum,
                 outcome=outcome,
                 sheet_effects=(*expired, *started, *saved.effects),
@@ -1725,12 +1823,15 @@ class D20RulesSystemAdapter:
         if record.contest_resolution is not None:
             return contests.writer_view(record)
         # An edge, an attestation or an encounter event: no number for the
-        # Writer (an encounter's Initiative order is the coordination's).
+        # Writer, beyond the shown Initiative rolls (:func:`initiative_line`).
         if not record.expression or record.encounter_event is not None:
+            label = public_label(record)
             return WriterAdjudicationView(
-                check_label=public_label(record),
+                check_label=label,
                 visibility=record.visibility,
-                player_facing_summary=public_label(record),
+                player_facing_summary=_with_damage(
+                    initiative_line(record) or label, record
+                ),
                 total=None,
                 dc=None,
                 outcome=None,
@@ -1752,7 +1853,7 @@ class D20RulesSystemAdapter:
         return WriterAdjudicationView(
             check_label=label,
             visibility=record.visibility,
-            player_facing_summary=", ".join(summary_parts),
+            player_facing_summary=_with_damage(", ".join(summary_parts), record),
             total=record.total,
             dc=dc,
             outcome=record.outcome,

@@ -425,8 +425,13 @@ def with_legal_grants(
             == (source.record_key, source.component_key)
         )
 
+    expertise: set[GrantSource] = set()
     for source, fact, times in pl._held_facts(index, state, classes):
         for (_, _, kind), count in pl._choices(source, fact, times):
+            if kind == pl.EXPERTISE:
+                # Made last (below): it rests on the proficiencies chosen here.
+                expertise.add(source)
+                continue
             # Only what is still open: choices already recorded stay.
             count -= made(
                 "tool_proficiencies" if "tool" in kind else "skill_proficiencies",
@@ -459,7 +464,35 @@ def with_legal_grants(
             for skill in sorted(o for o in options if (o, False) not in have)[:count]:
                 have.add((skill, False))
                 added.append(SkillGrant(skill=skill, expertise=False, source=source))
-    return pl.with_grants(state, tuple(added))
+    return with_expertise(index, pl.with_grants(state, tuple(added)), expertise)
+
+
+def with_expertise(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    sources: set[GrantSource] | None = None,
+) -> Dnd5eCharacterState:
+    """*state* with each open Expertise choice (of *sources*, or every one)
+    made with its first offered skills (by value), one choice at a time so
+    two sources never take the same skill."""
+    from afterworlds.pipeline.rpg import proficiency_legality as pl
+
+    for _ in range(8):  # one pass per Expertise source; bounded
+        choice = next(
+            (
+                c
+                for c in pl.open_choices(index, state)
+                if c.kind == pl.EXPERTISE
+                and c.options
+                and (sources is None or c.source in sources)
+            ),
+            None,
+        )
+        if choice is None:
+            return state
+        picks = sorted(choice.options, key=lambda o: o.grant.skill.value)  # type: ignore[union-attr]
+        state = pl.with_grants(state, tuple(o.grant for o in picks[: choice.remaining]))
+    return state
 
 
 def legal_character(

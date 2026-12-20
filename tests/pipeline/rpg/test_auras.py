@@ -35,7 +35,11 @@ from afterworlds.models.dnd5e_state import (
     TurnCoordination,
 )
 from afterworlds.models.enums import DiceHandling
-from afterworlds.models.rpg import DiceResult, RollProposal
+from afterworlds.models.rpg import (
+    CreatureSaveEffectSelection,
+    DiceResult,
+    RollProposal,
+)
 from afterworlds.pipeline.rpg import auras, bystanders, lifecycle, rage, saves
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
@@ -61,6 +65,7 @@ from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import legal_character, real_index
 
 PALADIN, BARBARIAN = "classes.paladin", "classes.barbarian"
+WIZARD = "classes.wizard"
 DEVOTION_OATH = "classes.paladin.oath_of_devotion"
 BERSERKER = "classes.barbarian.path_of_the_berserker"
 
@@ -584,6 +589,17 @@ def _edge(subject: Any, **kw: Any) -> RollProposal:
 def _death_turn(
     down: TurnCharacter, holders: list[TurnCharacter], face: int, **kw: Any
 ) -> dict[str, Any]:
+    record = _death_record(down, holders, face, **kw)
+    return dict(json.loads(record.modifiers_json))
+
+
+def _death_record(
+    down: TurnCharacter,
+    holders: list[TurnCharacter],
+    face: int,
+    visibility: str = "shown",
+    **kw: Any,
+) -> Any:
     dice = MagicMock()
     dice.roll.side_effect = lambda e: DiceResult(
         expression=e, raw_rolls=(face,), chosen=face
@@ -602,13 +618,16 @@ def _death_turn(
         down,
         dice,
         provider=_FakeProvider(
-            [_edge(down, **kw).model_dump(mode="json", exclude_none=True)]
+            [
+                _edge(down, **kw).model_dump(mode="json", exclude_none=True)
+                | {"visibility": visibility}
+            ]
         ),
         story_id=_STORY_ID,
         originating_turn_id=_TURN_ID,
     )
     [record] = result.proposals
-    return json.loads(record.modifiers_json)
+    return record
 
 
 @pytest.mark.parametrize(
@@ -634,6 +653,37 @@ def test_an_allys_death_save_covered_by_an_aura(
         assert rolled["aura_of_protection"] == 3
         assert rolled["total"] == face + 3
         assert rolled["aura_holder"] == str(paladin.subject_id)
+
+
+@pytest.mark.parametrize(
+    ("named", "face", "total", "outcome"),
+    [
+        (True, 8, 11, "success"),  # PR #255 review: the record said 8
+        (False, 8, 8, "failure"),  # uncovered: the face is the total
+        (True, 1, 4, "critical_failure"),  # the natural 1 stays the face's
+        (True, 20, 23, "critical_success"),  # so does the natural 20
+    ],
+)
+def test_a_covered_death_saves_record_total_is_face_plus_bonus(
+    named: bool, face: int, total: int, outcome: str
+) -> None:
+    """The record (the audit row's and the Writer's source) carries the total
+    compared against 10, while the raw roll keeps the natural face."""
+    paladin = _pc(PALADIN, 6, charisma=16)
+    down = _dying(_pc("classes.wizard", 3))
+    in_range = (_ref(paladin),) if named else ()
+    record = _death_record(down, [paladin], face, auras_in_range=in_range)
+    assert record.raw_rolls == (face,)
+    assert (record.total, record.outcome, record.dc) == (total, outcome, 10)
+    shown = D20RulesSystemAdapter().to_writer_view(record)
+    assert (shown.total, shown.dc, shown.outcome) == (total, 10, outcome)
+    assert f"rolled {total}," in shown.player_facing_summary
+    hidden = _death_record(
+        down, [paladin], face, visibility="hidden", auras_in_range=in_range
+    )
+    assert (hidden.total, hidden.raw_rolls) == (total, (face,))
+    told = D20RulesSystemAdapter().to_writer_view(hidden)
+    assert (told.total, told.dc, told.outcome) == (None, None, None)
 
 
 def test_an_allys_death_save_c24_control_refuses_before_any_die() -> None:
@@ -844,6 +894,396 @@ def test_relentless_rages_save_with_a_named_c25_holder_plays(
     [hit] = json.loads(record.modifiers_json)["damage"]
     relentless = hit["relentless_rage"]
     assert "aura_of_protection" in json.dumps(relentless.get("save")), relentless
+
+
+# ---------------------------------------------------------------------------
+# 8b. An area effect's per-target coverage (``aura_coverage``)
+# ---------------------------------------------------------------------------
+
+
+def _area(dragon: Any, *targets: Any, **selection: Any) -> RollProposal:
+    from tests.pipeline.rpg.test_creature_effects import _breath
+
+    breath = _breath(dragon, *targets)
+    assert breath.creature_save_effect is not None
+    return breath.model_copy(
+        update={
+            "creature_save_effect": breath.creature_save_effect.model_validate(
+                breath.creature_save_effect.model_dump(mode="json") | selection
+            )
+        }
+    )
+
+
+def _coverage(holder: Any, *covered: Any) -> dict[str, Any]:
+    return {
+        "holder": _ref(holder).model_dump(mode="json"),
+        "covers": [_ref(c).model_dump(mode="json") for c in covered],
+    }
+
+
+def _breath_turn(
+    wizard: TurnCharacter,
+    wolf: Any,
+    paladin: TurnCharacter,
+    targets: tuple[Any, ...] = (),
+    **selection: Any,
+) -> dict[str, dict[str, Any]]:
+    """A wyrmling's Acid Breath on the wizard (the sheet) and a wolf (or on
+    *targets*, in that order) through the service, the Paladin a story aura
+    holder; each target's save by subject id."""
+    from tests.pipeline.rpg.test_creature_effects import _dice, _wyrmling
+    from tests.pipeline.rpg.test_turn_sequencing import actor_turn
+
+    dragon = _wyrmling()
+    targets = targets or (wizard, wolf)
+    by_id = {str(s.subject_id): s for s in (dragon, wolf, wizard, paladin, *targets)}
+    service = RpgAdjudicationPassService(
+        adapter=D20RulesSystemAdapter(),
+        subject_loader=lambda _story, ref: by_id[str(ref.subject_id)],
+        coordination_loader=actor_turn(dragon),
+        aura_loader=lambda _story: [paladin, wizard],
+    )
+    breath = _area(dragon, *targets, **selection)
+    result = service.adjudicate(
+        _make_assembled(),
+        _make_session(DiceHandling.AI_ROLLS),
+        wizard,
+        _dice([8] * (len(targets) + 2)),  # spare d20s for a zero-HP save
+        provider=_FakeProvider([breath.model_dump(mode="json", exclude_none=True)]),
+        story_id=_STORY_ID,
+        originating_turn_id=_TURN_ID,
+    )
+    [record] = result.proposals
+    _LAST[:] = [json.loads(record.modifiers_json)]
+    return {t["subject"]["subject_id"]: t["save"] for t in _LAST[0]["targets"]}
+
+
+_LAST: list[dict[str, Any]] = []
+
+
+def _last_breath_record() -> dict[str, Any]:
+    return _LAST[0]
+
+
+def test_aura_coverage_covers_only_the_named_target_of_an_area() -> None:
+    """The Paladin's aura covers the wizard in the breath and not the wolf
+    beside it: one save carries the bonus and its authority, the other is
+    the wolf's own. The bare list naming it for both still refuses, now
+    pointing at ``aura_coverage``."""
+    paladin, wizard, wolf = _pc(PALADIN, 6, charisma=16), _pc(WIZARD, 3), _creature()
+    saves_by = _breath_turn(
+        wizard, wolf, paladin, aura_coverage=[_coverage(paladin, wizard)]
+    )
+    mine, its = saves_by[str(wizard.subject_id)], saves_by[str(wolf.subject_id)]
+    assert "aura_of_protection" in json.dumps(mine), mine
+    assert f"character:{paladin.subject_id}/{auras.PROTECTION}" in json.dumps(mine)
+    assert "aura_of_protection" not in json.dumps(its), its
+    # Covering the wolf instead moves the bonus with it.
+    swapped = _breath_turn(
+        wizard, wolf, paladin, aura_coverage=[_coverage(paladin, wolf)]
+    )
+    assert "aura_of_protection" in json.dumps(swapped[str(wolf.subject_id)])
+    assert "aura_of_protection" not in json.dumps(swapped[str(wizard.subject_id)])
+    refusal = _refusal(
+        lambda: _breath_turn(
+            wizard, wolf, paladin, auras_in_range=[_ref(paladin).model_dump()]
+        )
+    )
+    assert refusal.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    assert "2 other savers" in refusal.detail and "aura_coverage" in refusal.detail
+
+
+@pytest.mark.parametrize("paladin_first", [True, False], ids=["first", "last"])
+def test_a_paladin_inside_the_breath_covers_its_named_ally(
+    paladin_first: bool,
+) -> None:
+    """Paladin, wizard and wolf in one breath (``playing-the-game.md``:1168:
+    each saves against the one effect at once). The aura read at the time of
+    the effect covers the Paladin's own save and the wizard's, never the
+    wolf's, whichever order the targets resolve in: the breath's damage to
+    the Paladin cannot reach back into these saves. Unanswered, the Turn is
+    asked before any die (before, the Paladin among the savers was dropped
+    from the question and the wizard's save silently went without it)."""
+    paladin, wizard, wolf = _pc(PALADIN, 6, charisma=16), _pc(WIZARD, 3), _creature()
+    order = (paladin, wizard, wolf) if paladin_first else (wizard, wolf, paladin)
+    asked = _refusal(lambda: _breath_turn(wizard, wolf, paladin, order))
+    assert asked.kind is RefusalKind.MISSING_STATE
+    for named in (
+        {"aura_coverage": [_coverage(paladin, wizard)]},
+        {"auras_in_range": [], "aura_coverage": [_coverage(paladin, wizard)]},
+    ):
+        saves_by = _breath_turn(wizard, wolf, paladin, order, **named)
+        own = json.dumps(saves_by[str(paladin.subject_id)])
+        ally = json.dumps(saves_by[str(wizard.subject_id)])
+        assert f"feature:{auras.PROTECTION}" in own, own
+        assert f"character:{paladin.subject_id}/{auras.PROTECTION}" in ally, ally
+        assert '"aura_of_protection": 3' in ally, ally
+        assert "aura_of_protection" not in json.dumps(saves_by[str(wolf.subject_id)])
+    # Named for no one, only its own save takes it.
+    saves_by = _breath_turn(wizard, wolf, paladin, order, auras_in_range=[])
+    assert "aura_of_protection" in json.dumps(saves_by[str(paladin.subject_id)])
+    assert "aura_of_protection" not in json.dumps(saves_by[str(wizard.subject_id)])
+
+
+def test_an_earlier_attack_on_the_paladin_still_unsettles_the_breath() -> None:
+    """A prior operation of the Turn (an attack on the Paladin) could drop it
+    before the breath: the aura check refuses its coverage by name, as
+    before. The breath alone, or first, plays. (The aura check is called
+    directly: the wyrmling's one Action cannot carry both in a real Turn.)"""
+    from tests.pipeline.rpg.test_creature_attacks import _bite
+    from tests.pipeline.rpg.test_creature_effects import _wyrmling
+
+    paladin, wizard = _pc(PALADIN, 6, charisma=16), _pc(WIZARD, 3)
+    dragon = _wyrmling()
+    rend = _bite(dragon, paladin, entry="Rend", target_within_5_feet=True)
+    breath = _area(dragon, paladin, wizard, aura_coverage=[_coverage(paladin, wizard)])
+    service = RpgAdjudicationPassService(
+        adapter=D20RulesSystemAdapter(), aura_loader=lambda _story: [paladin, wizard]
+    )
+
+    def check(*proposals: RollProposal) -> None:
+        subjects = {_key(dragon): dragon, _key(paladin): paladin}
+        service._auras(_STORY_ID, wizard, list(proposals), subjects)
+
+    refusal = _refusal(lambda: check(rend, breath))
+    assert refusal.kind is RefusalKind.UNSUPPORTED_CAPABILITY, refusal
+    assert auras.PROTECTION in refusal.detail
+    check(breath)
+    check(breath, rend)
+
+
+def test_a_zero_hp_save_after_the_breath_keeps_the_narrow_refusal() -> None:
+    """A zombie in the same breath may then make Undead Fortitude's save
+    after the damage, by which time the breath may have dropped the Paladin:
+    covering it still refuses by name before any die. Covering only the
+    wizard plays, and the zombie's save takes no aura."""
+    paladin, wizard, wolf = _pc(PALADIN, 6, charisma=16), _pc(WIZARD, 3), _creature()
+    barbarian = _creature("monsters.zombies.zombie", hp=15)
+    order = (paladin, wizard, barbarian)
+    refused = _refusal(
+        lambda: _breath_turn(
+            wizard,
+            wolf,
+            paladin,
+            order,
+            aura_coverage=[_coverage(paladin, wizard, barbarian)],
+        )
+    )
+    assert refused.kind is RefusalKind.UNSUPPORTED_CAPABILITY, refused
+    assert auras.PROTECTION in refused.detail
+    saves_by = _breath_turn(
+        wizard, wolf, paladin, order, aura_coverage=[_coverage(paladin, wizard)]
+    )
+    assert "aura_of_protection" in json.dumps(saves_by[str(wizard.subject_id)])
+    assert "aura_of_protection" not in json.dumps(saves_by[str(barbarian.subject_id)])
+    # The zombie's Undead Fortitude save (after the damage) takes none either.
+    assert "aura_of_protection" not in json.dumps(_last_breath_record()["targets"][2])
+
+
+def test_aura_coverage_is_validated_before_any_die() -> None:
+    paladin, wizard, wolf = _pc(PALADIN, 6), _pc(WIZARD, 3), _creature()
+    stranger = _creature()
+    savers = [_key(wizard), _key(wolf)]
+    in_range = (_ref(paladin),)
+    pid = str(paladin.subject_id)
+    # Named for one of two savers: no question left.
+    named = {pid: frozenset({_key(wizard)})}
+    bystanders.check_auras([paladin], savers, (), per_target=named)
+    bystanders.check_auras([paladin], savers, None, per_target=named)
+    for per_target, words in (
+        ({pid: frozenset({_key(stranger)})}, "does not ask about"),
+        ({str(wolf.subject_id): frozenset({_key(wizard)})}, "holds no such aura"),
+    ):
+        refusal = _refusal(
+            lambda p=per_target: bystanders.check_auras(
+                [paladin], savers, (), per_target=p
+            )
+        )
+        assert refusal.kind is RefusalKind.INVALID_SELECTION
+        assert words in refusal.detail
+    both = _refusal(
+        lambda: bystanders.check_auras(
+            [paladin], savers, in_range, per_target={pid: frozenset({_key(wizard)})}
+        )
+    )
+    assert "both auras_in_range and aura_coverage" in both.detail
+    # A creature or a repeated holder entry is refused, not dropped.
+    dragon = _creature()
+    for entries in (
+        [_coverage(wolf, wizard)],
+        [_coverage(paladin, wizard), _coverage(paladin, wolf)],
+    ):
+        bad = _refusal(
+            lambda e=entries: auras.coverage(
+                _area(dragon, wizard, wolf, aura_coverage=e)
+            )
+        )
+        assert bad.kind is RefusalKind.INVALID_SELECTION
+    # Unexecuted (C24), the named holder still refuses by name.
+    c24 = _pc(PALADIN, 6, index=C24)
+    old = _refusal(
+        lambda: bystanders.check_auras(
+            [c24],
+            savers,
+            (),
+            per_target={str(c24.subject_id): frozenset({_key(wizard)})},
+        )
+    )
+    assert old.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+
+
+def _roar(target: Any, named: tuple[Any, ...]) -> dict[str, Any]:
+    """A lion's Roar (Frightened on a failed Wisdom save; one target) on
+    *target*, failed, through the service, a Paladin 10 of Devotion (Aura of
+    Courage) in the story named in ``auras_in_range`` by *named*."""
+    from tests.pipeline.rpg.test_before_dice import _changed
+    from tests.pipeline.rpg.test_creature_effects import _dice
+    from tests.pipeline.rpg.test_turn_sequencing import actor_turn
+
+    lion = _changed(_creature("animals.lion", hp=60), usage_counters=())
+    sheet = target if isinstance(target, TurnCharacter) else _pc(WIZARD, 3)
+    by_id = {str(s.subject_id): s for s in (lion, target, sheet, *named)}
+    roar = RollProposal(
+        check_label="Roar",
+        subsystem_tag="save",
+        visibility="shown",  # type: ignore[arg-type]
+        operation="creature_save_effect",
+        creature_save_effect=CreatureSaveEffectSelection(
+            source=_ref(lion),
+            entry="Roar",
+            targets=(_ref(target),),
+            auras_in_range=tuple(_ref(h) for h in named),
+        ),
+    )
+    result = RpgAdjudicationPassService(
+        adapter=D20RulesSystemAdapter(),
+        subject_loader=lambda _story, ref: by_id[str(ref.subject_id)],
+        coordination_loader=actor_turn(lion),
+        aura_loader=lambda _story: [*named, sheet],
+    ).adjudicate(
+        _make_assembled(),
+        _make_session(DiceHandling.AI_ROLLS),
+        sheet,
+        _dice([2]),
+        provider=_FakeProvider([roar.model_dump(mode="json", exclude_none=True)]),
+        story_id=_STORY_ID,
+        originating_turn_id=_TURN_ID,
+    )
+    [record] = result.proposals
+    return {
+        "provenance": json.loads(record.modifiers_json),
+        "applied": [
+            e.subject_id
+            for e in record.sheet_effects
+            if e.operation == "apply_condition"
+        ],
+    }
+
+
+def test_courage_leaves_its_ally_unfrightened_with_its_digest_on_the_record() -> None:
+    """Through the service: the covered wizard fails the Roar and is not
+    Frightened; the record names Courage's certified digest. The same Roar on
+    a wolf the Paladin is not named for frightens it and records nothing."""
+    paladin = _pc(PALADIN, 10, DEVOTION_OATH, charisma=10)
+    wizard = _pc(WIZARD, 3)
+    covered = _roar(wizard, (paladin,))
+    [target] = covered["provenance"]["targets"]
+    assert target.get("condition") == "immune", target
+    assert covered["applied"] == []
+    entry = covered["provenance"]["aura_immunities"][f"character:{wizard.subject_id}"]
+    assert entry["frightened"]["suppressed"] is False
+    assert entry["frightened"]["authorities"] == {
+        f"character:{paladin.subject_id}/{auras.COURAGE}": auras.certify_template(
+            C25, auras.COURAGE
+        )
+    }
+    wolf = _creature()
+    uncovered = _roar(wolf, ())
+    [target] = uncovered["provenance"]["targets"]
+    assert target.get("condition") == "frightened", target
+    assert uncovered["applied"] == [wolf.subject_id]
+    assert "aura_immunities" not in uncovered["provenance"]
+
+
+def test_a_holder_inside_the_area_is_still_asked_about_the_others() -> None:
+    """The Paladin is in the breath too: its own save is its own, but its
+    aura may cover the other savers, so the question stands (before, the
+    holder among the savers was dropped and the others' saves silently went
+    without it)."""
+    paladin, a, b = _pc(PALADIN, 6), _pc(WIZARD, 3), _creature()
+    savers = [_key(paladin), _key(a), _key(b)]
+    asked = _refusal(lambda: bystanders.check_auras([paladin], savers, None))
+    assert asked.kind is RefusalKind.MISSING_STATE
+    both = _refusal(lambda: bystanders.check_auras([paladin], savers, (_ref(paladin),)))
+    assert "2 other savers" in both.detail
+    stranger = _creature()
+    stray = _refusal(
+        lambda: bystanders.check_auras(
+            [paladin],
+            savers,
+            (),
+            per_target={str(paladin.subject_id): frozenset({_key(stranger)})},
+        )
+    )
+    assert stray.kind is RefusalKind.INVALID_SELECTION
+    bystanders.check_auras(
+        [paladin],
+        savers,
+        (),
+        per_target={str(paladin.subject_id): frozenset({_key(a)})},
+    )
+    # Alone in the area, its own save asks nothing.
+    bystanders.check_auras([paladin], [_key(paladin)], None)
+
+
+def test_per_target_immunity_never_crosses_to_an_uncovered_target() -> None:
+    """A Devotion 7's Immunity to Charmed reaches the ally its entry names,
+    not the other target; the record's provenance names the granting
+    feature's digest for the covered one only, and for a suppressed Charmed
+    says so."""
+    devotion = _pc(PALADIN, 7, DEVOTION_OATH)
+    ally = _pc(WIZARD, 3, conditions=(ConditionKind.CHARMED,))
+    other = _pc("classes.fighter", 3)
+    dragon = _creature()
+    proposal = _area(dragon, ally, other, aura_coverage=[_coverage(devotion, ally)])
+    subjects: dict[tuple[str, str], Any] = {
+        _key(other): other,
+        _key(devotion): devotion,
+        _key(dragon): dragon,
+    }
+    sheet, out = auras.cover(
+        proposal, ally, subjects, frozenset({_key(ally), _key(other)})
+    )
+    assert sheet.aura_cover == (devotion,) and out[_key(other)].aura_cover == ()
+    assert condition_immune(sheet, ConditionKind.CHARMED)
+    assert not condition_immune(out[_key(other)], ConditionKind.CHARMED)
+    assert effective(sheet, C25) == ()  # the recorded Charmed has no effect
+    found = auras.immunities(
+        [sheet, out[_key(other)]],
+        {_key(other): frozenset({ConditionKind.CHARMED})},
+    )
+    assert list(found) == [f"character:{ally.subject_id}"]
+    charmed = found[f"character:{ally.subject_id}"]["charmed"]
+    assert charmed["holder"] == str(devotion.subject_id)  # type: ignore[index]
+    assert charmed["suppressed"] is True  # type: ignore[index]
+    assert charmed["authorities"] == {  # type: ignore[index]
+        f"character:{devotion.subject_id}/{auras.DEVOTION}": (
+            auras.certify_template(C25, auras.DEVOTION)
+        )
+    }
+    # A raging Berserker's own Mindless Rage is its own feature's digest.
+    raging = _berserker_6(C25, raging=True)
+    own = auras.immunities(
+        [raging], {_key(raging): frozenset({ConditionKind.FRIGHTENED})}
+    )
+    assert own[f"character:{raging.subject_id}"]["frightened"][  # type: ignore[index]
+        "authorities"
+    ] == {
+        f"feature:{auras.MINDLESS_RAGE}": auras.certify_template(
+            C25, auras.MINDLESS_RAGE
+        )
+    }
 
 
 # ---------------------------------------------------------------------------

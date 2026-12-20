@@ -108,15 +108,21 @@ def srd_character(
 
     *state* defaults to a complete level-3 elf wizard (``complete_character``)
     with the fixed grants its sources state (its Wisdom save; play refuses a
-    reading such an omission would make wrong); the authority is the exact
-    effective G1 view (``real_index``).
+    reading such an omission would make wrong) and its Scholar Expertise
+    (Arcana; an unmade one refuses Arcana and History checks); the authority
+    is the exact effective G1 view (``real_index``).
     """
     from afterworlds.pipeline.rpg.proficiency_legality import repaired
-    from tests.services.dnd5e_state.builders import complete_character, real_index
+    from tests.services.dnd5e_state.builders import (
+        complete_character,
+        real_index,
+        with_expertise,
+    )
 
     index = index or real_index()
     if state is None:
         state, _ = repaired(index, complete_character(index, "classes.wizard", 3))
+        state = with_expertise(index, state)
     stored = StoredCharacter(
         sheet_id=uuid4(),
         story_id=uuid4(),

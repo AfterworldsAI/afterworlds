@@ -56,6 +56,29 @@ _ENEMIES_NEAR: dict[str, Any] = {
         {"type": "null"},
     ]
 }
+#: Per-target save-aura coverage (``models.rpg.AuraCoverage``; null: not
+#: stated), CRD Issue 15d (#231 M1).
+_AURA_COVERAGE: dict[str, Any] = {
+    "oneOf": [
+        {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "holder": _SUBJECT_SCHEMA,
+                    "covers": {
+                        "type": "array",
+                        "items": _SUBJECT_SCHEMA,
+                        "minItems": 1,
+                    },
+                },
+                "required": ["holder", "covers"],
+                "additionalProperties": False,
+            },
+        },
+        {"type": "null"},
+    ]
+}
 #: One sunlight determination (CRD Issue 15d): combatants sharing a position,
 #: their exposure, and the conditions relied on.
 _SUNLIGHT_CALL_SCHEMA: dict[str, Any] = {
@@ -435,6 +458,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                             "minItems": 1,
                                         },
                                         "auras_in_range": _SUBJECT_LIST,
+                                        "aura_coverage": _AURA_COVERAGE,
                                         "enemies_in_area": _SUBJECT_LIST,
                                         "follows_move": {"type": "boolean"},
                                         "targets_within_5_feet": _SUBJECT_LIST,
@@ -464,6 +488,11 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " enemy} pair where a target is that story"
                                 " character's enemy within 10 feet of it ([]"
                                 " for none), stated when the engine asks."
+                                " aura_coverage: for a save aura holder whose"
+                                " aura covers some of two or more targets, each"
+                                " {holder, covers} with exactly the targets it"
+                                " covers; such a holder is not also named in"
+                                " auras_in_range."
                             ),
                         },
                         "creature_move": {

@@ -788,17 +788,21 @@ def is_fall(record: ResolvedAdjudicationRecord) -> bool:
 def writer_view(record: ResolvedAdjudicationRecord) -> WriterAdjudicationView:
     """A fall record's Writer view, from the record alone (a sequence's
     delivery rebuilds it from its ledger)."""
+    from afterworlds.pipeline.rpg.adapter import own_damage
+
     facts = json.loads(record.modifiers_json)
     damage = facts["damage"]
+    summary = _summary(
+        facts["depth_ft"],
+        damage,
+        "none" if damage is None else damage["outcome"],
+        facts["prone"],
+    )
+    # The fall's own text names the damage; add only the Hit Points line.
     return WriterAdjudicationView(
         check_label=record.check_label,
         visibility=RollVisibility.SHOWN,
-        player_facing_summary=_summary(
-            facts["depth_ft"],
-            damage,
-            "none" if damage is None else damage["outcome"],
-            facts["prone"],
-        ),
+        player_facing_summary=" ".join((summary, *own_damage(record)[-1:])),
         total=record.total,
     )
 

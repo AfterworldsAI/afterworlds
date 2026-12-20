@@ -9,7 +9,8 @@
   role's extra cantrip cited to the role and on the class's bound spell
   list, or the other role's training. A cantrip cited to the class proves
   neither, so nothing is inferred from it.
-* The setup Writer's prompt contract (v2) says both.
+* The setup Writer's prompt contract (v3) says both, and directs every
+  Expertise choice and a role's complete training.
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ from afterworlds.services.dnd5e_state.errors import FailureCode
 from tests.pipeline.rpg.test_bounded_checks import _with_component
 from tests.pipeline.rpg.test_champion_c24 import _legal, c24_index
 from tests.pipeline.rpg.test_order_cantrip_evidence import ALTERNATIVE, ROLES, _access
-from tests.services.dnd5e_state.builders import legal_character
+from tests.services.dnd5e_state.builders import legal_character, real_index
 from tests.services.dnd5e_state.conftest import NOW, Table
 from tests.services.dnd5e_state.test_sheet_proficiencies import _propose, _setup_story
 from tests.services.dnd5e_state.test_sheet_repair import reloaded
@@ -543,10 +544,57 @@ def test_setup_names_the_unchosen_role_through_the_real_judge(
 
 def test_the_setup_prompt_v2_asks_for_the_players_own_choices() -> None:
     prompt = RpgSetupWriterService()._system_prompt
-    assert "*Version: v2*" in prompt
+    assert "*Version: v3*" in prompt
     assert "Never work one out from an effect they want" in prompt
     assert "classes.cleric.divine_order" in prompt and "cantrip_known" in prompt
     assert "A cantrip cited to the class itself does not choose a role" in prompt
+
+
+def test_the_setup_prompt_v3_directs_expertise_and_complete_order_training() -> None:
+    """Every Expertise source the judge counts on the bound rules, cited as it
+    keys them, and each training grant Protector and Warden state (#231 AC2)."""
+    prompt = RpgSetupWriterService()._system_prompt
+    index = real_index()
+    counted: set[tuple[str, str | None]] = set()
+    for class_key, die in (
+        ("classes.rogue", DieSize.D8),
+        ("classes.bard", DieSize.D8),
+        ("classes.ranger", DieSize.D10),
+        ("classes.wizard", DieSize.D6),
+    ):
+        state = legal_character(index, class_key, 9, hit_die=die)
+        counted |= {
+            (g.source.record_key, g.source.component_key)
+            for g in state.skill_proficiencies or ()
+            if g.expertise
+        }
+    assert len(counted) == 5
+    for record, component in counted:
+        assert f"`{record}` / `{component}`" in prompt or (
+            f'"record_key": "{record}", "component_key": "{component}"' in prompt
+        )
+    assert [
+        order_roles._describe(g)
+        for role in (
+            ("classes.cleric.divine_order", "protector"),
+            ("classes.druid.primal_order", "warden"),
+        )
+        for g in order_roles._alternative_grants(index, *role)
+    ] == [
+        "heavy training",
+        "martial weapon proficiency",
+        "medium training",
+        "martial weapon proficiency",
+    ]
+    assert "with `expertise` `true`, beside the skill's proficiency entry" in prompt
+    assert (
+        "Protector is Martial weapon proficiency (`weapon_proficiencies` `category` "
+        "`martial`) and Heavy armor training (`armor_training` `category` `heavy`); "
+        "Warden is Martial weapon proficiency and Medium armor training" in prompt
+    )
+    assert "a `candidate_problem` naming an unmade choice or missing training" in (
+        prompt
+    )
 
 
 def test_the_origin_choice_route_is_registered_with_its_request() -> None:

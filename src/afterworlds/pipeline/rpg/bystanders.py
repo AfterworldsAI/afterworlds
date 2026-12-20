@@ -360,6 +360,7 @@ def check_auras(
     also: frozenset[str] = frozenset(),
     what: str = "this save",
     among: list[tuple[str, str]] | None = None,
+    per_target: dict[str, frozenset[tuple[str, str]]] | None = None,
 ) -> None:
     """Refuse a save an aura held by another creature could change: the
     GameMaster names which holders' auras cover the savers. A named holder's
@@ -370,7 +371,9 @@ def check_auras(
     holder whose relevant auras are all switched off (:func:`working`;
     *unsettled*: subject ids the Turn could change) is no question either.
     *also*: other ids the same list may name (a combatant's held trait,
-    :func:`.prose_holds.check_covering`)."""
+    :func:`.prose_holds.check_covering`). *per_target*: an area effect's
+    ``aura_coverage`` (:func:`.auras.coverage`), each holder id with exactly
+    the asked subjects its aura covers."""
     from afterworlds.pipeline.rpg.saves import _held_keys
 
     def unchosen(h: TurnCharacter) -> frozenset[str]:
@@ -378,7 +381,11 @@ def check_auras(
         assert h.index is not None  # noqa: S101 - callers checked
         return frozenset(unchosen_subclass_features(h.index, h.stored.state)) & AURAS
 
-    others = [h for h in holders if ("character", str(h.subject_id)) not in savers]
+    # A holder that is itself a saver still covers the other savers; only
+    # its own save is its own (#231 M1: a Paladin inside the area).
+    others = [
+        h for h in holders if any(s != ("character", str(h.subject_id)) for s in savers)
+    ]
     changing = [
         h
         for h in others
@@ -391,7 +398,8 @@ def check_auras(
         return
     from afterworlds.pipeline.rpg import auras
 
-    if in_range is None:
+    per_target = per_target or {}
+    if in_range is None and not per_target:
         raise _refuse(
             RefusalKind.MISSING_STATE,
             f"name which of these aura holders cover {what}, in auras_in_range "
@@ -400,14 +408,37 @@ def check_auras(
                 f"{h.subject_id} ({auras.reach(h)}-foot aura)" for h in changing
             ),
         )
-    known = {str(h.subject_id) for h in others} | also
-    for ref in in_range:
+    holders_here = {str(h.subject_id) for h in others}
+    known = holders_here | also
+    for ref in in_range or ():
         if str(ref.subject_id) not in known:
             raise _refuse(
                 RefusalKind.INVALID_SELECTION, f"{ref.subject_id} holds no such aura"
             )
-    covering = {str(r.subject_id) for r in in_range}
-    named = [h for h in changing if str(h.subject_id) in covering]
+    covering = {str(r.subject_id) for r in in_range or ()}
+    asked = set(among or savers)
+    for i, covers in per_target.items():
+        if i not in holders_here:
+            raise _refuse(RefusalKind.INVALID_SELECTION, f"{i} holds no such aura")
+        if i in covering:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"aura holder {i} is named in both auras_in_range and aura_coverage",
+            )
+        if covers - asked:
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                f"aura_coverage names subjects for aura holder {i} that this "
+                "operation does not ask about: "
+                + ", ".join(sorted(s for _, s in covers - asked)),
+            )
+    # A per-target holder bears only on the savers its entry names.
+    named = [
+        h
+        for h in changing
+        if str(h.subject_id) in covering
+        or per_target.get(str(h.subject_id), frozenset()) & set(savers)
+    ]
     if not named:
         return
     for h in named:
@@ -428,6 +459,8 @@ def check_auras(
             "executable here: " + ", ".join(unexecuted),
         )
     for h in named:
+        if str(h.subject_id) in per_target:
+            continue  # it covers exactly the subjects its entry names
         # Executed: the operation's one list covers every subject it was
         # asked about (*among*, every question of the operation; :func:`.auras.
         # cover`), so it must be asked about one other at most.
@@ -441,7 +474,8 @@ def check_auras(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"auras_in_range names aura holder {h.subject_id} for an operation "
                 f"with {len(targets)} other savers, and one list cannot say which "
-                "of them its aura covers; this is not executable here",
+                "of them its aura covers; for an area effect, name the targets "
+                "it covers in aura_coverage instead",
             )
 
 

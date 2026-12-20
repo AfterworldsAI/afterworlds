@@ -71,6 +71,7 @@ from tests.services.dnd5e_state.builders import (
     complete_character,
     legal_character,
     real_index,
+    with_expertise,
     with_legal_grants,
 )
 from tests.services.dnd5e_state.conftest import NOW, Table, new_story
@@ -1019,12 +1020,14 @@ def test_owner_decision_b_through_the_players_repair(
     entry = f"{ROGUE}.as_a_multiclass_character"
     full = _rogue_barbarian((*("classes.barbarian",) * 3, ROGUE), Skill.STEALTH)
     assert full.ability_scores is not None
+    # The Rogue's Expertise is re-made after the entry pick is opened, so
+    # it rests on the skills left and only the entry choice stays open.
     open_rogue = full.model_copy(
         update={
             "skill_proficiencies": tuple(
                 g
                 for g in full.skill_proficiencies or ()
-                if g.source.record_key != entry
+                if g.source.record_key != entry and not g.expertise
             ),
             # Legal entry into Rogue: Barbarian's Strength 13 and a d8 for it.
             "ability_scores": full.ability_scores.model_copy(update={"strength": 13}),
@@ -1034,6 +1037,7 @@ def test_owner_decision_b_through_the_players_repair(
             ),
         }
     )
+    open_rogue = with_expertise(real_index(), open_rogue)
     story, sheet = in_story(table, srd_content, open_rogue)
     view = seam.read_sheet_view(table.factory, story)
     assert view.grant_findings == []

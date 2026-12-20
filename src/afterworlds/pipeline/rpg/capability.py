@@ -178,8 +178,19 @@ __all__ = [
 #: Devotion's and Mindless Rage's Immunities; Mindless Rage's end on entry),
 #: each executed only where the binding types it, so the adapter version
 #: moves.
+#: CRD Issue 15d (#231) M1 integrated play, still on C25: ``-18`` and ``-22``
+#: are on ``main``. No fact, operation, governing set, pin or exclusion moved
+#: (``review-15d-m1/m1-integrated-inventory/``), so the manifest stays.
+#: Runtime behaviour changed (an area save effect's per-target
+#: ``aura_coverage`` and its simultaneous saves; a death save's total
+#: includes Aura of Protection; the executed Immunities recorded in the audit
+#: provenance; sheet Expertise legality, its repair and a check refused while
+#: an Expertise choice that could double it is unmade; Protector or Warden
+#: with part of its training named; Primal Champion's and Body and Mind's
+#: untyped increases refused by name; the Writer's Initiative and own-damage
+#: lines), so the adapter version moves.
 MANIFEST_VERSION = "15b-manifest-18"
-ADAPTER_VERSION = "15b-d20-22"
+ADAPTER_VERSION = "15b-d20-23"
 
 
 class RefusalKind(StrEnum):

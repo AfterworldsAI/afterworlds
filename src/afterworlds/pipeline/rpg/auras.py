@@ -57,8 +57,10 @@ __all__ = [
     "MINDLESS_RAGE",
     "PROTECTION",
     "cover",
+    "coverage",
     "executable",
     "immune",
+    "immunities",
     "mindless_entry",
     "payload",
     "reach",
@@ -300,10 +302,12 @@ def save_bonus(
     )
 
 
-def immune(subject: TurnSubject, condition: ConditionKind) -> bool:
-    """Whether a typed aura or Mindless Rage gives *subject* Immunity to
-    *condition* now: its own (Mindless Rage while raging; Courage or
-    Devotion while it is not Incapacitated), or a covering holder's."""
+def _granting(
+    subject: TurnSubject, condition: ConditionKind
+) -> tuple[TurnCharacter, str] | None:
+    """The holder and feature giving *subject* Immunity to *condition* now:
+    its own (Mindless Rage while raging; Courage or Devotion while it is not
+    Incapacitated), or a covering holder's; ``None`` when none does."""
     from afterworlds.pipeline.rpg import rage
 
     for holder in _covering(subject):
@@ -316,12 +320,54 @@ def immune(subject: TurnSubject, condition: ConditionKind) -> bool:
             and MINDLESS_RAGE in done
             and rage.active(holder) is not None
         ):
-            return True
-        if any(IMMUNITY[k] is condition for k in done & IMMUNITY.keys()) and active(
-            holder
+            return holder, MINDLESS_RAGE
+        for k in sorted(done & IMMUNITY.keys()):
+            if IMMUNITY[k] is condition and active(holder):
+                return holder, k
+    return None
+
+
+def immune(subject: TurnSubject, condition: ConditionKind) -> bool:
+    """Whether a typed aura or Mindless Rage gives *subject* Immunity to
+    *condition* now (:func:`_granting`)."""
+    return _granting(subject, condition) is not None
+
+
+def immunities(
+    subjects: list[TurnSubject],
+    possible: dict[tuple[str, str], frozenset[ConditionKind]],
+) -> dict[str, dict[str, object]]:
+    """The executed Immunities that change this operation for *subjects*:
+    each Charmed or Frightened a subject already has (suppressed) or the
+    operation could apply to it (*possible*), with the granting holder and
+    its feature's certified digest, keyed ``kind:id``. Empty when none."""
+    out: dict[str, dict[str, object]] = {}
+    for subject in subjects:
+        kind = "character" if isinstance(subject, TurnCharacter) else "creature"
+        key = (kind, str(subject.subject_id))
+        held = {c.condition for c in subject.stored.state.conditions or ()}
+        found: dict[str, object] = {}
+        for condition in sorted(
+            (held | possible.get(key, frozenset())) & _MINDLESS, key=lambda c: c.value
         ):
-            return True
-    return False
+            granted = _granting(subject, condition)
+            if granted is None:
+                continue
+            holder, feature = granted
+            assert holder.index is not None  # noqa: S101 - _granting read it
+            where = (
+                f"feature:{feature}"
+                if holder is subject
+                else f"character:{holder.subject_id}/{feature}"
+            )
+            found[condition.value] = {
+                "holder": str(holder.subject_id),
+                "suppressed": condition in held,
+                "authorities": {where: certify_template(holder.index, feature)},
+            }
+        if found:
+            out[f"{kind}:{subject.subject_id}"] = found
+    return out
 
 
 def _named(proposal: RollProposal) -> tuple[str, ...]:
@@ -338,6 +384,23 @@ def _named(proposal: RollProposal) -> tuple[str, ...]:
     return tuple(str(r.subject_id) for r in refs or () if r.kind == "character")
 
 
+def coverage(proposal: RollProposal) -> dict[str, frozenset[tuple[str, str]]]:
+    """Each holder id *proposal*'s ``aura_coverage`` names, with exactly the
+    subjects the GameMaster names its aura covering (an area effect's)."""
+    area = proposal.creature_save_effect
+    out: dict[str, frozenset[tuple[str, str]]] = {}
+    for c in (area.aura_coverage if area is not None else None) or ():
+        holder = str(c.holder.subject_id)
+        if c.holder.kind != "character" or holder in out:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"aura_coverage names {c.holder.kind} {holder} "
+                + ("again" if holder in out else "as a save aura holder"),
+            )
+        out[holder] = frozenset((r.kind, str(r.subject_id)) for r in c.covers)
+    return out
+
+
 def cover(
     proposal: RollProposal,
     sheet: TurnCharacter,
@@ -351,24 +414,32 @@ def cover(
     list naming a holder for one creature never reaches another. A holder
     never covers itself this way (its own aura is its own). The ally path's
     checks (:func:`.bystanders.check_auras`) refuse a list that could cover
-    two or more of them before any die, so a named holder covers one."""
-    holders: list[TurnCharacter] = []
-    for i in _named(proposal):
+    two or more of them before any die, so a named holder covers one. A
+    holder in ``aura_coverage`` (:func:`coverage`) covers only the asked
+    subjects its entry names."""
+    per_target = coverage(proposal)
+    holders: list[tuple[TurnCharacter, frozenset[tuple[str, str]] | None]] = []
+    for i in (*_named(proposal), *per_target):
         h = sheet if str(sheet.subject_id) == i else subjects.get(("character", i))
         if (
             isinstance(h, TurnCharacter)
             and h.index is not None
             and PROTECTION in _held(h)
         ):
-            holders.append(h)
+            holders.append((h, per_target.get(i)))
     if not holders:
         return sheet, subjects
 
     def with_cover(subject: TurnSubject) -> TurnSubject:
         kind = "character" if isinstance(subject, TurnCharacter) else "creature"
-        if (kind, str(subject.subject_id)) not in asked:
+        key = (kind, str(subject.subject_id))
+        if key not in asked:
             return subject
-        mine = tuple(h for h in holders if h.subject_id != subject.subject_id)
+        mine = tuple(
+            h
+            for h, only in holders
+            if h.subject_id != subject.subject_id and (only is None or key in only)
+        )
         return replace(subject, aura_cover=mine) if mine else subject
 
     out = {key: with_cover(s) for key, s in subjects.items()}
