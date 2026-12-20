@@ -558,6 +558,23 @@ class _IncreaseRule:
     maximum: int
 
 
+#: Class capstones whose increase is fixed, not chosen ("increase by 4, to a
+#: maximum of 25"): Primal Champion (``classes.md``:347, Barbarian 20) and
+#: Body and Mind (:5181, Monk 20). Stored scores are base scores
+#: (``Dnd5eAbilityScores``), and no binding types either increase, so a
+#: holder's score of these abilities with no increase recorded would read 4
+#: low: it is refused instead (#231 M1). A recorded one refuses on its
+#: untyped source below. Other abilities read as usual.
+FIXED_INCREASES: dict[str, frozenset[AbilityScore]] = {
+    "classes.barbarian.primal_champion": frozenset(
+        {AbilityScore.STRENGTH, AbilityScore.CONSTITUTION}
+    ),
+    "classes.monk.body_and_mind": frozenset(
+        {AbilityScore.DEXTERITY, AbilityScore.WISDOM}
+    ),
+}
+
+
 def ability_score(
     index: AuthorityIndex, state: Dnd5eCharacterState, ability: AbilityScore
 ) -> tuple[int, tuple[str, ...]]:
@@ -570,6 +587,19 @@ def ability_score(
     if state.ability_scores is None:
         raise AdjudicationRefusal(RefusalKind.MISSING_STATE, "no ability scores")
     classes = _classes(state)
+    for key, reaches in FIXED_INCREASES.items():
+        if (
+            ability in reaches
+            and _gains(index, classes, key)
+            and not any(
+                a.source.record_key == key for a in state.ability_adjustments or ()
+            )
+        ):
+            raise _missing(
+                f"{key} increases {ability.value} by a fixed amount the sheet "
+                "records no increase for, and the Rules Package types none to "
+                "record"
+            )
     score: int = getattr(state.ability_scores, ability.value)
     applied: list[tuple[int, str, int]] = []  # (cap, source, amount)
     groups = _adjustment_groups(state.ability_adjustments or ())

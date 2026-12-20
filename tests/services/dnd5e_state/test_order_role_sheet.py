@@ -32,6 +32,7 @@ from afterworlds.models.dnd5e_state import (
     Dnd5eCharacterState,
     GrantSource,
     SpellAccess,
+    WeaponProficiencyGrant,
 )
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
 from afterworlds.pipeline.rpg import checks, order_roles
@@ -205,6 +206,54 @@ def test_protector_records_its_typed_training_and_replaces_an_invalid_role(
         a.source.component_key != "thaumaturge" for a in after.spell_access or ()
     )
     assert order_roles.failures(c24_index(), after) == ()
+
+
+@pytest.mark.parametrize("dropped", [ArmorTrainingGrant, WeaponProficiencyGrant])
+def test_protector_missing_part_of_its_training_is_named_and_repaired(
+    table: Table, srd_content: Seeder, dropped: type
+) -> None:
+    """Protector grants Martial weapons and Heavy armor together; a sheet
+    citing the role with only one of them is named, not read as legal, and
+    the player's Protector pick records the whole training."""
+    index = c24_index()
+    whole, _ = order_roles.chosen(index, _cleric(), (PROTECTOR,))
+    assert order_roles.failures(index, whole) == ()
+
+    def kept(grants: object) -> tuple[object, ...]:
+        return tuple(
+            g
+            for g in grants or ()  # type: ignore[attr-defined]
+            if not isinstance(g, dropped) or g.source.component_key != "protector"
+        )
+
+    partial = whole.model_copy(
+        update={
+            "armor_training": kept(whole.armor_training),
+            "weapon_proficiencies": kept(whole.weapon_proficiencies),
+        }
+    )
+    (fault,) = order_roles.failures(index, partial)
+    assert fault.code is FailureCode.MISSING_STATE
+    assert f"{ORDER}/protector without all its training" in fault.detail
+    # A revision dropping half the training is newly wrong, so refused.
+    assert order_roles.revision_failures(index, whole, partial) == (fault,)
+
+    story, sheet = in_story(table, srd_content, partial)
+    view = seam.read_sheet_view(table.factory, story)
+    assert _order_problems(view) == [("missing_state", "spell_access")]
+    (offer,) = [c for c in view.grant_choices if c.source == ORDER]
+    assert PROTECTOR in [o.key for o in offer.options]
+    # Refused (two picks for one choice, or stale): the stored sheet is kept.
+    assert _status(table, story, _request(1, True, [PROTECTOR, THAUMATURGE])) == 422
+    assert _status(table, story, _request(7, True, [PROTECTOR])) == 409
+    assert reloaded(table, sheet) == (1, partial)
+    done = seam.run_sheet_repair(table.factory, story, _request(1, True, [PROTECTOR]))
+    assert (done.sheet_revision, done.problems, done.grant_problems) == (2, [], [])
+    revision, after = reloaded(table, sheet)
+    assert revision == 2
+    assert order_roles.failures(index, after) == ()
+    assert ArmorCategory.HEAVY in {g.category for g in after.armor_training or ()}
+    assert chosen_option(index, after, ORDER, "protector")
 
 
 def test_an_off_list_class_cantrip_is_replaced_by_a_list_one(

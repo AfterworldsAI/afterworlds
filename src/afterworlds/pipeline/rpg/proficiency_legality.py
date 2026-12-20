@@ -55,8 +55,9 @@ category or one weapon; they are read from the bound weapons' own category
 and property facts. A chosen class option's grant (Divine Order's Protector,
 Primal Order's Warden) is a choice the sheet records only through its
 grants, so its absence is not judged here (``grants.chosen_option`` judges a
-recorded one). Expertise counts are not judged; a recorded Expertise grant is
-validated as ``grants.skill_proficiency`` does.
+recorded one). An Expertise choice (``ExpertiseChoiceFact``, once per gain)
+is a held choice: its picks are counted and an unmade one is *unchosen*; each
+recorded Expertise grant is validated as ``grants.skill_proficiency`` does.
 
 A historic binding that types no level-1 grant is not judged. A binding that
 types some but lacks a family (absent, or suppressed by an override) is
@@ -76,6 +77,7 @@ from dataclasses import dataclass, field
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
     ArmorTrainingGrantFact,
+    ExpertiseChoiceFact,
     GrantContext,
     MulticlassProficiencyGrantFact,
     MulticlassSkillProficiencyChoiceFact,
@@ -176,6 +178,11 @@ _FIELD = {kind: name for name, kind in GRANT_FIELDS.items()}
 #: (record, component, kind): one choice's picks, as ``grants`` keys them.
 _ChoiceKey = tuple[str, str | None, str]
 
+#: The kind of a skill Expertise choice (Rogue 1, Bard 2, Ranger 2, Wizard 2's
+#: Scholar): its picks are ``SkillGrant``s with ``expertise`` set, whose
+#: count and eligibility ``grants.skill_proficiency`` judges.
+EXPERTISE = "expertise"
+
 
 @dataclass(frozen=True)
 class GrantReport:
@@ -222,7 +229,9 @@ def where(source: GrantSource, *, choice: bool = True) -> str:
 def describe(grant: Grant) -> str:
     """*grant*'s value, for a player-facing sentence."""
     if isinstance(grant, SkillGrant):
-        return f"{grant.skill.value} proficiency"
+        return (
+            f"{grant.skill.value} {'Expertise' if grant.expertise else 'proficiency'}"
+        )
     if isinstance(grant, SavingThrowGrant):
         return f"{grant.ability.value} saving throw proficiency"
     if isinstance(grant, WeaponProficiencyGrant):
@@ -425,6 +434,12 @@ def _held_facts(
         ):
             continue
         for source, fact in facts(key):
+            if isinstance(fact, ExpertiseChoiceFact):
+                # Expertise is chosen anew at each gain (Rogue 1 and 6).
+                gains = grants._gains(index, classes, fact.gain_levels.entitlement_key)
+                if gains:
+                    yield source, fact, gains
+                continue
             if not isinstance(
                 fact, (SavingThrowProficiencyGrantFact, SkillProficiencyChoiceFact)
             ):
@@ -540,6 +555,8 @@ def _choices(
         return [((*where, "multiclass"), fact.count)]
     if isinstance(fact, MulticlassProficiencyGrantFact) and fact.tool_choice:
         return [((*where, "multiclass-tool"), fact.tool_choice.count)]
+    if isinstance(fact, ExpertiseChoiceFact):
+        return [((*where, EXPERTISE), fact.count_per_gain * times)]
     return []
 
 
@@ -609,6 +626,11 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
     for grant in recorded:
         if isinstance(grant, SkillGrant) and grant.expertise:
             expert.append(grant)
+            # Counted toward its choice; its count and eligibility are judged
+            # below by ``grants.skill_proficiency``, so no allowance here.
+            picks[
+                (grant.source.record_key, grant.source.component_key, EXPERTISE)
+            ].append(grant)
             continue
         try:
             if isinstance(grant, ToolGrant) and grant.expertise:
@@ -630,14 +652,6 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
                 _check(index, state, grant)
         except AdjudicationRefusal as refusal:
             invented.append((grant, _failure(grant, refusal)))
-    # Expertise rests on the proficiency picks, which ``skill_proficiency``
-    # validates whole: judged only once they stand, so a pick's fault is not
-    # reported again against an Expertise grant.
-    for grant in expert if not invented else ():
-        try:
-            grants.skill_proficiency(index, state, grant.skill)
-        except AdjudicationRefusal as refusal:
-            invented.append((grant, _failure(grant, refusal)))
     held_facts = list(_held_facts(index, state, classes))
     keys = {_key(g) for g in recorded}
     missing: list[Grant] = []
@@ -654,15 +668,18 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
     for key, count in needed.items():
         taken = len(picks.get(key, ()))
         if taken < count:
+            noun = "Expertise" if key[2] == EXPERTISE else _noun(key[2])
             unchosen.append(
                 StateFailure(
                     FailureCode.MISSING_STATE,
                     f"{_noun(key[2])}_proficiencies",
-                    f"{key[0]}/{key[1]} offers {count} {_noun(key[2])} choice(s); "
+                    f"{key[0]}/{key[1]} offers {count} {noun} choice(s); "
                     f"{taken} recorded, choose {count - taken} more",
                 )
             )
     for key, chosen in picks.items():
+        if key[2] == EXPERTISE:
+            continue
         allowed = allowances[key]
         if len(chosen) > allowed:
             invented.append(
@@ -684,6 +701,14 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
                     StateFailure(FailureCode.INCONSISTENT, _FIELD[type(grant)], detail),
                 )
             )
+    # Expertise rests on the proficiency picks, which ``skill_proficiency``
+    # validates whole: judged only once they stand (counts included), so a
+    # pick's fault is not reported again against an Expertise grant.
+    for grant in expert if not invented else ():
+        try:
+            grants.skill_proficiency(index, state, grant.skill)
+        except AdjudicationRefusal as refusal:
+            invented.append((grant, _failure(grant, refusal)))
     givers = _givers([g for g, _ in invented], recorded, missing)
     wrong = {id(g) for g, _ in invented}
     held = {
@@ -1517,6 +1542,26 @@ def open_choices(
         if len(taken) >= count:
             continue
         source = GrantSource(record_key=key[0], component_key=key[1])
+        if key[2] == EXPERTISE:
+            # Judged without refused grants: the player removes one and
+            # picks its replacement in the same request.
+            standing = state.model_copy(
+                update={
+                    name: tuple(
+                        g for g in getattr(state, name) or () if id(g) not in refused
+                    )
+                    for name in GRANT_FIELDS
+                }
+            )
+            options = [
+                Option(grant, None)
+                for grant in (
+                    SkillGrant(skill=s, expertise=True, source=source) for s in Skill
+                )
+                if _expertise_allowed(index, standing, grant)
+            ]
+            out.append(OpenChoice(source, key[2], count - len(taken), tuple(options)))
+            continue
         barred = _barred(index, state, found, key)
         candidates: list[Grant] = (
             [SkillGrant(skill=s, expertise=False, source=source) for s in Skill]
@@ -1555,6 +1600,21 @@ def open_choices(
     return tuple(out)
 
 
+def _expertise_allowed(
+    index: AuthorityIndex, state: Dnd5eCharacterState, grant: SkillGrant
+) -> bool:
+    """Whether *grant* may be recorded: the judge play reads it through
+    (a skill the character is proficient in, on the source's list, within
+    its count, not already Expertise) accepts it beside what is recorded."""
+    try:
+        multiplier, _ = grants.skill_proficiency(
+            index, with_grants(state, (grant,)), grant.skill
+        )
+    except AdjudicationRefusal:
+        return False
+    return multiplier > 1
+
+
 def findings(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Finding, ...]:
     """Each recorded grant *state*'s held sources do not entitle, and, for a
     choice taken too often or twice, each of its picks (which to drop is the
@@ -1582,8 +1642,15 @@ def findings(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Finding
                 "until then it is kept and cannot be judged or removed here"
             )
         )
+        # An Expertise fault is per grant (``grants.skill_proficiency``
+        # names each of an over-taken choice already).
         siblings = next(
-            (c for c in found.picks.values() if any(g is grant for g in c)), [grant]
+            (
+                c
+                for k, c in found.picks.items()
+                if k[2] != EXPERTISE and any(g is grant for g in c)
+            ),
+            [grant],
         )
         for g in siblings:
             # Identical grants share a key: one row, and removing it removes one.
@@ -2015,7 +2082,7 @@ def _movable(
     choice_of = {
         id(g): key
         for key, picks in found.picks.items()
-        if key != _NEW_SKILL
+        if key != _NEW_SKILL and key[2] != EXPERTISE
         for g in picks
     }
     dated: list[_Movable] = []

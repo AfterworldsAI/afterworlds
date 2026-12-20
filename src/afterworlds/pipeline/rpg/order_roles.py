@@ -8,7 +8,8 @@ the role grants, as play reads it (:func:`.checks._order_bonus`):
   cited to the role and on the class's bound spell list
   (:func:`.checks._role_recorded`);
 * the other role (Protector, Warden): its weapon and armor training cited to
-  the role (:func:`.grants.chosen_option`).
+  the role (:func:`.grants.chosen_option`); all of it, since one cited
+  grant chooses the role and an omitted one would silently go unread.
 
 A cantrip cited to the class proves neither role, so none is inferred.
 Judged only where the binding types the bonus (C24+); earlier bindings
@@ -181,7 +182,39 @@ def _role_failure(
             f"training cited to {feature}/{alternative}. A cantrip cited to the "
             "class does not choose a role",
         )
+    if excluded:
+        training: list[WeaponProficiencyGrant | ArmorTrainingGrant] = [
+            *(state.weapon_proficiencies or ()),
+            *(state.armor_training or ()),
+        ]
+        held = {_grant_key(g) for g in training}
+        missing = [
+            _describe(g)
+            for g in _alternative_grants(index, feature, alternative)
+            if _grant_key(g) not in held
+        ]
+        if missing:
+            return StateFailure(
+                FailureCode.MISSING_STATE,
+                _PATH,
+                f"the sheet records {feature}/{alternative} without all its "
+                f"training; record {', '.join(missing)} cited to "
+                f"{feature}/{alternative}",
+            )
     return None
+
+
+def _grant_key(
+    grant: WeaponProficiencyGrant | ArmorTrainingGrant,
+) -> tuple[object, ...]:
+    """What a training grant states and cites, apart from its choice_id."""
+    stated = grant.model_dump(mode="json", exclude={"source"})
+    return (
+        type(grant),
+        *sorted(stated.items()),
+        grant.source.record_key,
+        grant.source.component_key,
+    )
 
 
 def _levels(index: AuthorityIndex, spell: str) -> set[int]:

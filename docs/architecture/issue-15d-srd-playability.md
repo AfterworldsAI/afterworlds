@@ -1,11 +1,12 @@
 # CRD Issue 15d — Full SRD 5.2.1 playability in RPG Mode (#231)
 
 Status: milestone 1 in progress. Nothing is published or activated, and no
-milestone is accepted. Only the Owner closes #231. #253 (M1 protections) is
-merged at `6512ce5c`. The current branch and evidence status are in
-"M1 playtest readiness (18 December 2026)". It supersedes "C24 current
-status (16 December 2026)" and "M1 protections integration" where they
-differ; earlier sections stay as dated records.
+milestone is accepted. Only the Owner closes #231. #255 (C25, Heroic
+Inspiration, auras and the four M1 regression fixes) is merged at
+`0f8a5830`. The current branch and evidence status, with the Owner playtest
+walkthrough, are in "M1 current status (integrated, 19 December 2026)". It
+supersedes every earlier status section where they differ; earlier sections
+stay as dated records.
 
 ## Evidence binding
 
@@ -209,9 +210,9 @@ inventory rows, and neither AC1 nor milestone 1 is complete.
 
 ## Milestone 1 status
 
-*Dated.* For the current M1 status, see "M1 current status (C25, 19 December
-2026)", which supersedes "M1 playtest readiness (18 December 2026)" where
-they differ.
+*Dated.* For the current M1 status, see "M1 current status (integrated, 19
+December 2026)", which supersedes every earlier status section where they
+differ.
 
 Delivered in the first PR: the inventory, its CI and release checks, and the
 v1 scope in Construction Readiness and ADR-015 Decision 7. The 23 priority
@@ -2034,7 +2035,8 @@ review, publication, activation and Owner acceptance.
 
 This section supersedes the two above where they differ. Its binding,
 inventory counts, aura and Heroic Inspiration statements are in turn
-superseded by "M1 current status (C25, 19 December 2026)".
+superseded by "M1 status on C25 (19 December 2026)" and "M1 current status
+(integrated, 19 December 2026)".
 
 **Evidence baseline.** `6512ce5c` (#253 merged) plus this batch, as
 delivered in its PR. Results named below are focused diagnostics, run by
@@ -2230,7 +2232,14 @@ Evidence: `review-15d-m1/m1-c25-sheet/README.md`, with `tests/ingestion/mechanic
 
 **Row.** The C25 inventory migration (`review-15d-m1/m1-c25-inventory/README.md`) links the award and sheet witnesses on `play.d20_tests/gaining_heroic_inspiration`, `glossary.heroic_inspiration/heroic_inspiration` and `only_one_heroic_inspiration`. Its dry run moves `gaining_heroic_inspiration` from `open` to `guarded_refusal`; the glossary row stays `open` (giving a duplicate away has no route). The inventory is not yet written.
 
-## M1 current status (C25, 19 December 2026; `crd-15d/m1-inspiration-c25`)
+## M1 status on C25 (19 December 2026; `crd-15d/m1-inspiration-c25`)
+
+*Dated.* Superseded by "M1 current status (integrated, 19 December 2026)"
+below. In particular, by #255's merge and this batch:
+* its four checklist items are fixed and ticked in #231;
+* the inventory it calls "prepared but not written" is written on C25;
+* the adapter in the working tree is `15b-d20-23`;
+* the masked defenses now have seam witnesses.
 
 This supersedes "Milestone 1 status" and "M1 playtest readiness (18 December
 2026)" where they differ. It describes an uncommitted working tree on base
@@ -2304,9 +2313,48 @@ open until both have merged and the evidence is linked.
   held"; that note asks the Owner whether this is acceptable. A GameMaster-awarded
   character who later gains Heroic Warrior is offered the preference again at
   that level. The holding is not on the visible-state panel. (`m1-c25-sheet`)
-* Auras: allegiance is the GameMaster's naming; one `auras_in_range` per
-  operation; no record carries the Immunity's digest when an Immunity or
-  suppression changes an outcome. (`m1-c25-auras`, `m1-c25-cert`)
+* Auras: allegiance is the GameMaster's naming. One `auras_in_range` per
+  operation, except that an area effect may now name a holder per target in
+  `creature_save_effect.aura_coverage` (prompt v49); an attack whose list is
+  asked about two or more other subjects still refuses. (`m1-c25-auras`,
+  `m1-c25-cert`; integrated on `crd-15d/m1-integrated-play`, below.)
+
+**Integrated saves and auras (`crd-15d/m1-integrated-play`, on `0f8a5830`).**
+Working tree only; focused diagnostics, not CI or acceptance. Coordination:
+`.claude-pr/m1-integrated-scratch/auras.md`.
+* PR #255 review: an aura-covered death save recorded the face as its total
+  (8 + 3 shown as 8). `RolledDeathSave.total` is now face + bonus. The audit
+  row, the Writer (shown: 11; hidden: no number) and a resumed sequence
+  record all carry 11. The raw roll and the natural 1/20 stay the face's.
+  Before the fix, 6 of the new nodes fail; the uncovered control passes.
+* A per-target `aura_coverage` covers only the targets it names. It is
+  validated before any die: a known holder, only asked subjects, and not
+  in both fields. A delivered breath on the character and a stored wolf
+  shows the bonus and authority on the character's save only. The bare list
+  for both savers still fails the Turn before any die.
+* Sibling found: a holder that is itself one of the savers (a Paladin inside
+  the breath) was left out of the question, so its allies' saves silently
+  went without its aura. It is now asked about. Scope review: the initial
+  saves against one `creature_save_effect` are simultaneous
+  (`playing-the-game.md:1168`), so its coverage is read from the state before
+  the effect, whichever order the targets are listed in; the effect's own
+  damage cannot undo it. Refused by name before any die only when an earlier
+  operation in the Turn could change the holder, or when a covered target's
+  later zero-HP save (e.g. Undead Fortitude) needs a new read.
+  (`m1-integrated-auras`)
+* The roster admits no multi-target save effect that applies Charmed or
+  Frightened. Per-target Immunity is therefore witnessed in `auras.cover`
+  and `immunities` and on a one-target Roar through the service, not on a
+  multi-target effect.
+* `aura_coverage` refuses a creature holder or a repeated holder.
+* Immunity provenance: an operation record now carries `aura_immunities` with
+  the granting holder, whether it is suppressed, and the feature's
+  `certify_template` digest. This applies whenever an executed Courage,
+  Devotion or Mindless Rage Immunity covers an asked subject's existing or
+  possible Charmed or Frightened.
+* A paused death save's audit keeps per-die rows: the first die carries the
+  aura's modifier, and the reroll die is bare, as for every reroll. The
+  composed total lives on the sequence record.
 * Regressions: no witness of a fall after a spend in one sequence, or of a
   delivered Turn with a Long Rest between two rolls; the class-cantrip repair
   offers still exclude every known cantrip. (`m1-c25-regressions`)
@@ -2346,6 +2394,286 @@ open until both have merged and the evidence is linked.
 **Not claimed.** Row closures, the M1 exit, Owner acceptance of the ledger
 exception or of any milestone, CI or full gates, Codex review, the inventory
 write, publication and activation.
+
+## M1 current status (integrated, 19 December 2026; `crd-15d/m1-integrated-play`)
+
+This supersedes every earlier status section where they differ.
+
+**What it describes.** Base `0f8a5830` (#255 merged) plus an uncommitted,
+multi-slice working tree, the one M1 integration PR in preparation.
+* Every result below is a focused diagnostic from the linked note, not CI,
+  full gates, Codex review or acceptance.
+* Slices ran while peers edited shared files, so each note names the tree it
+  ran on. The PR's gates must be rerun on its final head.
+* No new M2 family is delivered. The batch adds no fact and no operation.
+
+### Binding, versions and inventory
+
+* **Release.** Recorded C25, selected and certified (projection
+  `bca371d8-c6cb-56de-a846-c5a08bf1e119`, oracle `…-c25.json`
+  `f0bb90a4…d54c`, schema 37). Unchanged.
+* **Versions.** Adapter `15b-d20-22` → `15b-d20-23` in the working tree,
+  because runtime behaviour changed. Manifest `15b-manifest-18` is unchanged.
+  The C25 recertification passed: no governing set and no operation, fall or
+  award fingerprint moved (`review-15d-m1/m1-integrated-inventory/README.md`).
+* **Inventory.** Written on C25 at `0f8a5830`: 5803 rows, 90
+  `guarded_refusal`, 5713 `open`, 0 playable.
+  * The integrated refresh is prepared, not written: 7 rows, 1438 linked IDs,
+    rebound to `-23`, with no disposition change.
+  * The Owner runs it (`review-15d-m1/m1-integrated-inventory/refresh.py`).
+  * Until that write, `test_srd_inventory.py`'s committed-inventory check is
+    expected to fail on the version.
+* **M1 rows that link no proof:**
+  * the 336 creature-profile rows, whose Initiative loop passes (121 passed
+    on this tree);
+  * 71 creation/advancement rows, not assessed row by row;
+  * the Expertise rows;
+  * the new capstone, Writer-view and Expertise-guard tests.
+
+### #231 Milestone 1 regression checklist: fixed in #255
+
+Ticked in #231's "Milestone 1 regression checklist", with evidence in
+`review-15d-m1/m1-c25-regressions/README.md` (tests in
+`tests/pipeline/rpg/test_m1_c25_regressions.py` unless named).
+- [x] **Rage and unrelated saves** (PR #248):
+  `::test_a_rage_override_never_blocks_a_wizards_save[*]`; control
+  `::test_a_rage_override_still_refuses_the_raging_barbarians_save`.
+- [x] **Resourceful after a Long Rest** (PR #251):
+  `::test_a_long_rest_lets_a_later_operation_spend_heroic_inspiration_again`;
+  controls `::test_a_short_rest_gives_no_heroic_inspiration_back`,
+  `::test_one_operation_still_spends_heroic_inspiration_once`.
+- [x] **Heroic Rally** (PR #252): `::test_heroic_rally_stops_at_the_reduced_maximum`;
+  control `::test_heroic_rally_without_a_reduction_heals_in_full`.
+- [x] **Divine Order repair** (PR #253):
+  `::test_both_roles_recorded_may_keep_the_role_cantrip[*]`,
+  `::test_two_cantrips_on_one_role_may_keep_either`,
+  `tests/services/dnd5e_state/test_order_role_retained_cantrip.py::test_both_roles_recorded_keeps_guidance_through_the_sheet`;
+  control `::test_a_cantrip_known_from_a_surviving_source_is_still_excluded`.
+
+**Ledger exception: acceptance not recorded.** #255 merged the award's
+ADR-015b status note of 2026-12-19, which amends the Final Audit Projection
+(see "M1 status on C25"). The note still reads "proposed" in
+`docs/decisions/adr-015b-structured-rpg-roll-lifecycle.md`. Whether the merge
+was the Owner's acceptance is for the Owner to record; this document does not
+infer it.
+
+### What the batch adds
+
+1. **Saves and auras** (`review-15d-m1/m1-integrated-auras/README.md`; 530
+   passed).
+   * **Death-save total.** An aura-covered death save records face + bonus
+     (8 + 3 = 11). This is consistent across the record, the audit row, the
+     shown Writer view and a resumed sequence; a hidden view shows no
+     number. The natural 1 and 20 stay the face's. This was a PR #255 review
+     finding.
+   * **Per-target coverage.** `creature_save_effect.aura_coverage`
+     (`[{holder, covers}]`, prompt `rpg_adjudication` v49): a holder covers
+     only the targets it names. Validated before any die: an unknown,
+     creature or repeated holder, a holder named twice, and a subject not
+     asked about are all refused.
+   * **Same breath.** The initial saves against one area effect are
+     simultaneous (`playing-the-game.md`:1168), so a Paladin inside the
+     breath covers its named allies from the state before the effect, in
+     either list order.
+   * **Holder among the savers.** A sibling defect is fixed: a holder that
+     was itself a saver was never asked about the others, so their bonus was
+     silently dropped.
+   * **Immunity provenance.** An executed Courage, Devotion or Mindless Rage
+     Immunity now records its holder and certified digest
+     (`aura_immunities`).
+2. **Sheet legality, AC2** (`review-15d-m1/m1-integrated-sheet/README.md`).
+   * **Expertise choices.** An unmade Expertise choice is named at creation,
+     advancement and repair, and is repairable, including remove-and-replace.
+     This covers Rogue 1, Bard 2, Ranger 2 and Wizard 2 Scholar. Witnessed by
+     `test_expertise_legality.py` (10 passed) and 877 passed across
+     `dnd5e_state` and the sheet/setup APIs.
+   * **Protector and Warden.** One recorded with only part of its training
+     is named and repaired.
+   * **Expertise play guard** (`checks.py`). A proficient skill check that an
+     unmade Expertise could double is refused before the die, asking for the
+     choice (`tests/pipeline/rpg/test_expertise_check_guard.py`).
+   * **Setup Writer prompt v3.** It asks for every Expertise choice and for a
+     role's whole training, and treats a named unmade choice as a question
+     for the Sojourner.
+   * The guard and v3 supersede that README's residuals "Play guard" and
+     "Setup prompt". **No recorded run of either.**
+3. **Capstone fixed increases** (`.claude-pr/m1-integrated-scratch/capstones.md`;
+   12 new tests, 169 passed with neighbours).
+   * Primal Champion (Barbarian 20) and Body and Mind (Monk 20) were silently
+     omitted: C25 types neither, and stored scores are base scores.
+   * A read of an increased ability by a holder that records no increase now
+     refuses by name. A Barbarian 20's maximum is "not established" at
+     setup.
+   * This resolves the masks note's "Body and Mind" lead. Executing the
+     increases needs a reviewed successor.
+4. **Masked contributors: seams exercised**
+   (`review-15d-m1/m1-integrated-masks/README.md`; 21 passed). Each test keeps
+   the production refusal, then lifts one outer guard as a diagnostic
+   control.
+   * Monk 3–19 AC beneath Deflect Attacks: 15, 12 with a Shield, 13 in
+     Leather. This is a new seam test plus a Turn.
+   * Remarkable Athlete's Athletics beneath Tactical Mind: reused.
+   * Shadowy Form in Darkness: a new Turn with the sight guard lifted.
+   * Stroke of Luck on Initiative: inapplicable, because Initiative cannot
+     fail (`classes.md`:7050, `playing-the-game.md`:190, 891).
+   * The ordinary-turn regressions due when each guard is lifted are listed
+     in that note.
+5. **Player-facing Writer views** (`.claude-pr/m1-integrated-scratch/gaps.md`,
+   "Gaps 3 and 4").
+   * **Own damage.** A shown record that damages the player character hands
+     the Writer the damage taken and rolled, the responses applied, and the
+     Hit Points before and after. Only the character carries
+     `hit_points_before`, a new damage-provenance field.
+   * **Initiative.** A shown start hands the Writer each seen roll and the
+     acting order; a join hands its own rolls only.
+   * **Kept private:**
+     * hidden records ("The scene continues.");
+     * unseen combatants (no name, total or count);
+     * a creature's damage and Hit Points.
+   * **Resume.** A resumed Turn rebuilds the same text from the stored
+     record.
+   * **Evidence:**
+     * unit and Turn tests (84 passed, with a 19-file sweep);
+     * the published hidden-arrival tests (8 passed, fresh store), including
+       a mixed start paused for the player's die and resumed.
+6. **The Owner playtest on C25** (`review-15d-m1/m1-integrated-play/README.md`).
+   * One story over HTTP on a temporary published store; see the walkthrough
+     below.
+   * The 336-profile Initiative table is regenerated on C25 (324 printed,
+     8 sunlight, 4 unprinted) and its tests pass (121).
+
+### Owner playtest walkthrough (M1)
+
+The issue asks: create and advance a character, repair an inconsistent
+sheet, exercise a formerly silent defense, start a fight with a previously
+refused creature, and review the protected and open rows.
+
+**Read first, nothing to set up.** Every expected outcome below is taken from
+a delivered run on a freshly built temporary published C25 store:
+`tests/ingestion/mechanical/test_m1_playtest_on_published_release.py` (node
+`…_on_the_selected_c24`, a name kept for its inventory link).
+* Result: 1 passed, 468.5 s, on tree `efdd5393…8140`, the same before and
+  after the run.
+* Whether that tree already held the Expertise guard, setup v3 and the
+  capstone guard is not recorded. None of them reaches this Dwarf Fighter
+  1–2: it has no Expertise and no capstone, and the setup Writer is
+  scripted.
+* Scripted: the provider transport (setup Writer and GameMaster) and the
+  dice. Everything else is the real app and the real store.
+
+**Columns.**
+* "Mode" is how the Owner can see the step:
+  * **hands-on**: in the built app with the e2e launcher
+    (`scripts/e2e_spine_server.py`, following "Hands-on in the built app" in
+    `review-15d-m1/m1-playtest/README.md`). GameMaster proposals are still
+    queued by hand and dice are real, so the numbers differ.
+  * **scripted**: only the delivered run shows it.
+* "Writer" lines are the code text handed to the narration. The e2e Writer
+  is scripted and does not narrate them; they can be read at
+  `/__e2e__/provider/calls`.
+
+| # | Step | Mode | Expected outcome |
+|---|---|---|---|
+| 1 | Create a Dwarf Fighter 1 proposed with maximum 11 and no Poison Resistance | hands-on | Both faults named; Accept `422`; nothing stored |
+| 2 | Re-propose with an invented Swim Speed and Fire Resistance | scripted (hands-on needs a hand-edited setup body; `owner_bodies.py` makes only the illegal-maximum and legal ones) | Both named as not granted by their cited source; `422` |
+| 3 | Legal proposal; Accept; complete setup | hands-on | In play; sidebar "Fighter 1", 12/12; sheet maximum 12, no problems |
+| 4 | Athletics check at Fighter 1 | hands-on | Rolls. Writer: "Strength (Athletics) check: rolled 11, vs DC 15, — failure" |
+| 5 | Start a fight with an Archmage (outside the pre-correction roster) and a Venomous Snake | hands-on | Archmage rolls its printed +7. Writer: "Combat begins. Initiative: you 4, Hiss 22, Vess 8. Acting order: Hiss (22), Vess (8), you (4)." |
+| 6 | Formerly silent defense: the snake's Bite on a sheet that omits Poison Resistance | **scripted** (legacy sheet seeded) | Poison still halved from the typed grant. Sidebar HP 12 → 7. Writer: "Bite: rolled 19, — success. You took 5 damage (rolled 6; Resistance applied). Your Hit Points: 12 → 7." Hands-on, the legal sheet records the Resistance, so the same line appears with real dice |
+| 7 | Repair the omitted grant (preview, then confirm) | **scripted** (legacy only) | The preview writes nothing; the confirm adds Dwarven Resilience; reload clean |
+| 8 | The GameMaster awards 300 XP; Level up, Confirm level | hands-on | Level 2, maximum 20, current HP unchanged. Repeat confirm `409 sheet_revision_stale`; at the fresh revision `422` (900 XP needed) |
+| 9 | The same Athletics check at Fighter 2 | hands-on | **Refused, no Turn:** "…`classes.fighter.tactical_mind` can contribute to this check and is not executable here". No die, record or sheet change. Every check of a Fighter 2+ refuses until Tactical Mind executes (M2) |
+| 10 | Fighter 2 starts a fight with a Giant Ape (+5; also outside the old roster) | hands-on | Initiative still rolls (it cannot fail). Writer: "Combat begins. Initiative: you 13, Grak 14. Acting order: Grak (14), you (13)." |
+| 11 | Restart the server; reload; end the fight | hands-on (restart the launcher) | The same sidebar and sheet; the fight is still running and ends on the restarted app. The stored order is checked by the scripted run only, because no player surface shows it |
+| 12 | Repair a maximum of 30 with no HP evidence, supplying level 1 and fixed | **scripted** (legacy only) | Named, with asks for levels 1 and 2. Preview 30 → 20; confirm; survives a restart |
+
+**Not reachable in a playtest today** (each refused by name before any die,
+or out of reach):
+* checks by any Fighter 2+ (Tactical Mind);
+* a Barbarian 20 at setup; a Monk 20's Dexterity or Wisdom reads;
+* Superior Defense, Loathsome Limbs, Bound and Confer Fire Resistance,
+  Goliath use or decline, Stroke of Luck's replacement, Sneak Attack damage;
+* the 4 unprinted creatures entering from their spells;
+* any live GameMaster: no authorized store, and no live-prompt evidence.
+
+**Review of protected and open rows.** Use
+`review-15d-m1/m1-integrated-play/priority_rows.py` (read-only) for the 23
+priority rows at the head: 22 `guarded_refusal`, and
+`glossary.heroic_inspiration/heroic_inspiration` `open`. That row's
+duplicate give-away has no recipient under ADR-015c. The clause-by-clause M1
+exit review is `.claude-pr/m1-integrated-scratch/gaps.md`.
+
+### Remaining limits
+
+* **Refused, not executed:**
+  * Superior Defense, Loathsome Limbs, Bound and Confer Fire Resistance;
+  * Goliath use or decline, Stroke of Luck's replacement;
+  * Tactical Mind (every Fighter 2+ check);
+  * the capstone increases;
+  * Sneak Attack damage (M2).
+* **Over-holds, recorded in AC1:** `loathsome_limbs`,
+  `relentless_endurance`, `death_burst`, `greater_magic_resistance`. Aura
+  refusals stay narrow and named, for three cases:
+  * an earlier operation could change the holder;
+  * a covered target's later zero-HP save;
+  * a non-area operation with one list for two or more subjects.
+* **Award:**
+  * a contest in the same Turn refuses it;
+  * a checkpointed interrupted move with an award pending is unwitnessed;
+  * a duplicate is lost unasked (ADR-015c).
+* **Owner's sheet:**
+  * a hidden natural-1 spend shows "not held" (a question for the Owner);
+  * the preference is re-offered at Heroic Warrior;
+  * the holding is not on the visible-state panel.
+* **Sheet:**
+  * player-path repair serves legacy sheets only;
+  * Weapon Mastery and Fighting Style choices are unjudged;
+  * no admitted level gains Expertise yet;
+  * languages, senses, size and condition immunities are typed in no
+    release.
+* **Regressions:**
+  * no witness of a fall after a spend in one sequence, or of a Long Rest
+    between two rolls in one delivered Turn;
+  * the class-cantrip repair offers exclude every known cantrip.
+* **Writer views:**
+  * they reach the player only through narration, and are unproven with a
+    live Writer;
+  * the sidebar and `GET /scene` show no order;
+  * a stored creature is "another creature";
+  * temporary Hit Points and death-save failures are not described.
+* **Multi-target Immunity:** Charmed or Frightened Immunity on a multi-target
+  effect is unwitnessed, because no roster effect applies it.
+* **Creatures:** the 4 unprinted profiles need their creating spells: Find
+  Steed (M3); Giant Insect, Animate Objects and Summon Dragon (M4). The
+  Avatar of Death is stored-only.
+* **AC1:** the catalogue is a hand-maintained phrase scan, with blanket rows
+  for spells and magic items. Recurrence protection is only as complete as
+  the scan.
+* **Not run:**
+  * the full suite with coverage, pip-audit, detect-secrets, CI and Codex;
+  * the inventory write and `test_srd_inventory.py`;
+  * the Expertise guard and setup v3 tests;
+  * Graphify refresh (denied in these sessions).
+* No live provider, publication or activation.
+
+### Superseded statements in sibling notes
+
+* `review-15d-m1/m1-integrated-sheet/README.md`, "Residuals": the play guard
+  and the setup prompt are built (item 2 above).
+* `review-15d-m1/m1-integrated-masks/README.md`, "Lead: Monk 20 Body and
+  Mind": confirmed and guarded, with Primal Champion (item 3).
+* `.claude-pr/m1-integrated-scratch/gaps.md`, playtest findings 3 and 4: built
+  (item 5).
+* "M1 playtest readiness" and "M1 status on C25", "Masked, not refused by
+  their own rule": each mask now has a seam witness (item 4).
+* `review-15d-m1/m1-integrated-play/README.md`, the run of 518.7 s: the
+  468.5 s run supersedes it for the Writer column.
+
+**Not claimed.**
+* Row closures, the M1 exit, or Owner acceptance of M1 or of the ledger
+  exception.
+* CI, full gates, Codex review, the inventory write, publication and
+  activation.
 
 ## Surfaced for the Owner
 

@@ -177,9 +177,15 @@ def test_initiative_is_rolled_for_every_combatant_and_the_order_recorded() -> No
     assert provenance["operation"] == "start_encounter"
     assert [r["modifier"] for r in provenance["rolls"]] == [2, 2, 2]
     assert provenance["rolls"][1]["templates"]  # the goblin's certified digest
-    # The Writer gets the event, never a number.
+    # The Writer gets the shown rolls and the acting order (#231 M1 gap 3);
+    # stored creatures entered under no name in this record.
     view = D20RulesSystemAdapter().to_writer_view(record)
-    assert view.player_facing_summary == "Combat begins" and view.total is None
+    assert view.player_facing_summary == (
+        "Combat begins. Initiative: you 9, another creature 17, another "
+        "creature 14. Acting order: another creature (17), another creature "
+        "(14), you (9)."
+    )
+    assert view.total is None
 
 
 def test_identical_creatures_share_one_roll() -> None:
@@ -673,7 +679,11 @@ def test_an_arrival_is_ranked_among_standing_totals_alert_or_unaware() -> None:
     after, _ = encounters.apply(document, event)
     assert after.encounter is not None and document.encounter is not None
     assert after.encounter.encounter_id == document.encounter.encounter_id
-    assert adapter.to_writer_view(record).player_facing_summary == "Joins combat"
+    # A join shows its own rolls only: the order's earlier combatants carry no
+    # seen-or-unseen standing in this record.
+    assert adapter.to_writer_view(record).player_facing_summary == (
+        "Joins combat. Initiative: another creature 13."
+    )
     # Unaware of the fight: Disadvantage, by the typed surprise rule.
     dice = _dice(4)
     record = adapter.resolve_roll(

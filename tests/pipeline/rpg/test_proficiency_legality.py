@@ -48,6 +48,7 @@ from tests.services.dnd5e_state.builders import (
     complete_character,
     legal_character,
     real_index,
+    with_expertise,
     with_legal_grants,
 )
 
@@ -678,12 +679,16 @@ def _rogue_barbarian(order: tuple[str, ...], rogue_pick: Skill) -> Dnd5eCharacte
     rogue = next(
         g
         for g in filled.skill_proficiencies or ()
-        if g.source.record_key.startswith(ROGUE)
+        if g.source.record_key.startswith(ROGUE) and not g.expertise
     )
-    return pl.with_grants(
-        _without(filled, "skill_proficiencies", lambda g: g is not rogue),
+    # The Rogue's Expertise is made after the swap: it rests on the skills.
+    swapped = pl.with_grants(
+        _without(
+            filled, "skill_proficiencies", lambda g: g is not rogue and not g.expertise
+        ),
         (rogue.model_copy(update={"skill": rogue_pick}),),
     )
+    return with_expertise(index, swapped)
 
 
 def test_primal_knowledge_judges_another_source_by_when_it_was_gained() -> None:
@@ -719,9 +724,11 @@ def test_primal_knowledge_judges_another_source_by_when_it_was_gained() -> None:
     ((pick, other),) = pl.report(index, later).overlaps
     assert (pick.source.record_key, other.source) == (entry, PRIMAL)
     assert grants.skill_proficiency(index, later, Skill.INTIMIDATION) == (1, None)
-    # The Rogue's later Expertise in it rests on that proficiency, gives none.
+    # The Rogue's later Expertise in it rests on that proficiency, gives none
+    # (it replaces one of the two the fixture made).
+    one = next(g for g in later.skill_proficiencies or () if g.expertise)
     expert = pl.with_grants(
-        later,
+        _without(later, "skill_proficiencies", lambda g: g is not one),
         (
             SkillGrant(
                 skill=Skill.INTIMIDATION,
@@ -1201,7 +1208,7 @@ def test_a_multiclass_character_holds_the_entry_traits_not_the_starting_set() ->
     assert [
         g.source
         for g in state.skill_proficiencies or ()
-        if g.source.record_key.startswith("classes.rogue")
+        if g.source.record_key.startswith("classes.rogue") and not g.expertise
     ] == [entry]
     core = GrantSource(record_key="classes.rogue", component_key="core_traits")
     starting = pl.with_grants(

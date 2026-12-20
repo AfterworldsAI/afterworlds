@@ -466,6 +466,21 @@ def _determined(
     )
 
 
+def _with_immunities(
+    record: ResolvedAdjudicationRecord, found: dict[str, dict[str, object]]
+) -> ResolvedAdjudicationRecord:
+    """*record* with the executed aura or Mindless Rage Immunities that
+    changed its operation (:func:`.auras.immunities`), each with its
+    certified digest, in its audit provenance (#231 M1): backend only."""
+    if not found:
+        return record
+    provenance = json.loads(record.modifiers_json)
+    provenance["aura_immunities"] = found
+    return record.model_copy(
+        update={"modifiers_json": json.dumps(provenance, sort_keys=True)}
+    )
+
+
 def _in_encounter(
     record: ResolvedAdjudicationRecord, document: TurnCoordination
 ) -> ResolvedAdjudicationRecord:
@@ -3542,11 +3557,28 @@ class RpgAdjudicationPassService:
                         for f in found
                     },
                 )
+                asked = self._aura_asked(proposal, current, lit_subjects)
                 covered, covered_subjects = auras.cover(
-                    proposal,
-                    current,
-                    lit_subjects,
-                    self._aura_asked(proposal, current, lit_subjects),
+                    proposal, current, lit_subjects, asked
+                )
+                # Executed Immunities among the asked subjects, read before
+                # any die and only when one is in play (#231 M1 provenance).
+                asked_subjects = [
+                    s
+                    for k, s in (
+                        (("character", str(covered.subject_id)), covered),
+                        *covered_subjects.items(),
+                    )
+                    if k in asked
+                ]
+                possible = (
+                    self._adapter.possible_conditions(proposal, current, lit_subjects)
+                    if any(
+                        auras.immune(s, c)
+                        for s in asked_subjects
+                        for c in (ConditionKind.CHARMED, ConditionKind.FRIGHTENED)
+                    )
+                    else None
                 )
                 resolved = self._adapter.resolve_roll(
                     proposal,
@@ -3557,6 +3589,10 @@ class RpgAdjudicationPassService:
                     covered_subjects,
                     document,
                 )
+                if possible is not None:
+                    resolved = _with_immunities(
+                        resolved, auras.immunities(asked_subjects, possible)
+                    )
             resolved = rerolls.claim(resolved, dice_service, index)
             return _determined(resolved, found), False
         except PlayerInputRequired:
@@ -3816,14 +3852,14 @@ class RpgAdjudicationPassService:
         *also*: combatant holders ``auras_in_range`` may name too."""
         forcing = []
         dropped: set[tuple[str, str]] = set()
+        # Subjects an earlier operation of the Turn could change, by offset.
+        prior: list[frozenset[str]] = []
         for p in proposals:
+            prior.append(frozenset(i for _, i in dropped))
             # A Turn forcing no save brings only zero-HP saves, which fewer
             # auras can change.
-            relevant = (
-                bystanders.AURAS
-                if self._adapter.savers(p, sheet, subjects)
-                else bystanders.ZERO_HP_AURAS
-            )
+            forced = self._adapter.savers(p, sheet, subjects)
+            relevant = bystanders.AURAS if forced else bystanders.ZERO_HP_AURAS
             savers = self._aura_savers(p, sheet, subjects, dropped)
             # A hit applying Charmed or Frightened with no save: only the
             # auras giving Immunity to it bear on its target (#231 M1).
@@ -3831,19 +3867,28 @@ class RpgAdjudicationPassService:
             # A roller already Charmed or Frightened: an aura covering it
             # leaves that condition with no effect (#231 M1).
             rolling, suppressing = bystanders.conditioned(p, sheet, subjects, savers)
+            # One area effect's saves are simultaneous (``playing-the-game.md``
+            # :1168): its own damage cannot change the holder for them, so only
+            # earlier operations unsettle it. A zero-HP save it may bring
+            # follows that damage and keeps the Turn-wide read (``None``).
+            same = p.creature_save_effect is not None
+            simultaneous = [s for s in savers if same and s in forced]
+            zero = bystanders.zero_hp_savers(p, sheet, subjects)
+            later = [s for s in savers if s not in simultaneous or s in zero]
             forcing.append(
                 (
                     p,
                     (
-                        (savers, relevant, "this save"),
-                        (covered, immune, "this condition"),
-                        (rolling, suppressing, "this roller's condition"),
+                        (simultaneous, relevant, "this save", prior[-1]),
+                        (later, relevant, "this save", None),
+                        (covered, immune, "this condition", None),
+                        (rolling, suppressing, "this roller's condition", None),
                     ),
                     [*savers, *covered, *rolling],
                 )
             )
             dropped |= self._adapter.lifecycle_changes(p)
-        if not any(s for _, asks, _ in forcing for s, _, _ in asks):
+        if not any(s for _, asks, _ in forcing for s, *_ in asks):
             return set()
         holders = self._aura_holders(story_id)
         for holder in holders:
@@ -3862,7 +3907,7 @@ class RpgAdjudicationPassService:
                 or proposal.creature_attack
                 or proposal.creature_save_effect
             )
-            for savers, relevant, what in asks:
+            for savers, relevant, what, earlier in asks:
                 bystanders.check_auras(
                     holders,
                     savers,
@@ -3872,10 +3917,11 @@ class RpgAdjudicationPassService:
                         else proposal.auras_in_range
                     ),
                     relevant,
-                    unsettled,
+                    unsettled if earlier is None else earlier,
                     also,
                     what,
                     among,
+                    auras.coverage(proposal),
                 )
         return {("character", str(h.subject_id)) for h in holders}
 

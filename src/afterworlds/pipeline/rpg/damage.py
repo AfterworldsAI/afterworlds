@@ -250,6 +250,10 @@ class DamageTaken:
     #: Relentless Endurance at this drop to 0 Hit Points, if the target is an
     #: Orc with it typed (:func:`with_relentless_rage`).
     endurance: dict[str, object] | None = None
+    #: The player character's current Hit Points as the hit found them, for
+    #: the Writer's "before → after" (:func:`_character_before`); None for a
+    #: creature, whose Hit Points the player never sees.
+    hit_points_before: int | None = None
 
     def provenance(self) -> dict[str, object]:
         out: dict[str, object] = {
@@ -258,6 +262,8 @@ class DamageTaken:
             "responses": list(self.responses),
             "outcome": self.outcome,
         }
+        if self.hit_points_before is not None:
+            out["hit_points_before"] = self.hit_points_before
         if self.relentless is not None:
             out["relentless_rage"] = self.relentless
         if self.fortitude is not None:
@@ -554,6 +560,24 @@ def _held_traits[**P](
     return holding
 
 
+def _character_before[**P](
+    resolve: Callable[Concatenate[TurnSubject, P], DamageTaken],
+) -> Callable[Concatenate[TurnSubject, P], DamageTaken]:
+    """Record the player character's Hit Points before the hit (presentation
+    only: the Writer's damage line, :func:`adapter.own_damage`)."""
+
+    def recording(
+        target: TurnSubject, /, *args: P.args, **kwargs: P.kwargs
+    ) -> DamageTaken:
+        hp = target.stored.state.hit_points
+        done = resolve(target, *args, **kwargs)
+        if not isinstance(target, TurnCharacter) or hp is None:
+            return done
+        return replace(done, hit_points_before=hp.current)
+
+    return recording
+
+
 def with_relentless_rage(
     target: TurnSubject, taken: DamageTaken, dice: DiceService
 ) -> DamageTaken:
@@ -705,6 +729,7 @@ def with_undead_fortitude(
     )
 
 
+@_character_before
 @_stops_rest
 @_ends_rage
 @_held_traits

@@ -381,7 +381,7 @@ def test_slow_fall_used_reduces_by_five_times_the_monk_level() -> None:
     assert facts["prone"] == "applied"
     assert view.player_facing_summary == (
         "Fell 60 ft, used Slow Fall to reduce the damage by 20, took 5 bludgeoning "
-        "damage, landed Prone."
+        "damage, landed Prone. Your Hit Points: 30 → 25."
     )
 
 

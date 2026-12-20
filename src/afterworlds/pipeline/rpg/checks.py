@@ -91,8 +91,11 @@ from afterworlds.pipeline.rpg.grants import (
 )
 from afterworlds.pipeline.rpg.mastery import other_effects
 from afterworlds.pipeline.rpg.proficiency_legality import (
+    EXPERTISE,
+    open_choices,
     skill_proficiency,
     tool_proficiency,
+    where,
 )
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
@@ -1233,6 +1236,24 @@ def _beyond(spec: _Spec, initiative: bool, character: TurnCharacter) -> frozense
     return frozenset(out)
 
 
+def _refuse_unmade_expertise(
+    index: AuthorityIndex, state: Dnd5eCharacterState, skill: Skill
+) -> None:
+    """Refuse a *skill* check an unmade Expertise choice could double (#231
+    AC2: a stored sheet's missing choice is asked for before the operation)."""
+    for choice in open_choices(index, state):
+        if choice.kind == EXPERTISE and any(
+            getattr(o.grant, "skill", None) is skill for o in choice.options
+        ):
+            raise _refuse(
+                RefusalKind.MISSING_STATE,
+                f"{skill.value} check: {where(choice.source)} offers "
+                f"{choice.remaining} Expertise choice(s) the sheet has not made, "
+                f"and {skill.value} is one of them; make the choice on the sheet "
+                "first",
+            )
+
+
 def _prepared(
     operation: Operation,
     spec: _Spec,
@@ -1280,6 +1301,8 @@ def _prepared(
     multiplier, expertise = 0, None
     if spec.proficiency == "skill" and skill is not None:
         multiplier, expertise = skill_proficiency(index, state, skill)
+        if multiplier == 1:
+            _refuse_unmade_expertise(index, state, skill)
         applies = _skill_applies(index)
     elif spec.proficiency == "tool" and spec.tool is not None:
         multiplier = int(

@@ -160,6 +160,13 @@ class RolledDeathSave:
     effects: tuple[SheetEffect, ...]
     recovery_rolls: tuple[int, ...] = field(default=())
 
+    @property
+    def total(self) -> int:
+        """The face plus any Aura of Protection bonus: what was compared
+        against the success minimum (``chosen`` stays the natural face)."""
+        aura = self.prepared.aura
+        return self.chosen + (aura[0] if aura is not None else 0)
+
     def provenance_json(self) -> str:
         p = self.prepared
         return json.dumps(
@@ -181,7 +188,7 @@ class RolledDeathSave:
                         "aura_of_protection": p.aura[0],
                         "aura_holder": p.aura[1],
                         "authorities": p.aura[2],
-                        "total": self.chosen + p.aura[0],
+                        "total": self.total,
                     }
                     if p.aura is not None
                     else {}

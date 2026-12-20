@@ -75,6 +75,7 @@ from afterworlds.pipeline.rpg import (
     damage,
     defense,
     falls,
+    grants,
     lifecycle,
     mastery,
     prose_holds,
@@ -1245,6 +1246,22 @@ def test_dropping_aura_of_devotion_is_reported(
     assert _omitted(problems, "aura_of_devotion[0] applicable save")
     assert _omitted(problems, "aura_of_devotion[3] applicable creature_attack")
     assert _omitted(problems, "aura_of_devotion[5] applicable aura_route")
+
+
+def test_emptying_the_fixed_increases_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no capstone listed (``grants.FIXED_INCREASES``), a Monk 20's
+    Initiative and Dexterity check and a Barbarian 20's Constitution save read
+    the base score silently: each is an omission. The Strength check stays
+    masked by Indomitable Might, unchanged."""
+    monkeypatch.setattr(grants, "FIXED_INCREASES", {})
+    body = compare("body_and_mind")
+    assert len(body) == 2, body
+    assert _omitted(body, "body_and_mind[0] applicable initiative")
+    assert _omitted(body, "body_and_mind[1] applicable check")
+    [primal] = compare("primal_champion")
+    assert _omitted([primal], "primal_champion[0] applicable save")
 
 
 def test_bypassing_the_aura_bonus_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
