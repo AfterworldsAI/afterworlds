@@ -3,8 +3,9 @@
 Status: milestone 1 in progress. Nothing is published or activated, and no
 milestone is accepted. Only the Owner closes #231. #255 (C25, Heroic
 Inspiration, auras and the four M1 regression fixes) is merged at
-`0f8a5830`. The current branch and evidence status, with the Owner playtest
-walkthrough, are in "M1 current status (integrated, 19 December 2026)". It
+`0f8a5830`, and #256 (M1 integrated play) at `5d2d3a96`. The current branch
+and evidence status, with the Owner playtest walkthrough, are in "M1 current
+status (damage reporting and hands-on play, 20 December 2026)". It
 supersedes every earlier status section where they differ; earlier sections
 stay as dated records.
 
@@ -2397,7 +2398,8 @@ write, publication and activation.
 
 ## M1 current status (integrated, 19 December 2026; `crd-15d/m1-integrated-play`)
 
-This supersedes every earlier status section where they differ.
+*Dated.* Merged as #256 (`5d2d3a96`). Superseded by "M1 current status
+(damage reporting and hands-on play, 20 December 2026)" where they differ.
 
 **What it describes.** Base `0f8a5830` (#255 merged) plus an uncommitted,
 multi-slice working tree, the one M1 integration PR in preparation.
@@ -2618,9 +2620,14 @@ exit review is `.claude-pr/m1-integrated-scratch/gaps.md`.
   * a covered target's later zero-HP save;
   * a non-area operation with one list for two or more subjects.
 * **Award:**
-  * a contest in the same Turn refuses it;
-  * a checkpointed interrupted move with an award pending is unwitnessed;
+  * a contest in the same Turn refuses it. Lifting that needs a prompt
+    version and a wider ADR-015b exception
+    (`review-15d-m1/m1-delivery/award.md`);
   * a duplicate is lost unasked (ADR-015c).
+  * Closed on `crd-15d/m1-damage-playtest`: a checkpointed interrupted move
+    and its later pause now have delivered witnesses. A fall's sequence
+    after a hidden spend in its announce Turn now words the award
+    neutrally (same note).
 * **Owner's sheet:**
   * a hidden natural-1 spend shows "not held" (a question for the Owner);
   * the preference is re-offered at Heroic Warrior;
@@ -2674,6 +2681,232 @@ exit review is `.claude-pr/m1-integrated-scratch/gaps.md`.
   exception.
 * CI, full gates, Codex review, the inventory write, publication and
   activation.
+
+## M1 current status (damage reporting and hands-on play, 20 December 2026; `crd-15d/m1-damage-playtest`)
+
+This supersedes every earlier status section where they differ.
+
+**What it describes.** The integrated M1 PR on `5d2d3a96` (#256 merged),
+from three slices (`review-15d-m1/m1-damage/`, `m1-delivery/award.md`,
+`m1-owner-play/`).
+* Every result below is a focused diagnostic, not CI, full gates, Codex
+  review or acceptance. Full CI is pending on the PR head.
+* No new M2 family, fact or operation. No inventory row changes
+  disposition.
+
+### Binding, versions and inventory
+
+* **Release.** Recorded C25 (projection
+  `bca371d8-c6cb-56de-a846-c5a08bf1e119`, schema 37). Unchanged.
+* **Versions.** Adapter `15b-d20-23` (on `main`) → `15b-d20-24`, because
+  runtime behaviour changed (`capability.py`).
+  Manifest `15b-manifest-18` unchanged. The recertification
+  (`review-15d-m1/m1-damage-inventory/recert.py`, output
+  `governing-components.json`) records no governing set, operation, fall or
+  award fingerprint moved from `5d2d3a96`. The three tests that pin the
+  adapter version now read `-24` (`test_order_bonus_turn`,
+  `test_roll_source_turn`, `test_bounded_checks`).
+* **Inventory.** Written on `-24`
+  (`review-15d-m1/m1-damage-inventory/refresh.py`): all 1483 linked IDs ran
+  and passed, 5803 rows, 90 `guarded_refusal`, 5713 `open`, 0 playable. No
+  disposition changes.
+  * It adds notes and proofs to 3 rows:
+    `character_origins.dwarf/dwarven_resilience`,
+    `play.d20_tests/gaining_heroic_inspiration`,
+    `play.d20_tests/only_one_heroic_inspiration`.
+  * The 12 presentation tests (11 in `test_damage_reporting_m1.py`, one fall
+    test) are stated as unlinked: they prove the Writer view, not a rule,
+    and mint no proof for any `play.damage_and_healing` row.
+
+### The two #256 P2 Writer-summary fixes
+
+Both #256 review findings are one defect family: the Writer's damage line
+(`adapter.own_damage`) was built from provenance that did not carry the facts
+it stated. Reproduced on base (`.claude-pr/m1-damage-scratch/test_repro_base.py`):
+one Acid Breath, actor 20 HP saves, ally 40 HP fails, damage scripted to 10.
+
+| Order | `5d2d3a96` | Now |
+|---|---|---|
+| actor first | `You took 5 damage (rolled 5). You took 10 damage (rolled 10). Your Hit Points: 20 → 30.` | `Acid Breath. You took 5 damage (rolled 10; halved to 5). Your Hit Points: 20 → 15.` |
+| ally first | `You took 10 damage (rolled 10). You took 5 damage (rolled 5). Your Hit Points: 40 → 15.` | the same as actor first |
+
+1. **Only the acting character's damage and Hit Points**
+   ([r4992351942](https://github.com/AfterworldsAI/afterworlds/pull/256#discussion_r4992351942)).
+   A hit's provenance now names its `character_id`; `own_damage` matches
+   hits by that identity and reads "after" only from the actor's own
+   effects. With no actor, no damage line is written, so nothing is "you" by
+   default. Every production caller passes the acting sheet id
+   (`rpg/service.py`, four sites; `sequence.py` on resume;
+   `falls.fall_record`).
+2. **The roll before the save**
+   ([r4992351948](https://github.com/AfterworldsAI/afterworlds/pull/256#discussion_r4992351948)).
+   `creature_effects` halves before `take_damage`, so `rolled` was the halved
+   amount. The hit now records `rolled_before_save`, and the line reads
+   `rolled X[; halved to Y][; <response> applied]`. No damage arithmetic
+   changed.
+
+**Sibling paths** (`review-15d-m1/m1-damage/README.md`, "Sibling paths
+checked"):
+* patched: the fall view (same identity read; now actor-filtered);
+  temporary Hit Points absorbing all or part; a drop to 0 ("fall
+  Unconscious"); death ("You die."); damage at 0 (the failed death-save
+  count);
+* already safe: repeated hits in one Turn, other halving paths (only
+  `creature_effects` halves first), Relentless Rage and Relentless
+  Endurance, hidden records;
+* safe direction: a record stored before this change has no
+  `character_id` and gets no damage line on resume, rather than a wrong one.
+
+**Regression scope.**
+* `tests/pipeline/rpg/test_damage_reporting_m1.py` (new, 15): the real pass
+  with scripted dice. Identity in both orders, ally only, hidden, no actor
+  or an older record; a failed save in full; Poison Breath on a Dwarf, failed
+  save resisted (10 → 5) and successful save halved then resisted
+  (10 → 5 → 2); repeated hits; temporary Hit Points; drop to 0; massive
+  damage; damage at 0.
+* `tests/pipeline/orchestrator/test_writer_damage_views_turn.py` (rewritten,
+  6): delivered Turns with a second stored sheet as the ally.
+  * **Direct and resumed** (a Halfling Luck pause, then the reroll), each in
+    both target orders; ally only; **hidden** ("The scene continues.", no
+    damage text).
+  * Each asserts the single literal line, that none of the ally's 10, 40 or
+    30 appears, both sheets' stored HP (15 and 30), and the persisted
+    `rolled_before_save` / `rolled` / `taken` (10 / 5 / 5) against the dice
+    script, independently of the summary under test. #256's resumed test,
+    which compared the line with the field under test, is replaced.
+* `test_writer_views_m1.py` (the same record viewed by another character has
+  no "you"), `test_falls.py` (a fall into temporary Hit Points),
+  `test_opportunity_attacks.py` (the "keep going?" checkpoint tells the hero
+  its hit), `test_fall_certification.py` (two movers now record different
+  provenance; the certificate is unchanged).
+* Negative controls (scratch, 3 passed): restoring #256's identity match, or
+  dropping `rolled_before_save`, makes the new tests fail.
+
+### Heroic Inspiration award across interrupted moves
+
+`review-15d-m1/m1-delivery/award.md`; ADR-015b's proposed status note is
+updated to match.
+* **Delivered witnesses** (`test_award_interrupted_move_turn.py`, new, 5):
+  a checkpointed move gives the award once, on its final delivery; a later
+  pause (`due`) gives nothing, through a failed attempt and its retry; a
+  failed final delivery rolls back and the retry gives it once; after a
+  hidden spend inside the move the award is worded neutrally; after a shown
+  spend it is gained.
+* **Fixed hint leak.** A fall's own sequence after a hidden spend in its
+  announce Turn said "gives", revealing the hidden spend. One boolean,
+  `award_hidden`, now travels in the sequence plan (no table, column,
+  migration or event kind; older plans load `false`). Witness:
+  `test_heroic_inspiration_award_turn.py::test_a_fall_sequence_after_a_hidden_spend_tells_the_award_neutrally`;
+  its negative control fails with the flag forced false.
+* **Still refused before any die:** an award in a Turn with a contest. See
+  "Remaining limits".
+
+### Owner playtest walkthrough (M1, hands-on)
+
+`review-15d-m1/m1-owner-play/README.md` replaces the hand-queued route in
+#256's walkthrough. Run:
+
+```powershell
+venv\Scripts\python.exe review-15d-m1/m1-owner-play/play.py
+```
+
+* **The real app**: `create_app` with the production resolver, readiness and
+  binding, served on `127.0.0.1` over a disposable copy of a freshly built
+  published C25 store. Every player and GameMaster action is an HTTP request
+  to it.
+* **Scripted, in process**: the provider transport (the runner queues the
+  setup Writer's sheet and the GameMaster's proposal; code still validates
+  them) and the backend dice (the Owner picks each d20 face). No network,
+  live key or user store.
+* **Test-only seeding**: the two legacy-sheet steps (3 and 11), because no
+  product route can store those faults.
+* After each step it prints the player's own surfaces, the code lines handed
+  to the Writer, and PASS/FAIL against #256's numbers; a changed choice is
+  shown "not checked". The runner computes no rules.
+
+| # | Step (default choice) | What the Owner should see |
+|---|---|---|
+| 1 | Create a Dwarf Fighter 1: illegal, invented, then legal proposal | Maximum 11 and the missing Poison Resistance named, `422`, nothing stored; invented Swim Speed and Fire Resistance named, `422`; the legal sheet in play on C25, HP 12/12 |
+| 2 | Athletics at Fighter 1 (d20 12) | "Strength (Athletics) check: rolled 11, vs DC 15, — failure" |
+| 3 | Seed a legacy sheet without Poison Resistance | A grant problem on `damage_responses` |
+| 4 | Archmage and Venomous Snake (d20 2, 20, 1) | Archmage's printed +7; the snake acts first |
+| 5 | The snake's Bite (d20 15) | "You took 5 damage (rolled 6; Resistance applied). Your Hit Points: 12 → 7."; sidebar 12 → 7 |
+| 6 | Repair the omitted grant | Preview writes nothing; confirm stores Poison Resistance |
+| 7 | 300 XP, Level up (fixed) | Level 2, maximum 20, HP still 7; repeat `409`, fresh revision `422` |
+| 8 | Athletics at Fighter 2 | Refused, no Turn: names `classes.fighter.tactical_mind` |
+| 9 | Giant Ape (d20 11, 9) | 13 against the ape's printed 14; ape first |
+| 10 | Restart, reload, end the fight | Same sidebar, sheet and stored order; ends on the restarted app |
+| 11 | Seed a legacy maximum 30, repair (level 1, fixed) | Named; preview 30 → 20; confirm |
+| 12 | Restart again | The repaired sheet is identical |
+
+Then the read-only row review:
+`python review-15d-m1/m1-integrated-play/priority_rows.py`.
+
+**Runs** (focused, against C25, while the slices were still being
+integrated):
+* `tests/ingestion/mechanical/test_m1_owner_play.py` (same runner, default
+  answers): 1 passed, 645 s uncached; 1 passed, 124 s cached.
+* `play.py` at every default and with choices (legal sheet first, Bite d20
+  1, an invalid answer re-asked, rolled HP d10 6): 0 failed in both. With
+  the Bite missed, HP stayed 12.
+* The runner checks the damage numbers and Hit Points and only prints the
+  Writer sentence. The step-5 wording is unchanged by the damage fix (a hit
+  on the actor with no save), and
+  `test_m1_playtest_on_published_release.py` asserts it literally.
+
+**Not reachable in a playtest today:** unchanged from #256's walkthrough
+(Tactical Mind for every Fighter 2+ check, the capstones, Superior Defense,
+Loathsome Limbs, Bound and Confer Fire Resistance, Goliath use or decline,
+Stroke of Luck's replacement, Sneak Attack damage, the 4 unprinted
+creatures, any live GameMaster). Browser mode was never run; without a
+built `frontend/dist`, `play.py` offers terminal play only.
+
+### Evidence (focused diagnostics, 20 December 2026)
+
+* The inventory write ran all 1483 linked IDs: 0 not passed.
+* The changed source and test files with their neighbours
+  (`test_encounters`, `test_relentless_persistent_rage`, `test_rage_combat`,
+  `test_retaliation`, `test_weapon_attacks`, `test_opportunity_attacks`,
+  `test_auras`), Black clean: 633 passed.
+* An opportunity-attack rerun on the integrated tree: 22 passed.
+* Earlier slice runs, reused: award files 23 passed and `mypy src/` clean
+  (`m1-delivery/award.md`).
+* detect-secrets on the staged change: clean.
+
+### #231 tracking boxes
+
+The two "Open M1 regressions from #256" boxes in #231 stay **unchecked**
+until this PR merges.
+
+### Remaining limits
+
+"Remaining limits" of the 19 December section still hold, except:
+* **Closed here:** the award's checkpointed interrupted move and its later
+  pause (delivered witnesses); the fall-sequence award wording; Writer views
+  now describe temporary Hit Points, a drop to 0, death and failed death
+  saves.
+* **Still open:**
+  * an award beside a contest is refused before any die. Lifting it needs a
+    prompt version (`rpg_adjudication.md` states the refusal) and a wider
+    ADR-015b exception, while the first exception's acceptance is not
+    recorded ("Ledger exception: acceptance not recorded");
+  * `to_writer_view`'s `actor` defaults to `None`: a future caller that
+    omits it drops the damage line silently (never misattributes). The
+    interrupted-move final delivery is witnessed only through the award
+    tests, not with a damage-line assertion;
+  * Writer views still reach the player only through narration and are
+    unproven with a live Writer;
+  * the hands-on runner scripts the GameMaster and setup Writer; repair
+    still serves legacy sheets only.
+* **Pending:** full CI (the full suite with coverage, pip-audit) and Codex
+  review on the PR head; the browser path; Graphify (`.local-tools/` is
+  absent in this worktree).
+* No live provider or live Writer, publication or activation.
+
+**Not claimed.**
+* Row closures, the M1 exit, Owner acceptance of M1, of the ADR-015b status
+  note or of its ledger exception, or closure of #231.
+* CI, full gates, Codex review, publication and activation.
 
 ## Surfaced for the Owner
 

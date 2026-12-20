@@ -189,8 +189,17 @@ __all__ = [
 #: with part of its training named; Primal Champion's and Body and Mind's
 #: untyped increases refused by name; the Writer's Initiative and own-damage
 #: lines), so the adapter version moves.
+#: CRD Issue 15d (#231) M1 damage reporting and award delivery, still on C25:
+#: ``-18`` and ``-23`` are on ``main``. No fact, operation, governing set,
+#: pin or exclusion moved (``review-15d-m1/m1-damage-inventory/``), so the
+#: manifest stays. Runtime behaviour changed (a hit's provenance names its
+#: character, its temporary Hit Points before and the roll before a save
+#: halved it; the Writer's damage line is the acting character's only, with
+#: the save, the response, temporary Hit Points, a drop to 0, death and a
+#: failed death save named; a fall sequence after a hidden spend words the
+#: Heroic Inspiration award neutrally), so the adapter version moves.
 MANIFEST_VERSION = "15b-manifest-18"
-ADAPTER_VERSION = "15b-d20-23"
+ADAPTER_VERSION = "15b-d20-24"
 
 
 class RefusalKind(StrEnum):

@@ -358,8 +358,9 @@ def test_the_record_carries_the_certificate_of_every_set_it_read() -> None:
 def test_a_replayed_fall_records_the_same_provenance() -> None:
     """The certificate is a function of the binding alone: resolving the same
     fall again (a sequence's resume, a retry) records it identically."""
-    first, _ = falls.fall_record(fall(encounter=False), monk(3), gm_cheating=False)
-    again, _ = falls.fall_record(fall(encounter=False), monk(3), gm_cheating=False)
+    hero = monk(3)  # the same mover: a hit now names the character it hit
+    first, _ = falls.fall_record(fall(encounter=False), hero, gm_cheating=False)
+    again, _ = falls.fall_record(fall(encounter=False), hero, gm_cheating=False)
     assert first.modifiers_json == again.modifiers_json
     assert "certificate" in _facts(first)
 
@@ -367,12 +368,13 @@ def test_a_replayed_fall_records_the_same_provenance() -> None:
 def test_a_historical_fall_record_without_a_certificate_still_reads() -> None:
     """Records written before the pins carry no certificate; their Writer
     view and recognition read nothing of it."""
-    record, view = falls.fall_record(fall(encounter=False), monk(3), gm_cheating=False)
+    hero = monk(3)
+    record, view = falls.fall_record(fall(encounter=False), hero, gm_cheating=False)
     facts = _facts(record)
     del facts["certificate"]
     old = record.model_copy(update={"modifiers_json": json.dumps(facts)})
     assert falls.is_fall(old)
-    assert falls.writer_view(old) == view
+    assert falls.writer_view(old, hero.sheet_id) == view
 
 
 def test_a_short_fall_rolls_nothing_and_certifies_nothing() -> None:

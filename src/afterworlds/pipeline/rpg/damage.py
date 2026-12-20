@@ -36,6 +36,7 @@ import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Concatenate
+from uuid import UUID
 
 from afterworlds.ingestion.mechanical.representation import (
     ActionCost,
@@ -254,6 +255,14 @@ class DamageTaken:
     #: the Writer's "before → after" (:func:`_character_before`); None for a
     #: creature, whose Hit Points the player never sees.
     hit_points_before: int | None = None
+    #: Which character took the hit (presentation: only the acting
+    #: character's hits are "you", :func:`adapter.own_damage`), and its
+    #: temporary Hit Points as the hit found them, when it had any.
+    character_id: UUID | None = None
+    temporary_hit_points_before: int | None = None
+    #: The damage as rolled before a save (or Evasion) halved it; ``rolled``
+    #: is then the halved amount the responses applied to (#256 review).
+    rolled_before_save: int | None = None
 
     def provenance(self) -> dict[str, object]:
         out: dict[str, object] = {
@@ -262,8 +271,14 @@ class DamageTaken:
             "responses": list(self.responses),
             "outcome": self.outcome,
         }
+        if self.rolled_before_save is not None:
+            out["rolled_before_save"] = self.rolled_before_save
         if self.hit_points_before is not None:
             out["hit_points_before"] = self.hit_points_before
+        if self.character_id is not None:
+            out["character_id"] = str(self.character_id)
+        if self.temporary_hit_points_before:
+            out["temporary_hit_points_before"] = self.temporary_hit_points_before
         if self.relentless is not None:
             out["relentless_rage"] = self.relentless
         if self.fortitude is not None:
@@ -573,7 +588,12 @@ def _character_before[**P](
         done = resolve(target, *args, **kwargs)
         if not isinstance(target, TurnCharacter) or hp is None:
             return done
-        return replace(done, hit_points_before=hp.current)
+        return replace(
+            done,
+            hit_points_before=hp.current,
+            character_id=target.subject_id,
+            temporary_hit_points_before=hp.temporary,
+        )
 
     return recording
 

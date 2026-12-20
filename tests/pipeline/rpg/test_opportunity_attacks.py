@@ -291,7 +291,9 @@ def test_after_a_hit_the_sojourner_is_asked_to_keep_going(
     assert [o.option_id for o in snapshot.options] == ["keep_going", "stop"]
     assert snapshot.source_rule_refs == (reactions.KEEP_GOING_SOURCE,)
     narrated, asked = result.writer_views
-    assert narrated == D20RulesSystemAdapter().to_writer_view(hit)
+    # #231 M1: the checkpoint tells the hero (the acting character) its hit.
+    assert narrated == D20RulesSystemAdapter().to_writer_view(hit, HERO.subject_id)
+    assert "You took" in narrated.player_facing_summary, narrated
     assert asked.player_facing_summary.startswith("Decision needed:")
 
 

@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import json
 from typing import TYPE_CHECKING, Any, Literal
+from uuid import UUID
 
 from afterworlds.ingestion.mechanical.representation import ConditionKind
 from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
@@ -619,17 +620,27 @@ _RESPONSES = {
 }
 
 
-def own_damage(record: ResolvedAdjudicationRecord) -> list[str]:
-    """The player character's damage in a shown *record*: each hit as rolled
-    and as taken, the damage responses applied, and the character's current
-    Hit Points before and after. Only the character carries
-    ``hit_points_before`` (:mod:`.damage`), so a creature's damage and Hit
-    Points never appear here."""
+#: Outcomes the Hit Points line alone would hide: ``→ 0`` reads the same for
+#: a drop to Unconscious and for a death.
+_OWN_OUTCOMES = {
+    "unconscious_and_dying": "You drop to 0 Hit Points and fall Unconscious.",
+    "died": "You die.",
+    "died_massive_damage": "You die.",
+    "died_by_attack": "You die.",
+}
+
+
+def _own_hits(
+    record: ResolvedAdjudicationRecord, actor: UUID | None
+) -> list[dict[str, Any]]:
+    """The acting character's hits in *record*, in order: only a character's
+    hit carries ``character_id`` (:mod:`.damage`), so an ally's or a
+    creature's never matches. No *actor*: none (nothing may be "you")."""
     hits: list[dict[str, Any]] = []
 
     def walk(node: object) -> None:
         if isinstance(node, dict):
-            if "hit_points_before" in node and "taken" in node:
+            if "taken" in node and node.get("character_id") == str(actor):
                 hits.append(node)
             for value in node.values():
                 walk(value)
@@ -637,29 +648,71 @@ def own_damage(record: ResolvedAdjudicationRecord) -> list[str]:
             for value in node:
                 walk(value)
 
-    walk(json.loads(record.modifiers_json))
-    if not hits:
-        return []
-    lines = []
-    for hit in hits:
-        applied = dict.fromkeys(_RESPONSES[r] for r in hit["responses"])
-        how = [f"rolled {hit['rolled']}", *(f"{r} applied" for r in applied)]
-        lines.append(f"You took {hit['taken']} damage ({'; '.join(how)}).")
-    before = hits[0]["hit_points_before"]
-    afters = [
+    if actor is not None:
+        walk(json.loads(record.modifiers_json))
+    return hits
+
+
+_TEMP = "temporary_hit_points_before"
+
+
+def _own_effects(
+    record: ResolvedAdjudicationRecord, actor: UUID, target: str
+) -> list[Any]:
+    return [
         json.loads(e.value_json)
         for e in record.sheet_effects
-        if e.target == "current_hp"
-        and e.operation == "set"
-        and e.subject_kind == "character"
+        if e.target == target and e.operation == "set"
+        # An unset subject is the acting character (``SheetEffect``).
+        and e.subject_kind in (None, "character") and e.subject_id in (None, actor)
     ]
-    after = afters[-1] if afters else before
-    lines.append(f"Your Hit Points: {before} → {after}.")
+
+
+def own_hit_points(record: ResolvedAdjudicationRecord, actor: UUID | None) -> list[str]:
+    """The acting character's Hit Points before and after *record*'s hits,
+    and its temporary Hit Points where a hit spent them; ``[]`` if it took
+    no hit."""
+    hits = _own_hits(record, actor)
+    if not hits or actor is None:
+        return []
+    before = hits[0]["hit_points_before"]
+    afters = _own_effects(record, actor, "current_hp")
+    lines = [f"Your Hit Points: {before} → {afters[-1] if afters else before}."]
+    temporary = _own_effects(record, actor, "temporary_hp")
+    was = next((h[_TEMP] for h in hits if _TEMP in h), None)
+    if temporary and was is not None:
+        lines.append(f"Your temporary Hit Points: {was} → {temporary[-1]}.")
     return lines
 
 
-def _with_damage(summary: str, record: ResolvedAdjudicationRecord) -> str:
-    lines = own_damage(record)
+def own_damage(record: ResolvedAdjudicationRecord, actor: UUID | None) -> list[str]:
+    """The acting character's damage in a shown *record*: each hit as rolled
+    (before any save halved it) and as taken, the damage responses applied,
+    then its Hit Points before and after. Another character's hit and a
+    creature's damage and Hit Points never appear here."""
+    hits = _own_hits(record, actor)
+    lines = []
+    for hit in hits:
+        applied = dict.fromkeys(_RESPONSES[r] for r in hit["responses"])
+        how = [f"rolled {hit.get('rolled_before_save', hit['rolled'])}"]
+        if "rolled_before_save" in hit:
+            how.append(f"halved to {hit['rolled']}")
+        how += [f"{r} applied" for r in applied]
+        lines.append(f"You took {hit['taken']} damage ({'; '.join(how)}).")
+        if hit["outcome"] in _OWN_OUTCOMES:
+            lines.append(_OWN_OUTCOMES[hit["outcome"]])
+    lines += own_hit_points(record, actor)
+    if actor is not None and hits and hits[-1]["outcome"] == "death_save_failure":
+        deaths = _own_effects(record, actor, "death_state")
+        if deaths:
+            lines.append(f"Death Saving Throw failures: {deaths[-1]['failures']}.")
+    return lines
+
+
+def _with_damage(
+    summary: str, record: ResolvedAdjudicationRecord, actor: UUID | None
+) -> str:
+    lines = own_damage(record, actor)
     return f"{summary.rstrip('.')}. {' '.join(lines)}" if lines else summary
 
 
@@ -1802,11 +1855,13 @@ class D20RulesSystemAdapter:
         )
 
     def to_writer_view(
-        self, record: ResolvedAdjudicationRecord
+        self, record: ResolvedAdjudicationRecord, actor: UUID | None = None
     ) -> WriterAdjudicationView:
         """Produce a visibility-filtered WriterAdjudicationView from a record.
 
-        For HIDDEN rolls: total, dc, and outcome are None.
+        For HIDDEN rolls: total, dc, and outcome are None. *actor*: the
+        acting character's sheet id, whose damage alone is told as "you"
+        (:func:`own_damage`); without it no damage is told.
         """
         if record.visibility is RollVisibility.HIDDEN:
             # check_label and player_facing_summary must not reveal the check
@@ -1830,7 +1885,7 @@ class D20RulesSystemAdapter:
                 check_label=label,
                 visibility=record.visibility,
                 player_facing_summary=_with_damage(
-                    initiative_line(record) or label, record
+                    initiative_line(record) or label, record, actor
                 ),
                 total=None,
                 dc=None,
@@ -1853,7 +1908,7 @@ class D20RulesSystemAdapter:
         return WriterAdjudicationView(
             check_label=label,
             visibility=record.visibility,
-            player_facing_summary=_with_damage(", ".join(summary_parts), record),
+            player_facing_summary=_with_damage(", ".join(summary_parts), record, actor),
             total=record.total,
             dc=dc,
             outcome=record.outcome,

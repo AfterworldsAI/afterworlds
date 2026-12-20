@@ -1,0 +1,844 @@
+"""CRD Issue 15d (#231) M1 Owner playtest: an interactive, local-only runner.
+
+The same story as ``test_m1_playtest_on_published_release`` (#256), made
+playable. The real ``create_app`` (production provider resolver, readiness
+and binding) is served by uvicorn on 127.0.0.1 over a disposable copy of the
+published C25 store, with the built frontend when ``frontend/dist`` exists.
+Replaced, and only these, all in this process:
+
+* the provider transport (``scripts/scripted_provider.py``): the runner
+  queues the setup Writer's sheet and the GameMaster's proposal for each
+  step; code still validates them;
+* the backend dice (``SystemRandomDiceService.roll``): the d20 faces the
+  Owner chooses; every other die shows ``Dice.other``;
+* credential storage (the in-memory keyring) and a synthetic hosted key.
+
+Every player and GameMaster action is an HTTP request to the served app,
+sent by this runner or, in browser mode, by the Owner in the built app.
+Two steps seed a legacy sheet (``_save``, ``TEST-ONLY SEEDING``) on the
+temporary store only. Expected results are #256's scripted numbers, checked
+only while the Owner keeps the default choice; nothing is computed here.
+
+Entry points: ``review-15d-m1/m1-owner-play/play.py`` (interactive) and
+``tests/ingestion/mechanical/test_m1_owner_play.py`` (scripted answers).
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import socket
+import threading
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx
+import keyring
+import pytest
+
+import afterworlds
+from afterworlds.api.app import create_app
+from afterworlds.api.config import ApiSettings
+from afterworlds.ingestion.mechanical.representation import MovementMode
+from afterworlds.models.dnd5e_state import (
+    DamageResponseGrant,
+    DamageResponseKind,
+    DamageType,
+    SpeedGrant,
+)
+from afterworlds.pipeline.rpg.capability import CERTIFIED_RELEASE
+from scripts.e2e_memory_keyring import MemoryKeyring
+from scripts.e2e_memory_keyring import install as install_memory_keyring
+from scripts.scripted_provider import SYNTHETIC_HOSTED_KEY, Reply, ScriptedProvider
+from tests.api._spine import Spine
+from tests.ingestion.mechanical.sequence_stack import scripted_dice
+from tests.ingestion.mechanical.test_m1_playtest_on_published_release import (
+    _CONFIG,
+    APE,
+    ARCHMAGE,
+    LEVEL_1_MAX,
+    LEVEL_2_MAX,
+    PACKAGE,
+    SNAKE,
+    _athletics,
+    _audits,
+    _bite,
+    _dwarf_fighter,
+    _edge_roll,
+    _entry,
+    _new,
+    _op,
+    _order,
+    _post,
+    _propose,
+    _ref,
+    _save,
+    _sheet,
+    _sheet_id,
+    _shown,
+    _stored,
+    _view,
+)
+from tests.services.dnd5e_state.test_sheet_revision import FIXED, LEVEL_1
+
+ROOT = Path(__file__).resolve().parents[3]
+D20 = "(?:[1-9]|1[0-9]|20)"  # one d20 face
+DIST = ROOT / "frontend" / "dist"
+
+#: ask(key, question, default) -> answer; out(line).
+Ask = Callable[[str, str, str], str]
+Out = Callable[[str], None]
+
+
+class Halt(Exception):
+    """A turn the story needs was not delivered."""
+
+
+@dataclass
+class Dice:
+    """Backend dice: each d20 takes the next queued face (then 10); every
+    other die shows ``other`` (2 reproduces #256's damage)."""
+
+    d20: list[int] = field(default_factory=list)
+    other: int = 2
+
+    def faces(self, expression: str) -> tuple[int, ...]:
+        count, _, rest = expression.partition("d")
+        n = int(count or 1)
+        if rest.startswith("20"):
+            return tuple(self.d20.pop(0) if self.d20 else 10 for _ in range(n))
+        return (self.other,) * n
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+@contextmanager
+def _served(db: Path, port: int) -> Iterator[httpx.Client]:
+    """The real app over *db* on 127.0.0.1:*port*, in this process (so the
+    scripted transport and dice reach it); an ``httpx`` client to it."""
+    import uvicorn
+
+    app = create_app(
+        ApiSettings(database_url=f"sqlite:///{db}", frontend_dist_dir=DIST)
+    )
+    server = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    )
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    while not server.started:
+        if not thread.is_alive():
+            raise RuntimeError(f"the app did not start on port {port}")
+        time.sleep(0.05)
+    try:
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=600) as client:
+            client.app = app  # type: ignore[attr-defined]  # Spine's store reads
+            yield client
+    finally:
+        server.should_exit = True
+        thread.join()
+
+
+class Playtest:
+    def __init__(self, db: Path, port: int, ask: Ask, out: Out) -> None:
+        self.db, self.port, self.ask, self.out = db, port, ask, out
+        self.provider = ScriptedProvider()
+        self.dice = Dice()
+        self.thrown: list[str] = []
+        self.results: list[tuple[str, bool | None]] = []
+        self.browser = False
+        self.defaults = True  # the current step's choices are all defaults
+        self.deviated = False  # any choice so far differed from its default
+        self.delivered = False  # the last turn added to the transcript
+        self.level_2: dict[str, Any] = {"method": "fixed"}  # step 7's Hit Points
+        self.s: Spine
+
+    # -- reporting ---------------------------------------------------------
+
+    def check(self, label: str, ok: bool) -> None:
+        if not self.defaults:
+            self.results.append((label, None))
+            self.out(f"    [not checked: a choice differs from the default] {label}")
+            return
+        self.results.append((label, ok))
+        self.out(f"    [{'PASS' if ok else 'FAIL'}] {label}")
+
+    def choose(self, key: str, question: str, default: str, valid: str) -> str:
+        """Ask until the answer fully matches the regex *valid*."""
+        while not re.fullmatch(
+            valid, answer := self.ask(key, question, default).strip() or default
+        ):
+            self.out(f"    Not a valid answer: {answer!r}")
+        if answer != default:
+            self.defaults = False
+            self.deviated = True
+        return answer
+
+    def step(self, title: str) -> None:
+        self.defaults = True
+        self.out("")
+        self.out(f"== {title}")
+
+    def reads(self, story: str) -> None:
+        """What the player's own surfaces show: sidebar and sheet."""
+        c = self.s.visible(story)["character"]
+        self.out(
+            f"    Sidebar: {c['character_name']}, {c['character_class']},"
+            f" HP {c['current_hp']}/{c['maximum_hp']}"
+        )
+        v = _sheet(self.s, story)
+        self.out(
+            f"    Sheet: level {v['level']}, maximum {v['maximum_hp']},"
+            f" revision {v['sheet_revision']}, problems {v['problems'] or 'none'},"
+            f" grant problems {[p['path'] for p in v['grant_problems']] or 'none'}"
+        )
+
+    def writer(self) -> list[str]:
+        lines = _shown(self.s)
+        for line in lines:
+            self.out(f"    Handed to the Writer: {line}")
+        return lines
+
+    # -- acting ------------------------------------------------------------
+
+    def turn(
+        self,
+        story: str,
+        tool_input: dict[str, Any],
+        said: str,
+        d20: list[int],
+        refused: bool = False,
+    ) -> dict[str, Any] | None:
+        """Queue the GameMaster's proposal and the dice, then send one player
+        message (here, or by the Owner in the browser). Returns the turn body
+        when sent here. A turn that is not delivered, unless *refused* is
+        expected, ends the story (``Halt``)."""
+        self.provider.push("rpg_adjudication", Reply(tool_input=tool_input))
+        self.dice.d20[:] = d20
+        calls = len(self.provider.calls_for("rpg_adjudication"))
+        before = len(self.s.transcript(story))
+        body: dict[str, Any] | None = None
+        if self.browser:
+            question = "Send any message in the browser; press Enter when it answers"
+            while len(self.provider.calls_for("rpg_adjudication")) == calls:
+                self.ask("browser", question, "")
+                question = "No message reached the GameMaster yet; send one, then Enter"
+        else:
+            self.out(f"    You say: {said}")
+            resp = self.s.client.post(
+                f"/api/stories/{story}/turns", json={"user_input": said}
+            )
+            assert resp.status_code == 200, resp.text
+            body = resp.json()
+        if len(self.provider.calls_for("rpg_adjudication")) != calls + 1:
+            raise RuntimeError("the GameMaster's queued proposal was not consumed")
+        self.delivered = len(self.s.transcript(story)) > before
+        if not refused:
+            if not self.delivered and self.deviated:
+                self.defaults = False  # an earlier choice may be the cause
+            self.check("delivered", self.delivered)
+            if not self.delivered:
+                why = body["pipeline_error_summary"] if body else "no Turn delivered"
+                raise Halt(str(why))
+        return body
+
+    def here(self, what: str) -> bool:
+        """True when the runner performs *what*; in browser mode the Owner
+        does it in the app first."""
+        if self.browser:
+            self.ask("browser", f"In the browser: {what}. Press Enter when done", "")
+            return False
+        return True
+
+    # -- the story ---------------------------------------------------------
+
+    def run(self) -> None:
+        port = self.port
+        self.out(f"Store: {self.db}")
+        url = f"http://127.0.0.1:{port}"
+        if DIST.is_dir():
+            self.out(f"Open {url} to watch or play in the built app.")
+        else:
+            self.out("frontend/dist is absent: terminal play only (see README).")
+        self.browser = (
+            self.ask(
+                "mode",
+                "Send player actions from the [t]erminal or the [b]rowser?",
+                "t",
+            )
+            == "b"
+        )
+        try:
+            self.story()
+        except Halt as halt:
+            self.out(f"    Refused: {halt}")
+            self.out("    The story cannot continue from here. Run play.py again.")
+
+    def story(self) -> None:
+        port = self.port
+        with _served(self.db, port) as client:
+            self.s = Spine(client, self.provider)  # type: ignore[arg-type]
+            story, sheet = self.create()
+            self.check_fighter_1(story)
+            seeded = self.seed_resistance(story, sheet)
+            snake = self.snake_fight(story, sheet)
+            hp = self.bite(story, sheet, snake)
+            if seeded:
+                self.repair_grant(story, sheet)
+            self.advance(story, hp)
+            self.check_fighter_2(story)
+            order = self.ape_fight(story, sheet)
+            sidebar = self.s.visible(story)["character"]
+            view = _sheet(self.s, story)
+        with _served(self.db, port) as client:
+            self.s = Spine(client, self.provider)  # type: ignore[arg-type]
+            self.restarted(story, sheet, sidebar, view, order)
+            repaired = self.repair_maximum(story, sheet)
+        with _served(self.db, port) as client:
+            self.s = Spine(client, self.provider)  # type: ignore[arg-type]
+            self.step("Restart again: the repaired maximum survives")
+            self.out("    The server restarted. Reload the browser.")
+            self.reads(story)
+            if repaired is not None:
+                self.check(
+                    "sheet identical after restart", _sheet(self.s, story) == repaired
+                )
+        self.step("Review the protected and open rows")
+        self.out(
+            "    python review-15d-m1/m1-integrated-play/priority_rows.py (read-only)"
+        )
+
+    def create(self) -> tuple[str, str]:
+        self.step("1. Create: a Dwarf Fighter 1 through GM-led setup")
+        s = self.s
+        s.seed_hosted()  # TEST-ONLY: hosted entitlement on the temp store
+        resp = s.client.post(
+            "/api/stories",
+            json={"title": "Deep", "mode": "rpg", "character_name": "Brom"},
+        )
+        assert resp.status_code == 201, resp.text
+        story = str(resp.json()["story_id"])
+        s.turn(story, "A mountain hold under siege by things from the deep roads.")
+        target = _view(s, story)["world_target"]
+        _op(
+            s,
+            story,
+            "confirm-world",
+            {"expected_world_revision": target["world_revision"]},
+        )
+        _op(s, story, "rules-package", {"package_uuid": str(PACKAGE)})
+        self.out(f"    Story {story}: world confirmed, Rules Package selected.")
+        sheet = _sheet_id(s, story)
+        legal = _dwarf_fighter(LEVEL_1_MAX, resilience=True)
+        [walk], [poison] = legal.speeds, legal.damage_responses
+        proposals = {
+            "1": (
+                "maximum 11 Hit Points, no Poison Resistance",
+                _dwarf_fighter(11, resilience=False),
+                (
+                    "hit_points.maximum: maximum 11 is not the 12",
+                    "dwarven_resilience grants resistance to poison",
+                ),
+            ),
+            "2": (
+                "an invented Swim Speed and Fire Resistance",
+                legal.model_copy(
+                    update={
+                        "speeds": (
+                            walk,
+                            SpeedGrant(
+                                mode=MovementMode.SWIM, feet=30, source=walk.source
+                            ),
+                        ),
+                        "damage_responses": (
+                            poison,
+                            DamageResponseGrant(
+                                damage_type=DamageType.FIRE,
+                                response=DamageResponseKind.RESISTANCE,
+                                source=poison.source,
+                            ),
+                        ),
+                    }
+                ),
+                (
+                    "swim Speed 30 ft. from character_origins.dwarf/speed is not a "
+                    "Speed this source grants",
+                    "resistance to fire damage from character_origins.dwarf/"
+                    "dwarven_resilience is not a damage response this source grants",
+                ),
+            ),
+            "3": ("the legal sheet (maximum 12, Poison Resistance)", legal, ()),
+        }
+        n = 0
+        while True:
+            n += 1
+            self.defaults = True
+            pick = self.choose(
+                f"proposal#{n}",
+                "Which sheet should the GameMaster propose? [1] faulty maximum and "
+                "omitted grant, [2] invented grants, [3] legal",
+                str(min(n, 3)),
+                "[123]",
+            )
+            said, state, faults = proposals[pick]
+            _propose(s, story, state, f"My Dwarf: {said}.")
+            candidate = _view(s, story)["candidate"]
+            for problem in candidate["problems"]:
+                self.out(f"    Setup names: {problem}")
+            named = " | ".join(candidate["problems"])
+            for fault in faults:
+                self.check(f"named: {fault}", fault in named)
+            accept = s.client.post(
+                f"/api/stories/{story}/rpg/setup/accept-character",
+                json={"expected_candidate_revision": candidate["revision"]},
+            )
+            self.out(f"    Accept character: {accept.status_code}")
+            if faults:
+                self.check("Accept refused (422)", accept.status_code == 422)
+                self.check("nothing stored", _stored(s, sheet) is None)
+                continue
+            assert accept.status_code == 200, accept.text
+            break
+        resp = s.client.post(
+            f"/api/stories/{story}/setup",
+            json={
+                "mode": "rpg",
+                **{k: v for k, v in _CONFIG.items() if v is not None},
+                "expected_configuration_revision": _view(s, story)[
+                    "configuration_revision"
+                ],
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        s.turn(story, "Ready to confirm settings.")
+        revision = _view(s, story)["configuration_target"]["configuration_revision"]
+        done = _op(s, story, "complete", {"expected_configuration_revision": revision})
+        self.defaults = True
+        self.check(
+            "in play", (done["phase"], done["play_status"]) == ("complete", "in_play")
+        )
+        created = _stored(s, sheet)
+        self.check(
+            "bound to the certified C25 projection",
+            created.binding.mechanical_projection_uuid == CERTIFIED_RELEASE[2],
+        )
+        self.reads(story)
+        self.check("maximum 12", created.state.hit_points.maximum == LEVEL_1_MAX)
+        return story, sheet
+
+    def check_fighter_1(self, story: str) -> None:
+        self.step("2. Athletics check at Fighter 1 (Tactical Mind not yet held)")
+        face = int(self.choose("athletics-1-d20", "d20 face for the check", "12", D20))
+        self.turn(story, {"rolls": [_athletics()]}, "I climb the broken gate.", [face])
+        lines = self.writer()
+        self.check(
+            "rolled 11 vs DC 15, failure",
+            any("rolled 11" in x and "DC 15" in x and "failure" in x for x in lines),
+        )
+
+    def seed_resistance(self, story: str, sheet: str) -> bool:
+        self.step("3. Legacy sheet: Poison Resistance omitted")
+        seed = self.choose(
+            "seed-resistance",
+            "Seed a legacy sheet omitting Dwarven Resilience's Resistance? [y/n]",
+            "y",
+            "[yn]",
+        )
+        if seed != "y":
+            self.out("    Not seeded: the Bite meets the recorded Resistance.")
+            return False
+        _save(self.s, sheet, damage_responses=())  # TEST-ONLY SEEDING
+        view = _sheet(self.s, story)
+        for problem in view["grant_problems"]:
+            self.out(f"    Sheet names: {problem}")
+        self.check(
+            "sheet names the omitted grant",
+            [p["path"] for p in view["grant_problems"]] == ["damage_responses"],
+        )
+        return True
+
+    def snake_fight(self, story: str, sheet: str) -> str:
+        self.step(
+            "4. Fight: an Archmage (refused by the old roster) and a Venomous Snake"
+        )
+        faces = self.choose(
+            "initiative-1-d20",
+            "d20 faces for Brom, the snake, the Archmage (the snake must act first)",
+            "2 20 1",
+            rf"{D20} {D20} {D20}",
+        )
+        snake_new, mage_new = _new("Hiss", SNAKE), _new("Vess", ARCHMAGE)
+        refs = [_ref(sheet, "character"), snake_new["subject"], mage_new["subject"]]
+        entry = _entry("start_encounter", refs, refs, (snake_new, mage_new))
+        self.turn(
+            story,
+            {"rolls": [entry]},
+            "I raise my axe.",
+            [int(f) for f in faces.split()],
+        )
+        self.writer()
+        mage = _audits(self.s, story, "start_encounter")[-1]["rolls"][2]
+        self.check(
+            "Archmage rolls its printed +7 (d20 1 -> 8)",
+            (mage["breakdown"], mage["raw_rolls"], mage["total"])
+            == ({"initiative_modifier": 7}, [1], 8),
+        )
+        self.out(f"    Stored order (backend read): {_order(self.s, story)}")
+        # The snake entered first, so it is the first admitted newcomer.
+        return str(
+            _audits(self.s, story, "start_encounter")[-1]["admitted"][0]["subject_id"]
+        )
+
+    def bite(self, story: str, sheet: str, snake: str) -> int:
+        self.step("5. Formerly silent defense: the snake's Bite")
+        hp = self.s.visible(story)["character"]["current_hp"]
+        face = int(
+            self.choose(
+                "bite-d20", "d20 face for the Bite (15 hits; 1 misses)", "15", D20
+            )
+        )
+        body = self.turn(
+            story,
+            {
+                "rolls": [
+                    _edge_roll("begin_turn", snake),
+                    _bite(snake, sheet),
+                    _edge_roll("end_turn", snake),
+                ]
+            },
+            "I brace against the snake.",
+            [face],
+        )
+        self.writer()
+        after = self.s.visible(story)["character"]["current_hp"]
+        self.out(f"    Hit Points: {hp} -> {after}")
+        parts = _audits(self.s, story, "creature_attack")[-1]["damage"]
+        self.out(f"    Damage record: {parts}")
+        self.check(
+            "6 rolled, 5 taken, Resistance (Poison only)",
+            [(p["rolled"], p["taken"], p["responses"]) for p in parts]
+            == [(6, 5, ["resistance"])],
+        )
+        self.check("HP 12 -> 7", (hp, after) == (LEVEL_1_MAX, LEVEL_1_MAX - 5))
+        if body is not None:
+            self.check(
+                "the turn's own HP",
+                body["visible_state"]["character"]["current_hp"] == after,
+            )
+        self.defaults = True
+        self.out("    The GameMaster ends the fight.")
+        self.turn(
+            story,
+            {
+                "rolls": [
+                    _edge_roll("end_encounter", sheet, "character") | {"subject": None}
+                ]
+            },
+            "The snake lies still.",
+            [],
+        )
+        self.check("fight ended", _order(self.s, story) is None)
+        return int(after)
+
+    def repair_grant(self, story: str, sheet: str) -> None:
+        self.step("6. Repair the omitted grant (sheet: Repair)")
+        at = _sheet(self.s, story)["sheet_revision"]
+        if self.here("open the sheet, review the repair and confirm it"):
+            preview = _post(
+                self.s,
+                story,
+                "repair",
+                {"expected_sheet_revision": at, "confirm": False},
+            )
+            assert preview.status_code == 200, preview.text
+            for grant in preview.json()["proposal"]["grants"]:
+                self.out(f"    Preview: {grant}")
+            self.check(
+                "a preview writes nothing", _stored(self.s, sheet).revision == at
+            )
+            fixed = _post(
+                self.s,
+                story,
+                "repair",
+                {"expected_sheet_revision": at, "confirm": True},
+            )
+            assert fixed.status_code == 200, fixed.text
+        view = _sheet(self.s, story)
+        self.reads(story)
+        self.check("grant problems cleared", view["grant_problems"] == [])
+        self.check(
+            "Poison Resistance stored",
+            [
+                (r.damage_type, r.response)
+                for r in _stored(self.s, sheet).state.damage_responses
+            ]
+            == [(DamageType.POISON, DamageResponseKind.RESISTANCE)],
+        )
+
+    def advance(self, story: str, hp: int) -> None:
+        self.step("7. Advance: the GameMaster awards 300 XP; Level up")
+        award = {
+            "basis": "challenge",
+            "reason": "Held the gate against the deep-road raid",
+            "amount": 300,
+        }
+        self.turn(
+            story, {"rolls": [], "experience_award": award}, "We hold the gate.", []
+        )
+        view = _sheet(self.s, story)
+        self.check(
+            "level up offered",
+            (view["level"], view["advancement_available"]) == (1, True),
+        )
+        method = self.choose(
+            "hp-method",
+            "Hit Points at level 2: [fixed] or [rolled]?",
+            "fixed",
+            "fixed|rolled",
+        )
+        self.level_2 = {"method": method}
+        if method == "rolled":
+            face = self.choose(
+                "hp-d10", "d10 face for the Hit Point roll", "3", "[1-9]|10"
+            )
+            self.dice.other = int(face)
+            self.level_2["roll"] = int(face)
+        at = view["sheet_revision"]
+        advance = {
+            "expected_sheet_revision": at,
+            "class_record_key": "classes.fighter",
+            "method": method,
+        }
+        if self.here(f"Level up, choose {method} Hit Points, Confirm level"):
+            preview = _post(self.s, story, "advance", {**advance, "confirm": False})
+            assert preview.status_code == 200, preview.text
+            self.check(
+                "a preview writes nothing",
+                _sheet(self.s, story)["sheet_revision"] == at,
+            )
+            gained = _post(self.s, story, "advance", {**advance, "confirm": True})
+            assert gained.status_code == 200, gained.text
+        self.dice.other = 2
+        view = _sheet(self.s, story)
+        self.reads(story)
+        self.check(
+            "level 2, maximum 20, no problems",
+            (view["level"], view["maximum_hp"], view["problems"])
+            == (2, LEVEL_2_MAX, []),
+        )
+        self.check(
+            "current HP unchanged",
+            self.s.visible(story)["character"]["current_hp"] == hp,
+        )
+        again = _post(self.s, story, "advance", {**advance, "confirm": True})
+        code = again.json().get("error_code")
+        self.out(f"    The same confirm again: {again.status_code} {code}")
+        self.check("stale confirm refused (409)", again.status_code == 409)
+        fresh = _post(
+            self.s,
+            story,
+            "advance",
+            {
+                **advance,
+                "expected_sheet_revision": view["sheet_revision"],
+                "confirm": True,
+            },
+        )
+        detail = fresh.json().get("detail")
+        self.out(f"    At the fresh revision: {fresh.status_code} {detail}")
+        self.check("300 XP does not reach level 3 (422)", fresh.status_code == 422)
+
+    def check_fighter_2(self, story: str) -> None:
+        self.step("8. The same Athletics check at Fighter 2 (Tactical Mind held)")
+        sheet_before = _sheet(self.s, story)
+        dice = len(self.thrown)
+        body = self.turn(
+            story,
+            {"rolls": [_athletics()]},
+            "I climb the broken gate again.",
+            [12],
+            refused=True,
+        )
+        if body is not None:
+            self.out(f"    Refused: {body['pipeline_error_summary']}")
+            self.check(
+                "refused naming Tactical Mind",
+                body["disposition"] == "pipeline_error"
+                and "classes.fighter.tactical_mind"
+                in str(body["pipeline_error_summary"]),
+            )
+        self.check("no Turn", not self.delivered)
+        self.check("no die thrown", len(self.thrown) == dice)
+        self.check("sheet unchanged", _sheet(self.s, story) == sheet_before)
+
+    def ape_fight(self, story: str, sheet: str) -> list[tuple[str, int]] | None:
+        self.step("9. Fighter 2 fights a Giant Ape (also refused by the old roster)")
+        faces = self.choose(
+            "initiative-2-d20", "d20 faces for Brom, the ape", "11 9", rf"{D20} {D20}"
+        )
+        ape_new = _new("Grak", APE)
+        refs = [_ref(sheet, "character"), ape_new["subject"]]
+        self.turn(
+            story,
+            {"rolls": [_entry("start_encounter", refs, refs, (ape_new,))]},
+            "I face the ape.",
+            [int(f) for f in faces.split()],
+        )
+        self.writer()
+        brom, ape = _audits(self.s, story, "start_encounter")[-1]["rolls"]
+        self.check(
+            "Brom 11 + 2 = 13 (Dexterity)",
+            (brom["total"], brom["breakdown"]) == (13, {"dexterity_modifier": 2}),
+        )
+        self.check(
+            "ape 9 + 5 = 14 (printed)",
+            (ape["total"], ape["breakdown"]) == (14, {"initiative_modifier": 5}),
+        )
+        order = _order(self.s, story)
+        self.out(f"    Stored order (backend read): {order}")
+        return order
+
+    def restarted(
+        self,
+        story: str,
+        sheet: str,
+        sidebar: dict[str, Any],
+        view: dict[str, Any],
+        order: list[tuple[str, int]] | None,
+    ) -> None:
+        self.step("10. Restart the server; reload; end the fight")
+        self.out("    The server restarted over the same store. Reload the browser.")
+        self.reads(story)
+        self.check("same sidebar", self.s.visible(story)["character"] == sidebar)
+        self.check("same sheet", _sheet(self.s, story) == view)
+        self.check("the fight survived the restart", _order(self.s, story) == order)
+        self.turn(
+            story,
+            {
+                "rolls": [
+                    _edge_roll("end_encounter", sheet, "character") | {"subject": None}
+                ]
+            },
+            "The ape flees.",
+            [],
+        )
+        self.check(
+            "play continues: the fight ends",
+            self.delivered and _order(self.s, story) is None,
+        )
+
+    def repair_maximum(self, story: str, sheet: str) -> dict[str, Any] | None:
+        self.step("11. Legacy sheet: maximum 30 with no Hit Point evidence")
+        if (
+            self.choose(
+                "seed-maximum",
+                "Seed a legacy maximum of 30 with no evidence? [y/n]",
+                "y",
+                "[yn]",
+            )
+            != "y"
+        ):
+            return None
+        hp = _stored(self.s, sheet).state.hit_points
+        _save(
+            self.s,
+            sheet,
+            hit_point_gains=None,
+            hit_points=hp.model_copy(update={"maximum": 30}),
+        )  # TEST-ONLY SEEDING
+        view = _sheet(self.s, story)
+        self.reads(story)
+        self.check(
+            "named, asking for levels 1 and 2",
+            bool(view["problems"]) and [a["level"] for a in view["asks"]] == [1, 2],
+        )
+        at = view["sheet_revision"]
+        # The evidence is what step 7 actually did; only "fixed" gives 20.
+        level_2 = self.level_2
+        if level_2 != {"method": "fixed"}:
+            self.defaults = False
+        body = {
+            "expected_sheet_revision": at,
+            "hit_point_evidence": [{"method": "level_1"}, level_2],
+        }
+        said = " ".join(str(v) for v in level_2.values())
+        if self.here(f"Repair: level 1 maximum, level 2 {said}; review; confirm"):
+            preview = _post(self.s, story, "repair", {**body, "confirm": False})
+            assert preview.status_code == 200, preview.text
+            proposal = preview.json()["proposal"]
+            span = f"{proposal['maximum_from']} -> {proposal['maximum_to']}"
+            self.out(f"    Preview: maximum {span}")
+            self.check(
+                "preview 30 -> 20, nothing written",
+                (
+                    proposal["maximum_from"],
+                    proposal["maximum_to"],
+                    _stored(self.s, sheet).revision,
+                )
+                == (30, LEVEL_2_MAX, at),
+            )
+            fixed = _post(self.s, story, "repair", {**body, "confirm": True})
+            assert fixed.status_code == 200, fixed.text
+        view = _sheet(self.s, story)
+        self.reads(story)
+        self.check(
+            "maximum 20, no problems",
+            (view["maximum_hp"], view["problems"]) == (LEVEL_2_MAX, []),
+        )
+        self.check(
+            "evidence stored (level 1, fixed)",
+            _stored(self.s, sheet).state.hit_point_gains == (LEVEL_1, FIXED),
+        )
+        return view
+
+
+def run(
+    store: Path, ask: Ask, out: Out, work: Path, port: int | None = None
+) -> Playtest:
+    """Play the M1 story on a copy of the published *store* in the empty
+    directory *work* (the caller disposes of it). Everything else this
+    changes (environment, dice, keyring, provider transport) is restored on
+    return."""
+    afterworlds_file = Path(afterworlds.__file__).resolve()
+    if not afterworlds_file.is_relative_to(ROOT):
+        raise RuntimeError(f"afterworlds imported from {afterworlds_file}, not {ROOT}")
+    db = work / "store.db"
+    shutil.copyfile(store, db)
+    mp = pytest.MonkeyPatch()
+    previous = keyring.get_keyring()
+    game = Playtest(db, port or _free_port(), ask, out)
+    try:
+        for name in (
+            "AFTERWORLDS_FAKE_PROVIDER",
+            "AFTERWORLDS_CI",
+            "OPENROUTER_API_KEY",
+        ):
+            mp.delenv(name, raising=False)
+        mp.setenv("ANTHROPIC_API_KEY", SYNTHETIC_HOSTED_KEY)
+        mp.setenv("AFTERWORLDS_RETRIEVAL_PERSIST_DIRECTORY", str(work / "chroma"))
+        install_memory_keyring()
+        if not isinstance(keyring.get_keyring(), MemoryKeyring):
+            raise RuntimeError("refusing to serve: the in-memory keyring is not active")
+        game.provider.install()
+        game.thrown = scripted_dice(mp, game.dice.faces)
+        game.run()
+    finally:
+        game.provider.uninstall()
+        keyring.set_keyring(previous)
+        mp.undo()
+    passed = sum(1 for _, ok in game.results if ok)
+    failed = [label for label, ok in game.results if ok is False]
+    unchecked = sum(1 for _, ok in game.results if ok is None)
+    out("")
+    out(f"Checks: {passed} passed, {len(failed)} failed, {unchecked} not checked.")
+    for label in failed:
+        out(f"  FAILED: {label}")
+    return game

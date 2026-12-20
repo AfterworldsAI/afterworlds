@@ -312,14 +312,20 @@
 >   delivery and leaves the sequence ready, as any re-check does.
 > - A fall joining the Turn after adjudication takes the award off and gives it again after the
 >   fall's record, so the fall's reroll never spends it. A fall that asks the Sojourner carries
->   the award on its own sequence.
+>   the award on its own sequence. That sequence holds the fall alone, so the plan also keeps one
+>   boolean (`award_hidden`): whether a hidden roll of the announce Turn sat beside the award.
+>   The resume then words the award neutrally, as the announce Turn would have.
 > - A move interrupted for a Reaction completes or pauses as above. Its triggers are code-found
->   and may be hidden creatures, so they never refuse the award. Evidence for this branch is
->   service-level only: the completed Turn and `SequenceStart.award` on its pause. No delivered
->   witness resumes a checkpointed move with an award, or delivers a later pause (`due`) with one
->   pending. Both run the generic final-delivery and checkpoint code above.
-> - Still refused before any die: a Turn with a contest. Its audit is the participant ledger
->   (Group 17), which has no place for a die-less row.
+>   and may be hidden creatures, so they never refuse the award. Delivered witnesses, on the real
+>   pass, sequence and map:
+>   - a checkpointed move gives the award once, on its final delivery;
+>   - a later pause (`due`) gives nothing, through a failed attempt and its retry;
+>   - a failed final delivery rolls back, and the retry gives it once;
+>   - after a hidden spend inside the move, the award is worded neutrally;
+>   - after a shown spend, taken before "keep going?", it is gained and worded as gained.
+> - Still refused before any die: a Turn with a contest. The die-less row could follow
+>   `record_completed`'s rows as it follows `complete`'s. But that widens this amendment, and the
+>   versioned prompt contract states the refusal. Both need their own change.
 >
 > No new table, column, migration, event kind or owner. Groups 1 to 18 are otherwise unchanged.
 

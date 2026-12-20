@@ -15,6 +15,7 @@ import logging
 import re
 from dataclasses import replace
 from typing import TYPE_CHECKING, NoReturn
+from uuid import UUID
 
 from afterworlds.ingestion.mechanical.representation import (
     ActionCost,
@@ -749,7 +750,7 @@ def fall_record(
         gm_cheating_at_roll=gm_cheating,
         reaction=reaction,
     )
-    return record, writer_view(record)
+    return record, writer_view(record, mover.sheet_id)
 
 
 def fall_stored(fall: FallRoll) -> dict[str, object]:
@@ -785,10 +786,13 @@ def is_fall(record: ResolvedAdjudicationRecord) -> bool:
     return isinstance(facts, dict) and facts.get("operation") == "fall"
 
 
-def writer_view(record: ResolvedAdjudicationRecord) -> WriterAdjudicationView:
-    """A fall record's Writer view, from the record alone (a sequence's
-    delivery rebuilds it from its ledger)."""
-    from afterworlds.pipeline.rpg.adapter import own_damage
+def writer_view(
+    record: ResolvedAdjudicationRecord, mover: UUID | None
+) -> WriterAdjudicationView:
+    """A fall record's Writer view, from the record and the falling acting
+    character's sheet id (a sequence's delivery rebuilds it from its
+    ledger)."""
+    from afterworlds.pipeline.rpg.adapter import own_hit_points
 
     facts = json.loads(record.modifiers_json)
     damage = facts["damage"]
@@ -798,11 +802,11 @@ def writer_view(record: ResolvedAdjudicationRecord) -> WriterAdjudicationView:
         "none" if damage is None else damage["outcome"],
         facts["prone"],
     )
-    # The fall's own text names the damage; add only the Hit Points line.
+    # The fall's own text names the damage; add only the Hit Points lines.
     return WriterAdjudicationView(
         check_label=record.check_label,
         visibility=RollVisibility.SHOWN,
-        player_facing_summary=" ".join((summary, *own_damage(record)[-1:])),
+        player_facing_summary=" ".join((summary, *own_hit_points(record, mover))),
         total=record.total,
     )
 

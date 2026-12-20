@@ -2249,7 +2249,10 @@ class RpgAdjudicationPassService:
                             **read,
                             "proposals": tuple(records),
                             "writer_views": (
-                                *(self._adapter.to_writer_view(r) for r in records),
+                                *(
+                                    self._adapter.to_writer_view(r, sheet.subject_id)
+                                    for r in records
+                                ),
                                 start.announcement(),
                             ),
                             "sequence": start,
@@ -2646,7 +2649,10 @@ class RpgAdjudicationPassService:
                     **read,
                     "proposals": tuple(records),
                     "writer_views": (
-                        *(self._adapter.to_writer_view(r) for r in records),
+                        *(
+                            self._adapter.to_writer_view(r, prepared.sheet.subject_id)
+                            for r in records
+                        ),
                         start.announcement(),
                     ),
                     "sequence": start,
@@ -3072,7 +3078,7 @@ class RpgAdjudicationPassService:
         for index, proposal in enumerate(proposals):
             if index < delivered:
                 record = records[index]
-                views.append(self._adapter.to_writer_view(record))
+                views.append(self._adapter.to_writer_view(record, sheet.subject_id))
                 begun = begun or (
                     record.turn_edge is not None and record.turn_edge.kind == "begin"
                 )
@@ -3207,7 +3213,7 @@ class RpgAdjudicationPassService:
                 records.append(record)
             if index >= done and document is not None:
                 record = records[index] = _in_encounter(record, document)
-            views.append(self._adapter.to_writer_view(record))
+            views.append(self._adapter.to_writer_view(record, sheet.subject_id))
             if document is not None:
                 for use in record.turn_uses:
                     document = take_use(

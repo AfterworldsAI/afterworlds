@@ -822,6 +822,9 @@ class SequenceStart:
     #: as its reason (GameMaster-only, backend plan only). It is given after
     #: the sequence's last operation, on its final delivery (ADR-015b).
     award: str | None = None
+    #: Whether a hidden roll the sequence does not hold (a fall's announce
+    #: Turn's own) sits beside the award, so its final view stays neutral.
+    award_hidden: bool = False
 
     def announcement(self) -> WriterAdjudicationView:
         """The announce Turn's Writer view: what the Sojourner is asked for,
