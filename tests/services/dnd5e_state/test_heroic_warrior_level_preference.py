@@ -12,6 +12,7 @@ not this change.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -23,7 +24,12 @@ from afterworlds.ingestion.mechanical.representation import DieSize
 from afterworlds.models.dnd5e_state import Dnd5eCharacterState, HitPointGain
 from afterworlds.models.enums import DiceHandling
 from afterworlds.pipeline.rpg import advancement, sheet_legality
-from tests.services.dnd5e_state.builders import legal_character, real_index
+from afterworlds.services.dnd5e_state.authority import AuthorityIndex
+from tests.services.dnd5e_state.builders import (
+    legal_character,
+    real_index,
+    with_mastery,
+)
 from tests.services.dnd5e_state.conftest import Table
 from tests.services.dnd5e_state.test_sheet_advancement import events, set_dice
 from tests.services.dnd5e_state.test_sheet_repair import in_story, reloaded
@@ -40,6 +46,18 @@ TOLD = (
 @pytest.fixture(autouse=True)
 def _beneath_admission(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(advancement, "gain_refusal", lambda *_: None)
+    # Fighter 10's fifth Weapon Mastery kind is part of what is unreviewed
+    # (gain_refusal refuses that growth): model it here, test-only, so the
+    # revision gate still judges the whole gained sheet.
+    gained = advancement.gained
+
+    def _with_fifth_kind(
+        index: AuthorityIndex, *args: Any
+    ) -> tuple[Dnd5eCharacterState, tuple[str, ...]]:
+        state, told = gained(index, *args)
+        return with_mastery(index, state), told
+
+    monkeypatch.setattr(advancement, "gained", _with_fifth_kind)
 
 
 def _champion_9() -> Dnd5eCharacterState:

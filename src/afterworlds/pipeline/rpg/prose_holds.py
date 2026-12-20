@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 from afterworlds.ingestion.mechanical.representation import (
     ClauseTriggerFact,
     ConditionKind,
+    DamageAtZeroHitPointsFact,
     DamageType,
     TriggerOn,
 )
@@ -48,6 +49,7 @@ __all__ = [
     "GIFT_OF_THE_PROTECTORS",
     "INVESTMENT",
     "LOATHSOME_LIMBS",
+    "MAGICAL_EFFECTS",
     "MULTIPLE_HEADS",
     "SHARED_DAMAGE",
     "SHARED_IN_RANGE",
@@ -128,6 +130,23 @@ AURA_OF_AUTHORITY = {_M + "hobgoblins.hobgoblin_captain": "Aura of Authority"}
 #: effects" (:13797); no route types whether another creature's effect is
 #: magical.
 _GREATER_MAGIC_RESISTANCE = {_M + "rakshasa.rakshasa": "Greater Magic Resistance"}
+#: Creature entries (``"<template>:<entry>"``, as ``roster.EXECUTABLE``)
+#: forcing a save that the source labels magical: "An effect is magical if
+#: it is created by a spell, a magic item, or a phenomenon that a rule labels
+#: as magical" (``rules-glossary.md``:1062). No roster entry is a spell or a
+#: magic item. Reviewed against the stat block of every creature with a
+#: save-forcing roster entry (``ac1_contributors.json``, ``magic_scan``).
+MAGICAL_EFFECTS = frozenset(
+    {
+        # "The sphinx emits a magical roar" (:16154): each of its roars.
+        _M + "sphinxes.sphinx_of_valor:First Roar",
+        _M + "sphinxes.sphinx_of_valor:Second Roar",
+        _M + "sphinxes.sphinx_of_valor:Third Roar",
+        # Named magic (:4370, :4467); not an executable roster entry today.
+        _M + "copper_dragons.adult_copper_dragon:Giggling Magic",
+        _M + "copper_dragons.ancient_copper_dragon:Giggling Magic",
+    }
+)
 #: Another creature's aura that forces a save on a creature starting its turn
 #: near it: (entry, whether its text ends it while Incapacitated).
 START_TURN_AURAS: dict[str, tuple[str, bool]] = {
@@ -265,12 +284,57 @@ def refuse_damage(target: TurnSubject, damage_type: DamageType) -> None:
         )
 
 
-def refuse_drop(target: TurnSubject, most: int | None, factor: int = 1) -> None:
+def _can_kill(
+    target: TurnSubject, reach: int | None, kills_at_zero: bool, lethal: bool
+) -> bool:
+    """Whether damage of at most *reach* (``None``: unknown) can kill
+    *target*. A monster dies at 0 (*lethal*: the damage can drop it there),
+    as does any target of an attack that kills at 0 (*kills_at_zero*). Under
+    character treatment it falls Unconscious instead and dies only of
+    massive damage, the remainder past 0 at least its Hit Point maximum, or,
+    already at 0, of the death-save failures one hit adds (a Critical Hit's
+    counted) or damage at least that maximum (``play.damage_and_healing``)."""
+    treatment = getattr(target.stored.state, "zero_hit_point_treatment", None)
+    if kills_at_zero or treatment is None or not treatment.as_character:
+        return lethal
+    if reach is None:
+        return True
+    hp = target.stored.state.hit_points
+    assert hp is not None  # noqa: S101 - the caller read it
+    maximum = hp.maximum - (hp.maximum_reduction or 0)
+    if hp.current > 0:
+        return reach - hp.current - (hp.temporary or 0) >= maximum
+    death = target.stored.state.death_state
+    assert target.index is not None  # noqa: S101 - a creature's authority
+    rule = [
+        f
+        for f in facts_of(
+            target.index, "play.damage_and_healing", "damage_at_0_hit_points"
+        )
+        if isinstance(f, DamageAtZeroHitPointsFact)
+    ]
+    if death is None or len(rule) != 1:
+        return True
+    worst = max(rule[0].failures, rule[0].critical_hit_failures)
+    return reach >= maximum or death.failures + worst >= 3
+
+
+def refuse_drop(
+    target: TurnSubject,
+    most: int | None,
+    factor: int = 1,
+    *,
+    kills_at_zero: bool = False,
+    survived: bool = False,
+) -> None:
     """Refuse, before any die, damage that could reach a held trait's
-    threshold: one that can kill a Death Burst holder or drop a Gift of the
-    Protectors holder to 0 (*most* × *factor*, its vulnerability, at least
-    its Hit Points; unknown counts as able), and any damage to a Hydra but
-    less than 25 at its maximum. A knockout spares the burst at resolution
+    threshold: one that can kill a Death Burst holder (:func:`_can_kill`,
+    by its zero-HP treatment) or drop a Gift of the Protectors holder to 0
+    (*most* × *factor*, its vulnerability, at least its Hit Points; unknown
+    counts as able), and any damage to a Hydra but less than 25 at its
+    maximum. *kills_at_zero*: the attack's own clause kills at 0.
+    *survived*: after the dice, the outcome is known not to be a death, so
+    no burst fires. A knockout spares the burst at resolution
     (:func:`.damage.take_damage`)."""
     hp = target.stored.state.hit_points
     if hp is None or _dead(target):
@@ -279,7 +343,11 @@ def refuse_drop(target: TurnSubject, most: int | None, factor: int = 1) -> None:
     lethal = reach is None or reach >= hp.current + (hp.temporary or 0)
     template = _template(target)
     burst = dies_trigger(target)
-    if burst is not None and lethal:
+    if (
+        burst is not None
+        and not survived
+        and _can_kill(target, reach, kills_at_zero, lethal)
+    ):
         raise _unsupported(
             f"{template}/{burst} resolves when it dies, which this damage can "
             "cause, and is not executable here"
@@ -296,6 +364,23 @@ def refuse_drop(target: TurnSubject, most: int | None, factor: int = 1) -> None:
         raise _unsupported(
             f"the target's {GIFT_OF_THE_PROTECTORS} can answer this drop to 0 Hit "
             "Points and is not executable here"
+        )
+
+
+def refuse_dying_burst(
+    subject: TurnSubject, natural_one_failures: int, failures_to_die: int
+) -> None:
+    """Refuse, before its die, the death save of a dying Death Burst holder
+    (character treatment) that can kill it: its recorded failures plus a
+    natural 1's (*natural_one_failures*) reach *failures_to_die*."""
+    burst = dies_trigger(subject)
+    death = subject.stored.state.death_state
+    if burst is None or death is None:
+        return
+    if death.failures + natural_one_failures >= failures_to_die:
+        raise _unsupported(
+            f"{_template(subject)}/{burst} resolves when it dies, which this death "
+            "save can cause, and is not executable here"
         )
 
 
@@ -518,14 +603,17 @@ def check_covering(
     return asked
 
 
-def refuse_magic_resistance(target: TurnSubject) -> None:
-    """Refuse another creature's effect forcing a Greater Magic Resistance
-    holder's save: the effect may be magical, which no route records."""
+def refuse_magic_resistance(target: TurnSubject, effect: str) -> None:
+    """Refuse a save that *effect* (``"<template>:<entry>"``, an executable
+    roster entry) forces on a Greater Magic Resistance holder, where the
+    source labels it magical (:data:`MAGICAL_EFFECTS`): the holder succeeds
+    automatically, which is not executed. Any other entry's save is ordinary
+    for it."""
     entry = _GREATER_MAGIC_RESISTANCE.get(_template(target) or "")
-    if entry is not None:
+    if entry is not None and effect in MAGICAL_EFFECTS:
         raise _unsupported(
-            f"{_template(target)}/{entry} wins saves against magical effects, and "
-            "whether this one is magical is not recorded"
+            f"{_template(target)}/{entry} wins saves against magical effects, "
+            "such as this one, and is not executable here"
         )
 
 

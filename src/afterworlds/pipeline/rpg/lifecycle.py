@@ -42,7 +42,7 @@ from afterworlds.ingestion.mechanical.representation import (
 from afterworlds.models.dnd5e_state import DeathState, StableRecovery
 from afterworlds.models.enums import ConditionVisibility, RollPurpose
 from afterworlds.models.rpg import RollProposal, SheetEffect
-from afterworlds.pipeline.rpg import checks, familiars
+from afterworlds.pipeline.rpg import checks, familiars, prose_holds
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -225,6 +225,10 @@ def prepare(subject: TurnSubject) -> PreparedDeathSave:
     if set(naturals) != {1, 20}:
         raise _refuse(RefusalKind.MISSING_AUTHORITY, "natural 1 and 20 are not typed")
     stable = _one(subject, "stable", StableStateFact)
+    # A Death Burst holder this save can kill (#231 M1): its burst is held.
+    prose_holds.refuse_dying_burst(
+        subject, max(naturals[1].failures or 0, 1), rule.failures_to_die
+    )
     refuse_contributors(
         subject, index, None, frozenset(), extra=DEATH_SAVE_CONTRIBUTORS
     )

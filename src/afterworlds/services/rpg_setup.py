@@ -48,6 +48,7 @@ from afterworlds.persistence.orm.rules_package import RulesPackageORM
 from afterworlds.persistence.orm.story import ArcORM, ChapterORM
 from afterworlds.pipeline.rpg import (
     armor_class_legality,
+    mastery_legality,
     order_roles,
     proficiency_legality,
     sheet_legality,
@@ -72,6 +73,7 @@ from afterworlds.services.dnd5e_state.authority import (
 )
 from afterworlds.services.dnd5e_state.errors import (
     BindingRefusedError,
+    FailureCode,
     InvalidStateError,
     StateFailure,
     StateServiceError,
@@ -271,8 +273,18 @@ def _judge(
     failures += eligibility_failures(index, state)
     # The Order role the Sojourner chose and the class cantrips (#231).
     failures += order_role_failures(index, state)
+    # Each Weapon Mastery recorded: its kinds admitted and counted. One still
+    # to choose does not block: a proposal cannot state the choice's schema,
+    # so the Sojourner makes it on the sheet after setup (a note says so).
+    mastery = mastery_legality.failures(index, state)
+    failures += tuple(f for f in mastery if f.code is not FailureCode.MISSING_STATE)
     problems += [str(f) for f in failures[:_MAX_PROBLEMS]]
     notes = list(proficiency_legality.overlap_notes(index, state))
+    notes += [
+        f"{f.detail}; the Sojourner chooses them on the character sheet after setup"
+        for f in mastery
+        if f.code is FailureCode.MISSING_STATE
+    ]
     return binding.model_dump(mode="json"), problems, notes
 
 

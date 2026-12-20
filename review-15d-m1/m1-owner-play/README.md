@@ -6,7 +6,8 @@ This makes M1 playable by hand. It replaces the hand-queued route in
 This note:
 * accepts nothing and closes no inventory row;
 * publishes and activates nothing, and contacts no live provider;
-* makes no production code or route change.
+* makes no production code, route or frontend source change. The browser
+  test and its server are test tooling only.
 
 ## What it is
 
@@ -28,7 +29,12 @@ game you play. The runner is `tests/ingestion/mechanical/m1_owner_play.py`.
   There is no network, no live key and no user store.
 * **Your actions.** Every player and GameMaster action is an HTTP request to
   the served app. The runner sends it, or, in browser mode, you send it from
-  the built app.
+  the built app. That covers the whole of setup, every turn, both repairs
+  and the level up.
+* **Readable results.** The scripted Writer narrates the code-authored
+  result lines it is handed, such as "Bite: rolled 19, — success. You took
+  5 damage (rolled 6; Resistance applied)". These lines appear in the
+  transcript, so you can see each roll's outcome in the browser.
 * **Test-only seeding.** Two steps seed a legacy sheet (`_save`, marked
   `TEST-ONLY SEEDING`), because no product route can store those faults.
   They write only to the temp store.
@@ -52,18 +58,68 @@ venv\Scripts\python.exe review-15d-m1/m1-owner-play/play.py
   reuse a built store, pass `--store path\to\store.db` (or set
   `CRD21_G1_STORE`). The store is copied first and never written.
 * Press Enter to keep a default. Any other answer is your own choice.
-* **Browser mode is untested.** It was never run, because the frontend was
-  not built here. Without `frontend/dist/index.html`, the first prompt
-  offers terminal play only (Enter or `t`) and repeats on any other answer.
-  With it built (`cd frontend; npm run build`), choose `b` there to act in
-  the browser at <http://127.0.0.1:8015> (`--port` changes the port).
-* In browser mode, the terminal queues the GameMaster for the next step and
-  waits. Send any message, or use **Level up** / **Repair** on the sheet,
-  then press Enter. If you press Enter before any message reaches the
-  GameMaster, it asks again.
-* Setup proposals, Accept attempts and the stale/over-level probes are
-  always sent by the runner. In browser mode you can watch the setup panel
-  name the faults.
+* Without `frontend/dist/index.html`, the first prompt offers terminal play
+  only (Enter or `t`) and repeats on any other answer.
+
+### Play in the browser
+
+1. Build the app once: `npm --prefix frontend run build`.
+2. Run `play.py` as above and answer `b` to the first prompt.
+3. Open <http://127.0.0.1:8015> (`--port` changes the port).
+4. Do what each terminal prompt says in the app, then press Enter. The
+   terminal has already queued the GameMaster's reply and the dice.
+   * **Create.** "Create an RPG story" means **Back to stories**, then
+     Title `Deep`, Mode RPG, Character name `Brom`, and **Create**.
+   * **Setup messages.** Type the quoted text, or anything else, into
+     "What do you do?" and **Submit**. The scripted GameMaster reads each
+     message as the sheet that step proposes.
+   * **Confirm world, Use this Rules Package, Accept character, Save
+     configuration and Complete setup** are buttons in the setup panel.
+   * **Turns.** Send any message. If you press Enter before it reaches the
+     GameMaster, the prompt asks again.
+   * **Sheet actions.** Use **Review repair** then **Confirm repair**.
+     For the level up, select **Fixed value** under Fighter level 2, then
+     **Review Fighter level 2** and **Confirm level**.
+5. Reload only when a prompt says "Reload the app". That happens after
+   each server restart and after the step 11 seed, which changes the
+   sheet behind the open page. Otherwise, stay on the page: each turn
+   refreshes the sidebar and the sheet, including after the step 3 seed.
+
+The runner sends three things over HTTP, because the app's own buttons
+refuse to send them:
+* Accept for the two faulty sheets. The button is disabled, and the server
+  must also return `422`.
+* The repeated level-up confirm, which must return `409`.
+* The over-level confirm, which must return `422`.
+
+### Automated browser run
+
+`frontend/e2e/m1-owner-play.spec.ts` plays the whole story in the built app
+with Playwright, at the defaults. It goes through
+`scripts/e2e_m1_play_server.py`. That server runs this same runner in
+browser mode and answers its prompts over a loopback control port, 8008,
+instead of Enter. The app itself is served on port 8007.
+
+The test does every player action in the browser, on one page. Like the
+Owner, it reloads only where a prompt says so, three times in all. It
+checks what the page shows:
+* the setup panel's named faults and the disabled Accept;
+* the narrated roll results;
+* the sidebar HP after each step, including after both restarts;
+* the Tactical Mind refusal alert;
+* the repair and level-up reviews.
+
+The test fails if any of the runner's own checks does not pass.
+
+```powershell
+venv\Scripts\activate              # the server runs `python`
+npm --prefix frontend run build
+$env:CRD21_G1_STORE = "path\to\store.db"   # optional: skip the store build
+npm --prefix frontend run e2e -- --config playwright.m1-owner-play.config.ts
+```
+
+The test has its own Playwright config, so it is not part of the default
+`npm run e2e` suite or CI. See the limits below.
 
 ## Walkthrough (defaults)
 
@@ -136,18 +192,79 @@ shared tests and docs in the same worktree during these runs. This slice
 edited none of them. No run is bound to a stable tree, so rerun on the
 integrated head.
 
-**Not exercised.** The browser path, because `frontend/dist` was not built
-here.
+**Not exercised then.** The browser path. See "Browser runs" below.
+
+## Browser runs (20 December 2026)
+
+These are focused diagnostics on base `0eecdc10` (#257), against C25. The
+cached store was copied from `.claude-pr/m1-damage-scratch/store/store.db`.
+It was checked first: migration head `0060`, the certified projection
+`bca371d8-…` published and active, and no characters.
+
+**Final files.** These two runs used the final runner, spec, config and
+server:
+* **Shipped config through `npm run e2e`, cached store:** 1 passed in 2.0
+  min. Runner checks: 47 passed, 0 failed, 0 not checked. There were exactly
+  3 reloads, all of them prompted.
+* **Terminal path (`test_m1_owner_play.py`), cached store:** 1 passed in
+  134 s.
+
+**Earlier revision.** These runs reloaded the page before every action:
+* **Store built fresh (no `CRD21_G1_STORE`):** 1 passed in 9.1 min,
+  including the build. Runner checks: 47 passed, 0 failed. The runner's
+  docstring was edited while this run was live; the code it ran was
+  unchanged.
+* **The same revision, cached store:** 1 passed.
+
+**Honest-path finding.** With reloads limited to the prompts, steps 1–10
+passed but step 11 failed. The runner's test-only seed changed the sheet
+behind the open page, so the sidebar still read `7 / 20`, not `7 / 30`.
+That step's prompt now tells the Owner to reload. No product path can
+store that fault, so it is not an app defect.
+
+**Moving tree.** Other sessions had uncommitted edits in this worktree
+during these runs. These included `tests/services/dnd5e_state/builders.py`,
+which the runner imports, and other shared tests. This slice edited none of
+them, so rerun on the integrated head.
+
+**Not exercised:**
+* `play.py` itself in browser mode, by a human. Only the launcher's call
+  of the same `run()` ran, with prompts answered over the control port.
+* Any non-default choice in the browser.
+* Full repository gates and CI.
+
+The first browser runs found these blockers, all fixed here:
+* **The browser player could not see any roll result.** The scripted Writer
+  echoed the player's words, and the code-authored lines reached only the
+  terminal. It now narrates them.
+* **Character creation and setup were runner-only in browser mode.** The
+  Owner could watch setup but could not create a character in the app. In
+  browser mode, every setup action is now the Owner's.
+* **All browser prompts shared one key** (`browser`), so nothing could tell
+  which action was wanted. Each now has its own key: `browser-turn`,
+  `browser-setup`, `browser-repair-grant`, `browser-level-up`,
+  `browser-repair-maximum` and so on. There is also a `browser-reload`
+  prompt after each restart.
+* **Step 8's refusal was unchecked in browser mode**, because the
+  refusal's body reaches only the browser. The Playwright test now asserts
+  the alert naming `classes.fighter.tactical_mind`.
+
+No production code or frontend source changed.
 
 ## Limits
 
+* **The browser regression is not in CI.** The runner imports `pytest`, and
+  the CI e2e job installs only `pip install -e .`. Adding the test to CI
+  would need two changes: the dev extras in that job, and a third store
+  build (minutes) beside the `rpg-dice` and `crd21-spine` servers. That is
+  a decision for the shared suite, not this note.
+
 * The GameMaster and setup Writer are scripted. No live-prompt evidence
   exists, and no store is authorized for live play.
-* The Writer is scripted and does not narrate. The "Handed to the Writer"
-  lines are its input. This integrated branch includes both #256
-  Writer-summary fixes and their regression tests. They stay unchecked on
-  #231 until merged. The runner prints the damage sentence and checks the
-  damage numbers and Hit Points.
+* The Writer is scripted. It narrates only the code-authored lines it is
+  handed (the "Handed to the Writer" lines), not prose. The #256
+  Writer-summary fixes merged in #257. The runner prints the damage sentence
+  and checks the damage numbers and Hit Points.
 * Repair on the player path still serves only legacy sheets, so the two
   seeds remain test-only.
 * Everything #256's walkthrough lists as "Not reachable in a playtest today"

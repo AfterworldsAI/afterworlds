@@ -198,8 +198,20 @@ __all__ = [
 #: the save, the response, temporary Hit Points, a drop to 0, death and a
 #: failed death save named; a fall sequence after a hidden spend words the
 #: Heroic Inspiration award neutrally), so the adapter version moves.
+#: CRD Issue 15d (#231) M1 contributor precision and choice repair, still on
+#: C25: ``-18`` and ``-24`` are on ``main``. No fact, operation, governing
+#: set, pin or exclusion moved (``review-15d-m1/m1-repair-inventory/``), so
+#: the manifest stays. Runtime behaviour changed (a character's weapon attack
+#: hands an Orc's Relentless Endurance its damage bound; a Death Burst holder
+#: under character treatment is held only where it can die, including its
+#: death save; Greater Magic Resistance holds only a save the source labels
+#: magical; the Order-role cantrip repair offers and checks the result; Weapon
+#: Mastery choices and a feat cited to an ungained feature are judged at
+#: setup, revision and the sheet; a Paladin's, Ranger's or Rogue's mastery
+#: kind is admitted in play when the character is proficient with it), so
+#: the adapter version moves.
 MANIFEST_VERSION = "15b-manifest-18"
-ADAPTER_VERSION = "15b-d20-24"
+ADAPTER_VERSION = "15b-d20-25"
 
 
 class RefusalKind(StrEnum):

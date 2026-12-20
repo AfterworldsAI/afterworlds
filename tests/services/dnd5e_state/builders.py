@@ -464,7 +464,23 @@ def with_legal_grants(
             for skill in sorted(o for o in options if (o, False) not in have)[:count]:
                 have.add((skill, False))
                 added.append(SkillGrant(skill=skill, expertise=False, source=source))
-    return with_expertise(index, pl.with_grants(state, tuple(added)), expertise)
+    state = with_expertise(index, pl.with_grants(state, tuple(added)), expertise)
+    return with_mastery(index, state)
+
+
+def with_mastery(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> Dnd5eCharacterState:
+    """*state* with each open Weapon Mastery choice made with its first
+    offered kinds (by key), after the proficiencies it may rest on."""
+    from afterworlds.pipeline.rpg import mastery_legality as ml
+
+    picks = tuple(
+        o.key
+        for c in ml.choices(index, state)
+        for o in sorted(c.options, key=lambda o: o.key)[: c.remaining]
+    )
+    return ml.edited(index, state, picks, ())[0]
 
 
 def with_expertise(

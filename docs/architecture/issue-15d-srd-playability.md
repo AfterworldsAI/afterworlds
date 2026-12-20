@@ -211,9 +211,9 @@ inventory rows, and neither AC1 nor milestone 1 is complete.
 
 ## Milestone 1 status
 
-*Dated.* For the current M1 status, see "M1 current status (integrated, 19
-December 2026)", which supersedes every earlier status section where they
-differ.
+*Dated.* For the current M1 status, see "M1 current status (contributor
+precision and choice repair, 20 December 2026)", which supersedes every
+earlier status section where they differ.
 
 Delivered in the first PR: the inventory, its CI and release checks, and the
 v1 scope in Construction Readiness and ADR-015 Decision 7. The 23 priority
@@ -2684,7 +2684,9 @@ exit review is `.claude-pr/m1-integrated-scratch/gaps.md`.
 
 ## M1 current status (damage reporting and hands-on play, 20 December 2026; `crd-15d/m1-damage-playtest`)
 
-This supersedes every earlier status section where they differ.
+*Dated.* Merged as #257 (`0eecdc10`). Superseded by "M1 current status
+(contributor precision and choice repair, 20 December 2026)" where they
+differ.
 
 **What it describes.** The integrated M1 PR on `5d2d3a96` (#256 merged),
 from three slices (`review-15d-m1/m1-damage/`, `m1-delivery/award.md`,
@@ -2908,6 +2910,224 @@ until this PR merges.
   note or of its ledger exception, or closure of #231.
 * CI, full gates, Codex review, publication and activation.
 
+## M1 current status (contributor precision and choice repair, 20 December 2026; `crd-15d/m1-contributors-and-repair`)
+
+This supersedes every earlier status section where they differ. It
+describes the integrated PR on `0eecdc10`. Evidence is in
+`review-15d-m1/m1-precision/` (AC1), `m1-choice-repair/` (AC2),
+`m1-owner-play/` (the playtest) and `m1-repair-inventory/` (versions and
+inventory).
+* Results are focused diagnostics, not CI, full gates, Codex review or
+  acceptance.
+* No new M2 family, fact or operation. No inventory row changes
+  disposition.
+
+### Since the last status
+
+* **#257 merged** (`0eecdc10`): the damage-reporting fixes, the award across
+  interrupted moves, and the hands-on Owner runner.
+* **#231's two "Open M1 regressions from #256" boxes are checked**, as
+  relayed in the integration assignment of 20 December 2026: only the
+  acting character's damage and HP, and the roll before the save. The
+  regression tests are listed under "The two #256 P2 Writer-summary fixes"
+  above.
+
+### Binding, versions and inventory
+
+* **Release.** Recorded C25 (projection
+  `bca371d8-c6cb-56de-a846-c5a08bf1e119`, schema 37), unchanged.
+* **Versions.** Adapter `15b-d20-24` (on `main`) → `15b-d20-25`, because
+  runtime behaviour changed. Manifest `15b-manifest-18` is unchanged. The
+  three adapter pins read `-25`.
+* **Recertification** (`review-15d-m1/m1-repair-inventory/recert.py`):
+  passed. No governing set, operation, fall or award fingerprint moved from
+  `0eecdc10`. The digests equal the damage batch's, so
+  `m1-damage-inventory/governing-components.json` stays the fingerprint
+  record.
+* **Inventory** (`m1-repair-inventory/refresh.py`). The dry run touches 7
+  rows and keeps 5803 rows, 90 `guarded_refusal` and 5713 `open`. All 1529
+  linked IDs collect (1483 before). For the linked-proof run and the
+  inventory write, see the PR.
+  * Prepared by the dry run, not yet written:
+    * notes and linked proofs on `character_origins.orc/relentless_endurance`
+      and `classes.cleric.divine_order/thaumaturge`;
+    * partial proofs, rows staying `open`, on `weapon_mastery` for the
+      Fighter, Barbarian, Rogue, Paladin and Ranger.
+  * Stated unlinked: the Death Burst and Greater Magic Resistance witnesses
+    (creature trait groups) and the Fighting Style feat-provenance tests.
+
+### AC1: three over-holds narrowed, one Troll over-hold left
+
+Details: `docs/architecture/issue-15d-ac1-contributor-comparison.md`, "M1
+contributor precision". Each case below refuses before any die where it
+still refuses.
+* **Greater Magic Resistance.** Only the effects the source labels magical
+  refuse. A Rakshasa now saves against a breath.
+* **Relentless Endurance.** A character's weapon attack on an Orc rolls when
+  its damage bound cannot drop the Orc, and refuses by name when it can.
+* **Death Burst.** Under character treatment, only damage or a death save
+  that could kill refuses. A non-lethal drop leaves the holder Unconscious.
+* **Loathsome Limbs (Troll): still an over-hold.** A damaged Troll's Slashing
+  is held when the earlier damage might have come from another turn. Making
+  it precise needs a per-turn Slashing record (new persistence and event
+  shape).
+
+### AC2: class-choice repairs
+
+Details: `review-15d-m1/m1-choice-repair/README.md`.
+* **Class and Order-role cantrips.** One request can now repair to any legal
+  end state. A cantrip that would be known twice is refused with nothing
+  written. A cantrip cited to an Order the character has not gained is named
+  and removable. The #253 rule still stands.
+* **Weapon Mastery** (`mastery_legality.py`, new). Setup, the revision gate,
+  the sheet and its repair judge the count and the kinds for all five
+  classes.
+  * Barbarian: Simple or Martial Melee only.
+  * Fighter: any Simple or Martial kind.
+  * Paladin, Ranger and Rogue: proficiency-limited. A kind is legal only if
+    the character is proficient with that weapon. Play is built to use the
+    same check (`grants.mastery_kind_refusal`); before, any kind recorded
+    for these three classes made every weapon attack refuse. The play
+    witnesses (a chosen Club applies Slow) are in `test_mastery_legality.py`.
+    Their last recorded run, on an earlier shared tree, had 7 failures. The
+    linked-proof run is their first evidence of passing; see the PR. The
+    proficiency faults and sheet repair are witnessed for the Rogue only.
+  * At setup, an unmade choice is a note, not a refusal. The Sojourner makes
+    it on the sheet afterwards.
+* **Fighting Style.** A feat cited to a class or subclass feature the
+  character has not gained is named and removable. Which feat a gained style
+  takes is still unjudged: C25 types no feat choice for it.
+* **Shared fixture.** `builders.with_legal_grants` now records Weapon
+  Mastery choices, so every legal fixture with that feature records the
+  choice. Its effect on the 72 dependent test files has not been verified.
+  Only the full suite on the final head can show it.
+
+### Owner playtest (M1, hands-on)
+
+From the repository root (`review-15d-m1/m1-owner-play/README.md`):
+
+```powershell
+venv\Scripts\python.exe review-15d-m1/m1-owner-play/play.py
+```
+
+* **Terminal.** Press Enter to keep each default; any other answer is your
+  own choice. The first run builds a fresh published C25 store (a few
+  minutes). To reuse a store, pass `--store path\to\store.db` or set
+  `CRD21_G1_STORE`. The store is copied and never written.
+* **Browser.** Run `npm --prefix frontend run build` once. Then answer `b`
+  to the first prompt and open <http://127.0.0.1:8015>. Do what each prompt
+  says in the app, then press Enter. Reload only when a prompt asks.
+* **Rows.** Afterwards, review the protected and open rows (read-only):
+  `python review-15d-m1/m1-integrated-play/priority_rows.py`.
+* **Browser runs** (Playwright through the same runner):
+  * A browser playthrough from a freshly built store passed 47 checks, 0
+    failed, in 9.1 min. That run used an earlier revision that reloaded
+    before every action.
+  * The final runner passed 47 checks, 0 failed, 0 not checked, on a cached
+    store, with only the 3 prompted reloads.
+  * Not run: a human-driven browser session, any non-default choice in the
+    browser, and the browser test in CI. The browser test has its own
+    Playwright config and is outside the default e2e suite.
+* The GameMaster, setup Writer and dice stay scripted. The two legacy-sheet
+  seeds stay test-only.
+
+### Dated claims reconciled
+
+These statements in earlier sections are no longer true:
+* "Over-holds, recorded in AC1: `loathsome_limbs`, `relentless_endurance`,
+  `death_burst`, `greater_magic_resistance`" (19 December). Only
+  `loathsome_limbs` remains.
+* "Weapon Mastery and Fighting Style choices are unjudged" (19 December).
+  Weapon Mastery is judged. For Fighting Style, only which feat a gained
+  style takes is still unjudged.
+* "The class-cantrip repair offers exclude every known cantrip" (19
+  December). An offer now excludes only a cantrip that no pick moves.
+* "Browser mode was never run" (20 December, #257). See the browser runs
+  above.
+* "The two 'Open M1 regressions from #256' boxes stay unchecked" (20
+  December). Both are checked.
+
+### M1: outstanding dependencies besides the Owner playtest
+
+These remain for the M1 exit and are not future families:
+1. **This PR's gates.** The full suite with coverage on the final head,
+   including the shared-fixture ripple; pip-audit; detect-secrets; CI; and
+   Codex review. Also the inventory's linked-proof run and write, and
+   `test_srd_inventory.py`.
+2. **AC1 over-holds and their siblings.** These are refusals on inapplicable
+   cases. Each needs to be delivered, or deferred by the Owner:
+   * the Loathsome Limbs per-turn Slashing record;
+   * ordinary Magic Resistance, which refuses every save for 34 holders;
+   * Relentless Endurance on a Multiattack's second operation.
+3. **AC1 recurrence protection.** The catalogue is a hand-maintained phrase
+   scan, with blanket rows for spells and magic items. It needs a reviewed
+   statement of what it can and cannot catch, accepted or extended
+   (`.claude-pr/m1-integrated-scratch/gaps.md`).
+4. **AC2 residue:**
+   * a gained Fighting Style's feat needs a reviewed typed successor (the
+     feat choice, a Fighting Style feat category and prerequisites);
+   * an unmade Weapon Mastery is unguarded in play (needs an adapter change
+     and recertification);
+   * two identical faulty cantrip entries need two requests.
+
+   Player-path repair serving legacy sheets only is by design, because
+   setup and the revision gate refuse every fault first.
+5. **Priority finding still `open`:**
+   `glossary.heroic_inspiration/heroic_inspiration`. The duplicate
+   give-away has no recipient under ADR-015c. It needs a reviewed
+   disposition or a tested refusal, not new execution.
+6. **Initiative for all 336 profiles.** The 4 unprinted profiles are proven
+   only at the seam. They enter play only through their creating spells
+   (Find Steed in M3; Giant Insect, Animate Objects and Summon Dragon in
+   M4). The M1 exit asks for each profile "in a legal encounter", so their
+   sequencing needs an Owner decision. No disposition is recorded.
+7. **Owner records:**
+   * the ADR-015b award status note and its ledger exception, both still
+     "proposed" in the ADR;
+   * the earlier engineering readings in "Surfaced for the Owner".
+8. **Award beside a contest.** It is still refused before any die. Lifting
+   it needs a prompt version and a wider ADR-015b exception.
+9. **Rows that link no proof**, last assessed 19 December:
+   * 336 creature-profile rows (a linking migration);
+   * 71 creation/advancement rows, which need assessment row by row.
+
+**Future families.** For M1, #231 accepts a precise, tested refusal, and
+these stay open for later milestones. Most refuse by name before any die.
+The exceptions:
+* the Bound and Confer Fire Resistance refusal deliberately names nothing;
+* no spell or magic-item route exists yet.
+
+Milestones marked † are read off #231's level bands rather than a recorded
+assignment.
+* **M2:** Tactical Mind (every Fighter 2+ check) and Sneak Attack damage.
+  †Goliath use or decline, rests (including the Long Rest mastery swap),
+  and mastery count growth at Barbarian 4/10 and Fighter 4/10/16 (the
+  levels above 5 fall in M4).
+* **M3:** the 4 unprinted profiles' Find Steed, and †a character spell
+  route, which must call `refuse_magic_resistance`.
+* **M4:**
+  * the 4 unprinted profiles' Giant Insect, Animate Objects and Summon
+    Dragon;
+  * †Superior Defense, Stroke of Luck's replacement, the capstone
+    increases, Bound and Confer Fire Resistance, and magic-item routes;
+  * †executing Loathsome Limbs and Greater Magic Resistance's automatic
+    success.
+
+### Remaining limits
+
+The 20 December (#257) limits still hold, except as reconciled above.
+* Writer views reach the player only through narration and are unproven
+  with a live Writer.
+* No live provider, publication or activation.
+* Graphify was not run for this documentation update.
+
+**Not claimed.**
+* Any row closure or playable claim, the M1 exit, or Owner acceptance of M1,
+  the ADR-015b status note or its ledger exception. Closure of #231 is not
+  claimed either.
+* CI, full gates, Codex review, the inventory write, publication and
+  activation.
+
 ## Surfaced for the Owner
 
 * **Rage and Primal Knowledge (policy to confirm).** See "Rage and Primal
@@ -3036,7 +3256,10 @@ until this PR merges.
   category and requires proficiency; `grants.weapon_mastery` refuses any
   recorded Rogue choice as an invalid selection, a wrong verdict for a
   legal pick, so a Rogue/Barbarian holding one cannot use either mastery in
-  play; the entry itself still commits). A Rogue's weapon attack is also
+  play; the entry itself still commits; *since 20 December 2026
+  (`crd-15d/m1-contributors-and-repair`):* the Rogue's, Paladin's and
+  Ranger's kinds are judged by proficiency, and play uses the same check,
+  see "M1 current status (contributor precision and choice repair)"). A Rogue's weapon attack is also
   refused before any roll by the Sneak Attack guard. Each class's Weapon
   Mastery choice is recorded separately under its own feature; distinct
   choices may name the same kind, and its mastery then applies once. The

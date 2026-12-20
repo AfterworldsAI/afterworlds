@@ -63,6 +63,7 @@ from afterworlds.ingestion.mechanical.representation import (
     WeaponMasteryChoiceFact,
     WeaponProficiencyGrantFact,
     WeaponProperty,
+    WeaponPropertyFact,
     WeaponRangeClassFact,
 )
 from afterworlds.models.dnd5e_state import (
@@ -1377,7 +1378,7 @@ def weapon_mastery(
                 f"{allowed}"
             )
         for kind in kinds:
-            refusal = mastery_kind_refusal(index, rule, kind)
+            refusal = mastery_kind_refusal(index, rule, kind, state)
             if refusal is not None:
                 raise AdjudicationRefusal(refusal.kind, f"{where}: {refusal.detail}")
         covered = covered or weapon_record in kinds
@@ -1386,18 +1387,31 @@ def weapon_mastery(
 
 
 def mastery_kind_refusal(
-    index: AuthorityIndex, rule: WeaponMasteryChoiceFact, kind: str
+    index: AuthorityIndex,
+    rule: WeaponMasteryChoiceFact,
+    kind: str,
+    state: Dnd5eCharacterState | None = None,
 ) -> AdjudicationRefusal | None:
-    """Why *rule* does not admit the weapon kind *kind*; ``None`` when it
-    does: a weapon record of one of its categories and, when the rule says
-    Melee, of the bound Melee group (``WeaponRangeClassFact``). A proficiency
-    requirement is not executed here and refuses."""
+    """Why *rule* does not admit the weapon kind *kind* for the character
+    *state*; ``None`` when it does. The one predicate play, setup, the sheet
+    and its repair, and advancement judge a kind by.
+
+    *kind* is a weapon record of one category. A rule naming categories
+    admits one of them and, when it says Melee, the bound Melee group
+    (``WeaponRangeClassFact``). A rule requiring proficiency (Paladin,
+    Ranger, Rogue: "kinds of weapons ... with which you have proficiency")
+    admits a weapon the character is validly proficient with
+    (:func:`weapon_proficiency`, whose refusal of a wrongly recorded grant
+    propagates). Without a character, or with neither limit typed, the
+    limit is missing authority."""
     weapon = index.record(kind)
     facts = [f.fact for c in (weapon.components if weapon else ()) for f in c.facts]
     categories = [f.category for f in facts if isinstance(f, WeaponCategoryFact)]
-    if len(categories) != 1 or categories[0] not in rule.categories:
+    if len(categories) != 1 or (
+        rule.categories and categories[0] not in rule.categories
+    ):
         return _invalid(f"{kind} is not an admitted weapon kind")
-    if rule.requires_weapon_proficiency:
+    if not rule.categories and not rule.requires_weapon_proficiency:
         return _missing("its kinds are limited in a way not executed here")
     if rule.melee_only:
         ranges = [f.range_class for f in facts if isinstance(f, WeaponRangeClassFact)]
@@ -1405,4 +1419,18 @@ def mastery_kind_refusal(
             return _missing(f"{kind} states no single Melee or Ranged group")
         if ranges[0] is not RangeClass.MELEE:
             return _invalid(f"{kind} is not a Melee weapon")
+    if rule.requires_weapon_proficiency:
+        if state is None:
+            return _missing(
+                "its kinds are the weapons a character is proficient with, and "
+                "no character is judged here"
+            )
+        properties = frozenset(
+            f.weapon_property for f in facts if isinstance(f, WeaponPropertyFact)
+        )
+        if not weapon_proficiency(index, state, kind, categories[0], properties):
+            return _invalid(
+                f"the character has no proficiency with {kind}, and these kinds "
+                "are chosen from weapons it is proficient with"
+            )
     return None

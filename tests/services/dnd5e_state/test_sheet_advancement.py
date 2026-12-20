@@ -1500,8 +1500,8 @@ def test_barbarians_entry_keeps_every_other_gate() -> None:
 def test_entry_keeps_a_recorded_rogue_mastery_choice() -> None:
     """A Rogue's own Weapon Mastery choice on the sheet does not block the
     entry: it is kept as recorded, the Barbarian choice is added beside it,
-    and the gained sheet adds no validation failure. (Using either mastery
-    in play with a Rogue choice recorded is a documented residual.)"""
+    and the gained sheet adds no validation failure. The recorded choice
+    replaces the legal builder's own Rogue choice (one record per source)."""
     index = real_index()
     rogue_choice = choice(
         index,
@@ -1512,7 +1512,10 @@ def test_entry_keeps_a_recorded_rogue_mastery_choice() -> None:
         RecordChoice(record_key=f"{WEAPONS}shortbow"),
     )
     base = _orc_rogue()
-    before = base.model_copy(update={"choices": (*(base.choices or ()), rogue_choice)})
+    at = rogue_choice.source.record_key
+    kept = tuple(c for c in base.choices or () if c.source.record_key != at)
+    before = base.model_copy(update={"choices": (*kept, rogue_choice)})
+    assert [c.source.record_key for c in before.choices or ()].count(at) == 1
     assert advancement.gain_refusal(index, before, BARBARIAN) is None
     after = advancement.gained_state(index, before, BARBARIAN, FIXED, PICKS)
     assert after.choices is not None and after.choices[:-1] == before.choices

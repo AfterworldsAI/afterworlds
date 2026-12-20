@@ -441,16 +441,23 @@ PICKS = ("equipment.weapons.flail", "equipment.weapons.handaxe")
 
 def _entered_barbarian(first: str, *before: Any) -> Any:
     """*first* 1 (Strength 13, Intelligence 13) gains Barbarian 1 through
-    ``advancement.gained_state`` with *PICKS*, after recording *before*."""
+    ``advancement.gained_state`` with *PICKS*, after recording *before*,
+    which replaces any choice the builder made at the same source."""
     index = real_index()
     base = legal_character(index, first, 1)
     assert base.ability_scores is not None
+    replaced = {(c.source.record_key, c.source.component_key) for c in before}
+    kept = tuple(
+        c
+        for c in base.choices or ()
+        if (c.source.record_key, c.source.component_key) not in replaced
+    )
     state = base.model_copy(
         update={
             "ability_scores": base.ability_scores.model_copy(
                 update={"strength": 13, "intelligence": 13}
             ),
-            "choices": (*(base.choices or ()), *before),
+            "choices": (*kept, *before),
             "experience_points": 300,
             "hit_point_gains": (HitPointGain(method="level_1"),),
         }

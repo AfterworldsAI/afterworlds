@@ -1214,3 +1214,54 @@ probe reports; they do not change what it runs.
 * All six aura controls pass, as do the earlier controls re-run here.
 * **Not run:** the linked inventory suite, the full suite, coverage, CI and
   the inventory check.
+
+## M1 contributor precision (20 December 2026; `crd-15d/m1-contributors-and-repair`)
+
+The integrated PR on `0eecdc10` (#257 merged), still on the recorded C25,
+with adapter `15b-d20-25` and manifest `15b-manifest-18`. Evidence:
+`review-15d-m1/m1-precision/README.md`. It supersedes the sections above
+where they differ, closes no row and activates nothing. Results are focused
+diagnostics, not CI, full gates, Codex review or acceptance.
+
+**Over-holds: three of the four are narrowed.** The 18 December list named
+`loathsome_limbs[7]`, `relentless_endurance[3]`, `death_burst[3]` and
+`greater_magic_resistance[1]`. Each was checked against SRD 5.2.1.
+
+| Row | Now | Source |
+| --- | --- | --- |
+| `greater_magic_resistance` | Only effects the source labels magical refuse (`prose_holds.MAGICAL_EFFECTS`: the Sphinx of Valor's three Roars and the copper dragons' Giggling Magic). Case 1 (a breath) is now silent, and the Rakshasa saves as usual. New case 2 (Third Roar) refuses by name; case 3 (the same Roar on an Ogre) is silent. A `magic_scan` gives each of the 97 magic-mentioning lines on save-forcing creatures a disposition, and a new labelled line fails until reviewed | monsters-A-Z.md:13797, :16154; rules-glossary.md:1062 |
+| `relentless_endurance` | A character's weapon attack on an Orc passes its damage bound (`attacks._most`, doubled for Vulnerability). New case 7 (an Orc at 20 HP, Club bound 8) is silent and rolls; case 8 (3 HP) refuses by name before any die. Case 3 is relabelled applicable: it stays the fail-closed control for an unknown bound, and no production route reaches it | character-origins.md:323 |
+| `death_burst` | Under character treatment a holder dies only by Massive Damage or a third death-save failure. Case 3 is now silent (it falls Unconscious). New cases 4 (Massive Damage possible) and 5 (death save with one failure) refuse by name; case 6 (no failure) is silent | monsters-A-Z.md:11315; playing-the-game.md:1215–1239 |
+| `loathsome_limbs` | **Unchanged; case 7 is still an over-hold.** "15+ Slashing during that turn" needs a per-turn Slashing record for a creature that is not acting. That record is new persistence and a new event shape, outside a contributor gate. The proposed design is in the precision note | monsters-A-Z.md:17246 |
+
+**Controls (new):**
+* `test_a_precision_refusal_rolls_no_die`: (relentless_endurance, 8),
+  (death_burst, 4), (death_burst, 5) and (greater_magic_resistance, 2) roll
+  no die.
+* `test_unbounding_the_weapon_attack_restores_the_orc_over_refusal`,
+  `test_ignoring_the_treatment_restores_the_burst_over_hold`,
+  `test_bypassing_the_dying_burst_guard_is_reported`.
+* `test_a_new_magical_label_is_reported`,
+  `test_dropping_a_magical_effect_is_reported`,
+  `test_labelling_the_breath_magical_holds_it_again`.
+
+**Delivered witnesses** (`test_prose_holds.py`, service Turns): a Rakshasa
+saves against a breath (110 → 104), a character strikes an Orc it cannot
+drop, and a character-treated Death Burst holder ends at 0 HP, Unconscious.
+
+**Residual findings.**
+* **Same family, not assigned here:** ordinary Magic Resistance (34
+  holders) still refuses every save, and Relentless Endurance still refuses
+  on a Multiattack's second operation. Each is recorded in its row's
+  finding.
+* **For future routes:** a character spell or magic-item route must call
+  `refuse_magic_resistance`. Neither route exists today. `MAGICAL_EFFECTS` is
+  a code-side hold list reviewed against the source, not a Rules Package
+  fact. Executing the automatic success needs typed authority.
+* The two simulated-Vulnerability Orc cases are diagnostics, because no
+  typed character grant gives Vulnerability.
+
+**Evidence (focused diagnostics only).** Two runs, 475 and 525 passed;
+`mypy src/` clean (380 files). **Not run here:** the full suite, coverage,
+pip-audit, CI and Codex review. The inventory links are listed in
+`review-15d-m1/m1-repair-inventory/README.md`.

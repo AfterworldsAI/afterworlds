@@ -775,7 +775,7 @@ def prepare(
                 condition_immune(target, kind)
         assert fact.dc is not None
         # Prose holds on the saver (#231 M1, WS-D).
-        prose_holds.refuse_magic_resistance(target)
+        prose_holds.refuse_magic_resistance(target, f"{template}:{sel.entry}")
         prose_holds.refuse_authority(target)
         saves.append(
             prepare_save(

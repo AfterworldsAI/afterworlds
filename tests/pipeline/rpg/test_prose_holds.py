@@ -37,6 +37,7 @@ from afterworlds.models.rpg import DiceResult, RollProposal
 from afterworlds.pipeline.rpg import bystanders, damage, lifecycle, prose_holds, saves
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.defense import facts_of
 from afterworlds.pipeline.rpg.mastery import reference
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
 from afterworlds.services.dnd5e_state import coordination
@@ -406,10 +407,59 @@ def test_a_captains_own_save_is_held_on_every_route() -> None:
     saves.prepare(down, AbilityScore.CONSTITUTION, 15, "held")
 
 
-def test_greater_magic_resistance_holds_another_creatures_save_effect() -> None:
+def test_greater_magic_resistance_lets_a_nonmagical_save_effect_roll() -> None:
+    """A dragon's breath is no spell, magic item or labelled magical
+    phenomenon (rules-glossary.md:1062): the Rakshasa saves as anyone does
+    (m1-precision; it was held before any die)."""
     dragon, rakshasa = _wyrmling(), _mob(_M + "rakshasa.rakshasa", hp=110)
-    detail = _refused(lambda: _breathe(dragon, rakshasa, d20s=[10]))
+    record = _breathe(dragon, rakshasa, d20s=[2])  # fails: full damage
+    [result] = json.loads(record.modifiers_json)["targets"]
+    assert result["save"]["dc"] == 11 and result["damage"]["outcome"] == "damaged"
+    assert result["damage"]["taken"] == result["damage"]["rolled"] == 20
+
+
+def test_greater_magic_resistance_holds_a_magical_save_effect() -> None:
+    """The Sphinx of Valor's roar is "a magical roar" (:16154): the
+    Rakshasa's automatic success is not executed, so its Third Roar refuses
+    by name before any die; the same roar on an Ogre rolls."""
+    from afterworlds.models.rpg import CreatureSaveEffectSelection
+
+    sphinx = _mob(_M + "sphinxes.sphinx_of_valor", hp=199)
+
+    def roar(target: TurnCreature, dice: Any) -> Any:
+        proposal = _breath(sphinx, target).model_copy(
+            update={
+                "creature_save_effect": CreatureSaveEffectSelection(
+                    source=_ref(sphinx),
+                    entry="Third Roar",
+                    targets=(_ref(target),),
+                    enemies_in_area=(_ref(target),),
+                )
+            }
+        )
+        read = {_key(s): s for s in (sphinx, target)}
+        return D20RulesSystemAdapter().resolve_roll(
+            proposal, _attacker(), None, dice, False, read
+        )
+
+    rakshasa = _mob(_M + "rakshasa.rakshasa", hp=110)
+    unrolled = _edge_dice([20])
+    detail = _refused(lambda: roar(rakshasa, unrolled))
     assert "Greater Magic Resistance" in detail
+    unrolled.roll.assert_not_called()
+    record = roar(_mob(_M + "ogre.ogre", hp=68), _edge_dice([20]))
+    [result] = json.loads(record.modifiers_json)["targets"]
+    assert result["save"]["dc"] == 20
+
+
+def test_every_magical_effect_names_a_bound_creature_entry() -> None:
+    index = selected_index()
+    for effect in prose_holds.MAGICAL_EFFECTS:
+        template, entry = effect.split(":", 1)
+        assert template in index.records, effect
+        assert any(
+            getattr(f, "entry", None) == entry for f in facts_of(index, template)
+        )
 
 
 ASSASSIN = _M + "assassin.assassin"
@@ -577,6 +627,122 @@ def test_a_delivered_turn_rolls_a_rogues_club_attack() -> None:
     proposal = _proposal(wolf, rogue.items[0])
     result, dice = _turn(rogue, proposal, [], subjects=(rogue, wolf))
     assert dice.roll.called and result is not None
+
+
+def _wielding_wizard() -> TurnCharacter:
+    from tests.pipeline.rpg.test_weapon_attacks import CLUB
+
+    return _attacker(CLUB)
+
+
+def _effects_on(result: Any, subject: Any) -> dict[str, Any]:
+    [record] = result.proposals
+    return {
+        e.target: json.loads(e.value_json)
+        for e in record.sheet_effects
+        if e.subject_id == subject.subject_id
+    }
+
+
+def test_a_delivered_turn_drops_a_character_treated_death_burst_holder() -> None:
+    """m1-precision: under character treatment a Dust Mephit falls
+    Unconscious at 0 and does not die, so its Death Burst cannot fire and the
+    Club rolls (dice: 12; 11 damage, 9 past 0, under its maximum 17). The
+    same Club on a monster-treated one refuses before any die."""
+    wizard = _wielding_wizard()
+    spec = {"creature": _M + "mephits.dust_mephit", "hp": 2, "max_hp": 17}
+    held = _creature({**spec, "treatment": "character"})
+    result, dice = _turn(
+        wizard, _proposal(held, wizard.items[0]), [], subjects=(wizard, held)
+    )
+    assert dice.roll.called
+    effects = _effects_on(result, held)
+    assert effects["current_hp"] == 0 and "unconscious" in effects
+    assert effects["death_state"]["dead"] is False
+    monster = _creature(spec)
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _turn(
+            wizard, _proposal(monster, wizard.items[0]), [], subjects=(wizard, monster)
+        )
+    assert "Death Burst" in caught.value.detail
+
+
+def test_a_delivered_turn_lets_a_rakshasa_save_against_a_breath() -> None:
+    """m1-precision: a dragon's breath is not magical, so the Rakshasa's
+    Dexterity save rolls in the ordinary Turn (12 + 3 against DC 11: half)."""
+    wizard, dragon = _wielding_wizard(), _wyrmling()
+    rakshasa = _mob(_M + "rakshasa.rakshasa", hp=110)
+    result, dice = _turn(
+        wizard, _breath(dragon, rakshasa), [], subjects=(dragon, wizard, rakshasa)
+    )
+    assert dice.roll.called
+    [record] = result.proposals
+    [target] = json.loads(record.modifiers_json)["targets"]
+    assert target["save"]["dc"] == 11
+    assert _effects_on(result, rakshasa)["current_hp"] == 110 - 6
+
+
+def test_a_delivered_turn_lets_a_character_strike_an_orc_it_cannot_drop() -> None:
+    """m1-precision: another character's Club now hands its bound (8) to the
+    Orc's Relentless Endurance check, so an Orc at 20 Hit Points is struck
+    in the ordinary Turn; at 3 it still refuses before any die (this route
+    cannot ask the Orc's player)."""
+    wizard = _wielding_wizard()
+    orc = _character({"cls": "classes.wizard", "level": 3, "species": "orc", "hp": 20})
+    result, dice = _turn(
+        wizard, _proposal(orc, wizard.items[0]), [], subjects=(wizard, orc)
+    )
+    assert dice.roll.called and result is not None
+    low = _character({"cls": "classes.wizard", "level": 3, "species": "orc", "hp": 3})
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _turn(wizard, _proposal(low, wizard.items[0]), [], subjects=(wizard, low))
+    assert "relentless_endurance" in caught.value.detail
+
+
+@pytest.mark.parametrize(
+    ("hp", "vulnerable", "rolls"),
+    [(8, False, False), (9, False, True), (16, True, False), (17, True, True)],
+)
+def test_the_orc_bound_is_exact_and_doubles_for_vulnerability(
+    monkeypatch: pytest.MonkeyPatch, hp: int, vulnerable: bool, rolls: bool
+) -> None:
+    """m1-precision: the Club's bound is 8, so an Orc at 8 Hit Points refuses
+    and one at 9 is struck. A Vulnerable Orc's bound doubles to 16 before any
+    die. No typed character grant gives Vulnerability today, so it is
+    simulated here."""
+    from afterworlds.ingestion.mechanical.representation import DamageResponseKind
+    from afterworlds.pipeline.rpg import damage
+    from afterworlds.pipeline.rpg.dice import parse_expression
+    from tests.pipeline.rpg import test_save_contributor_discovery as discovery
+
+    def honest() -> MagicMock:  # the shared 12 on every die overruns a d4
+        dice = MagicMock()
+
+        def roll(e: str) -> DiceResult:
+            count, sides, _, _ = parse_expression(e)
+            raw = (min(12, sides),) * count
+            return DiceResult(expression=e, raw_rolls=raw, chosen=sum(raw))
+
+        dice.roll.side_effect = roll
+        return dice
+
+    monkeypatch.setattr(discovery, "_death_dice", honest)
+    if vulnerable:
+        monkeypatch.setattr(
+            damage,
+            "damage_responses",
+            lambda *_a, **_k: (DamageResponseKind.VULNERABILITY,),
+        )
+    wizard = _wielding_wizard()
+    orc = _character({"cls": "classes.wizard", "level": 3, "species": "orc", "hp": hp})
+    proposal = _proposal(orc, wizard.items[0])
+    if rolls:
+        _, dice = _turn(wizard, proposal, [], subjects=(wizard, orc))
+        assert dice.roll.called
+        return
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _turn(wizard, proposal, [], subjects=(wizard, orc))
+    assert "relentless_endurance" in caught.value.detail
 
 
 def test_a_delivered_turn_rolls_a_death_save_beside_an_incapacitated_paladin() -> None:

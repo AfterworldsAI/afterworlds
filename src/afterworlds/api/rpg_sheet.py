@@ -210,6 +210,17 @@ def _view(
         ]
         + [
             RpgGrantChoiceDTO(
+                source=c.source,
+                kind=c.kind,
+                remaining=c.remaining,
+                options=[
+                    RpgGrantOptionDTO(key=o.key, label=o.label) for o in c.options
+                ],
+            )
+            for c in review.mastery_choices
+        ]
+        + [
+            RpgGrantChoiceDTO(
                 source=c.label,
                 kind="subclass",
                 remaining=1,
@@ -285,6 +296,16 @@ def _view(
                 removable=True,
             )
             for f in review.subclass_findings
+        ]
+        + [
+            RpgGrantFindingDTO(
+                key=f.key,
+                label=f.label,
+                problem=f.problem,
+                evidence=f.evidence,
+                removable=True,
+            )
+            for f in review.mastery_findings
         ],
         grant_overlaps=list(review.overlaps),
         grant_exchanges=[_exchange(e) for e in review.exchanges],
