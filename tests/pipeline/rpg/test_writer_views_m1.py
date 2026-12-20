@@ -6,6 +6,7 @@ Hit Points)."""
 from __future__ import annotations
 
 import json
+from uuid import UUID, uuid4
 
 from afterworlds.models.rpg import (
     ResolvedAdjudicationRecord,
@@ -74,12 +75,16 @@ def _hit(
     )
 
 
-def _hp(value: int, kind: str) -> SheetEffect:
+ME = uuid4()
+
+
+def _hp(value: int, kind: str, subject: UUID = ME) -> SheetEffect:
     return SheetEffect(
         target="current_hp",
         operation="set",
         value_json=json.dumps(value),
         subject_kind=kind,  # type: ignore[arg-type]
+        subject_id=subject,
     )
 
 
@@ -91,25 +96,31 @@ def test_the_characters_resisted_hit_names_the_resistance_and_hit_points() -> No
             "responses": ["resistance"],
             "outcome": "damaged",
             "hit_points_before": 12,
+            "character_id": str(ME),
         },
         _hp(7, "character"),
     )
-    summary = ADAPTER.to_writer_view(record).player_facing_summary
+    summary = ADAPTER.to_writer_view(record, ME).player_facing_summary
     assert summary == (
         "Bite: rolled 19, — success. You took 5 damage (rolled 6; Resistance "
         "applied). Your Hit Points: 12 → 7."
     )
     # A paused Turn's delivery rebuilds the record from its stored JSON.
     rebuilt = ResolvedAdjudicationRecord.model_validate(record.model_dump(mode="json"))
-    assert ADAPTER.to_writer_view(rebuilt).player_facing_summary == summary
+    assert ADAPTER.to_writer_view(rebuilt, ME).player_facing_summary == summary
+    # Another character's view of the same record has no "you" in it.
+    assert ADAPTER.to_writer_view(record, uuid4()).player_facing_summary == (
+        "Bite: rolled 19, — success"
+    )
 
 
 def test_a_creatures_damage_and_hit_points_never_reach_the_writer() -> None:
+    creature = uuid4()
     record = _hit(
         {"rolled": 9, "taken": 9, "responses": [], "outcome": "damaged"},
-        _hp(3, "creature"),
+        _hp(3, "creature", creature),
     )
-    assert own_damage(record) == []
-    assert ADAPTER.to_writer_view(record).player_facing_summary == (
+    assert own_damage(record, ME) == own_damage(record, creature) == []
+    assert ADAPTER.to_writer_view(record, ME).player_facing_summary == (
         "Bite: rolled 19, — success"
     )

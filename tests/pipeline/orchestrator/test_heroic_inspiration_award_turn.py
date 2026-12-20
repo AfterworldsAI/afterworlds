@@ -31,10 +31,12 @@ import pytest
 import sqlalchemy as sa
 
 from afterworlds.entitlement.enums import RuntimeAccessPath
-from afterworlds.models.enums import RpgInteractionPhase
+from afterworlds.models.enums import RollVisibility, RpgInteractionPhase
+from afterworlds.models.rpg import SheetEffect
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.provider._models import ProviderCallRequest
 from afterworlds.pipeline.rpg import capability, inspiration, rerolls
+from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.models import AdjudicationPassResult
 from tests.pipeline.orchestrator import test_relentless_fall_turn as fallen
 from tests.pipeline.orchestrator import test_reroll_turn as reroll
@@ -436,14 +438,58 @@ class _AwardsBesideTheFall(fallen._Prepares):
         )
 
 
+class _SpendsHiddenThenAwards(fallen._Prepares):
+    """A hidden save whose reroll spent the held Heroic Inspiration, then
+    the award, told neutrally beside it, as the pass returns them."""
+
+    def adjudicate(self, *args: Any, **__: Any) -> AdjudicationPassResult:
+        sheet = args[2]
+        spent = fallen.CHARMED.model_copy(
+            update={
+                "visibility": RollVisibility.HIDDEN,
+                "sheet_effects": (
+                    SheetEffect(
+                        target="heroic_inspiration",
+                        operation="set",
+                        value_json="false",
+                        subject_kind="character",
+                        subject_id=sheet.sheet_id,
+                    ),
+                ),
+            }
+        )
+        award = inspiration.record(
+            sheet,
+            MARKER,
+            inspiration.check(sheet),
+            held=inspiration.held_after(sheet, (spent,)),
+            gm_cheating=False,
+        )
+        return AdjudicationPassResult(
+            proposals=(spent, award),
+            writer_views=(
+                D20RulesSystemAdapter().to_writer_view(spent),
+                inspiration.writer_view(award, beside_hidden=True),
+            ),
+            heroic_inspiration_award=award,
+        )
+
+
 def _falling(
-    session_factory: Any, monkeypatch: pytest.MonkeyPatch, current: int
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    current: int,
+    adjudication: fallen._Prepares | None = None,
+    held: bool = False,
 ) -> Any:
     hero = rage_state._with_state(
-        fallen._raging(11, current=current), heroic_inspiration=False
+        fallen._raging(11, current=current), heroic_inspiration=held
     )
     return fallen._turned(
-        session_factory, monkeypatch, _AwardsBesideTheFall(), barbarian=hero
+        session_factory,
+        monkeypatch,
+        adjudication or _AwardsBesideTheFall(),
+        barbarian=hero,
     )
 
 
@@ -496,6 +542,34 @@ def test_a_fall_that_asks_the_sojourner_gives_it_on_its_resume(
         )
         assert again.disposition is PipelineDisposition.PIPELINE_ERROR
         assert [label for label, _ in _fall_awards(rig)].count(inspiration.LABEL) == 1
+
+
+def test_a_fall_sequence_after_a_hidden_spend_tells_the_award_neutrally(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch, rolled: list[str]
+) -> None:
+    """The announce Turn's hidden save spent the held one; its fall asks
+    Relentless Rage. The resume gives the award (gained, on the holding the
+    spend left) without telling gained from lost: "gained" would reveal the
+    hidden spend, which the fall's own sequence does not hold."""
+    for rig, sequences in _falling(
+        session_factory,
+        monkeypatch,
+        current=fallen.AT,
+        adjudication=_SpendsHiddenThenAwards(),
+        held=True,
+    ):
+        ready = fallen._answered(rig, sequences, "relentless_rage")
+        assert fallen._stored(rig).stored.state.heroic_inspiration is False
+        assert inspiration.LABEL not in [label for label, _ in _fall_awards(rig)]
+        fallen._resumed(rig, ready.sequence_id)
+        audited = _fall_awards(rig)
+        assert [label for label, _ in audited].count(inspiration.LABEL) == 1
+        assert audited[-1][1]["outcome"] == "gained"
+        assert fallen._stored(rig).stored.state.heroic_inspiration is True
+        told = json.dumps(rig.seen.writer)
+        assert "holds at most one" in told
+        assert GIVEN not in told and "this one is lost" not in told
+        assert MARKER not in told
 
 
 @pytest.mark.parametrize(

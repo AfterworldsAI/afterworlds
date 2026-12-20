@@ -243,11 +243,12 @@ def given(
     *,
     gm_cheating: bool,
     beside: Iterable[ResolvedAdjudicationRecord],
+    hidden: bool = False,
 ) -> tuple[ResolvedAdjudicationRecord, WriterAdjudicationView]:
     """A pending award given after *records* (the operations not yet applied
     to *character*), checked again first: a paused Turn's final delivery, or
     a Turn a fall joined after it. Its view is told apart only when nothing
-    *beside* it is hidden."""
+    *beside* it is hidden, nor any roll of its Turn they omit (*hidden*)."""
     award = record(
         character,
         reason,
@@ -255,7 +256,7 @@ def given(
         held=held_after(character, records),
         gm_cheating=gm_cheating,
     )
-    hidden = any(r.visibility is RollVisibility.HIDDEN for r in beside)
+    hidden = hidden or any(r.visibility is RollVisibility.HIDDEN for r in beside)
     return award, writer_view(award, beside_hidden=hidden)
 
 

@@ -917,6 +917,10 @@ def roll(
             hit = with_undead_fortitude(
                 target, hit, dice, critical=False, parts=tuple(own)
             )
+            if own is halved:
+                hit = dataclasses.replace(
+                    hit, rolled_before_save=sum(a for a, _ in parts)
+                )
             effects.extend(hit.effects)
             result["damage"] = hit.provenance()
             named = [

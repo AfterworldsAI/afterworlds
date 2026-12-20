@@ -228,6 +228,7 @@ class Delivery:
     #: (``_Plan.award``) and the sequence's ``gm_cheating``; the final
     #: delivery gives it, after the last operation.
     award: str | None = None
+    award_hidden: bool = False
     gm_cheating: bool = False
 
 
@@ -267,6 +268,8 @@ class _Plan:
     #: #231 M1: a pending GameMaster Heroic Inspiration award's reason
     #: (``SequenceStart.award``), given on the final delivery.
     award: str | None = None
+    #: ``SequenceStart.award_hidden``: its final view stays neutral.
+    award_hidden: bool = False
 
     @property
     def operations(self) -> int:
@@ -278,6 +281,7 @@ class _Plan:
         return _dump(
             {
                 "award": self.award,
+                "award_hidden": self.award_hidden,
                 "fall": self.fall,
                 "route_choice": self.route_choice,
                 "continuation": (
@@ -314,6 +318,7 @@ class _Plan:
             route_choice=data.get("route_choice"),
             fall=data.get("fall"),
             award=data.get("award"),
+            award_hidden=bool(data.get("award_hidden", False)),
         )
 
 
@@ -535,6 +540,7 @@ class ActionResolutionService:
             route_choice=start.route_choice,
             fall=start.fall,
             award=start.award,
+            award_hidden=start.award_hidden,
         )
         if start.fall is not None and (start.proposals or start.route_choice):
             raise ActionSequenceIntegrityError("a fall's sequence holds the fall alone")
@@ -847,9 +853,9 @@ class ActionResolutionService:
 
         views = tuple(
             (
-                falls.writer_view(r)
+                falls.writer_view(r, identity[1])
                 if falls.is_fall(r)
-                else self._adapter.to_writer_view(r)
+                else self._adapter.to_writer_view(r, identity[1])
             )
             for r in records
         )
@@ -904,6 +910,7 @@ class ActionResolutionService:
             due=due,
             announcement=announced,
             award=plan.award,
+            award_hidden=plan.award_hidden,
             gm_cheating=plan.gm_cheating,
         )
 
@@ -1673,6 +1680,7 @@ def _adjusted(plan: _Plan, snapshot: RollInstructionSnapshot, option_id: str) ->
         revisions={**plan.revisions, key: snapshot.instruction_revision + 1},
         pending_decision=plan.pending_decision,
         award=plan.award,
+        award_hidden=plan.award_hidden,
     )
 
 

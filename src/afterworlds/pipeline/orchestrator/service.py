@@ -4236,6 +4236,7 @@ class OrchestratorService:
                     adj_result.proposals,
                     gm_cheating=delivery.gm_cheating,
                     beside=delivery.records,
+                    hidden=delivery.award_hidden,
                 )
             except AdjudicationRefusal as exc:
                 return self._pipeline_error(
@@ -7430,6 +7431,9 @@ def _with_fall(
     from afterworlds.pipeline.rpg import inspiration
 
     award = adj_result.heroic_inspiration_award
+    # Whether the pass told the award neutrally: a hidden roll of this Turn,
+    # which neither the fall nor its sequence holds, sits beside it.
+    award_hidden = False
     if award is not None:
         # #231 M1: the award comes after the Turn's operations, so after the
         # fall too: taken out here (the fall never spends it) and given again
@@ -7438,6 +7442,7 @@ def _with_fall(
             inspiration.writer_view(award, beside_hidden=hidden)
             for hidden in (False, True)
         ]
+        award_hidden = told[1] in adj_result.writer_views
         adj_result = adj_result.model_copy(
             update={
                 "proposals": tuple(r for r in adj_result.proposals if r != award),
@@ -7569,6 +7574,7 @@ def _with_fall(
             pause=pause,
             fall=fall_stored(fall),
             award=None if award is None else inspiration.reason_of(award),
+            award_hidden=award_hidden,
         )
         return adj_result.model_copy(
             update={
@@ -7593,6 +7599,7 @@ def _with_fall(
             fell.proposals,
             gm_cheating=award.gm_cheating_at_roll,
             beside=fell.proposals,
+            hidden=award_hidden,
         )
     except AdjudicationRefusal as exc:
         return f"the Heroic Inspiration award could not follow the fall: {exc}"

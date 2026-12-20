@@ -85,6 +85,25 @@ def test_a_fall_is_one_shown_record_of_its_dice() -> None:
     )
 
 
+def test_a_fall_into_temporary_hit_points_tells_both() -> None:
+    """#231 M1: the 4 is taken from 6 temporary Hit Points, so the Hit
+    Points line alone (unchanged) would contradict "took 4"."""
+    hero = _hero()
+    points = hero.stored.state.hit_points
+    assert points is not None
+    state = hero.stored.state.model_copy(
+        update={"hit_points": points.model_copy(update={"temporary": 6})}
+    )
+    hero = dataclasses.replace(
+        hero, stored=dataclasses.replace(hero.stored, state=state)
+    )
+    _, view = fall_record(TEN_FT, hero, gm_cheating=False)
+    assert view.player_facing_summary == (
+        "Fell 10 ft, took 4 bludgeoning damage, landed Prone. Your Hit Points: "
+        f"{points.current} → {points.current}. Your temporary Hit Points: 6 → 2."
+    )
+
+
 def test_the_fall_takes_hit_points_and_leaves_the_mover_prone() -> None:
     hero = _hero()
     points = hero.stored.state.hit_points
