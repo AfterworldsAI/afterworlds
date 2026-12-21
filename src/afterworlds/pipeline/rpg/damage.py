@@ -337,6 +337,7 @@ def preflight(
     within_5_feet: bool | None = None,
     retaliation: bool = False,
     creature: bool = True,
+    kills_at_zero: bool = False,
 ) -> None:
     """Every refusal :func:`take_damage` could raise for *target* and
     *damage_type*, raised now, before any die is rolled: the recorded state the
@@ -355,7 +356,9 @@ def preflight(
     the route offers Retaliation to the damaged character's player after the
     damage (:mod:`.retaliation`, typed under the binding), so it is not held.
     *creature*: the damage is a creature's roll; ``False`` for a fall (#231
-    M1), which no Reaction to a creature's damage roll can answer."""
+    M1), which no Reaction to a creature's damage roll can answer.
+    *kills_at_zero*: the attack's own clause kills the target at 0 Hit
+    Points, whatever its zero-HP treatment."""
     familiars.no_zero_hp_path(target, "damage")
     index = target.index
     if index is None:
@@ -440,7 +443,6 @@ def preflight(
                 f"the target's magic item {item} can change the damage of a "
                 "Ranged weapon's attack and is not executable here",
             )
-        orc.before_damage(target, most, relentless)
     unexecuted = [e for e in other_effects(target) if e.instance_id not in done]
     if unexecuted:
         raise _refuse(
@@ -450,12 +452,18 @@ def preflight(
         )
     responses = damage_responses(target, damage_type, light)
     _modified(index, 1, responses)
+    if isinstance(target, TurnCharacter):
+        # After the responses, so a Vulnerable Orc's bound doubles before any die.
+        doubled = DamageResponseKind.VULNERABILITY in responses
+        orc.before_damage(target, most * 2 if most and doubled else most, relentless)
     # Prose traits this damage can reach (#231 M1, WS-D): by type, and by
     # what the hit can total after this type's response.
     prose_holds.refuse_damage(target, damage_type)
     if DamageResponseKind.IMMUNITY not in responses:
         vulnerable = DamageResponseKind.VULNERABILITY in responses
-        prose_holds.refuse_drop(target, most, 2 if vulnerable else 1)
+        prose_holds.refuse_drop(
+            target, most, 2 if vulnerable else 1, kills_at_zero=kills_at_zero
+        )
         if damage_type is DamageType.SLASHING:  # each type is checked in turn
             prose_holds.refuse_limbs(
                 target, None if most is None else most * (2 if vulnerable else 1)
@@ -569,7 +577,7 @@ def _held_traits[**P](
         if limit is not None and (done.taken >= limit or hp.current < hp.maximum):
             prose_holds.refuse_drop(target, None)
         if done.outcome == "unconscious_and_dying":
-            prose_holds.refuse_drop(target, None)
+            prose_holds.refuse_drop(target, None, survived=True)
         return done
 
     return holding

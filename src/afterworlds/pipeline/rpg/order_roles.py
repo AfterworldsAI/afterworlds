@@ -26,7 +26,12 @@ only; how many a class knows is not judged here):
   Warrior, ``classes.md``:5580, and Druidic Warrior, :6364, are prose only
   in the release), so it fails closed as missing authority and is kept, not
   repaired: it may be legitimate;
+* cited to an Order role the character has not gained: invented, and
+  removable (a gained role's entries are the play reader's, above);
 * species, feat and other sources are not this module's.
+
+An offer excludes a cantrip only when an entry no pick moves already knows
+it (:func:`_fixed`); :func:`chosen` refuses a result knowing one twice.
 
 Nothing is chosen for the player. Each fault is named (:func:`failures`).
 The player picks a role (with its cantrip from the list), or for a class
@@ -299,8 +304,28 @@ def _cantrip_faults(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_
     the play reader's (:func:`failures`); other sources (species, feats) are
     not this module's."""
     out: list[_Fault] = []
+    gained = checks._features(state, index, frozenset())
     for entry in state.spell_access or ():
-        if entry.mode != "cantrip_known" or _role_entry(entry):
+        if entry.mode != "cantrip_known":
+            continue
+        if _role_entry(entry):
+            # A held role is the play reader's; one from an Order the
+            # character never gained is invented, whatever it names.
+            if entry.source.record_key not in gained:
+                out.append(
+                    _Fault(
+                        entry,
+                        StateFailure(
+                            FailureCode.INCONSISTENT,
+                            _PATH,
+                            f"{entry.spell_record_key} is recorded as a cantrip "
+                            f"from {entry.source.record_key}/"
+                            f"{entry.source.component_key}, which the character "
+                            "has not gained",
+                        ),
+                        True,
+                    )
+                )
             continue
         record = index.record(entry.source.record_key)
         kind = record.kind if record is not None else None
@@ -396,28 +421,36 @@ def _alternative_grants(
     )
 
 
-def _known(
-    state: Dnd5eCharacterState, replaced: frozenset[tuple[str, str]] = frozenset()
-) -> set[str]:
-    """Cantrips known from entries surviving the replacement of *replaced*
-    citations (a role pick removes both roles' entries: :func:`chosen`)."""
+def _fixed(index: AuthorityIndex, state: Dnd5eCharacterState) -> set[str]:
+    """Spells known from entries no offered pick moves: not a faulty role's
+    (a role pick replaces both roles' entries) and not a repairable cantrip
+    fault (its own pick replaces or removes it). A pick may name a spell
+    only a movable entry holds; :func:`chosen` refuses a result that would
+    know it twice."""
+    movable = {id(f.entry) for f in _cantrip_faults(index, state) if f.repairable}
+    roles = {
+        (feature, name)
+        for feature, role, alternative in _orders(index, state)
+        if _role_failure(index, state, feature, role, alternative) is not None
+        for name in (role, alternative)
+    }
     return {
         a.spell_record_key
         for a in state.spell_access or ()
-        if (a.source.record_key, a.source.component_key) not in replaced
+        if id(a) not in movable
+        and (a.source.record_key, a.source.component_key) not in roles
     }
 
 
 def choices(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Choice, ...]:
-    """The picks offered for each faulty Order role and off-list class
-    cantrip: every role, the bonus role with each list cantrip the
-    character does not know from an entry the pick leaves standing."""
-    known = _known(state)
+    """The picks offered for each faulty Order role and faulty class or
+    role cantrip: every role, the bonus role with each list cantrip the
+    character does not know from an entry no pick moves (:func:`_fixed`)."""
+    fixed = _fixed(index, state)
     out: list[Choice] = []
     for feature, role, alternative in _orders(index, state):
         if _role_failure(index, state, feature, role, alternative) is None:
             continue
-        surviving = _known(state, frozenset({(feature, role), (feature, alternative)}))
         options: list[Option] = []
         if _alternative_grants(index, feature, alternative):
             options.append(
@@ -425,7 +458,7 @@ def choices(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Choice, 
             )
         owner = _owner(index, state, feature)
         for spell in _list_cantrips(index, owner) if owner is not None else ():
-            if spell not in surviving:
+            if spell not in fixed:
                 options.append(
                     Option(
                         f"{ROLE_PREFIX}{feature}:{role}:{spell}",
@@ -447,7 +480,7 @@ def choices(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Choice, 
                 f"Keep {_title(s)}, cited to the class" if s == old else _title(s),
             )
             for s in (_list_cantrips(index, cls) if cls in held else ())
-            if s not in known or s == old
+            if s not in fixed
         ]
         # Nothing lawful to put in its place: the player may remove it.
         options = options or [Option(stem, f"Remove {_title(old)}")]
@@ -477,20 +510,14 @@ def chosen(
         if offered[key] in made:
             raise _refuse("one pick is made for each choice")
         made.add(offered[key])
-    # Each offer excludes cantrips already known; two picks may still name one.
-    added = [
+    # What the picks place (a kept one included). Offers exclude only what no
+    # pick moves, so the result is checked below: each is known once.
+    placed = {
         k.rsplit(":", 1)[-1]
         for k in keys
         if k.startswith(ROLE_PREFIX) and k.count(":") == 3
-    ] + [
-        new
-        for k in keys
-        if k.startswith(CANTRIP_PREFIX)
-        for _, _, old, new in [k.removeprefix(CANTRIP_PREFIX).split(":")]
-        if new and new != old
-    ]
-    if len(added) != len(set(added)):
-        raise _refuse("a cantrip is known once: choose a different one")
+    } | {k.rsplit(":", 1)[-1] for k in keys if k.startswith(CANTRIP_PREFIX)}
+    placed.discard("")  # a removal places nothing
     access = list(state.spell_access or ())
     weapons = list(state.weapon_proficiencies or ())
     armor = list(state.armor_training or ())
@@ -562,6 +589,17 @@ def chosen(
                 else:
                     weapons.append(grant)
             changes.append(f"{pick} chosen at {feature}, with its training")
+    twice = sorted(
+        s
+        for s in placed
+        if sum(a.spell_record_key == s and a.mode == "cantrip_known" for a in access)
+        > 1
+    )
+    if twice:
+        raise _refuse(
+            f"{', '.join(twice)} would be known twice; a cantrip is known once: "
+            "choose a different one, or also replace the other entry"
+        )
     update = {
         name: tuple(new) if new or getattr(state, name) is not None else None
         for name, new in (

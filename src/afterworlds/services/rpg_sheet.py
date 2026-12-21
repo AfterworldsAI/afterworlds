@@ -89,6 +89,7 @@ from afterworlds.pipeline.rpg import (
     advancement,
     armor_class_legality,
     encounter_rewards,
+    mastery_legality,
     order_roles,
     proficiency_legality,
     sheet_legality,
@@ -176,6 +177,7 @@ def _judge_revision(
         + sheet_legality.derived_revision_failures(index, stored, state)
         + advancement.eligibility_revision_failures(index, stored, state)
         + order_roles.revision_failures(index, stored, state)
+        + mastery_legality.revision_failures(index, stored, state)
     )
     if failures:
         raise InvalidStateError(failures)
@@ -474,6 +476,10 @@ class SheetReview:
     #: cantrips off the class's bound list (``order_roles``): the player
     #: picks one option of each (repair ``choose`` by its key).
     order_choices: tuple[order_roles.Choice, ...] = ()
+    #: Weapon Mastery kinds still to choose (repair ``choose``) and recorded
+    #: kinds to remove (repair ``remove``), by ``mastery_legality`` key.
+    mastery_choices: tuple[mastery_legality.Choice, ...] = ()
+    mastery_findings: tuple[mastery_legality.Finding, ...] = ()
     #: Recorded subclasses not gained yet or not the class's: the player
     #: removes each (repair ``remove`` by ``SubclassFinding.key``) or keeps it.
     subclass_findings: tuple[advancement.SubclassFinding, ...] = ()
@@ -841,6 +847,13 @@ def _full_repair(
     choose = tuple(k for k in choose if k not in orders)
     state, roles = order_roles.chosen(index, state, orders)
     removed += roles
+    # Weapon Mastery kinds removed, then chosen.
+    masteries = tuple(k for k in choose if k.startswith(mastery_legality.PREFIX))
+    unmastered = tuple(k for k in remove if k.startswith(mastery_legality.PREFIXES))
+    choose = tuple(k for k in choose if k not in masteries)
+    remove = tuple(k for k in remove if k not in unmastered)
+    state, kinds = mastery_legality.edited(index, state, masteries, unmastered)
+    removed += kinds
     state, added = trait_legality.repaired(index, state)
     removed += added
     state, derived = sheet_legality.derived_repaired(index, state)
@@ -1157,6 +1170,7 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     trait_problems = trait_legality.failures(index, state)
     trait_problems += sheet_legality.derived_failures(index, state)
     trait_problems += order_roles.failures(index, state)
+    trait_problems += mastery_legality.failures(index, state)
     # An established sheet's class entries are never judged again on today's
     # scores (``advancement.entry_failures`` is for setup and new entries).
     # A missing subclass is named: the review offers the pick.
@@ -1225,6 +1239,8 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         trait_findings=() if closed else trait_legality.findings(index, state),
         origin_choices=() if closed else trait_legality.origin_choices(index, state),
         order_choices=() if closed else order_roles.choices(index, state),
+        mastery_choices=() if closed else mastery_legality.choices(index, state),
+        mastery_findings=() if closed else mastery_legality.findings(index, state),
         subclass_findings=(
             () if closed else advancement.subclass_findings(index, state)
         ),

@@ -8,7 +8,8 @@ Replaced, and only these, all in this process:
 
 * the provider transport (``scripts/scripted_provider.py``): the runner
   queues the setup Writer's sheet and the GameMaster's proposal for each
-  step; code still validates them;
+  step; code still validates them. The scripted Writer narrates the
+  code-authored result lines it is handed, so a browser player reads them;
 * the backend dice (``SystemRandomDiceService.roll``): the d20 faces the
   Owner chooses; every other die shows ``Dice.other``;
 * credential storage (the in-memory keyring) and a synthetic hosted key.
@@ -19,12 +20,18 @@ Two steps seed a legacy sheet (``_save``, ``TEST-ONLY SEEDING``) on the
 temporary store only. Expected results are #256's scripted numbers, checked
 only while the Owner keeps the default choice; nothing is computed here.
 
-Entry points: ``review-15d-m1/m1-owner-play/play.py`` (interactive) and
-``tests/ingestion/mechanical/test_m1_owner_play.py`` (scripted answers).
+In browser mode every player action, setup included, is the Owner's in the
+built app; each waits on a prompt keyed ``browser-<action>``.
+
+Entry points: ``review-15d-m1/m1-owner-play/play.py`` (interactive),
+``tests/ingestion/mechanical/test_m1_owner_play.py`` (scripted answers,
+terminal) and ``frontend/e2e/m1-owner-play.spec.ts`` (Playwright, browser,
+through ``scripts/e2e_m1_play_server.py``).
 """
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import socket
@@ -74,7 +81,6 @@ from tests.ingestion.mechanical.test_m1_playtest_on_published_release import (
     _op,
     _order,
     _post,
-    _propose,
     _ref,
     _save,
     _sheet,
@@ -114,6 +120,34 @@ class Dice:
         return (self.other,) * n
 
 
+def _narrate_results(texts: list[str]) -> Reply | None:
+    """The scripted Writer narrates the code-authored result lines it is
+    handed, so a browser player reads each roll's outcome in the transcript
+    (the default narration only echoes the player's words)."""
+    for line in "\n".join(texts).splitlines():
+        if line.startswith('{"pending_player_roll_instruction"'):
+            lines = [v["player_facing_summary"] for v in json.loads(line)["views"]]
+            return Reply(text=" ".join(lines)) if lines else None
+    return None
+
+
+def _sheet_reply(state: Any) -> Reply:
+    """The scripted setup Writer's reading of a message as *state* (as
+    ``_propose`` queues it)."""
+    return Reply(
+        tool_input={
+            "schema_version": 1,
+            "gm_text": "Here is your Dwarf as written.",
+            "result": {
+                "kind": "character_proposal",
+                "path": "completed_sheet",
+                "character": state.model_dump(mode="json"),
+                "unresolved": [],
+            },
+        }
+    )
+
+
 def _free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -151,6 +185,7 @@ class Playtest:
     def __init__(self, db: Path, port: int, ask: Ask, out: Out) -> None:
         self.db, self.port, self.ask, self.out = db, port, ask, out
         self.provider = ScriptedProvider()
+        self.provider.responders["writer"] = _narrate_results
         self.dice = Dice()
         self.thrown: list[str] = []
         self.results: list[tuple[str, bool | None]] = []
@@ -229,7 +264,7 @@ class Playtest:
         if self.browser:
             question = "Send any message in the browser; press Enter when it answers"
             while len(self.provider.calls_for("rpg_adjudication")) == calls:
-                self.ask("browser", question, "")
+                self.ask("browser-turn", f"{question} (say: {said})", "")
                 question = "No message reached the GameMaster yet; send one, then Enter"
         else:
             self.out(f"    You say: {said}")
@@ -250,11 +285,13 @@ class Playtest:
                 raise Halt(str(why))
         return body
 
-    def here(self, what: str) -> bool:
+    def here(self, key: str, what: str) -> bool:
         """True when the runner performs *what*; in browser mode the Owner
-        does it in the app first."""
+        does it in the app first (prompt ``browser-<key>``)."""
         if self.browser:
-            self.ask("browser", f"In the browser: {what}. Press Enter when done", "")
+            self.ask(
+                f"browser-{key}", f"In the browser: {what}. Press Enter when done", ""
+            )
             return False
         return True
 
@@ -306,6 +343,8 @@ class Playtest:
             self.s = Spine(client, self.provider)  # type: ignore[arg-type]
             self.step("Restart again: the repaired maximum survives")
             self.out("    The server restarted. Reload the browser.")
+            if self.browser:
+                self.ask("browser-reload", "Reload the app; press Enter", "")
             self.reads(story)
             if repaired is not None:
                 self.check(
@@ -316,25 +355,55 @@ class Playtest:
             "    python review-15d-m1/m1-integrated-play/priority_rows.py (read-only)"
         )
 
+    def new_story(self) -> str:
+        """The story "Deep" for Brom: created here, or by the Owner."""
+        if self.here("create", 'Create an RPG story "Deep", character name Brom'):
+            resp = self.s.client.post(
+                "/api/stories",
+                json={"title": "Deep", "mode": "rpg", "character_name": "Brom"},
+            )
+            assert resp.status_code == 201, resp.text
+            return str(resp.json()["story_id"])
+        stories = self.s.client.get("/api/stories").json()["stories"]
+        [story] = [x["story_id"] for x in stories if x["title"] == "Deep"]
+        return str(story)
+
+    def setup_say(self, story: str, said: str) -> None:
+        """One setup message to the GameMaster: sent here, or by the Owner
+        in the browser (prompt ``browser-setup``)."""
+        if not self.browser:
+            self.out(f"    You say: {said}")
+            self.s.turn(story, said)
+            return
+        calls = len(self.provider.calls_for("rpg_setup_writer"))
+        question = "Send this in the browser; press Enter when the GameMaster answers"
+        while len(self.provider.calls_for("rpg_setup_writer")) == calls:
+            self.ask("browser-setup", f"{question} (say: {said})", "")
+            question = (
+                "No setup message reached the GameMaster yet; send it, then Enter"
+            )
+
     def create(self) -> tuple[str, str]:
         self.step("1. Create: a Dwarf Fighter 1 through GM-led setup")
         s = self.s
         s.seed_hosted()  # TEST-ONLY: hosted entitlement on the temp store
-        resp = s.client.post(
-            "/api/stories",
-            json={"title": "Deep", "mode": "rpg", "character_name": "Brom"},
+        story = self.new_story()
+        self.setup_say(
+            story, "A mountain hold under siege by things from the deep roads."
         )
-        assert resp.status_code == 201, resp.text
-        story = str(resp.json()["story_id"])
-        s.turn(story, "A mountain hold under siege by things from the deep roads.")
-        target = _view(s, story)["world_target"]
-        _op(
-            s,
-            story,
-            "confirm-world",
-            {"expected_world_revision": target["world_revision"]},
+        if self.here("confirm-world", "Confirm world, then Use this Rules Package"):
+            target = _view(s, story)["world_target"]
+            _op(
+                s,
+                story,
+                "confirm-world",
+                {"expected_world_revision": target["world_revision"]},
+            )
+            _op(s, story, "rules-package", {"package_uuid": str(PACKAGE)})
+        self.check(
+            "world confirmed, the C25 package selected",
+            _view(s, story)["selected_package_uuid"] == str(PACKAGE),
         )
-        _op(s, story, "rules-package", {"package_uuid": str(PACKAGE)})
         self.out(f"    Story {story}: world confirmed, Rules Package selected.")
         sheet = _sheet_id(s, story)
         legal = _dwarf_fighter(LEVEL_1_MAX, resilience=True)
@@ -389,41 +458,59 @@ class Playtest:
                 "[123]",
             )
             said, state, faults = proposals[pick]
-            _propose(s, story, state, f"My Dwarf: {said}.")
+            # The scripted setup Writer reads the message as this sheet.
+            s.provider.push("rpg_setup_writer", _sheet_reply(state))
+            self.setup_say(story, f"My Dwarf: {said}.")
             candidate = _view(s, story)["candidate"]
             for problem in candidate["problems"]:
                 self.out(f"    Setup names: {problem}")
             named = " | ".join(candidate["problems"])
             for fault in faults:
                 self.check(f"named: {fault}", fault in named)
-            accept = s.client.post(
-                f"/api/stories/{story}/rpg/setup/accept-character",
-                json={"expected_candidate_revision": candidate["revision"]},
-            )
-            self.out(f"    Accept character: {accept.status_code}")
-            if faults:
-                self.check("Accept refused (422)", accept.status_code == 422)
-                self.check("nothing stored", _stored(s, sheet) is None)
-                continue
-            assert accept.status_code == 200, accept.text
+            if faults or self.here("accept", "Accept character"):
+                # A faulty sheet's Accept is also sent here: the app's button
+                # is disabled, and the server must refuse it all the same.
+                accept = s.client.post(
+                    f"/api/stories/{story}/rpg/setup/accept-character",
+                    json={"expected_candidate_revision": candidate["revision"]},
+                )
+                self.out(f"    Accept character: {accept.status_code}")
+                if faults:
+                    self.check("Accept refused (422)", accept.status_code == 422)
+                    self.check("nothing stored", _stored(s, sheet) is None)
+                    continue
+                assert accept.status_code == 200, accept.text
             break
-        resp = s.client.post(
-            f"/api/stories/{story}/setup",
-            json={
-                "mode": "rpg",
-                **{k: v for k, v in _CONFIG.items() if v is not None},
-                "expected_configuration_revision": _view(s, story)[
-                    "configuration_revision"
-                ],
-            },
-        )
-        assert resp.status_code == 200, resp.text
-        s.turn(story, "Ready to confirm settings.")
-        revision = _view(s, story)["configuration_target"]["configuration_revision"]
-        done = _op(s, story, "complete", {"expected_configuration_revision": revision})
         self.defaults = True
+        self.check("character accepted", _stored(s, sheet) is not None)
+        if self.here(
+            "configure",
+            "Save configuration (Campaign, Gritty, AI rolls, no GM cheating,"
+            " content boundaries: no gore)",
+        ):
+            resp = s.client.post(
+                f"/api/stories/{story}/setup",
+                json={
+                    "mode": "rpg",
+                    **{k: v for k, v in _CONFIG.items() if v is not None},
+                    "expected_configuration_revision": _view(s, story)[
+                        "configuration_revision"
+                    ],
+                },
+            )
+            assert resp.status_code == 200, resp.text
+        self.setup_say(story, "Ready to confirm settings.")
+        if self.here("complete", "Complete setup"):
+            revision = _view(s, story)["configuration_target"]["configuration_revision"]
+            _op(s, story, "complete", {"expected_configuration_revision": revision})
+        done = _view(s, story)
         self.check(
             "in play", (done["phase"], done["play_status"]) == ("complete", "in_play")
+        )
+        configured = s.client.get(f"/api/stories/{story}/setup").json()["setup_state"]
+        self.check(
+            "the playtest's configuration saved",
+            all(configured.get(k) == v for k, v in _CONFIG.items()),
         )
         created = _stored(s, sheet)
         self.check(
@@ -551,7 +638,9 @@ class Playtest:
     def repair_grant(self, story: str, sheet: str) -> None:
         self.step("6. Repair the omitted grant (sheet: Repair)")
         at = _sheet(self.s, story)["sheet_revision"]
-        if self.here("open the sheet, review the repair and confirm it"):
+        if self.here(
+            "repair-grant", "open the sheet, review the repair and confirm it"
+        ):
             preview = _post(
                 self.s,
                 story,
@@ -617,7 +706,9 @@ class Playtest:
             "class_record_key": "classes.fighter",
             "method": method,
         }
-        if self.here(f"Level up, choose {method} Hit Points, Confirm level"):
+        if self.here(
+            "level-up", f"Level up, choose {method} Hit Points, Confirm level"
+        ):
             preview = _post(self.s, story, "advance", {**advance, "confirm": False})
             assert preview.status_code == 200, preview.text
             self.check(
@@ -716,6 +807,8 @@ class Playtest:
     ) -> None:
         self.step("10. Restart the server; reload; end the fight")
         self.out("    The server restarted over the same store. Reload the browser.")
+        if self.browser:
+            self.ask("browser-reload", "Reload the app; press Enter", "")
         self.reads(story)
         self.check("same sidebar", self.s.visible(story)["character"] == sidebar)
         self.check("same sheet", _sheet(self.s, story) == view)
@@ -770,7 +863,11 @@ class Playtest:
             "hit_point_evidence": [{"method": "level_1"}, level_2],
         }
         said = " ".join(str(v) for v in level_2.values())
-        if self.here(f"Repair: level 1 maximum, level 2 {said}; review; confirm"):
+        if self.here(
+            "repair-maximum",
+            "Reload the app (the seed changed the sheet behind the page); Repair:"
+            f" level 1 maximum, level 2 {said}; review; confirm",
+        ):
             preview = _post(self.s, story, "repair", {**body, "confirm": False})
             assert preview.status_code == 200, preview.text
             proposal = preview.json()["proposal"]

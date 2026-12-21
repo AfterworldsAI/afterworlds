@@ -206,7 +206,10 @@ def _toppler() -> TurnCharacter:
         RecordChoice(record_key="equipment.weapons.club"),
     )
     state = barbarian.stored.state
-    return _with_state(barbarian, choices=(*(state.choices or ()), mastery))
+    # Replaces the legal builder's own Barbarian choice: one record per source.
+    at = mastery.source.record_key
+    kept = tuple(c for c in state.choices or () if c.source.record_key != at)
+    return _with_state(barbarian, choices=(*kept, mastery))
 
 
 def _turn_of(character: TurnCharacter, instance: int = 2) -> TurnCoordination:

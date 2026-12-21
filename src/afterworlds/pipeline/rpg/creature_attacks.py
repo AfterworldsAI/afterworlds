@@ -811,6 +811,7 @@ def prepare(
             reaction_spent=gone,
             within_5_feet=within_5_feet,
             retaliation=offered,
+            kills_at_zero=hit_clauses.dies_at_zero,
         )
 
     for term in terms:
@@ -840,7 +841,9 @@ def prepare(
         fact.hit_effect, attacker, target, fact.entry, fact.hit_damage, excluded
     )
     if rider_save is not None:
-        prose_holds.refuse_magic_resistance(target)
+        prose_holds.refuse_magic_resistance(
+            target, f"{template_of(attacker)}:{fact.entry}"
+        )
         prose_holds.refuse_authority(target)
     _require_rage_kept(fact.hit_effect, target, where)
     if conditional is not None:

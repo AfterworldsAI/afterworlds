@@ -104,7 +104,14 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.models.enums import ConditionVisibility, RollPurpose, RollVisibility
 from afterworlds.models.rpg import RollProposal, SheetEffect, WeaponAttackSelection
-from afterworlds.pipeline.rpg import bystanders, fiend, prose_holds, rage, rerolls
+from afterworlds.pipeline.rpg import (
+    bystanders,
+    fiend,
+    orc,
+    prose_holds,
+    rage,
+    rerolls,
+)
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -542,11 +549,12 @@ def _most(
     always: bool = False,
 ) -> int | None:
     """An upper bound on the hit's damage, for a target whose held trait
-    turns on it (:func:`.prose_holds.drop_sensitive`), or *always* (Dark
-    One's Blessing, :mod:`.fiend`); ``None`` otherwise.
+    turns on it (:func:`.prose_holds.drop_sensitive`; an Orc's Relentless
+    Endurance, which this route cannot offer, :func:`.orc.before_damage`),
+    or *always* (Dark One's Blessing, :mod:`.fiend`); ``None`` otherwise.
     Dice doubled for a Critical Hit, the larger ability modifier, Rage's
     bonus. A higher total still refuses at resolution (``take_damage``)."""
-    if not always and not prose_holds.drop_sensitive(target):
+    if not (always or prose_holds.drop_sensitive(target) or orc.holds(target)):
         return None
     assert actor.index is not None
     sel = proposal.weapon_attack

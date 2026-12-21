@@ -31,6 +31,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
+import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import lru_cache
@@ -343,7 +344,8 @@ def _character(spec: dict[str, Any]) -> TurnCharacter:
 def _creature(spec: dict[str, Any]) -> TurnCreature:
     """*down*: at 0 Hit Points and Unconscious (as its fall left it);
     *treatment* ``character``: it falls Unconscious at 0 rather than dying;
-    *suppressed*: Acid or Fire taken since its last turn began."""
+    *suppressed*: Acid or Fire taken since its last turn began; *failures*:
+    its recorded death-save failures."""
     index = selected_index()
     hp = 0 if spec.get("down") else spec["hp"]
     down = ConditionInstance(
@@ -359,7 +361,9 @@ def _creature(spec: dict[str, Any]) -> TurnCreature:
         ),
         conditions=(down,) if spec.get("down") else (),
         active_effects=(),
-        death_state=DeathState(successes=0, failures=0, stable=False, dead=False),
+        death_state=DeathState(
+            successes=0, failures=spec.get("failures", 0), stable=False, dead=False
+        ),
         zero_hit_point_treatment=(
             ZeroHitPointTreatment(subject=treatment) if treatment else MONSTER
         ),
@@ -603,8 +607,9 @@ def _bystander_drop(case: dict[str, Any]) -> dict[str, Any]:
 def _weapon_attack(case: dict[str, Any]) -> dict[str, Any]:
     """*weapon*: the wielded weapon's record (a Club by default); *ability*:
     the attack's stated ability (a Finesse weapon needs one);
-    *target_is_enemy*: the GameMaster's statement."""
-    target = _creature(case["target"])
+    *target_is_enemy*: the GameMaster's statement. The target is a creature
+    or (``cls``) another character."""
+    target = _subject(case["target"])
     key = case.get("weapon", "equipment.weapons.club")
     attacker = (
         _character({**case["attacker_subject"], "items": [key]})
@@ -647,6 +652,38 @@ def _breath_on_creature(case: dict[str, Any]) -> dict[str, Any]:
         "target": result,
         "changed": result.get("damage", {}).get("taken") != rolled // 2,
     }
+
+
+def _save_effect_on_creature(case: dict[str, Any]) -> dict[str, Any]:
+    """*source*'s save-effect *entry* (one affecting each enemy in its area)
+    on the creature *target*, named its enemy there, which succeeds (a
+    natural 20)."""
+    from afterworlds.models.rpg import CreatureSaveEffectSelection
+
+    source = _creature({"creature": case["source"], "hp": 100})
+    target = _creature(case["target"])
+    proposal = RollProposal(
+        check_label=case["entry"],
+        subsystem_tag="save_effect",
+        visibility=RollVisibility.SHOWN,
+        operation="creature_save_effect",
+        creature_save_effect=CreatureSaveEffectSelection(
+            source=_ref(source),
+            entry=case["entry"],
+            targets=(_ref(target),),
+            enemies_in_area=(_ref(target),),
+        ),
+    )
+    record = D20RulesSystemAdapter().resolve_roll(
+        proposal,
+        _attacker(),
+        None,
+        _edge_dice([20]),
+        False,
+        {_key(source): source, _key(target): target},
+    )
+    [result] = json.loads(record.modifiers_json)["targets"]
+    return {"target": result}
 
 
 def _creature_save(case: dict[str, Any]) -> dict[str, Any]:
@@ -990,6 +1027,7 @@ PROBES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "weapon_attack": _weapon_attack,
     "creature_damage": _creature_damage,
     "breath_on_creature": _breath_on_creature,
+    "save_effect_on_creature": _save_effect_on_creature,
     "creature_save": _creature_save,
     "begin_turn": _begin_turn,
     "aura_route": _aura_route,
@@ -1431,3 +1469,275 @@ def test_a_turn_start_death_save_keeps_its_regeneration_record(template: str) ->
         "result": "below_minimum",
     }
     assert "recharge" not in provenance  # it has no spent Recharge entry
+
+
+# ---------------------------------------------------------------------------
+# m1-precision: the four recorded over-holds made precise (#231 M1 AC1)
+# ---------------------------------------------------------------------------
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+
+
+def _stat_blocks(
+    read: Callable[[str], list[str]] = _read,
+) -> dict[str, list[tuple[str, str]]]:
+    """Each creature template's stat block lines, ``file:line`` and text: a
+    Monsters ``## group`` / ``### block`` (``monsters.<group>.<block>``) or
+    an Animals ``## block`` (``animals.<block>``)."""
+    out: dict[str, list[tuple[str, str]]] = {}
+    for name, prefix in (("monsters-A-Z.md", "monsters"), ("animals.md", "animals")):
+        group = block = None
+        for n, line in enumerate(read(name), 1):
+            if line.startswith("## "):
+                group = _slug(line[3:])
+                block = group if prefix == "animals" else None
+            elif line.startswith("### ") and prefix == "monsters":
+                block = _slug(line[4:])
+            if block is not None:
+                key = (
+                    f"monsters.{group}.{block}"
+                    if prefix == "monsters"
+                    else f"animals.{block}"
+                )
+                out.setdefault(key, []).append((f"{name}:{n}", line))
+    return out
+
+
+def _save_forcing() -> set[str]:
+    """Every executable roster entry (``template:entry``) whose typed facts
+    force a save: a save effect, or an attack's rider save."""
+    from afterworlds.pipeline.rpg.roster import EXECUTABLE
+
+    index = selected_index()
+    found = set()
+    for item in EXECUTABLE:
+        template, entry = item.split(":", 1)
+        for fact in facts_of(index, template):
+            if getattr(fact, "entry", None) != entry:
+                continue
+            rider = getattr(getattr(fact, "hit_effect", None), "rider_save", None)
+            if getattr(fact, "save", None) is not None or rider is not None:
+                found.add(item)
+    return found
+
+
+def magic_scan(read: Callable[[str], list[str]] = _read) -> list[str]:
+    """Differences between the source and the reviewed ``magic_scan``: every
+    line naming magic or a spell in the stat block of a creature with a
+    save-forcing executable entry needs a disposition; the entries the
+    dispositions label magical must be exactly ``MAGICAL_EFFECTS``; and no
+    executable entry's own paragraph may be dispositioned away."""
+    from afterworlds.pipeline.rpg.roster import EXECUTABLE
+
+    reviewed: dict[str, Any] = _rows()["greater_magic_resistance"]["magic_scan"]
+    blocks = _stat_blocks(read)
+    found: dict[str, tuple[str, str]] = {}
+    for template in sorted({f.split(":", 1)[0] for f in _save_forcing()}):
+        for key, line in blocks.get(template, []):
+            if re.search(r"magic|spell", line, re.I):
+                found[key] = (template, line)
+    problems = [
+        f"unreviewed magic line {k}: {found[k][1][:120]}"
+        for k in found
+        if k not in reviewed
+    ] + [
+        f"reviewed magic line {k} is no longer in the scan"
+        for k in reviewed
+        if k not in found
+    ]
+    labelled = {e for v in reviewed.values() if isinstance(v, list) for e in v}
+    if labelled != set(prose_holds.MAGICAL_EFFECTS):
+        problems.append(
+            f"labelled {sorted(labelled)} != MAGICAL_EFFECTS "
+            f"{sorted(prose_holds.MAGICAL_EFFECTS)}"
+        )
+    for key, value in reviewed.items():
+        if not isinstance(value, str) or key not in found:
+            continue
+        template, line = found[key]
+        named = re.match(r"\*\*_(.+?)(?: \(.*\))?\._\*\*", line)
+        if named and f"{template}:{named.group(1)}" in EXECUTABLE:
+            problems.append(f"{key} is executable {named.group(1)}'s own paragraph")
+    return problems
+
+
+def test_every_magic_line_of_a_save_forcing_creature_is_reviewed() -> None:
+    reasons = {"-spellcasting", "-magic_resistance", "-inscrutable"}
+    scanned = _rows()["greater_magic_resistance"]["magic_scan"]
+    assert all(isinstance(v, list) or v in reasons for v in scanned.values())
+    assert magic_scan() == []
+
+
+def test_a_new_magical_label_is_reported() -> None:
+    """Negative control: a source sentence labelling a save-forcing entry
+    magical fails the comparison until reviewed, whatever MAGICAL_EFFECTS
+    says."""
+    head = "**_Acid Breath (Recharge 5–6)._**"
+
+    def labelled(name: str) -> list[str]:
+        lines = _read(name)
+        if name != "monsters-A-Z.md":
+            return lines
+        return [
+            line.replace(head, f"{head} Magical.") if line.startswith(head) else line
+            for line in lines
+        ]
+
+    problems = magic_scan(labelled)
+    assert problems and all("unreviewed magic line" in p for p in problems), problems
+
+
+def test_dropping_a_magical_effect_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the Third Roar no longer read as magical, the reviewed labels
+    disagree with the code and the Rakshasa's save rolls (an omission)."""
+    monkeypatch.setattr(
+        prose_holds,
+        "MAGICAL_EFFECTS",
+        prose_holds.MAGICAL_EFFECTS - {"monsters.sphinxes.sphinx_of_valor:Third Roar"},
+    )
+    assert any("!= MAGICAL_EFFECTS" in p for p in magic_scan())
+    problems = compare("greater_magic_resistance")
+    assert _omitted(
+        problems, "greater_magic_resistance[2] applicable save_effect_on_creature"
+    ), problems
+
+
+def test_labelling_the_breath_magical_holds_it_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The breath runs only because it is unlabelled: read as magical, the
+    Rakshasa's save refuses by name before any die (reported)."""
+    monkeypatch.setattr(
+        prose_holds,
+        "MAGICAL_EFFECTS",
+        prose_holds.MAGICAL_EFFECTS
+        | {"monsters.black_dragons.black_dragon_wyrmling:Acid Breath"},
+    )
+    problems = compare("greater_magic_resistance")
+    assert any(
+        p.startswith(
+            "greater_magic_resistance[1] inapplicable breath_on_creature: "
+            "expected silent, observed refused_naming"
+        )
+        for p in problems
+    ), problems
+
+
+def test_no_executable_creature_entry_has_an_unbounded_damage_term() -> None:
+    """Every executable creature entry's damage has a known most
+    (``damage.most_damage``), so the creature routes always hand an Orc's
+    Relentless Endurance (and the other drop holds) a bound: none relies on
+    the seam's fail-closed ``most is None`` (relentless_endurance[3])."""
+    from afterworlds.pipeline.rpg.roster import EXECUTABLE
+
+    index = selected_index()
+    unbounded = []
+    for item in sorted(EXECUTABLE):
+        template, entry = item.split(":", 1)
+        for fact in facts_of(index, template):
+            if getattr(fact, "entry", None) != entry:
+                continue
+            terms = [
+                *(getattr(fact, "hit_damage", None) or ()),
+                *(getattr(fact, "failure_damage", None) or ()),
+            ]
+            rider = getattr(fact, "hit_effect", None)
+            if rider is not None and rider.conditional_damage is not None:
+                terms.append(rider.conditional_damage.term)
+            if terms and damage.most_damage(terms) is None:
+                unbounded.append(item)
+    assert unbounded == []
+
+
+def test_unbounding_the_weapon_attack_restores_the_orc_over_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The Orc's safe weapon-attack case rolls only because the route now
+    hands over its bound: without it (the route before m1-precision) the hit
+    refuses again (reported)."""
+    original = attacks._most
+
+    def unbounded(*args: Any, **kwargs: Any) -> int | None:
+        if not kwargs.get("always") and not prose_holds.drop_sensitive(args[2]):
+            return None
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(attacks, "_most", unbounded)
+    problems = compare("relentless_endurance")
+    assert any(
+        p.startswith(
+            "relentless_endurance[7] inapplicable weapon_attack: "
+            "expected silent, observed refused_naming"
+        )
+        for p in problems
+    ), problems
+
+
+def test_ignoring_the_treatment_restores_the_burst_over_hold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Judged as a monster's death whatever its treatment (before
+    m1-precision), the character-treated mephit is held again (reported);
+    judged never able to die, the massive-damage case is omitted."""
+    monkeypatch.setattr(prose_holds, "_can_kill", lambda _t, _r, _k, lethal: lethal)
+    problems = compare("death_burst")
+    assert any(
+        p.startswith(
+            "death_burst[3] inapplicable weapon_attack: expected silent, "
+            "observed refused_naming"
+        )
+        for p in problems
+    ), problems
+    monkeypatch.setattr(prose_holds, "_can_kill", lambda *_: False)
+    assert _omitted(compare("death_burst"), "death_burst[4] applicable weapon_attack")
+
+
+def test_bypassing_the_dying_burst_guard_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without the death-save guard, a dying holder that a natural 1 would
+    kill rolls its death save as if nothing turned on it (an omission)."""
+    monkeypatch.setattr(prose_holds, "refuse_dying_burst", lambda *_: None)
+    problems = compare("death_burst")
+    assert _omitted(problems, "death_burst[5] applicable begin_turn"), problems
+
+
+@pytest.mark.parametrize(
+    ("row_id", "index"),
+    [
+        ("relentless_endurance", 8),
+        ("death_burst", 4),
+        ("death_burst", 5),
+        ("greater_magic_resistance", 2),
+    ],
+)
+def test_a_precision_refusal_rolls_no_die(
+    monkeypatch: pytest.MonkeyPatch, row_id: str, index: int
+) -> None:
+    """Each applicable case m1-precision keeps or adds refuses before any die
+    is requested, so no shown or hidden roll precedes the refusal."""
+    rolled: list[str] = []
+
+    def counting(make: Callable[..., Any]) -> Callable[..., Any]:
+        def build(*args: Any, **kwargs: Any) -> Any:
+            dice = make(*args, **kwargs)
+            inner = dice.roll.side_effect
+
+            def roll(expression: str) -> Any:
+                rolled.append(expression)
+                return inner(expression)
+
+            dice.roll.side_effect = roll
+            return dice
+
+        return build
+
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "_dice", counting(_dice))
+    monkeypatch.setattr(module, "_edge_dice", counting(_edge_dice))
+    row = _rows()[row_id]
+    got, detail = observe(row, row["cases"][index])
+    assert got == "refused_naming", detail
+    assert rolled == []

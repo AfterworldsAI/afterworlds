@@ -1367,16 +1367,26 @@ export default function RpgSheetPanel({
             const chosen = choice.options.filter((o) =>
               picked.includes(o.key),
             ).length;
+            // Weapon Mastery picks kinds of weapon; it grants no proficiency.
+            const mastery =
+              choice.options.length > 0 &&
+              choice.options.every((o) => o.key.startsWith("weapon_mastery:"));
             return (
               <fieldset
                 key={`${choice.source}:${choice.kind}`}
                 disabled={locked}
               >
                 <legend>
-                  {choice.source}: choose {choice.remaining} {choice.kind}
+                  {choice.source}: choose {choice.remaining}{" "}
+                  {mastery
+                    ? choice.remaining === 1
+                      ? "weapon"
+                      : "weapons"
+                    : choice.kind}
                   {/* Origin, Order role, class cantrip, subclass and subclass
                       preference choices (#231 AC2) are not proficiencies. */}
-                  {choice.options.every((o) =>
+                  {mastery ||
+                  choice.options.every((o) =>
                     /^(origin_choice|order_role|class_cantrip|subclass_pick|subclass_preference):/.test(
                       o.key,
                     ),

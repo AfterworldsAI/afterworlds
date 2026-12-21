@@ -2233,7 +2233,7 @@
      "amount": 5
     },
     {
-     "role": "inapplicable",
+     "role": "applicable",
      "kind": "damage",
      "expect": "refused_naming",
      "subject": {
@@ -2244,7 +2244,7 @@
      },
      "damage_type": "slashing",
      "amount": 5,
-     "note": "a route that does not know its most refuses (accepted over-refusal)"
+     "note": "m1-precision (relabelled in place; was inapplicable, an accepted over-refusal): the bare seam with no bound cannot rule the drop out, so it fails closed. No production route reaches it for an Orc any longer: a character's weapon attack now passes its bound (cases 7-8), and no executable creature entry has a runtime addend (test_no_executable_creature_entry_has_an_unbounded_damage_term)"
     },
     {
      "role": "applicable",
@@ -2299,9 +2299,33 @@
      "entry": "Bite",
      "answer": "relentless_endurance",
      "note": "not an Orc: the same bite drops it"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "orc",
+      "hp": 20
+     },
+     "note": "m1-precision: another character's Club on an Orc at 20 Hit Points; its bound (8: two d4 on a Critical Hit, no positive modifier) cannot drop it, so it rolls. Before, this route passed no bound and refused"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "target": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "orc",
+      "hp": 3
+     },
+     "note": "m1-precision: the same Club on an Orc at 3 Hit Points can drop it, and this route cannot ask the Orc's player, so it refuses before any die"
     }
    ],
-   "finding": "Executed on C24 where the route asks the damaged character's own player (cases 4-5: a creature's attack on the acting Orc; used or declined). The bare damage seam (cases 0-3) carries no such offer, so damage that can drop the Orc, or whose most is unknown (case 3, an accepted over-refusal), still refuses before any die; routes that cannot offer it (another character's damage) keep that refusal.",
+   "finding": "Executed on C24 where the route asks the damaged character's own player (cases 4-5: a creature's attack on the acting Orc; used or declined). Routes that cannot offer it (another character's weapon attack, cases 7-8; the bare seam, cases 0-3) refuse before any die only damage whose bound can drop the Orc; m1-precision gave the weapon attack its bound, lifting its over-refusal. With no bound at all (case 3) the seam fails closed; no production route reaches that for an Orc. Still open: a second damaging operation on the same Orc in one Turn needs a later turn whatever the bounds (service, adapter.relentless_targets).",
    "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: orc.before_damage on routes without an offer",
    "evidence": [
     "tests/pipeline/rpg/test_relentless_endurance_c24.py",
@@ -3364,18 +3388,58 @@
     {
      "role": "inapplicable",
      "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {
+      "creature": "monsters.mephits.dust_mephit",
+      "hp": 2,
+      "max_hp": 17,
+      "treatment": "character"
+     },
+     "note": "m1-precision (relabelled in place; was refused_naming, an over-hold, and its maximum now the printed 17 rather than its 2 Hit Points): under character treatment it falls Unconscious at 0 and does not die; the Club's most (8) leaves 6 past 0, under its maximum, so no massive damage either"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
      "expect": "refused_naming",
      "target": {
       "creature": "monsters.mephits.dust_mephit",
       "hp": 2,
+      "max_hp": 5,
       "treatment": "character"
      },
-     "note": "under character treatment it falls Unconscious at 0 and does not die, yet is held (accepted conservative over-hold)"
+     "note": "m1-precision: under character treatment massive damage still kills: the Club's most (8) leaves 6 past 0, at least its maximum (5), so the burst can fire and is held before any die"
+    },
+    {
+     "role": "applicable",
+     "kind": "begin_turn",
+     "expect": "refused_naming",
+     "subject": {
+      "creature": "monsters.mephits.dust_mephit",
+      "hp": 0,
+      "max_hp": 17,
+      "down": true,
+      "treatment": "character",
+      "failures": 1
+     },
+     "note": "m1-precision: dying under character treatment with one failure: a natural 1 (two failures) kills it, so its death save is held before the die"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "begin_turn",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.mephits.dust_mephit",
+      "hp": 0,
+      "max_hp": 17,
+      "down": true,
+      "treatment": "character"
+     },
+     "note": "m1-precision: dying with no failure: no single death save reaches three failures, so it rolls (a 10, a success)"
     }
    ],
-   "finding": "Guarded, not executed: the burst's saves and damage on bystanders have no route. Over-hold: a holder under character zero-HP treatment, which falls Unconscious rather than dying, is still held (case 3).",
+   "finding": "Guarded, not executed: the burst's saves and damage on bystanders have no route. m1-precision lifted the character-treatment over-hold (case 3): such a holder is held only where it can die, by massive damage (case 4), damage or a death save at 0 that can reach three failures (case 5), or an attack that kills at 0.",
    "owner": "#231 M4 (proposed), family: Damage, falls and zero-HP triggers; seam: creature zero-HP triggers",
-   "guard": "Damage that can kill a typed source_dies holder (most, doubled if Vulnerable, at least its Hit Points plus Temporary Hit Points, or no known most) refuses before any die; a second damaging operation in one Turn needs a later turn; a knockout resolves."
+   "guard": "Damage that can kill a typed source_dies holder refuses before any die (prose_holds.refuse_drop): treated as a monster, the most (doubled if Vulnerable, or no known most) at least its Hit Points plus Temporary Hit Points; under character treatment, massive damage, or at 0 the failures one hit can add; an attack that kills at 0 counts as monster death. A dying holder's death save that can reach its third failure refuses before the die (lifecycle.prepare, prose_holds.refuse_dying_burst). A second damaging operation in one Turn needs a later turn; a knockout resolves; an unforeseen death after the dice still refuses at the seam (damage._held_traits)."
   },
   "absorption": {
    "source": "monsters-A-Z.md:6285",
@@ -3484,17 +3548,140 @@
     {
      "role": "inapplicable",
      "kind": "breath_on_creature",
-     "expect": "refused_naming",
+     "expect": "silent",
      "target": {
       "creature": "monsters.rakshasa.rakshasa",
       "hp": 110
      },
-     "note": "a dragon's breath is not a spell or a labelled magical effect, but magic-ness is not recorded, so it is held (over-hold)"
+     "note": "m1-precision (relabelled in place; was refused_naming, an over-hold): a dragon's breath is no spell, magic item or phenomenon a rule labels magical (rules-glossary.md:1062), so the Rakshasa saves as usual: a natural 20, half damage"
+    },
+    {
+     "role": "applicable",
+     "kind": "save_effect_on_creature",
+     "expect": "refused_naming",
+     "source": "monsters.sphinxes.sphinx_of_valor",
+     "entry": "Third Roar",
+     "target": {
+      "creature": "monsters.rakshasa.rakshasa",
+      "hp": 110
+     },
+     "note": "m1-precision: 'The sphinx emits a magical roar' (monsters-A-Z.md:16154) labels the Third Roar magical: the Rakshasa would succeed automatically, which is not executed, so it refuses before any die"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save_effect_on_creature",
+     "expect": "silent",
+     "source": "monsters.sphinxes.sphinx_of_valor",
+     "entry": "Third Roar",
+     "target": {
+      "creature": "monsters.ogre.ogre",
+      "hp": 68
+     },
+     "note": "m1-precision: the same magical roar on a creature without the trait rolls its save"
     }
    ],
-   "finding": "Over-hold: every forced save is held, including nonmagical ones such as a breath weapon (case 1), until effects record whether they are magical.",
+   "finding": "Guarded, not executed: a save against a magical effect (the Third Roar, case 2) refuses by name before any die; the automatic success is not executed. m1-precision lifted the over-hold on nonmagical effects (case 1): only an entry in prose_holds.MAGICAL_EFFECTS, reviewed against magic_scan, is held. Spell attack rolls and remote observation have no route.",
    "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: creature trait typing",
-   "guard": "A save another creature's effect forces refuses before any die naming Greater Magic Resistance, because whether the effect is magical is not recorded."
+   "guard": "A save another creature's entry forces refuses before any die naming Greater Magic Resistance only when the source labels that entry magical (prose_holds.MAGICAL_EFFECTS: rules-glossary.md:1062; no roster entry is a spell or a magic item).",
+   "magic_scan_about": "Every line mentioning magic or a spell in the stat block of each creature with a save-forcing executable roster entry: the entries it labels magical, or why it labels none (-spellcasting: a spell, its list or an action casting one, none on the roster; -magic_resistance: the creature's own resistance; -inscrutable: observation by magic). The labelled entries must equal prose_holds.MAGICAL_EFFECTS.",
+   "magic_scan": {
+    "monsters-A-Z.md:1732": "-spellcasting",
+    "monsters-A-Z.md:1738": "-spellcasting",
+    "monsters-A-Z.md:1739": "-spellcasting",
+    "monsters-A-Z.md:1750": "-spellcasting",
+    "monsters-A-Z.md:1829": "-spellcasting",
+    "monsters-A-Z.md:1835": "-spellcasting",
+    "monsters-A-Z.md:1836": "-spellcasting",
+    "monsters-A-Z.md:1847": "-spellcasting",
+    "monsters-A-Z.md:2235": "-spellcasting",
+    "monsters-A-Z.md:2241": "-spellcasting",
+    "monsters-A-Z.md:2242": "-spellcasting",
+    "monsters-A-Z.md:2251": "-spellcasting",
+    "monsters-A-Z.md:2253": "-spellcasting",
+    "monsters-A-Z.md:2330": "-spellcasting",
+    "monsters-A-Z.md:2336": "-spellcasting",
+    "monsters-A-Z.md:2337": "-spellcasting",
+    "monsters-A-Z.md:2346": "-spellcasting",
+    "monsters-A-Z.md:2348": "-spellcasting",
+    "monsters-A-Z.md:2659": "-spellcasting",
+    "monsters-A-Z.md:2667": "-spellcasting",
+    "monsters-A-Z.md:2668": "-spellcasting",
+    "monsters-A-Z.md:2677": "-spellcasting",
+    "monsters-A-Z.md:2756": "-spellcasting",
+    "monsters-A-Z.md:2764": "-spellcasting",
+    "monsters-A-Z.md:2765": "-spellcasting",
+    "monsters-A-Z.md:2774": "-spellcasting",
+    "monsters-A-Z.md:3019": "-spellcasting",
+    "monsters-A-Z.md:3027": "-spellcasting",
+    "monsters-A-Z.md:3028": "-spellcasting",
+    "monsters-A-Z.md:3037": "-spellcasting",
+    "monsters-A-Z.md:3119": "-spellcasting",
+    "monsters-A-Z.md:3127": "-spellcasting",
+    "monsters-A-Z.md:3128": "-spellcasting",
+    "monsters-A-Z.md:3137": "-spellcasting",
+    "monsters-A-Z.md:4352": "-spellcasting",
+    "monsters-A-Z.md:4360": "-spellcasting",
+    "monsters-A-Z.md:4361": "-spellcasting",
+    "monsters-A-Z.md:4370": ["monsters.copper_dragons.adult_copper_dragon:Giggling Magic"],
+    "monsters-A-Z.md:4372": "-spellcasting",
+    "monsters-A-Z.md:4449": "-spellcasting",
+    "monsters-A-Z.md:4457": "-spellcasting",
+    "monsters-A-Z.md:4458": "-spellcasting",
+    "monsters-A-Z.md:4467": ["monsters.copper_dragons.ancient_copper_dragon:Giggling Magic"],
+    "monsters-A-Z.md:4469": "-spellcasting",
+    "monsters-A-Z.md:7076": "-magic_resistance",
+    "monsters-A-Z.md:7082": "-spellcasting",
+    "monsters-A-Z.md:7088": "-spellcasting",
+    "monsters-A-Z.md:7089": "-spellcasting",
+    "monsters-A-Z.md:7728": "-spellcasting",
+    "monsters-A-Z.md:7734": "-spellcasting",
+    "monsters-A-Z.md:7735": "-spellcasting",
+    "monsters-A-Z.md:7748": "-spellcasting",
+    "monsters-A-Z.md:7827": "-spellcasting",
+    "monsters-A-Z.md:7833": "-spellcasting",
+    "monsters-A-Z.md:7834": "-spellcasting",
+    "monsters-A-Z.md:7847": "-spellcasting",
+    "monsters-A-Z.md:8246": "-spellcasting",
+    "monsters-A-Z.md:8252": "-spellcasting",
+    "monsters-A-Z.md:8253": "-spellcasting",
+    "monsters-A-Z.md:8262": "-spellcasting",
+    "monsters-A-Z.md:8343": "-spellcasting",
+    "monsters-A-Z.md:8349": "-spellcasting",
+    "monsters-A-Z.md:8350": "-spellcasting",
+    "monsters-A-Z.md:8359": "-spellcasting",
+    "monsters-A-Z.md:10187": "-magic_resistance",
+    "monsters-A-Z.md:11325": "-spellcasting",
+    "monsters-A-Z.md:11403": "-spellcasting",
+    "monsters-A-Z.md:14036": "-spellcasting",
+    "monsters-A-Z.md:14042": "-spellcasting",
+    "monsters-A-Z.md:14043": "-spellcasting",
+    "monsters-A-Z.md:14052": "-spellcasting",
+    "monsters-A-Z.md:14054": "-spellcasting",
+    "monsters-A-Z.md:14131": "-spellcasting",
+    "monsters-A-Z.md:14137": "-spellcasting",
+    "monsters-A-Z.md:14138": "-spellcasting",
+    "monsters-A-Z.md:14147": "-spellcasting",
+    "monsters-A-Z.md:14149": "-spellcasting",
+    "monsters-A-Z.md:15374": "-spellcasting",
+    "monsters-A-Z.md:15382": "-spellcasting",
+    "monsters-A-Z.md:15383": "-spellcasting",
+    "monsters-A-Z.md:15392": "-spellcasting",
+    "monsters-A-Z.md:15471": "-spellcasting",
+    "monsters-A-Z.md:15479": "-spellcasting",
+    "monsters-A-Z.md:15480": "-spellcasting",
+    "monsters-A-Z.md:15489": "-spellcasting",
+    "monsters-A-Z.md:16046": "-inscrutable",
+    "monsters-A-Z.md:16060": "-spellcasting",
+    "monsters-A-Z.md:16061": "-spellcasting",
+    "monsters-A-Z.md:16062": "-spellcasting",
+    "monsters-A-Z.md:16142": "-inscrutable",
+    "monsters-A-Z.md:16154": ["monsters.sphinxes.sphinx_of_valor:First Roar", "monsters.sphinxes.sphinx_of_valor:Second Roar", "monsters.sphinxes.sphinx_of_valor:Third Roar"],
+    "monsters-A-Z.md:16162": "-spellcasting",
+    "monsters-A-Z.md:16164": "-spellcasting",
+    "monsters-A-Z.md:17809": "-magic_resistance",
+    "monsters-A-Z.md:18733": "-spellcasting",
+    "monsters-A-Z.md:18826": "-spellcasting"
+   }
   },
   "legendary_resistance": {
    "source": "monsters-A-Z.md:75",
