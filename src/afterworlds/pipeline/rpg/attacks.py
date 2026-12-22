@@ -122,7 +122,7 @@ from afterworlds.pipeline.rpg.capability import (
     governing_fingerprint,
 )
 from afterworlds.pipeline.rpg.checks import proficiency_bonus
-from afterworlds.pipeline.rpg.conditions import effective
+from afterworlds.pipeline.rpg.conditions import d20_reduction, effective
 from afterworlds.pipeline.rpg.damage import (
     DamageTaken,
     bloodied,
@@ -151,7 +151,12 @@ from afterworlds.pipeline.rpg.dice import (
     request,
 )
 from afterworlds.pipeline.rpg.grants import (
+    ARCHERY,
+    FIGHTING_STYLE_FEATS,
+    GREAT_WEAPON_FIGHTING,
+    TWO_WEAPON_FIGHTING,
     ability_score,
+    fighting_style,
     gained_by,
     refuse_unchosen_subclass,
     weapon_mastery,
@@ -437,6 +442,10 @@ class PreparedAttack:
     #: Other characters the GameMaster names, for whom the target is an
     #: enemy within 10 feet: they gain at its drop (:mod:`.fiend`, #231 M1).
     bystanders: tuple[TurnCharacter, ...] = ()
+    #: The Fighting Style feats this attack applies (#231 M1).
+    styles: tuple[str, ...] = ()
+    #: Great Weapon Fighting's counted face: a lower damage die counts as it.
+    damage_die_floor: int | None = None
 
     @property
     def expression(self) -> str:
@@ -468,6 +477,9 @@ class RolledAttack:
     blessing_result: dict[str, object] | None = None
     #: Bystanders' Dark One's Blessing at that drop (#231 M1).
     bystander_results: tuple[dict[str, object], ...] = ()
+    #: Each damage die as counted under Great Weapon Fighting; the raw faces
+    #: stay in ``damage_rolls``.
+    damage_counted: tuple[int, ...] = ()
 
     @property
     def total(self) -> int:
@@ -526,6 +538,12 @@ class RolledAttack:
                 **(
                     {"dark_ones_blessing_bystanders": list(self.bystander_results)}
                     if self.bystander_results
+                    else {}
+                ),
+                **({"fighting_styles": list(p.styles)} if p.styles else {}),
+                **(
+                    {"damage_counted": list(self.damage_counted)}
+                    if self.damage_counted
                     else {}
                 ),
                 "ammunition": p.ammunition,
@@ -784,6 +802,8 @@ class _Modifiers:
     advantage: list[str] = field(default_factory=list)
     disadvantage: list[str] = field(default_factory=list)
     automatic_critical: list[str] = field(default_factory=list)
+    #: The attacker's Exhaustion reduction of the roll (0 or negative).
+    exhaustion: int = 0
 
 
 def _conditions(
@@ -800,12 +820,14 @@ def _conditions(
     index = subject.index
     assert index is not None
     attacking = actor is RollActor.SUBJECT
-    for eff in effective(subject, index):
+    found = effective(subject, index)
+    if attacking:
+        out.exhaustion = d20_reduction(found, index)
+    for eff in found:
         if eff.condition is ConditionKind.EXHAUSTION:
-            raise _refuse(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                "Exhaustion's D20 Test reduction is not executable here",
-            )
+            # Its one roll rule is the attacker's own D20 Test reduction:
+            # a target's Exhaustion leaves the attack roll alone.
+            continue
         if eff.condition in _SIGHT_CONDITIONS and not (
             # A Berserker 10 can't also reach Ranger 18 (Feral Senses'
             # Blindsight, classes.md:6408), so no sense's range is in play for
@@ -1031,7 +1053,11 @@ def _mastery(
             for e in rule.on_failure
             if e.effect is ConditionEffectKind.APPLIES
         )
-        save = prepare_save(target, rule.save, dc, f"{record}/{name.value}", imposes)
+        # Nonmagical: the weapon is an ``equipment.weapons`` record and an
+        # attacker with an equipped or attuned magic item refuses (``prepare``).
+        save = prepare_save(
+            target, rule.save, dc, f"{record}/{name.value}", imposes, magical=False
+        )
         return _Mastery(name, rule, save=save)
     if name in (WeaponMastery.SAP, WeaponMastery.VEX, WeaponMastery.SLOW) and (
         rule.duration is None or rule.duration.turn is not TurnWhich.NEXT
@@ -1306,7 +1332,8 @@ def prepare(
             f"active effect {unexecuted[0].source.record_key} can change "
             "this attack and is not executable here",
         )
-    contributors = ATTACK_CONTRIBUTORS
+    # A Fighting Style feat is read below only where its clause applies.
+    contributors = ATTACK_CONTRIBUTORS - FIGHTING_STYLE_FEATS
     if rerolls.luck_executable(
         state.species.record_key if state.species else None, index
     ):
@@ -1470,6 +1497,15 @@ def prepare(
             )
         )
         relied[f"source:{source}"] = certify_template(index, source)
+    styles: list[str] = []
+    # Archery: "attack rolls you make with Ranged weapons" (feats.md:89); a
+    # thrown melee weapon is no Ranged weapon.
+    if weapon is not None and weapon.range_class is RangeClass.RANGED:
+        archery = fighting_style(index, state, ARCHERY)
+        if archery is not None:
+            breakdown["archery"], rests_on = archery
+            relied |= rests_on
+            styles.append(ARCHERY)
 
     # Advantage and Disadvantage. A melee attack with a 5-foot reach is made
     # from within 5 feet; otherwise the GameMaster's fact says (OD-15c-1).
@@ -1487,6 +1523,8 @@ def prepare(
     judged = retaliation.is_offer(proposal)
     _conditions(actor, RollActor.SUBJECT, target, within_5_feet, mods, judged)
     _conditions(target, RollActor.AGAINST_SUBJECT, actor, within_5_feet, mods)
+    if mods.exhaustion:
+        breakdown["exhaustion"] = mods.exhaustion
     creature_traits(target, actor, not ranged, mods, attacking=False)
     advantage, disadvantage = mods.advantage, mods.disadvantage
     a3, d3, spent = attack_effects(actor, target)
@@ -1674,7 +1712,18 @@ def prepare(
         if len(light) != 1:
             raise _refuse(RefusalKind.MISSING_AUTHORITY, "Light is not typed")
         if light[0].ability_modifier_damage is ModifierDamage.ONLY_IF_NEGATIVE:
-            damage_modifier = min(0, damage_modifier)
+            # Two-Weapon Fighting adds a modifier Light leaves out (a
+            # positive one; feats.md:107), on Nick's extra attack too.
+            twf = (
+                fighting_style(index, state, TWO_WEAPON_FIGHTING)
+                if damage_modifier > 0
+                else None
+            )
+            if twf is not None:
+                relied |= twf[1]
+                styles.append(TWO_WEAPON_FIGHTING)
+            else:
+                damage_modifier = min(0, damage_modifier)
     if sel.cleave:
         assert weapon is not None  # noqa: S101 — _unarmed refuses Cleave
         cleave = _cleave_rule(sel, actor, weapon, ranged)
@@ -1690,6 +1739,20 @@ def prepare(
     )
     if raged is not None:
         relied |= raged.authorities
+    # Great Weapon Fighting: a Melee weapon held in two hands, with the
+    # Two-Handed or Versatile property (feats.md:101); thrown, it is not held.
+    floor = None
+    if (
+        weapon is not None
+        and weapon.range_class is RangeClass.MELEE
+        and not sel.thrown
+        and (WeaponProperty.TWO_HANDED in props or sel.two_handed)
+    ):
+        gwf = fighting_style(index, state, GREAT_WEAPON_FIGHTING)
+        if gwf is not None:
+            floor, rests_on = gwf
+            relied |= rests_on
+            styles.append(GREAT_WEAPON_FIGHTING)
     return PreparedAttack(
         selection=sel,
         weapon=record,
@@ -1718,6 +1781,8 @@ def prepare(
         raging=raged,
         hidden=proposal.visibility is RollVisibility.HIDDEN,
         bystanders=named_near,
+        styles=tuple(styles),
+        damage_die_floor=floor,
     )
 
 
@@ -1962,6 +2027,7 @@ def roll(
             bystander_results=others[1],
         )
     rage_bonus = prepared.raging.damage_bonus if prepared.raging else 0
+    counted: tuple[int, ...] = ()
     d = prepared.damage_dice
     if d is None:
         # A flat printed amount: no die to roll or to double on a Critical.
@@ -1996,9 +2062,23 @@ def roll(
                     ),
                 ),
                 source_refs=(prepared.weapon, "play.damage_and_healing/damage_rolls"),
+                faces_counted=prepared.damage_die_floor is not None,
             ),
         )
         rolled, base = damage_roll.raw_rolls, damage_roll.chosen + d.modifier
+        floor = prepared.damage_die_floor
+        if floor is not None:
+            # A reported total is the face of a single die; of several, it
+            # hides which die showed what.
+            faces = rolled if len(rolled) == count else (damage_roll.chosen,)
+            if len(faces) != count:
+                raise _refuse(
+                    RefusalKind.MISSING_STATE,
+                    f"{GREAT_WEAPON_FIGHTING} counts each damage die: report "
+                    "each die's face",
+                )
+            counted = tuple(max(face, floor) for face in faces)
+            base += sum(counted) - sum(faces)
     amount = max(prepared.minimum_damage, base + prepared.damage_modifier + rage_bonus)
     taken = _damage_or_knockout(prepared, dice, roller, amount, critical)
     # Knocked out instead, it was never reduced to 0: nothing to save.
@@ -2031,6 +2111,7 @@ def roll(
         (*(blessed[0] if blessed else ()), *others[0]),
         blessed[1] if blessed else None,
         others[1],
+        counted,
     )
 
 

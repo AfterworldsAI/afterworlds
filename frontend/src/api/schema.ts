@@ -3183,6 +3183,8 @@ export interface components {
             heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
             /** Heroic Warrior Hidden Turn */
             heroic_warrior_hidden_turn?: "decline" | null;
+            /** Fighting Style */
+            fighting_style?: string | null;
             /** Grants */
             grants?: string[];
             /**
@@ -3416,6 +3418,8 @@ export interface components {
             heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
             /** Heroic Warrior Hidden Turn */
             heroic_warrior_hidden_turn?: "decline" | null;
+            /** Fighting Style */
+            fighting_style?: string | null;
             /** Grants */
             grants?: string[];
             /**
@@ -3476,6 +3480,10 @@ export interface components {
              * @default false
              */
             heroic_warrior_preference_offered: boolean;
+            /** Fighting Style Options */
+            fighting_style_options?: string[];
+            /** Fighting Style Replacing */
+            fighting_style_replacing?: string | null;
             /**
              * Schema Version
              * @default 1
@@ -3703,6 +3711,8 @@ export interface components {
             heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
             /** Heroic Warrior Hidden Turn */
             heroic_warrior_hidden_turn?: "decline" | null;
+            /** Fighting Style */
+            fighting_style?: string | null;
             /**
              * Schema Version
              * @default 1

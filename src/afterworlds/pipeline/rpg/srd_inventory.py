@@ -68,8 +68,10 @@ __all__ = [
     "load_inventory",
     "merge",
     "proof_tests",
+    "proof_evidence",
     "run_evidence",
     "serialize_inventory",
+    "shard_evidence",
 ]
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -85,6 +87,13 @@ CREATURE_CAPABILITY = (
 OWNER = "crd-15d"
 #: This module's own tests: they check the inventory, they never prove play.
 INVENTORY_TESTS = "tests/pipeline/rpg/test_srd_inventory.py"
+#: The development check. CI runs it once in the gate job, over the shards'
+#: recorded outcomes, instead of inside a shard (ci.yml deselects it there).
+DEVELOPMENT_CHECK = (
+    f"{INVENTORY_TESTS}::test_the_checked_in_inventory_passes_the_development_check"
+)
+#: The one evidence classifier, shared by the local run and the CI shards.
+EVIDENCE_PLUGIN_PATH = REPO_ROOT / "scripts/srd_evidence_plugin.py"
 #: Operations certified only through an accepted supplement's override set,
 #: never on the base binding: the generic contest needs the Owner-adopted S1
 #: (ADR-015b Group 17; the identity ``override_set_identity`` derives from the
@@ -742,34 +751,121 @@ def proof_tests(inventory: Mapping[str, Any]) -> list[str]:
     )
 
 
-#: A pytest plugin recording, per exact node ID, what collected and how each
-#: selected test ended; it deselects everything not linked as proof.
-_EVIDENCE_PLUGIN = """
-import json, os
-with open(os.environ["SRD_EVIDENCE_WANT"], encoding="utf-8") as f:
-    WANT = set(json.load(f))
-STATE = {"collected": [], "broken": [], "outcomes": {}}
-def pytest_collectreport(report):
-    if report.failed:
-        STATE["broken"].append(report.nodeid)
-def pytest_collection_modifyitems(session, config, items):
-    STATE["collected"].extend(i.nodeid for i in items)
-    config.hook.pytest_deselected(items=[i for i in items if i.nodeid not in WANT])
-    items[:] = [i for i in items if i.nodeid in WANT]
-def pytest_runtest_logreport(report):
-    out = STATE["outcomes"]
-    if report.failed:
-        out[report.nodeid] = "failed"
-    elif out.get(report.nodeid) == "failed":
-        pass
-    elif report.skipped or hasattr(report, "wasxfail"):
-        out[report.nodeid] = "skipped"
-    elif report.when == "call" and report.nodeid not in out:
-        out[report.nodeid] = "passed"
-def pytest_sessionfinish(session):
-    with open(os.environ["SRD_EVIDENCE_OUT"], "w", encoding="utf-8") as f:
-        json.dump(STATE, f)
-"""
+def _runnable(tests: Iterable[str], root: Path) -> list[str]:
+    """The linked IDs that can be test nodes under *root*; the rest are
+    absent. The inventory's own tests are never play evidence."""
+    return [
+        t
+        for t in tests
+        if t.startswith("tests/")
+        and t.partition("::")[0].endswith(".py")
+        and t.partition("::")[2]
+        and t.partition("::")[0] != INVENTORY_TESTS
+        and (root / t.partition("::")[0]).is_file()
+    ]
+
+
+def _classify(
+    tests: Iterable[str],
+    runnable: Iterable[str],
+    outcomes: Mapping[str, str],
+    broken: set[str],
+    collected: set[str],
+) -> dict[str, Evidence]:
+    """Each linked ID's :class:`Evidence` from a run's recorded state: its
+    outcome, else failed if its file broke or it collected without one."""
+    result = {t: Evidence.ABSENT for t in tests}
+    for t in runnable:
+        if t in outcomes:
+            result[t] = Evidence(outcomes[t])
+        elif t.partition("::")[0] in broken or t in collected:
+            result[t] = Evidence.FAILED
+    return result
+
+
+def proof_evidence(tests: Iterable[str], root: Path = REPO_ROOT) -> dict[str, Evidence]:
+    """The evidence for *tests*: in the CI gate (``SRD_EVIDENCE_FROM`` set),
+    the same run's shard outcomes via :func:`shard_evidence`, which refuses
+    rather than falls back; anywhere else, a real :func:`run_evidence`."""
+    directory = os.environ.get("SRD_EVIDENCE_FROM")
+    if not directory:
+        return run_evidence(tests, root)
+    return shard_evidence(
+        tests,
+        Path(directory),
+        shards=int(os.environ.get("SRD_EVIDENCE_SHARDS") or 0),
+        run_id=os.environ.get("GITHUB_RUN_ID") or "",
+        root=root,
+    )
+
+
+def _head(root: Path) -> str:
+    done = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True
+    )
+    if done.returncode != 0:
+        raise ValueError(f"no git HEAD at {root}")
+    return done.stdout.strip()
+
+
+def shard_evidence(
+    tests: Iterable[str],
+    directory: Path,
+    *,
+    shards: int,
+    run_id: str,
+    root: Path = REPO_ROOT,
+) -> dict[str, Evidence]:
+    """The evidence for *tests* from the ``outcomes-shard-*.json`` files the CI
+    shards of this run recorded (``scripts/srd_evidence_plugin.py``), checked
+    against ``nodes-all.txt``, the gate's own collection of the same commit.
+
+    Raises :class:`ValueError` unless there are exactly *shards* files, one per
+    shard index, each stamped with run *run_id* and *root*'s HEAD; every node of
+    the gate's collection but :data:`DEVELOPMENT_CHECK` was collected by exactly
+    one shard; and every recorded outcome is for a node its shard collected.
+    Classification is then that of :func:`run_evidence`, so nothing short of a
+    recorded pass is ever credited."""
+    tests = sorted(set(tests))
+    if shards < 1 or not run_id:
+        raise ValueError("shard evidence needs the shard count and the run id")
+    head = _head(root)
+    paths = sorted(directory.glob("outcomes-shard-*.json"))
+    if len(paths) != shards:
+        raise ValueError(f"expected {shards} shard outcome files, found {len(paths)}")
+    outcomes: dict[str, str] = {}
+    broken: set[str] = set()
+    collected: set[str] = set()
+    seen_shards: set[str] = set()
+    for path in paths:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        stamp = state.get("stamp") or {}
+        if stamp.get("commit") != head:
+            raise ValueError(f"{path.name}: commit {stamp.get('commit')}, not {head}")
+        if stamp.get("run_id") != run_id:
+            raise ValueError(f"{path.name}: run {stamp.get('run_id')}, not {run_id}")
+        seen_shards.add(str(stamp.get("shard")))
+        mine = list(state["collected"])
+        if len(set(mine)) != len(mine) or collected & set(mine):
+            raise ValueError(f"{path.name}: a node is collected twice")
+        stray = state["outcomes"].keys() - set(mine)
+        if stray:
+            raise ValueError(f"{path.name}: outcome for uncollected {sorted(stray)[0]}")
+        collected.update(mine)
+        outcomes.update(state["outcomes"])
+        broken.update(b.partition("::")[0] for b in state["broken"])
+    if seen_shards != {str(i) for i in range(shards)}:
+        raise ValueError(f"shard indices {sorted(seen_shards)}, not 0..{shards - 1}")
+    # One node per line; a parameter ID may contain spaces.
+    listed = (directory / "nodes-all.txt").read_text(encoding="utf-8").splitlines()
+    gate = {line.strip() for line in listed if line.strip()}
+    if collected != gate - {DEVELOPMENT_CHECK}:
+        raise ValueError(
+            "the shards' collection differs from the gate's: "
+            f"{len(collected - gate)} extra, "
+            f"{len(gate - {DEVELOPMENT_CHECK} - collected)} missing"
+        )
+    return _classify(tests, _runnable(tests, root), outcomes, broken, collected)
 
 
 def run_evidence(tests: Iterable[str], root: Path = REPO_ROOT) -> dict[str, Evidence]:
@@ -784,24 +880,15 @@ def _run_evidence(
     tests: tuple[str, ...], root_name: str
 ) -> tuple[tuple[str, Evidence], ...]:
     root = Path(root_name)
-    result = {t: Evidence.ABSENT for t in tests}
-    runnable = [
-        t
-        for t in tests
-        if t.startswith("tests/")
-        and t.partition("::")[0].endswith(".py")
-        and t.partition("::")[2]
-        and t.partition("::")[0] != INVENTORY_TESTS
-        and (root / t.partition("::")[0]).is_file()
-    ]
+    runnable = _runnable(tests, root)
     if not runnable:
-        return tuple(result.items())
+        return tuple(_classify(tests, [], {}, set(), set()).items())
     outcomes: dict[str, str] = {}
     broken: set[str] = set()
     collected: set[str] = set()
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "srd_inventory_evidence.py").write_text(
-            _EVIDENCE_PLUGIN, encoding="utf-8"
+            EVIDENCE_PLUGIN_PATH.read_text(encoding="utf-8"), encoding="utf-8"
         )
         # The node IDs travel in a file, not the environment or command line,
         # whose Windows limit (32,767 characters) v1-scale proof would exceed.
@@ -846,12 +933,7 @@ def _run_evidence(
             outcomes.update(state["outcomes"])
             broken.update(b.partition("::")[0] for b in state["broken"])
             collected.update(state["collected"])
-    for t in runnable:
-        if t in outcomes:
-            result[t] = Evidence(outcomes[t])
-        elif t.partition("::")[0] in broken or t in collected:
-            result[t] = Evidence.FAILED
-    return tuple(result.items())
+    return tuple(_classify(tests, runnable, outcomes, broken, collected).items())
 
 
 #: Characters of test-file arguments per evidence run, well under Windows'

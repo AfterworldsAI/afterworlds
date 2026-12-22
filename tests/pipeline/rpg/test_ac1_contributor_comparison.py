@@ -48,6 +48,7 @@ from afterworlds.ingestion.mechanical.representation import (
     DamageType,
 )
 from afterworlds.models.dnd5e_state import (
+    ActiveTurn,
     ChoiceRecord,
     ConditionInstance,
     CreatureState,
@@ -60,6 +61,8 @@ from afterworlds.models.dnd5e_state import (
     OriginSelection,
     RecordChoice,
     TurnCoordination,
+    TurnSlashing,
+    UsageCounter,
     VocabularyChoice,
     ZeroHitPointTreatment,
 )
@@ -123,6 +126,7 @@ from tests.pipeline.rpg.test_weapon_attacks import (
     _proposal,
     _run,
     _wielded,
+    hands_for,
 )
 from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import legal_character
@@ -280,8 +284,12 @@ def _character(spec: dict[str, Any]) -> TurnCharacter:
             record_key=f"character_origins.{spec['species']}"
         )
     if "feat" in spec:
+        # *feat_source*: [record, component] it was taken through (a Fighting
+        # Style feature); absent, the class itself.
+        record, component = spec.get("feat_source", (spec["cls"], None))
         grant = FeatSelection(
-            feat_record_key=spec["feat"], source=GrantSource(record_key=spec["cls"])
+            feat_record_key=spec["feat"],
+            source=GrantSource(record_key=record, component_key=component),
         )
         update["feats"] = (*(state.feats or ()), grant)
     if "hp" in spec:
@@ -290,14 +298,7 @@ def _character(spec: dict[str, Any]) -> TurnCharacter:
             update={"current": spec["hp"]}
         )
     if "conditions" in spec:
-        update["conditions"] = tuple(
-            ConditionInstance(
-                instance_id=f"ac1-{c}",
-                condition=ConditionKind(c),
-                visibility="visible",  # type: ignore[arg-type]
-            )
-            for c in spec["conditions"]
-        )
+        update["conditions"] = _conditions(spec)
     if "choose" in spec:  # [vocabulary, value]: a recorded choice
         vocabulary, value = spec["choose"]
         recorded = ChoiceRecord(
@@ -341,8 +342,26 @@ def _character(spec: dict[str, Any]) -> TurnCharacter:
     return character
 
 
+def _conditions(spec: dict[str, Any]) -> tuple[ConditionInstance, ...]:
+    """*conditions*: each a condition, or ``[condition, level]`` (Exhaustion),
+    one instance apiece."""
+    out = []
+    for n, c in enumerate(spec.get("conditions", ())):
+        name, level = (c, None) if isinstance(c, str) else c
+        out.append(
+            ConditionInstance(
+                instance_id=f"ac1-{name}" if n == 0 else f"ac1-{name}-{n}",
+                condition=ConditionKind(name),
+                visibility="visible",  # type: ignore[arg-type]
+                level=level,
+            )
+        )
+    return tuple(out)
+
+
 def _creature(spec: dict[str, Any]) -> TurnCreature:
-    """*down*: at 0 Hit Points and Unconscious (as its fall left it);
+    """*conditions*: as a character's (``_conditions``);
+    *down*: at 0 Hit Points and Unconscious (as its fall left it);
     *treatment* ``character``: it falls Unconscious at 0 rather than dying;
     *suppressed*: Acid or Fire taken since its last turn began; *failures*:
     its recorded death-save failures."""
@@ -359,7 +378,7 @@ def _creature(spec: dict[str, Any]) -> TurnCreature:
         hit_points=HitPoints(
             current=hp, maximum=spec.get("max_hp", spec["hp"]), temporary=0
         ),
-        conditions=(down,) if spec.get("down") else (),
+        conditions=(*_conditions(spec), *((down,) if spec.get("down") else ())),
         active_effects=(),
         death_state=DeathState(
             successes=0, failures=spec.get("failures", 0), stable=False, dead=False
@@ -368,6 +387,26 @@ def _creature(spec: dict[str, Any]) -> TurnCreature:
             ZeroHitPointTreatment(subject=treatment) if treatment else MONSTER
         ),
         regeneration_suppressed=spec.get("suppressed"),
+        # *slashing*: [turn instance, Slashing taken in it] (Loathsome Limbs).
+        turn_slashing=(
+            TurnSlashing(instance=spec["slashing"][0], taken=spec["slashing"][1])
+            if "slashing" in spec
+            else None
+        ),
+        # *spent*: {usage counter id: uses expended of maximum} (the printed X/Day).
+        usage_counters=(
+            tuple(
+                UsageCounter(
+                    counter_id=counter,
+                    source=GrantSource(record_key=spec["creature"]),
+                    maximum=maximum,
+                    expended=expended,
+                )
+                for counter, (expended, maximum) in spec["spent"].items()
+            )
+            if "spent" in spec
+            else None
+        ),
     )
     stored = StoredCreature(
         creature_id=uuid4(),
@@ -400,7 +439,7 @@ def _dying(character: TurnCharacter) -> TurnCharacter:
     dying = state.model_copy(
         update={
             "hit_points": state.hit_points.model_copy(update={"current": 0}),
-            "conditions": (unconscious,),
+            "conditions": (*(state.conditions or ()), unconscious),
         }
     )
     return srd_character(dying, items=character.items, index=character.index)
@@ -504,11 +543,13 @@ def _save(case: dict[str, Any]) -> dict[str, Any]:
 def _death_save(case: dict[str, Any]) -> dict[str, Any]:
     character = _character(case["subject"])
     prepared = lifecycle.prepare(_dying(character))
-    out = {
+    out: dict[str, Any] = {
         "expression": prepared.expression,
         "advantage": prepared.advantage_sources,
         "disadvantage": prepared.disadvantage_sources,
     }
+    if prepared.exhaustion:  # absent unexhausted, as the record leaves it
+        out["exhaustion"] = prepared.exhaustion
     return {**out, _AURA_BONUS: prepared.aura[0]} if prepared.aura else out
 
 
@@ -608,18 +649,40 @@ def _weapon_attack(case: dict[str, Any]) -> dict[str, Any]:
     """*weapon*: the wielded weapon's record (a Club by default); *ability*:
     the attack's stated ability (a Finesse weapon needs one);
     *target_is_enemy*: the GameMaster's statement. The target is a creature
-    or (``cls``) another character."""
+    or (``cls``) another character. *two_handed*: a Versatile weapon held in
+    both hands; *extra*: Light's (or Nick's) extra attack with the weapon,
+    *other_hand* holding the first; *faces*: the damage dice's faces (4)."""
     target = _subject(case["target"])
     key = case.get("weapon", "equipment.weapons.club")
+    # *ammunition*: a shot at normal range with it (a Ranged weapon).
+    ammo = case.get("ammunition")
+    other = case.get("other_hand")
+    keys = [key, *([ammo] if ammo else []), *([other] if other else [])]
     attacker = (
-        _character({**case["attacker_subject"], "items": [key]})
+        _character({**case["attacker_subject"], "items": keys})
         if "attacker_subject" in case
-        else _attacker(_wielded(key))
+        else _attacker(*(_wielded(k) for k in keys))
     )
     weapon = next(i for i in attacker.items if i.record_key == key)
-    facts = {k: case[k] for k in ("ability", "target_is_enemy") if k in case}
+    facts = {
+        k: case[k]
+        for k in ("ability", "target_is_enemy", "two_handed", "extra")
+        if k in case
+    }
+    if other:
+        held = next(i for i in attacker.items if i.record_key == other)
+        facts["hands"] = hands_for(held, weapon)
+    if ammo:
+        facts |= {
+            "range": "within_normal_range",
+            "hostiles_within_5_feet": (),
+            "ammunition_item_id": next(
+                i.item_id for i in attacker.items if i.record_key == ammo
+            ),
+        }
+    faces = tuple(case.get("faces", (4,)))
     record = _run(
-        attacker, target, _proposal(target, weapon, **facts), _dice((19,), (4,))
+        attacker, target, _proposal(target, weapon, **facts), _dice((19,), faces)
     )
     provenance = json.loads(record.modifiers_json)
     outcome = (provenance.get("damage") or {}).get("outcome")
@@ -717,6 +780,41 @@ def _begin_turn(case: dict[str, Any]) -> dict[str, Any]:
         "modifiers": json.loads(record.modifiers_json),
         "effects": [(e.target, e.value_json) for e in record.sheet_effects],
         "changed": any(e.target == "current_hp" for e in record.sheet_effects),
+    }
+
+
+#: The turn instance an ``end_turn`` probe ends (a bystander wolf's turn).
+_ENDING = 9
+
+
+def _end_turn(case: dict[str, Any]) -> dict[str, Any]:
+    """A wolf's turn (instance ``_ENDING``) ends through the adapter, with
+    *subject* read by the Turn: any turn's end is when an end-of-turn trait of
+    a bystander is judged. The record's modifiers and the creatures it brings
+    into play are what the code did."""
+    subject = _subject(case["subject"])
+    wolf = _creature({"creature": "animals.wolf", "hp": 11})
+    proposal = RollProposal(
+        check_label="end_turn",
+        subsystem_tag="turn",
+        visibility=RollVisibility.SHOWN,
+        operation="end_turn",
+        subject=_ref(wolf),
+    )
+    document = TurnCoordination(
+        active=ActiveTurn(subject=mastery.reference(wolf), instance=_ENDING),
+        next_instance=_ENDING + 1,
+    )
+    subjects = {_key(s): s for s in (wolf, subject)}
+    adapter_ = D20RulesSystemAdapter()
+    adapter_.require_supported(proposal, _attacker(), subjects, document)
+    record = adapter_.resolve_roll(
+        proposal, _attacker(), None, None, False, subjects, document  # type: ignore[arg-type]
+    )
+    return {
+        "modifiers": json.loads(record.modifiers_json),
+        "created": [c.subject.kind for c in record.created],
+        "changed": bool(record.created),
     }
 
 
@@ -1030,6 +1128,7 @@ PROBES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "save_effect_on_creature": _save_effect_on_creature,
     "creature_save": _creature_save,
     "begin_turn": _begin_turn,
+    "end_turn": _end_turn,
     "aura_route": _aura_route,
     "roster_begin_turn": _roster_begin_turn,
     "aura_check": _aura_check,
@@ -1378,10 +1477,74 @@ def test_untyping_the_auras_restores_the_refusals_by_name(
 
 
 def test_bypassing_loathsome_limbs_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the C26 typed trait unread (``troll_limbs.severance``, as under a
+    binding that does not type it), the C25 hold re-arms by name before any
+    die on every Slashing case, and no turn's end severs (an omission). With
+    the hold also bypassed, Slashing rolls untallied: each an omission."""
+    from afterworlds.pipeline.rpg import troll_limbs
+
+    monkeypatch.setattr(troll_limbs, "severance", lambda _s: None)
+    problems = compare("loathsome_limbs")
+    for i in (0, 2, 3, 6, 7):  # the C25 holds, each by name
+        assert any(
+            p.startswith(f"loathsome_limbs[{i}] applicable")
+            and "expected executed, observed refused_naming" in p
+            for p in problems
+        ), problems
+    assert _omitted(problems, "loathsome_limbs[4] applicable creature_damage")
+    assert _omitted(problems, "loathsome_limbs[8] applicable end_turn")
     monkeypatch.setattr(prose_holds, "refuse_limbs", lambda *_: None)
     problems = compare("loathsome_limbs")
     for where in ("[0] applicable creature_damage", "[2] applicable weapon_attack"):
         assert _omitted(problems, f"loathsome_limbs{where}"), problems
+
+
+def test_bypassing_the_fighting_styles_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the C26 Fighting Style reader bypassed where play calls it (the
+    attack and Armor Class modules import it by name), every legally held
+    style plays without its clause: each an omission. The Wizard's illegal
+    Archery pick, which the reader refuses, then plays plain too (reported)."""
+    monkeypatch.setattr(attacks, "fighting_style", lambda *_: None)
+    monkeypatch.setattr(defense, "fighting_style", lambda *_: None)
+    expected = {
+        "archery": ("[2] applicable weapon_attack",),
+        "defense": ("[0] applicable weapon_attack",),
+        "great_weapon_fighting": (
+            "[0] applicable weapon_attack",
+            "[1] applicable weapon_attack",
+        ),
+        "two_weapon_fighting": ("[0] applicable weapon_attack",),
+    }
+    for row, wheres in expected.items():
+        problems = compare(row)
+        for where in wheres:
+            assert _omitted(problems, f"{row}{where}"), problems
+    assert _omitted(compare("archery"), "archery[0] applicable weapon_attack")
+
+
+def test_bypassing_the_exhaustion_reduction_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With Exhaustion's reduction unread where each route reads it (the
+    attack, check and save modules import it by name; death saves read the
+    save module's), every exhausted D20 Test rolls plain: each an omission.
+    The level-6 refusal is the reader's own, so it goes too (reported)."""
+    for module in (attacks, checks, saves):
+        monkeypatch.setattr(module, "d20_reduction", lambda *_: 0)
+    problems = compare("exhaustion_d20")
+    assert len(problems) == 7, problems
+    for where in (
+        "[0] applicable check",
+        "[2] applicable save",
+        "[3] applicable initiative",
+        "[4] applicable death_save",
+        "[5] applicable weapon_attack",
+        "[7] applicable creature_save",
+    ):
+        assert _omitted(problems, f"exhaustion_d20{where}"), problems
+    assert any(p.startswith("exhaustion_d20[8] applicable save") for p in problems)
 
 
 def test_bypassing_shared_damage_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1741,3 +1904,72 @@ def test_a_precision_refusal_rolls_no_die(
     got, detail = observe(row, row["cases"][index])
     assert got == "refused_naming", detail
     assert rolled == []
+
+
+# ---------------------------------------------------------------------------
+# Ordinary Magic Resistance (#231 M1, m1-magic): controlled negatives
+# ---------------------------------------------------------------------------
+
+
+def test_dropping_the_roars_magic_label_is_reported_as_an_omission(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Read as nonmagical, the Third Roar drops the Vrock's Advantage."""
+    monkeypatch.setattr(
+        prose_holds,
+        "MAGICAL_EFFECTS",
+        prose_holds.MAGICAL_EFFECTS - {"monsters.sphinxes.sphinx_of_valor:Third Roar"},
+    )
+    problems = compare("magic_resistance")
+    assert _omitted(
+        problems, "magic_resistance[0] applicable save_effect_on_creature"
+    ), problems
+
+
+def test_labelling_the_breath_magical_grants_advantage_and_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Read as magical, the breath gives the Vrock Advantage: the
+    inapplicable case no longer rolls plain."""
+    monkeypatch.setattr(
+        prose_holds,
+        "MAGICAL_EFFECTS",
+        prose_holds.MAGICAL_EFFECTS
+        | {"monsters.black_dragons.black_dragon_wyrmling:Acid Breath"},
+    )
+    problems = compare("magic_resistance")
+    assert any(
+        p.startswith(
+            "magic_resistance[1] inapplicable breath_on_creature: expected silent, "
+            "observed executed"
+        )
+        for p in problems
+    ), problems
+
+
+@pytest.mark.parametrize("blanket", [True, False])
+def test_ignoring_the_classification_is_reported(
+    monkeypatch: pytest.MonkeyPatch, blanket: bool
+) -> None:
+    """A reader that always grants (a blanket Advantage) or never grants (the
+    trait silently disregarded) fails the comparison."""
+    real = saves._creature_trait
+
+    def fixed(*args: Any, **kwargs: Any) -> bool | None:
+        return real(*args[:4], blanket)
+
+    monkeypatch.setattr(saves, "_creature_trait", fixed)
+    problems = compare("magic_resistance")
+    if blanket:
+        assert any(
+            p.startswith("magic_resistance[1] inapplicable breath_on_creature")
+            for p in problems
+        ), problems
+        assert any(
+            p.startswith("magic_resistance[2] applicable creature_save")
+            for p in problems
+        ), problems
+    else:
+        assert _omitted(
+            problems, "magic_resistance[0] applicable save_effect_on_creature"
+        ), problems

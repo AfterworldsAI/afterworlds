@@ -83,6 +83,7 @@ from afterworlds.pipeline.rpg.capability import (
     certify,
     governing_fingerprint,
 )
+from afterworlds.pipeline.rpg.conditions import EXHAUSTION_D20
 from afterworlds.pipeline.rpg.damage import (
     DamageTaken,
     bloodied,
@@ -165,6 +166,9 @@ class PreparedCreatureAttack:
     actor: TurnCharacter | None = None
     #: A hidden operation: the gain keeps what is held, asking nothing.
     hidden: bool = False
+    #: The attacker's Exhaustion reduction (0 or negative), apart from the
+    #: printed ``attack_bonus``; both are added to the die's face.
+    exhaustion: int = 0
 
     @property
     def advantaged(self) -> bool:
@@ -198,7 +202,7 @@ class RolledCreatureAttack:
 
     @property
     def total(self) -> int:
-        return self.chosen + self.prepared.attack_bonus
+        return self.chosen + self.prepared.attack_bonus + self.prepared.exhaustion
 
     @property
     def outcome(self) -> str:
@@ -228,7 +232,9 @@ class RolledCreatureAttack:
                     "kind": p.selection.target.kind,
                     "subject_id": str(p.selection.target.subject_id),
                 },
-                "visible_total": p.attack_bonus,
+                "visible_total": p.attack_bonus + p.exhaustion,
+                # Only an exhausted attacker's attack carries the key.
+                **({"exhaustion": p.exhaustion} if p.exhaustion else {}),
                 "target_ac": p.target_ac,
                 "ac_breakdown": p.ac_breakdown,
                 "contextual_facts": p.selection.model_dump(
@@ -598,6 +604,7 @@ def _check_rider(
         save.dc,
         f"{template}/{entry}",
         frozenset({save.on_failure.condition}),
+        magical=f"{template_of(attacker)}:{entry}" in prose_holds.MAGICAL_EFFECTS,
     )
 
 
@@ -878,6 +885,7 @@ def prepare(
         bystanders=named_near,
         actor=actor,
         hidden=proposal.visibility is RollVisibility.HIDDEN,
+        exhaustion=mods.exhaustion,
     )
 
 
@@ -1145,7 +1153,14 @@ def roll(
             purpose=RollPurpose.ATTACK,
             roller=roller,
             label=f"{entry} attack",
-            modifiers=(("Attack bonus", prepared.attack_bonus, entry),),
+            modifiers=(
+                ("Attack bonus", prepared.attack_bonus, entry),
+                *(
+                    (("Exhaustion", prepared.exhaustion, EXHAUSTION_D20),)
+                    if prepared.exhaustion
+                    else ()
+                ),
+            ),
             dc=prepared.target_ac,
             naturals=tuple(
                 (
@@ -1163,7 +1178,7 @@ def roll(
         ),
     )
     face = natural.get(attack.chosen)
-    total = attack.chosen + prepared.attack_bonus
+    total = attack.chosen + prepared.attack_bonus + prepared.exhaustion
     if face is not None:
         hit = face.outcome.value == "hit"
         critical = hit and face.critical_hit

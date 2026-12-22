@@ -88,7 +88,7 @@ from afterworlds.pipeline.branching.models import (
 from afterworlds.pipeline.branching.models import (
     BranchingPassResult as _BranchingPassResult,
 )
-from afterworlds.pipeline.rpg import encounters
+from afterworlds.pipeline.rpg import encounters, troll_limbs
 from afterworlds.pipeline.rpg.models import (
     ActionResolutionError,
     AdjudicationPassError,
@@ -3413,6 +3413,13 @@ class OrchestratorService:
                     adj_result.subjects,
                     now=datetime.now(tz=UTC).isoformat(),
                 )
+                # A severed Troll Limb is created with the turn's end that
+                # severed it (CRD Issue 15d).
+                troll_limbs.create(
+                    session,
+                    adj_result.proposals,
+                    now=datetime.now(tz=UTC).isoformat(),
+                )
                 self._commit_turn_edges(
                     session,
                     adj_result,
@@ -6129,6 +6136,9 @@ class OrchestratorService:
             if record.encounter_event is not None:
                 document, event = encounters.apply(document, record.encounter_event)
                 edges.append(event)
+            # CRD Issue 15d: a severed Troll Limb acts right after its troll.
+            document, placed = troll_limbs.place(document, record)
+            edges.extend(placed)
             if record.reaction is not None and record.reaction.taken:
                 # Issue #211 M2b: an Opportunity Attack spends its reactor's
                 # Reaction until the start of its next turn.

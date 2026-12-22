@@ -1,0 +1,290 @@
+{
+ "award_rules": {
+  "base_pin": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da",
+  "fingerprint": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da",
+  "pin": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da"
+ },
+ "base": "ee8e56a7",
+ "binding": {
+  "override_set_uuid": "521a6242-e6bc-5e76-9564-323c4c0deacb",
+  "package_uuid": "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+  "projection_uuid": "bca371d8-c6cb-56de-a846-c5a08bf1e119",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b"
+ },
+ "fall_rules": {
+  "fall": {
+   "base_pin": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355",
+   "fingerprint": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355",
+   "pin": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355"
+  },
+  "fall_damage": {
+   "base_pin": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1",
+   "fingerprint": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1",
+   "pin": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1"
+  },
+  "slow_fall_reaction": {
+   "base_pin": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b",
+   "fingerprint": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b",
+   "pin": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b"
+  }
+ },
+ "fingerprints_moved_from_base": [
+  "creature_attack",
+  "creature_save_effect",
+  "end_turn",
+  "weapon_attack"
+ ],
+ "operations": {
+  "begin_turn": {
+   "added": [],
+   "base_fingerprint": "cc8b7c90c931f737a289aeca91a55ad058ca7e2f3055498886fcde15d6dbb26f",
+   "fingerprint": "cc8b7c90c931f737a289aeca91a55ad058ca7e2f3055498886fcde15d6dbb26f",
+   "manifest_fingerprint": "cc8b7c90c931f737a289aeca91a55ad058ca7e2f3055498886fcde15d6dbb26f",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "close_door": {
+   "added": [],
+   "base_fingerprint": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",
+   "fingerprint": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",
+   "manifest_fingerprint": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "contest": {
+   "added": [],
+   "base_fingerprint": "787bcf64af8491fd471a0ab7b79563f56c68ad8c0fe8c837b45e0ff031ef290f",
+   "fingerprint": "787bcf64af8491fd471a0ab7b79563f56c68ad8c0fe8c837b45e0ff031ef290f",
+   "manifest_fingerprint": "787bcf64af8491fd471a0ab7b79563f56c68ad8c0fe8c837b45e0ff031ef290f",
+   "removed": [],
+   "with_s1_override_in_memory": true
+  },
+  "creature_attack": {
+   "added": [
+    [
+     "glossary.magical_effect",
+     "magical_effect"
+    ]
+   ],
+   "base_fingerprint": "c0dda41421466b9c23278e51a159dc4c68471beb1808f92c88c149758a559a78",
+   "fingerprint": "4f15efae484075f8afd2dcc845e077fadd770cc87fcc5527bb1b7ba62a04ca02",
+   "manifest_fingerprint": "4f15efae484075f8afd2dcc845e077fadd770cc87fcc5527bb1b7ba62a04ca02",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "creature_move": {
+   "added": [],
+   "base_fingerprint": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",
+   "fingerprint": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",
+   "manifest_fingerprint": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "creature_save_effect": {
+   "added": [
+    [
+     "glossary.magical_effect",
+     "magical_effect"
+    ]
+   ],
+   "base_fingerprint": "5859189fc1c1ee4ed9ca694a6110e0b40bc5fc271023f9985fa7f7e8b5f2f409",
+   "fingerprint": "74b4748aa9512ee5b423559240f2a1412764d9376c82ca98896f369eaef1452d",
+   "manifest_fingerprint": "74b4748aa9512ee5b423559240f2a1412764d9376c82ca98896f369eaef1452d",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "creature_species": {
+   "added": [],
+   "base_fingerprint": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",
+   "fingerprint": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",
+   "manifest_fingerprint": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "death_saving_throw": {
+   "added": [],
+   "base_fingerprint": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",
+   "fingerprint": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",
+   "manifest_fingerprint": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "decline_reaction": {
+   "added": [],
+   "base_fingerprint": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",
+   "fingerprint": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",
+   "manifest_fingerprint": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "difficulty_check": {
+   "added": [],
+   "base_fingerprint": "899afeef3fbeb514d03ed5e0b5b4c19ad14854f5145387e5dce22a8e59d95ee9",
+   "fingerprint": "899afeef3fbeb514d03ed5e0b5b4c19ad14854f5145387e5dce22a8e59d95ee9",
+   "manifest_fingerprint": "899afeef3fbeb514d03ed5e0b5b4c19ad14854f5145387e5dce22a8e59d95ee9",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "end_encounter": {
+   "added": [],
+   "base_fingerprint": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "fingerprint": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "manifest_fingerprint": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "end_turn": {
+   "added": [
+    [
+     "glossary.bloodied",
+     "bloodied"
+    ],
+    [
+     "monsters.parts_of_a_stat_block",
+     "hit_points"
+    ],
+    [
+     "play.combat",
+     "initiative_order"
+    ],
+    [
+     "play.damage_and_healing",
+     "bloodied"
+    ],
+    [
+     "play.damage_and_healing",
+     "hit_points"
+    ],
+    [
+     "play.damage_and_healing",
+     "temporary_hit_points"
+    ]
+   ],
+   "base_fingerprint": "ae8ed90aecf62cfc393458854f1704266893851ad919cb4ef87e10d511e5acb4",
+   "fingerprint": "a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f",
+   "manifest_fingerprint": "a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "fixed_dc_check": {
+   "added": [],
+   "base_fingerprint": "3317ad68a36fc558af3791ea024396c3fed12cb5c5fd725c9e29f1f837bc570c",
+   "fingerprint": "3317ad68a36fc558af3791ea024396c3fed12cb5c5fd725c9e29f1f837bc570c",
+   "manifest_fingerprint": "3317ad68a36fc558af3791ea024396c3fed12cb5c5fd725c9e29f1f837bc570c",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "initiative": {
+   "added": [],
+   "base_fingerprint": "201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf",
+   "fingerprint": "201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf",
+   "manifest_fingerprint": "201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "join_encounter": {
+   "added": [],
+   "base_fingerprint": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "fingerprint": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "manifest_fingerprint": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "knockout_recovery": {
+   "added": [],
+   "base_fingerprint": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "fingerprint": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "manifest_fingerprint": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "leave_encounter": {
+   "added": [],
+   "base_fingerprint": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "fingerprint": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "manifest_fingerprint": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "rage": {
+   "added": [],
+   "base_fingerprint": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",
+   "fingerprint": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",
+   "manifest_fingerprint": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "ready": {
+   "added": [],
+   "base_fingerprint": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",
+   "fingerprint": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",
+   "manifest_fingerprint": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "rest": {
+   "added": [],
+   "base_fingerprint": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",
+   "fingerprint": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",
+   "manifest_fingerprint": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "stabilize": {
+   "added": [],
+   "base_fingerprint": "deac4ee3276e363f91c5e9c41c1de21f1512fa6d5b07997dc6df1273e48e170c",
+   "fingerprint": "deac4ee3276e363f91c5e9c41c1de21f1512fa6d5b07997dc6df1273e48e170c",
+   "manifest_fingerprint": "deac4ee3276e363f91c5e9c41c1de21f1512fa6d5b07997dc6df1273e48e170c",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "stable_recovery": {
+   "added": [],
+   "base_fingerprint": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "fingerprint": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "manifest_fingerprint": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "start_encounter": {
+   "added": [],
+   "base_fingerprint": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "fingerprint": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "manifest_fingerprint": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "tool_check": {
+   "added": [],
+   "base_fingerprint": "86fef704ad56ced38884484cf880882c67ae21bb8b2b21c8e67c3937ad1e9f34",
+   "fingerprint": "86fef704ad56ced38884484cf880882c67ae21bb8b2b21c8e67c3937ad1e9f34",
+   "manifest_fingerprint": "86fef704ad56ced38884484cf880882c67ae21bb8b2b21c8e67c3937ad1e9f34",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "weapon_attack": {
+   "added": [
+    [
+     "glossary.magical_effect",
+     "magical_effect"
+    ]
+   ],
+   "base_fingerprint": "cbd21f923100997ff28878b727c662a4010ecfee7aaed84704ab59f3a3c413ec",
+   "fingerprint": "d62c73eedafc4b9a939d11610cf97365506f2a0877e2940f24f864f977e3e093",
+   "manifest_fingerprint": "d62c73eedafc4b9a939d11610cf97365506f2a0877e2940f24f864f977e3e093",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  }
+ },
+ "pins_differing_from_evidence": [],
+ "versions": {
+  "base": {
+   "adapter": "15b-d20-25",
+   "manifest": "15b-manifest-18"
+  },
+  "head": {
+   "adapter": "15b-d20-26",
+   "manifest": "15b-manifest-19"
+  }
+ }
+}

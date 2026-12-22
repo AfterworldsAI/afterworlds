@@ -50,7 +50,7 @@ from afterworlds.pipeline.rpg.capability import (
     RefusalKind,
     certify,
 )
-from afterworlds.pipeline.rpg.conditions import cannot_act
+from afterworlds.pipeline.rpg.conditions import EXHAUSTION_D20, cannot_act
 from afterworlds.pipeline.rpg.defense import facts_of
 from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
 from afterworlds.pipeline.rpg.ids import new_id
@@ -139,6 +139,9 @@ class PreparedDeathSave:
     #: roll's total against the success minimum; natural 1 and 20 stay the
     #: die's face. Its holder and certified digest, when one applies.
     aura: tuple[int, str, dict[str, str]] | None = None
+    #: Exhaustion's reduction (0 or negative), added to the total like the
+    #: aura; natural 1 and 20 stay the die's face.
+    exhaustion: int = 0
 
     @property
     def expression(self) -> str:
@@ -162,10 +165,15 @@ class RolledDeathSave:
 
     @property
     def total(self) -> int:
-        """The face plus any Aura of Protection bonus: what was compared
-        against the success minimum (``chosen`` stays the natural face)."""
+        """The face plus any Aura of Protection bonus and Exhaustion
+        reduction: what was compared against the success minimum (``chosen``
+        stays the natural face)."""
         aura = self.prepared.aura
-        return self.chosen + (aura[0] if aura is not None else 0)
+        return (
+            self.chosen
+            + (aura[0] if aura is not None else 0)
+            + self.prepared.exhaustion
+        )
 
     def provenance_json(self) -> str:
         p = self.prepared
@@ -191,6 +199,12 @@ class RolledDeathSave:
                         "total": self.total,
                     }
                     if p.aura is not None
+                    else {}
+                ),
+                # Only an exhausted subject's death save carries these keys.
+                **(
+                    {"exhaustion": p.exhaustion, "total": self.total}
+                    if p.exhaustion
                     else {}
                 ),
             },
@@ -229,10 +243,18 @@ def prepare(subject: TurnSubject) -> PreparedDeathSave:
     prose_holds.refuse_dying_burst(
         subject, max(naturals[1].failures or 0, 1), rule.failures_to_die
     )
+    # No effect forces a death save, so it is never against a magical one.
     refuse_contributors(
-        subject, index, None, frozenset(), extra=DEATH_SAVE_CONTRIBUTORS
+        subject,
+        index,
+        None,
+        frozenset(),
+        extra=DEATH_SAVE_CONTRIBUTORS,
+        magical=False,
     )
-    advantage, disadvantage, failure = condition_modifiers(subject, index, None)
+    advantage, disadvantage, failure, exhausted = condition_modifiers(
+        subject, index, None
+    )
     if failure:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -252,6 +274,7 @@ def prepare(subject: TurnSubject) -> PreparedDeathSave:
         disadvantage_sources=tuple(disadvantage),
         certificate=certificate,
         aura=save_bonus(subject),
+        exhaustion=exhausted,
     )
 
 
@@ -396,7 +419,8 @@ def roll(prepared: PreparedDeathSave, dice: DiceService) -> RolledDeathSave:
     death = subject.stored.state.death_state
     assert death is not None
     rule = prepared.rule
-    bonus = prepared.aura[0] if prepared.aura is not None else 0
+    aura = prepared.aura[0] if prepared.aura is not None else 0
+    bonus = aura + prepared.exhaustion
     result = request(
         dice,
         prepared.expression,
@@ -405,9 +429,16 @@ def roll(prepared: PreparedDeathSave, dice: DiceService) -> RolledDeathSave:
             roller=(_kind(subject), str(subject.subject_id)),
             label="Death saving throw",
             modifiers=(
-                (("Aura of protection", bonus, f"{_AURA}/aura_of_protection"),)
-                if bonus
-                else ()
+                *(
+                    (("Aura of protection", aura, f"{_AURA}/aura_of_protection"),)
+                    if aura
+                    else ()
+                ),
+                *(
+                    (("Exhaustion", prepared.exhaustion, EXHAUSTION_D20),)
+                    if prepared.exhaustion
+                    else ()
+                ),
             ),
             dc=rule.success_minimum,
             naturals=((20, "critical_success"), (1, "critical_failure")),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 from types import ModuleType
 
@@ -63,6 +64,18 @@ def test_a_first_file_leads_its_shard_from_collection(project: Path) -> None:
         "suffixed_test.py",
         "test_prefixed.py",
         "tests/test_alpha.py",
+    ]
+
+
+def test_weights_sum_each_files_recorded_seconds(tmp_path: Path) -> None:
+    for shard, durations in enumerate(
+        [{"tests/a.py::x": 1.5, "tests/a.py::y[p]": 2.0}, {"tests/b.py::z": 9.0}]
+    ):
+        (tmp_path / f"o{shard}.json").write_text(json.dumps({"durations": durations}))
+    paths = [str(tmp_path / "o0.json"), str(tmp_path / "o1.json")]
+    assert _load().main(["--weights", *paths]).splitlines() == [
+        '    "tests/b.py": 9,',
+        '    "tests/a.py": 4,',
     ]
 
 

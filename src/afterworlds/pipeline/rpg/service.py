@@ -109,6 +109,7 @@ from afterworlds.pipeline.rpg import (
     rerolls,
     retaliation,
     specialty,
+    troll_limbs,
 )
 from afterworlds.pipeline.rpg.caller import (
     DETERMINE_REDUCTION_TOOL_NAME,
@@ -2717,6 +2718,7 @@ class RpgAdjudicationPassService:
         self._load_bounded(story_id, sheet, proposals, subjects)
         self._load_blessing_holders(story_id, sheet, proposals, subjects)
         self._load_shared_holders(story_id, proposals, subjects)
+        self._load_limb_holders(story_id, proposals, subjects)
         standing = coordination.document.encounter if coordination else None
         # CRD Issue 15d: no roll reads the encounter's sunlight finding
         # unasked. Each operation carries the GameMaster's determination for
@@ -2969,6 +2971,14 @@ class RpgAdjudicationPassService:
                 view_subjects,
                 self._aura_asked(proposal, view, view_subjects),
             )
+            if proposal.operation == "end_turn":
+                # Loathsome Limbs: the holders this end can sever include those
+                # the Turn's earlier operations can damage (CRD Issue 15d).
+                found = documents.get(delivered + offset)
+                active = found.active if found is not None else None
+                troll_limbs.check_end(
+                    view_subjects.values(), active.instance if active else 0, touched
+                )
             try:
                 self._adapter.require_supported(
                     proposal,
@@ -3211,6 +3221,16 @@ class RpgAdjudicationPassService:
                     # Issue #211 M2c3: its attack ends the route it travelled.
                     record = record.model_copy(update={"route_spent": attacker})
                 records.append(record)
+            if index >= done:
+                # Loathsome Limbs' tallies, stamped with the turn the damage
+                # landed in, on the state this operation read.
+                record = records[index] = record.model_copy(
+                    update={
+                        "sheet_effects": troll_limbs.stamp(
+                            record.sheet_effects, document, current_subjects
+                        )
+                    }
+                )
             if index >= done and document is not None:
                 record = records[index] = _in_encounter(record, document)
             views.append(self._adapter.to_writer_view(record, sheet.subject_id))
@@ -3249,6 +3269,8 @@ class RpgAdjudicationPassService:
                 document, _ = reassess(document, encounters.findings(record.sunlight))
             if record.encounter_event is not None and document is not None:
                 document, _ = encounters.apply(document, record.encounter_event)
+            if document is not None:
+                document, _ = troll_limbs.place(document, record)
             if record.readied is not None and document is not None:
                 document, _ = ready(
                     document, readied_action(record.readied, sheet.subject_id)
@@ -4106,6 +4128,36 @@ class RpgAdjudicationPassService:
             # and the encounter's roster are seen; production wires it.
             return
         for creature in self._shared_holders(story_id):
+            subjects.setdefault(("creature", str(creature.subject_id)), creature)
+
+    def _load_limb_holders(
+        self,
+        story_id: UUID,
+        proposals: list[RollProposal],
+        subjects: dict[tuple[str, str], TurnSubject],
+    ) -> None:
+        """Add every creature of the story whose template prints Loathsome
+        Limbs when the Turn ends a turn (CRD Issue 15d, :mod:`.troll_limbs`):
+        any turn's end can sever its limb, whoever's turn it is. Read like
+        any other subject, so its revision is rechecked at commit; unread,
+        the end of the turn fails closed, naming no creature."""
+        if not any(p.operation == "end_turn" for p in proposals):
+            return
+        if self._template_loader is None:
+            # shortcut: without the story reader only the Turn's subjects are
+            # seen; production wires it (pipeline_wiring).
+            return
+        try:
+            holders = self._template_loader(
+                story_id, frozenset(prose_holds.LOATHSOME_LIMBS)
+            )
+        except Exception as exc:  # noqa: BLE001 - fail closed, unnamed
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_STATE,
+                "a creature of the story could not be read, so whether a turn's "
+                "end severs its limb is unknown",
+            ) from exc
+        for creature in holders:
             subjects.setdefault(("creature", str(creature.subject_id)), creature)
 
     def _shared_holders(self, story_id: UUID) -> list[TurnSubject]:

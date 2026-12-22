@@ -18,8 +18,11 @@ Bonus is derived from the level wherever it is read.
 **Which levels.** A gained level's features can need a choice (a subclass,
 an Ability Score Improvement or feat, Fighting Style, expertise, more
 cantrips or prepared spells) or change a recorded field (Speed, spell slots,
-spell access). The typed facts do not say which: Fighting Style and Metamagic
-are prose, exactly like Danger Sense. So admission fails closed: a class
+spell access). The typed facts do not say which: Metamagic is prose, exactly
+like Danger Sense, and Fighting Style is typed only from C26 (a level whose
+style feature the binding does not type is refused,
+:func:`.fighting_style.level_refusal`; one it types is offered with the gain
+or left for the sheet). So admission fails closed: a class
 level is gained here only when it is in :data:`REVIEWED_LEVELS`, reviewed
 against the source text, *and* the bound package states exactly the reviewed
 entitlements at that level with no known-count increase. Everything else is
@@ -81,7 +84,7 @@ from afterworlds.models.dnd5e_state import (
     SkillSpecialization,
     UsageCounter,
 )
-from afterworlds.pipeline.rpg import grants, proficiency_legality
+from afterworlds.pipeline.rpg import fighting_style, grants, proficiency_legality
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.rerolls import HIDDEN_NATURAL_1
 from afterworlds.services.dnd5e_state.authority import (
@@ -154,7 +157,8 @@ LEVEL_ADVANCEMENT = ("character_creation.level_advancement", "character_advancem
 #: as a new class: Rage (its uses a counter; activation is not executed),
 #: Unarmored Defense (as Monk's) and Weapon Mastery, two Simple or Martial
 #: Melee kinds chosen with the gain (:func:`mastery_choice`). Not admitted,
-#: with the reason: every other level 1 (Fighting Style, Rogue's Weapon
+#: with the reason: every other level 1 (Fighter's as a new class is not
+#: reviewed, though its Fighting Style is typed from C26; Rogue's Weapon
 #: Mastery, whose proficiency restriction is not executed, Expertise,
 #: Thieves' Cant, Divine or Primal Order, spells, Eldritch Invocations);
 #: every level 3 but Barbarian's (subclass; :data:`REVIEWED_SUBCLASSES`),
@@ -336,6 +340,9 @@ def gain_refusal(
         )
     if entry is not None:
         return entry
+    style = fighting_style.level_refusal(index, class_key, level)
+    if style is not None:
+        return style
     before = {
         e.entitlement_key: e.quantity
         for e in index.progression(class_key)
@@ -720,8 +727,8 @@ UNRECORDED_ACQUISITIONS: Mapping[str, str] = {
         "the spells of the land you choose at each Long Rest"
     ),
     "classes.fighter.champion.additional_fighting_style": (
-        "a Fighting Style feat of your choice, which this Rules Package does "
-        "not type well enough to certify"
+        "a Fighting Style feat of your choice (asked for on the sheet "
+        "afterwards where the Rules Package types it)"
     ),
     "classes.paladin.oath_of_devotion.oath_of_devotion_spells": (
         "always-prepared spells"
@@ -1134,6 +1141,11 @@ class LevelChoices:
     #: The level gains Heroic Warrior: its standing hidden-turn preference
     #: (#231 Owner guidance), asked of every gainer, Human or not.
     warrior_preference: bool = False
+    #: Fighting Style feats the level may take (optional: unmade, the sheet
+    #: asks afterwards), and the feat a Fighter level would replace (``None``:
+    #: a style the level newly brings).
+    fighting_style: tuple[str, ...] = ()
+    fighting_style_replacing: str | None = None
 
     @property
     def fallback(self) -> bool:
@@ -1169,6 +1181,8 @@ class LevelPicks:
     #: With ``warrior_preference``: decline Heroic Warrior's Heroic
     #: Inspiration as a hidden turn begins (``"decline"``); ``None`` takes it.
     heroic_warrior_hidden_turn: str | None = None
+    #: One of ``LevelChoices.fighting_style``, or ``None``.
+    fighting_style: str | None = None
 
     def specialization(self) -> SkillSpecialization:
         """The fallback answer as recorded; raises pydantic's
@@ -1308,6 +1322,13 @@ def level_choices(
         index, state
     ) and heroic_warrior_preference_offered(index, raised):
         found = replace(found or LevelChoices(), warrior_preference=True)
+    style = fighting_style.level_offer(index, state, class_key, level)
+    if style is not None and style.options:
+        found = replace(
+            found or LevelChoices(),
+            fighting_style=style.options,
+            fighting_style_replacing=style.replacing,
+        )
     return found
 
 
@@ -1319,6 +1340,10 @@ def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
     exchange = exchange or bool(picks.chain)
     skill_picks = (picks.primal_knowledge, exchange or None)
     fallback_picks = (picks.specialize, picks.domain, picks.forgo or None)
+    if picks.fighting_style is not None and picks.fighting_style not in (
+        found.fighting_style if found is not None else ()
+    ):
+        return "Choose one of the Fighting Style feats offered, or none."
     if found is None:
         if picks != LevelPicks():
             return "This level takes no subclass or Primal Knowledge choice."
@@ -1587,6 +1612,11 @@ def gained(
         told.append(
             "Hidden turns begin without taking Heroic Warrior's Heroic Inspiration"
         )
+    if picks.fighting_style is not None:
+        result, style = fighting_style.level_gained(
+            index, state, result, class_key, gained.level, picks.fighting_style
+        )
+        told.append(style)
     return result, tuple(told)
 
 

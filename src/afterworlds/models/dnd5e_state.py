@@ -1197,6 +1197,14 @@ class ReadiedAction(_Model):
     response: ReadyResponse
 
 
+class PlacedAfter(_Model):
+    """A creature placed in a fight's order immediately after its creator's
+    turn (CRD Issue 15d: a Troll Limb after its troll)."""
+
+    creator: SubjectReference
+    member: SubjectReference
+
+
 class Encounter(_Model):
     """A story's encounter state (ADR-015b 15b-48, issue #211 M2).
 
@@ -1226,6 +1234,9 @@ class Encounter(_Model):
     readied: tuple[ReadiedAction, ...] = ()
     travelled: tuple[str, ...] = ()
     sunlight: tuple[SunlightFinding, ...] = ()
+    #: CRD Issue 15d: each creature placed in the order directly after its
+    #: creator mid-fight (a severed Troll Limb), in the order placed.
+    placed: tuple[PlacedAfter, ...] = ()
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -1364,6 +1375,15 @@ class ZeroHitPointTreatment(_Model):
         return self.subject == "character" or self.gamemaster_exception is not None
 
 
+class TurnSlashing(_Model):
+    """Slashing damage a creature took during one turn (CRD Issue 15d):
+    ``instance`` is the coordination's active turn instance when it took it
+    (0: no turn was active), ``taken`` the total after damage responses."""
+
+    instance: int = Field(ge=0)
+    taken: int = Field(ge=0)
+
+
 class CreatureState(_SharedState):
     """The persistent mechanical state of one continuing creature instance.
 
@@ -1391,3 +1411,7 @@ class CreatureState(_SharedState):
     #: since its last turn began, so the trait doesn't function when its next
     #: turn begins (which clears this). ``None``/false: nothing suppresses it.
     regeneration_suppressed: bool | None = None
+    #: CRD Issue 15d (#231): the Slashing damage it took in one turn, for a
+    #: trait that turns on it (Loathsome Limbs, :mod:`.troll_limbs`). A tally
+    #: of another turn counts as none, so nothing clears it.
+    turn_slashing: TurnSlashing | None = None

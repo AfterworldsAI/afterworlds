@@ -139,6 +139,9 @@ def test_an_unmade_ancestry_is_offered_whole_and_the_players_pick_recorded(
         f"Chosen by the Sojourner: resistance to cold damage from "
         f"{DRAGONBORN}/damage_resistance removed: the choice replaces it",
         "Chosen by the Sojourner: resistance to fire damage added",
+        # C26: the unchosen Fighting Style is asked for, never blocking Accept.
+        "classes.fighter.fighting_style/fighting_style: choose a Fighting Style "
+        "feat; the Sojourner chooses them on the character sheet after setup",
     ]
     proposal = _proposal(table, node)
     assert proposal.damage_responses == (_fire(DRAGONBORN, "damage_resistance"),)
@@ -481,10 +484,9 @@ def _cited(record: str, component: str | None, spell: str) -> SpellAccess:
             "the character has no classes.wizard level",
         ),
         # A feature's grant the release does not type: fails closed, kept.
+        # (Blessed Warrior is typed from C26: fighting_style judges it.)
         (
-            _cited(
-                "classes.paladin.fighting_style", "blessed_warrior", "spells.guidance"
-            ),
+            _cited("classes.fighter.second_wind", "second_wind", "spells.guidance"),
             FailureCode.MISSING_AUTHORITY,
             "types no cantrip that feature grants",
         ),
@@ -500,17 +502,22 @@ def test_each_class_or_feature_cantrip_is_judged_by_its_effective_source(
 
 def test_feature_grants_are_kept_and_other_sources_untouched() -> None:
     """Blessed Warrior and Druidic Warrior (``classes.md``:5580, :6364) are
-    prose only in C24: named as unproven, never offered for removal. A
-    species-cited cantrip is not this check's."""
-    index = c24_index()
+    typed from C26 and judged by :mod:`.fighting_style`, not here: on a
+    Cleric with neither class, it names them; order roles neither names nor
+    offers them. A species-cited cantrip is not this check's."""
+    from afterworlds.pipeline.rpg import fighting_style
+
+    index = c24_index()  # the selected release
     for feature, component in (
         ("classes.paladin.fighting_style", "blessed_warrior"),
         ("classes.ranger.fighting_style", "druidic_warrior"),
     ):
         component_ = index.component(feature, component)
-        assert component_ is not None and component_.facts == ()
+        assert component_ is not None and component_.facts != ()
         state = _cleric_with(_cited(feature, component, "spells.guidance"))
         assert order_roles.choices(index, state) == ()
+        assert order_roles.failures(index, state) == ()
+        assert fighting_style.failures(index, state)
     elf = _cleric_with(
         _cited("character_origins.elf", "elven_lineage", "spells.fire_bolt")
     )

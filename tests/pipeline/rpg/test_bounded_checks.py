@@ -409,8 +409,8 @@ def test_the_certificate_binds_the_exact_release_and_versions() -> None:
     cert = json.loads(record.modifiers_json)["certificate"]
     binding = real_index().binding
     assert cert == {
-        "manifest_version": "15b-manifest-18",
-        "adapter_version": "15b-d20-25",
+        "manifest_version": "15b-manifest-19",
+        "adapter_version": "15b-d20-26",
         "operation": "fixed_dc_check",
         "package_uuid": str(binding.package_uuid),
         "release_version": binding.release_version,
@@ -561,11 +561,24 @@ def test_a_condition_whose_effect_needs_judgement_refuses(kind: ConditionKind) -
     assert f"glossary.{kind.value}/" in refusal.detail
 
 
-def test_exhaustion_refuses() -> None:
-    _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY,
-        srd_character(_state(conditions=(_condition(ConditionKind.EXHAUSTION, 1),))),
+def test_exhaustion_reduces_the_check_total_by_two_a_level() -> None:
+    """``glossary.exhaustion/d20_tests_affected``: the total, not the face."""
+    plain = checks.prepare(_proposal(), srd_character(_state()))
+    tired = checks.prepare(
+        _proposal(),
+        srd_character(_state(conditions=(_condition(ConditionKind.EXHAUSTION, 2),))),
     )
+    assert tired.breakdown["exhaustion"] == -4
+    assert tired.modifier == plain.modifier - 4
+    rolled = checks.roll(tired, _dice(12), ("character", str(uuid4())))
+    assert (rolled.chosen, rolled.total) == (12, 12 + plain.modifier - 4)
+    # The delivered record (adapter.resolve_roll) carries the reduced total.
+    record, _ = _resolve(
+        srd_character(_state(conditions=(_condition(ConditionKind.EXHAUSTION, 2),))),
+        12,
+    )
+    assert record.total == 12 + plain.modifier - 4
+    assert json.loads(record.modifiers_json)["breakdown"]["exhaustion"] == -4
 
 
 def test_an_active_effect_refuses() -> None:

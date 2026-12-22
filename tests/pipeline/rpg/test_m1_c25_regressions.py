@@ -1,5 +1,6 @@
 """CRD Issue 15d (#231) M1: four regressions reported open at #254, on the
-selected C25 (projection ``bca371d8-…``).
+selected release (C25, projection ``bca371d8-…``, then C26, ``e2a302e9-…``,
+which carries these rules unchanged).
 
 * #248: a save reads Rage's preservation only while a Rage stands, so an
   override on ``classes.barbarian.rage`` never blocks a character without one.
@@ -51,12 +52,13 @@ from tests.pipeline.rpg.test_rest import (
 from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import legal_character
 
-C25_PROJECTION = UUID("bca371d8-c6cb-56de-a846-c5a08bf1e119")
+#: The selected release: C26 now, which carries these C25 rules unchanged.
+SELECTED_PROJECTION = UUID("e2a302e9-ace9-542f-93cb-ba29ed6a16ca")
 SEQUENCE = UUID("5f2d1c3b-8a4e-4b6f-9c0d-2e1f3a4b5c6d")
 
 
-def test_the_selected_release_is_c25() -> None:
-    assert selected_index().binding.mechanical_projection_uuid == C25_PROJECTION
+def test_the_selected_release_is_c26() -> None:
+    assert selected_index().binding.mechanical_projection_uuid == SELECTED_PROJECTION
 
 
 # ---------------------------------------------------------------------------

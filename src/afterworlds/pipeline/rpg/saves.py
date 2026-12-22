@@ -56,7 +56,7 @@ from afterworlds.pipeline.rpg.capability import (
     RefusalKind,
     certify_template,
 )
-from afterworlds.pipeline.rpg.conditions import effective
+from afterworlds.pipeline.rpg.conditions import d20_reduction, effective
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
 from afterworlds.pipeline.rpg.grants import (
@@ -360,20 +360,20 @@ class RolledSave:
 
 def condition_modifiers(
     subject: TurnSubject, index: AuthorityIndex, ability: AbilityScore | None
-) -> tuple[list[str], list[str], list[str]]:
+) -> tuple[list[str], list[str], list[str], int]:
     """Advantage, Disadvantage and automatic-failure sources the saver's
     recorded and implied conditions give a save of *ability* (``None``: a save
-    that names no ability, such as a death save)."""
+    that names no ability, such as a death save), and Exhaustion's reduction
+    of the roll (:func:`.conditions.d20_reduction`)."""
     advantage: list[str] = []
     disadvantage: list[str] = []
     failure: list[str] = []
     # Recorded and implied conditions (Unconscious gives Incapacitated).
-    for instance in effective(subject, index):
+    found = effective(subject, index)
+    reduction = d20_reduction(found, index)
+    for instance in found:
         if instance.condition is ConditionKind.EXHAUSTION:
-            raise _refuse(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                "Exhaustion's D20 Test reduction is not executable here",
-            )
+            continue  # its only roll rule is the reduction above
         record = index.record(f"glossary.{instance.condition.value}")
         if record is None:
             raise _refuse(
@@ -414,7 +414,7 @@ def condition_modifiers(
                     advantage.append(where)
                 else:
                     disadvantage.append(where)
-    return advantage, disadvantage, failure
+    return advantage, disadvantage, failure, reduction
 
 
 def _held_keys(
@@ -447,12 +447,15 @@ def refuse_contributors(
     executed: frozenset[str] = frozenset(),
     executed_features: frozenset[str] = frozenset(),
     executed_traits: frozenset[tuple[str, str]] = frozenset(),
+    magical: bool | None = None,
 ) -> None:
     """Refuse when anything not executed here could change *subject*'s save:
     an active effect (but the *executed* instances), a relevant feature,
     feat, trait or *extra* key (but the *executed_features* and
     *executed_traits*), a magical contagion or magic item; a creature's save
-    override or a standing trait that changes saves."""
+    override or a standing trait that changes saves. *magical*: whether the
+    effect forcing the save is a spell or magical (``None``: not established
+    by the caller), as :func:`_creature_trait` reads it."""
     from afterworlds.pipeline.rpg.defense import facts_of
 
     def unsupported(what: str) -> AdjudicationRefusal:
@@ -478,7 +481,9 @@ def refuse_contributors(
                 # Executed by _creature_traits when every save effect is the
                 # holder's own Advantage/Disadvantage under an evaluable
                 # circumstance; anything else refuses.
-                _creature_trait(subject, fact, ability, f"{template}/{fact.entry}")
+                _creature_trait(
+                    subject, fact, ability, f"{template}/{fact.entry}", magical
+                )
         # Its own Aura of Authority on every save route (#231 M1, WS-D).
         prose_holds.refuse_authority(subject)
         return
@@ -665,14 +670,18 @@ def _creature_trait(
     fact: CreatureRollModifierFact,
     ability: AbilityScore | None,
     where: str,
+    magical: bool | None = None,
 ) -> bool | None:
     """Whether *fact* changes this save of *creature* (``None``: it does
     not concern this ability), or a refusal: its save effects must be the
     holder's own Advantage/Disadvantage, with no use limit or proficiency
     requirement, under a circumstance code derives (none, a condition it
-    lacks, Bloodied, or "while in sunlight" from this roll's determination)."""
+    lacks, Bloodied, "while in sunlight" from this roll's determination, or
+    Magic Resistance's "against spells and other magical effects" from the
+    forcing effect's *magical*, which an unknown value refuses)."""
     from afterworlds.ingestion.mechanical.representation import (
         AdvantageFact,
+        ContributorStated,
         EntrySubject,
         RollActor,
     )
@@ -701,8 +710,17 @@ def _creature_trait(
         # CRD Issue 15d: settled by the determination made for this roll
         # (the GameMaster's, or its coin).
         return in_sunlight(creature, where)
+    stated = when.stated
+    applies = True
     if (
-        when.stated is not None
+        stated is ContributorStated.FORCING_EFFECT_IS_A_SPELL_OR_MAGICAL
+        and magical is not None
+    ):
+        # Magic Resistance (#231 M1): settled by the forcing effect's
+        # classification (rules-glossary.md:1062), never assumed either way.
+        stated, applies = None, magical
+    if (
+        stated is not None
         or when.ally_not is not None
         or when.ally_within_ft_of_target is not None
         or when.target_missing_hit_points
@@ -712,9 +730,8 @@ def _creature_trait(
             RefusalKind.UNSUPPORTED_CAPABILITY,
             f"{where}'s circumstance is not executable for a save",
         )
-    applies = True
     if when.subject_bloodied:
-        applies = bloodied(creature)
+        applies = applies and bloodied(creature)
     if when.subject_not is not None:
         assert creature.index is not None
         applies = applies and all(
@@ -725,7 +742,10 @@ def _creature_trait(
 
 
 def _creature_traits(
-    creature: TurnCreature, index: AuthorityIndex, ability: AbilityScore
+    creature: TurnCreature,
+    index: AuthorityIndex,
+    ability: AbilityScore,
+    magical: bool | None = None,
 ) -> tuple[list[str], list[str]]:
     """The creature's own standing traits on this save."""
     from afterworlds.ingestion.mechanical.representation import (
@@ -741,7 +761,7 @@ def _creature_traits(
         if not isinstance(fact, CreatureRollModifierFact):
             continue
         where = f"{template}/{fact.entry}"
-        if _creature_trait(creature, fact, ability, where):
+        if _creature_trait(creature, fact, ability, where, magical):
             for e in fact.effects:
                 if (
                     isinstance(e, AdvantageFact)
@@ -757,14 +777,17 @@ def _creature_traits(
 
 
 def _creature(
-    creature: TurnCreature, index: AuthorityIndex, ability: AbilityScore
+    creature: TurnCreature,
+    index: AuthorityIndex,
+    ability: AbilityScore,
+    magical: bool | None = None,
 ) -> tuple[int, dict[str, int]]:
     from afterworlds.pipeline.rpg.defense import facts_of
 
     template = template_of(creature)
     if index.record(template) is None:
         raise _refuse(RefusalKind.MISSING_AUTHORITY, f"template {template} is absent")
-    refuse_contributors(creature, index, ability, frozenset())
+    refuse_contributors(creature, index, ability, frozenset(), magical=magical)
     facts = facts_of(index, template)
     rows = [
         f
@@ -785,11 +808,14 @@ def prepare(
     dc: int,
     dc_source: str,
     imposes: frozenset[ConditionKind] = frozenset(),
+    magical: bool | None = None,
 ) -> PreparedSave:
     """Derive *subject*'s save of *ability* against *dc*, or refuse (typed).
 
     *imposes* is every condition the causing effect applies on a failure, so
-    a contributor limited to avoiding a condition is refused when relevant."""
+    a contributor limited to avoiding a condition is refused when relevant.
+    *magical* is whether the causing effect is a spell or magical; a
+    creature's Magic Resistance refuses while it is ``None``."""
     index = subject.index
     if index is None:
         raise _refuse(
@@ -799,15 +825,20 @@ def prepare(
     trait_advantage: list[str] = []
     authorities: dict[str, str] = {}
     if isinstance(subject, TurnCreature):
-        modifier, breakdown = _creature(subject, index, ability)
-        trait_advantage, disadvantage = _creature_traits(subject, index, ability)
+        modifier, breakdown = _creature(subject, index, ability, magical)
+        trait_advantage, disadvantage = _creature_traits(
+            subject, index, ability, magical
+        )
         kind = "creature"
     else:
         modifier, breakdown, trait_advantage, disadvantage, authorities = _character(
             subject, index, ability, imposes
         )
         kind = "character"
-    advantage, dis2, failure = condition_modifiers(subject, index, ability)
+    advantage, dis2, failure, exhausted = condition_modifiers(subject, index, ability)
+    if exhausted:
+        modifier += exhausted
+        breakdown = {**breakdown, "exhaustion": exhausted}
     from afterworlds.pipeline.rpg import auras
 
     aura = auras.save_bonus(subject)

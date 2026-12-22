@@ -151,6 +151,8 @@ __all__ = [
     "SCHEMA_36_VERSION",
     "SCHEMA_37_HASH",
     "SCHEMA_37_VERSION",
+    "SCHEMA_38_HASH",
+    "SCHEMA_38_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -238,6 +240,8 @@ SCHEMA_36_VERSION = "5d-representation-schema-36"
 SCHEMA_36_HASH = "4b00310536cf2a3d965e241577764e63f8b59e00457d4e2ba9375d49b4c57952"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_37_VERSION = "5d-representation-schema-37"
 SCHEMA_37_HASH = "10d8d40c70a181687ec4c9b00d59e9b75819c6f3234f5fe3b702489810a793ac"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_38_VERSION = "5d-representation-schema-38"
+SCHEMA_38_HASH = "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1289,6 +1293,28 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "its fact key and provenance coordinate -- is byte-identical "
             "under both contracts, which verify_lift proves element by "
             "element rather than asserting. A schema-36 declaration carrying "
+            "a new family is refused by the introduction manifest, never "
+            "flattened. The policy contract does not move with it."
+        ),
+    ),
+    (SCHEMA_37_VERSION, SCHEMA_37_HASH): SchemaLift(
+        lift_id="5d-lift-schema-37-to-38",
+        from_version=SCHEMA_37_VERSION,
+        from_hash=SCHEMA_37_HASH,
+        to_version=SCHEMA_38_VERSION,
+        to_hash=SCHEMA_38_HASH,
+        rationale=(
+            "Schema 38 admits eight families (CRD Issue 15d C26): "
+            "fighting_style_feat, weapon_attack_roll_bonus, "
+            "armored_armor_class_bonus, damage_die_floor, "
+            "extra_attack_ability_damage, fighting_style_feat_choice, "
+            "fighting_style_cantrip_option and creature_limb_severance. "
+            "It adds no vocabulary member, no value object, no field to any "
+            "accepted family and no component key. No accepted component "
+            "states a fact of a new family, so every accepted payload -- and "
+            "its fact key and provenance coordinate -- is byte-identical "
+            "under both contracts, which verify_lift proves element by "
+            "element rather than asserting. A schema-37 declaration carrying "
             "a new family is refused by the introduction manifest, never "
             "flattened. The policy contract does not move with it."
         ),

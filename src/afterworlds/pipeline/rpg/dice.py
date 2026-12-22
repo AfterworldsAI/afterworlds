@@ -143,6 +143,9 @@ class RollRequest:
     #: take once the die shows (ADR-015b Group 3 amendment, CRD Issue 15d):
     #: set by the dice path (:func:`.rerolls.announce`), never by a caller.
     post_roll: tuple[tuple[str, str, str], ...] = ()
+    #: Each die's own face is counted (Great Weapon Fighting): a player
+    #: reports faces, not a total, when there are several dice.
+    faces_counted: bool = False
 
 
 @dataclass(frozen=True)

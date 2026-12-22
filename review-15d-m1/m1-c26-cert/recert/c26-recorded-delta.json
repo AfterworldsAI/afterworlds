@@ -1,0 +1,255 @@
+{
+ "award_rules": {
+  "c25": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da",
+  "c26": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da",
+  "pin": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da"
+ },
+ "c25_projection": "bca371d8-c6cb-56de-a846-c5a08bf1e119",
+ "c26_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c26.json",
+ "c26_oracle_sha256": "66910f563dbc423b900bdddcb0f24eb53d38daca5bb94d9b7f8d59ed61829440",
+ "c26_projection": "e2a302e9-ace9-542f-93cb-ba29ed6a16ca",
+ "certified_release_on_selection": [
+  "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+  "5.2.1-corpus.8781d4e0-a3b",
+  "e2a302e9-ace9-542f-93cb-ba29ed6a16ca"
+ ],
+ "components_changed": [
+  "classes.fighter.champion.additional_fighting_style/additional_fighting_style",
+  "classes.fighter.fighting_style/fighting_style",
+  "classes.paladin.fighting_style/blessed_warrior",
+  "classes.paladin.fighting_style/fighting_style",
+  "classes.ranger.fighting_style/druidic_warrior",
+  "classes.ranger.fighting_style/fighting_style",
+  "feats.archery/archery",
+  "feats.archery/category",
+  "feats.defense/category",
+  "feats.defense/defense",
+  "feats.great_weapon_fighting/category",
+  "feats.great_weapon_fighting/great_weapon_fighting",
+  "feats.two_weapon_fighting/category",
+  "feats.two_weapon_fighting/two_weapon_fighting",
+  "monsters.troll.troll/traits"
+ ],
+ "fall_rules": {
+  "fall": {
+   "c25": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355",
+   "c26": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355",
+   "pin": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355"
+  },
+  "fall_damage": {
+   "c25": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1",
+   "c26": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1",
+   "pin": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1"
+  },
+  "slow_fall_reaction": {
+   "c25": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b",
+   "c26": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b",
+   "pin": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b"
+  }
+ },
+ "fingerprints_moved": [],
+ "operations": {
+  "begin_turn": {
+   "c25": "cc8b7c90c931f737a289aeca91a55ad058ca7e2f3055498886fcde15d6dbb26f",
+   "c26": "cc8b7c90c931f737a289aeca91a55ad058ca7e2f3055498886fcde15d6dbb26f",
+   "changed": [],
+   "pin": "cc8b7c90c931f737a289aeca91a55ad058ca7e2f3055498886fcde15d6dbb26f"
+  },
+  "close_door": {
+   "c25": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",
+   "c26": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",
+   "changed": [],
+   "pin": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf"
+  },
+  "contest": {
+   "c25": "787bcf64af8491fd471a0ab7b79563f56c68ad8c0fe8c837b45e0ff031ef290f",
+   "c26": "787bcf64af8491fd471a0ab7b79563f56c68ad8c0fe8c837b45e0ff031ef290f",
+   "changed": [],
+   "pin": "787bcf64af8491fd471a0ab7b79563f56c68ad8c0fe8c837b45e0ff031ef290f"
+  },
+  "creature_attack": {
+   "c25": "4f15efae484075f8afd2dcc845e077fadd770cc87fcc5527bb1b7ba62a04ca02",
+   "c26": "4f15efae484075f8afd2dcc845e077fadd770cc87fcc5527bb1b7ba62a04ca02",
+   "changed": [],
+   "pin": "4f15efae484075f8afd2dcc845e077fadd770cc87fcc5527bb1b7ba62a04ca02"
+  },
+  "creature_move": {
+   "c25": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",
+   "c26": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",
+   "changed": [],
+   "pin": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579"
+  },
+  "creature_save_effect": {
+   "c25": "74b4748aa9512ee5b423559240f2a1412764d9376c82ca98896f369eaef1452d",
+   "c26": "74b4748aa9512ee5b423559240f2a1412764d9376c82ca98896f369eaef1452d",
+   "changed": [],
+   "pin": "74b4748aa9512ee5b423559240f2a1412764d9376c82ca98896f369eaef1452d"
+  },
+  "creature_species": {
+   "c25": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",
+   "c26": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",
+   "changed": [],
+   "pin": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1"
+  },
+  "death_saving_throw": {
+   "c25": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",
+   "c26": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",
+   "changed": [],
+   "pin": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210"
+  },
+  "decline_reaction": {
+   "c25": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",
+   "c26": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",
+   "changed": [],
+   "pin": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601"
+  },
+  "difficulty_check": {
+   "c25": "899afeef3fbeb514d03ed5e0b5b4c19ad14854f5145387e5dce22a8e59d95ee9",
+   "c26": "899afeef3fbeb514d03ed5e0b5b4c19ad14854f5145387e5dce22a8e59d95ee9",
+   "changed": [],
+   "pin": "899afeef3fbeb514d03ed5e0b5b4c19ad14854f5145387e5dce22a8e59d95ee9"
+  },
+  "end_encounter": {
+   "c25": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "c26": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "changed": [],
+   "pin": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2"
+  },
+  "end_turn": {
+   "c25": "a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f",
+   "c26": "a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f",
+   "changed": [],
+   "pin": "a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f"
+  },
+  "fixed_dc_check": {
+   "c25": "3317ad68a36fc558af3791ea024396c3fed12cb5c5fd725c9e29f1f837bc570c",
+   "c26": "3317ad68a36fc558af3791ea024396c3fed12cb5c5fd725c9e29f1f837bc570c",
+   "changed": [],
+   "pin": "3317ad68a36fc558af3791ea024396c3fed12cb5c5fd725c9e29f1f837bc570c"
+  },
+  "initiative": {
+   "c25": "201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf",
+   "c26": "201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf",
+   "changed": [],
+   "pin": "201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf"
+  },
+  "join_encounter": {
+   "c25": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "c26": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "changed": [],
+   "pin": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272"
+  },
+  "knockout_recovery": {
+   "c25": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "c26": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "changed": [],
+   "pin": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68"
+  },
+  "leave_encounter": {
+   "c25": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "c26": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "changed": [],
+   "pin": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2"
+  },
+  "rage": {
+   "c25": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",
+   "c26": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",
+   "changed": [],
+   "pin": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034"
+  },
+  "ready": {
+   "c25": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",
+   "c26": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",
+   "changed": [],
+   "pin": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2"
+  },
+  "rest": {
+   "c25": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",
+   "c26": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",
+   "changed": [],
+   "pin": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1"
+  },
+  "stabilize": {
+   "c25": "deac4ee3276e363f91c5e9c41c1de21f1512fa6d5b07997dc6df1273e48e170c",
+   "c26": "deac4ee3276e363f91c5e9c41c1de21f1512fa6d5b07997dc6df1273e48e170c",
+   "changed": [],
+   "pin": "deac4ee3276e363f91c5e9c41c1de21f1512fa6d5b07997dc6df1273e48e170c"
+  },
+  "stable_recovery": {
+   "c25": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "c26": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "changed": [],
+   "pin": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68"
+  },
+  "start_encounter": {
+   "c25": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "c26": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",
+   "changed": [],
+   "pin": "e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272"
+  },
+  "tool_check": {
+   "c25": "86fef704ad56ced38884484cf880882c67ae21bb8b2b21c8e67c3937ad1e9f34",
+   "c26": "86fef704ad56ced38884484cf880882c67ae21bb8b2b21c8e67c3937ad1e9f34",
+   "changed": [],
+   "pin": "86fef704ad56ced38884484cf880882c67ae21bb8b2b21c8e67c3937ad1e9f34"
+  },
+  "weapon_attack": {
+   "c25": "d62c73eedafc4b9a939d11610cf97365506f2a0877e2940f24f864f977e3e093",
+   "c26": "d62c73eedafc4b9a939d11610cf97365506f2a0877e2940f24f864f977e3e093",
+   "changed": [],
+   "pin": "d62c73eedafc4b9a939d11610cf97365506f2a0877e2940f24f864f977e3e093"
+  }
+ },
+ "pins_differing_on_c26": [],
+ "record_templates_digest_moved": {
+  "classes.fighter.champion.additional_fighting_style": {
+   "c25": "988b652692f7c978990f7ab65dcf9c462cd395f3f0d3c76a06ade1bab8662ce2",
+   "c25_digest_stored_in": [],
+   "c26": "3b2e5e58b5f48801c27cf4d830bdeff42219d31921251dd63a4513c58b3c43e7"
+  },
+  "classes.fighter.fighting_style": {
+   "c25": "92804e1546806a8f97a388139064ece46db9f29fad83abb6f72b84bed92b0424",
+   "c25_digest_stored_in": [],
+   "c26": "c7f9c525f0d957c5bbc72f396f5c1aeb4c7e0e3de6d8280db77783d7607ec964"
+  },
+  "classes.paladin.fighting_style": {
+   "c25": "413480530aa18656ad8f3e4a23f79200d23c681d24255b24de01b2322363e52b",
+   "c25_digest_stored_in": [],
+   "c26": "da48243d90468c212e86fbf18d4c46bfce21bbe954cbc1d098f284380f069f97"
+  },
+  "classes.ranger.fighting_style": {
+   "c25": "a70da26ed339b213a4106a3d4e84565a38e066056b50b9a536e248fe113aca01",
+   "c25_digest_stored_in": [],
+   "c26": "951ddb787f56be6ffb968b2502242292fda8fdf163e21f3cbca1db81df308b32"
+  },
+  "feats.archery": {
+   "c25": "095f880dd818dfc4439e759e6665cc2abf7ae6307d55b9cf0035ab7d1194e483",
+   "c25_digest_stored_in": [],
+   "c26": "379bf1d8b12d8a821ab5711d685e2f137178e7412643e91fd0353ecd3bd9162e"
+  },
+  "feats.defense": {
+   "c25": "d19acb655edc3a0f85dc1cafde7d97df7d9ab5f851e89130aaacb68f108e9f01",
+   "c25_digest_stored_in": [],
+   "c26": "724c98131f14198b964a8d3227fbd90d7cf36cea95e3c71aba2039553d7cb49d"
+  },
+  "feats.great_weapon_fighting": {
+   "c25": "18a2d8b43673a008cb5d6056d8ab5bbff6d9333f1487554fe0da4de2ce53b8d8",
+   "c25_digest_stored_in": [],
+   "c26": "85e7d4d024355dd58068d64b77ee065c059f3409e1d198484f67f827286ea238"
+  },
+  "feats.two_weapon_fighting": {
+   "c25": "9506280b81b287e1270f2abf58f7dc14a3e52514ff552d49c204b79740afd7fc",
+   "c25_digest_stored_in": [],
+   "c26": "4f6246a9bcb9ec67798e0c58d2e850ec403984bf7696d196310b38842d32058a"
+  },
+  "monsters.troll.troll": {
+   "c25": "38c183830d4019c9edb4e4799e96f0d80e09b44170e1f163f57dca4807c1d81d",
+   "c25_digest_stored_in": [],
+   "c26": "31212841da4441d9ceb2ac803d33e7bc4bf03cc31fdc8aed29048262ab65d7bf"
+  }
+ },
+ "versions": {
+  "adapter": "15b-d20-26",
+  "manifest": "15b-manifest-19"
+ }
+}

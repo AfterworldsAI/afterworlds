@@ -18,6 +18,7 @@ is not refused for them when it gains a level. No inventory row closes here.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -100,6 +101,16 @@ from tests.services.dnd5e_state.test_sheet_revision import (
 Seeder = Callable[..., None]
 ROGUE = "classes.rogue"
 CORE = GrantSource(record_key=FIGHTER, component_key="core_traits")
+
+
+def _grant_choices(view: Any) -> list[Any]:
+    """The view's proficiency choices, without a Fighter's unchosen style
+    (C26 offers it beside them; ``test_fighting_style`` covers it)."""
+    return [
+        c
+        for c in view.grant_choices
+        if not any(o.key.startswith("fighting_style:") for o in c.options)
+    ]
 
 
 def _fighter_rogue() -> Dnd5eCharacterState:
@@ -270,17 +281,21 @@ def test_a_sage_fighter_sees_a_repeated_history_choice_and_keeps_or_changes_it(
         "choice and adds no second Proficiency Bonus. Keep it, or choose another "
         "option for Fighter."
     )
+
+    def notes(found: Any) -> list[str]:  # the unchosen style is its own note
+        return [n for n in found.notes if "fighting_style" not in n]
+
     shown = _propose(table, story, node, history)
-    assert (shown.problems, shown.notes) == ([], [note])
+    assert (shown.problems, notes(shown)) == ([], [note])
     with table.factory() as s:
         _, block = rpg_setup.render_setup_block(s, story, node, now=NOW)
     assert f"candidate_note: {note}" in block.splitlines()
     # Choosing again: the note goes.
     other = _propose(table, story, node, _choosing(legal, Skill.SURVIVAL))
-    assert (other.problems, other.notes) == ([], [])
+    assert (other.problems, notes(other)) == ([], [])
     # Keeping it: Accept writes the sheet.
     kept = _propose(table, story, node, history)
-    assert kept.notes == [note]
+    assert notes(kept) == [note]
     with table.factory() as s, s.begin():
         rpg_setup.accept_character(s, story, kept.revision, now=NOW)
         rpg = get_rpg_session_state_by_story(s, story)
@@ -647,7 +662,7 @@ def _edit(
 
 
 def _option(view: RpgSheetViewDTO, label: str) -> RpgGrantOptionDTO:
-    (choice,) = view.grant_choices
+    (choice,) = _grant_choices(view)
     return next(o for o in choice.options if o.label == label)
 
 
@@ -694,7 +709,7 @@ def test_grants_are_repaired_and_chosen_without_hit_point_evidence(
     assert view.proposal.grants == [
         "heavy training from classes.fighter/core_traits added"
     ]
-    (choice,) = view.grant_choices
+    (choice,) = _grant_choices(view)
     assert (choice.source, choice.kind, choice.remaining) == (
         "classes.fighter/core_traits",
         "skill",
@@ -731,7 +746,7 @@ def test_grants_are_repaired_and_chosen_without_hit_point_evidence(
     assert revision == 2
     assert _changed(old, state) == {"armor_training", "skill_proficiencies"}
     assert state.hit_points == old.hit_points and state.hit_point_gains is None
-    assert done.grant_problems == [] and done.grant_choices == []
+    assert done.grant_problems == [] and _grant_choices(done) == []
     assert len(done.asks) == 2 and done.problems  # still the player's to supply
     # The same request again is a typed conflict, and writes nothing.
     assert api_refused(table, story, _edit(1, choose=(pick.key,))) == (
@@ -784,7 +799,7 @@ def test_a_choice_is_made_whole_or_not_at_all(
     )
     story, sheet = in_story(table, srd_content, old)
     view = seam.read_sheet_view(table.factory, story)
-    (choice,) = view.grant_choices
+    (choice,) = _grant_choices(view)
     assert choice.remaining == 2
     one, two = [o.key for o in choice.options if o.overlap is None][:2]
     assert api_refused(table, story, _edit(1, choose=(one,))) == (
@@ -820,7 +835,7 @@ def test_a_pick_recorded_twice_is_replaced_in_one_request(
     findings = {f.key for f in view.grant_findings}
     assert findings == {pl.grant_key(picks[0])}
     (repeat,) = findings
-    (choice,) = view.grant_choices
+    (choice,) = _grant_choices(view)
     assert choice.remaining == 1
     pick = next(o for o in choice.options if o.overlap is None)
     for confirm in (False, True):
@@ -928,7 +943,7 @@ def test_a_primal_knowledge_repeat_is_replaced_through_the_players_repair(
     view = seam.read_sheet_view(table.factory, story)
     (finding,) = view.grant_findings
     assert finding.removable and finding.label.startswith("athletics proficiency")
-    (choice,) = view.grant_choices
+    (choice,) = _grant_choices(view)
     assert choice.source == "classes.barbarian.primal_knowledge/primal_knowledge"
     labels = {o.label for o in choice.options}
     assert "athletics proficiency" not in labels
@@ -1041,7 +1056,7 @@ def test_owner_decision_b_through_the_players_repair(
     story, sheet = in_story(table, srd_content, open_rogue)
     view = seam.read_sheet_view(table.factory, story)
     assert view.grant_findings == []
-    (choice,) = view.grant_choices
+    (choice,) = _grant_choices(view)
     assert choice.source.startswith(entry)
     intimidation = _option(view, "intimidation proficiency")
     assert intimidation.overlap is not None

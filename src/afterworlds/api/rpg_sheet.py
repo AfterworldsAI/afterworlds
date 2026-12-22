@@ -221,6 +221,17 @@ def _view(
         ]
         + [
             RpgGrantChoiceDTO(
+                source=c.source,
+                kind=c.kind,
+                remaining=c.remaining,
+                options=[
+                    RpgGrantOptionDTO(key=o.key, label=o.label) for o in c.options
+                ],
+            )
+            for c in review.style_choices
+        ]
+        + [
+            RpgGrantChoiceDTO(
                 source=c.label,
                 kind="subclass",
                 remaining=1,
@@ -306,6 +317,16 @@ def _view(
                 removable=True,
             )
             for f in review.mastery_findings
+        ]
+        + [
+            RpgGrantFindingDTO(
+                key=f.key,
+                label=f.label,
+                problem=f.problem,
+                evidence=f.evidence,
+                removable=True,
+            )
+            for f in review.style_findings
         ],
         grant_overlaps=list(review.overlaps),
         grant_exchanges=[_exchange(e) for e in review.exchanges],
@@ -465,6 +486,7 @@ def run_sheet_advance(
                         body.heroic_inspiration_hidden_reroll
                     ),
                     heroic_warrior_hidden_turn=body.heroic_warrior_hidden_turn,
+                    fighting_style=body.fighting_style,
                 ),
             )
             review = rpg_sheet.review(session, story_id, now=now())

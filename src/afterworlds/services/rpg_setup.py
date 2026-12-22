@@ -48,6 +48,7 @@ from afterworlds.persistence.orm.rules_package import RulesPackageORM
 from afterworlds.persistence.orm.story import ArcORM, ChapterORM
 from afterworlds.pipeline.rpg import (
     armor_class_legality,
+    fighting_style,
     mastery_legality,
     order_roles,
     proficiency_legality,
@@ -278,11 +279,14 @@ def _judge(
     # so the Sojourner makes it on the sheet after setup (a note says so).
     mastery = mastery_legality.failures(index, state)
     failures += tuple(f for f in mastery if f.code is not FailureCode.MISSING_STATE)
+    # Each gained Fighting Style's feat or option, likewise (#231).
+    styles = fighting_style.failures(index, state)
+    failures += tuple(f for f in styles if f.code is not FailureCode.MISSING_STATE)
     problems += [str(f) for f in failures[:_MAX_PROBLEMS]]
     notes = list(proficiency_legality.overlap_notes(index, state))
     notes += [
         f"{f.detail}; the Sojourner chooses them on the character sheet after setup"
-        for f in mastery
+        for f in (*mastery, *styles)
         if f.code is FailureCode.MISSING_STATE
     ]
     return binding.model_dump(mode="json"), problems, notes

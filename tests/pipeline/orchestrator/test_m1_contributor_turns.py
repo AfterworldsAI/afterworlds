@@ -489,11 +489,15 @@ SICKLE = _wielded("equipment.weapons.sickle")
 
 
 @pytest.mark.parametrize(
-    ("hp", "weapon", "runs"),
+    ("hp", "weapon", "typed", "runs"),
     [
-        pytest.param(40, LONGSWORD, False, id="longsword-bloodied"),
-        pytest.param(94, LONGSWORD, False, id="longsword-unhurt"),
-        pytest.param(94, SICKLE, True, id="sickle-unhurt"),
+        pytest.param(40, LONGSWORD, True, True, id="longsword-bloodied"),
+        pytest.param(94, LONGSWORD, True, True, id="longsword-unhurt"),
+        pytest.param(94, SICKLE, True, True, id="sickle-unhurt"),
+        # The C25 hold, on a binding that does not type the trait.
+        pytest.param(40, LONGSWORD, False, False, id="untyped-longsword-bloodied"),
+        pytest.param(94, LONGSWORD, False, False, id="untyped-longsword-unhurt"),
+        pytest.param(94, SICKLE, False, True, id="untyped-sickle-unhurt"),
     ],
 )
 def test_a_longsword_on_a_troll_and_loathsome_limbs(
@@ -501,16 +505,23 @@ def test_a_longsword_on_a_troll_and_loathsome_limbs(
     monkeypatch: pytest.MonkeyPatch,
     hp: int,
     weapon: Any,
+    typed: bool,
     runs: bool,
 ) -> None:
-    """m1-playtest-combat: Loathsome Limbs (monsters-A-Z.md:17246) severs a
-    limb when the Troll ends a turn Bloodied after 15+ Slashing; no state
-    records that, so Slashing runs only on a Troll at its maximum with a bound
-    under 15: a Longsword (a Critical Hit can deal 16+) fails the Turn closed
-    before any die, naming it, Bloodied or not; a Sickle (at most 8 + 3 on a
-    Critical Hit) on an unhurt Troll is rolled by the real pass (this rig
-    never stores the Troll, so the commit of its Hit Points fails afterwards:
-    the rig's limit)."""
+    """Loathsome Limbs (monsters-A-Z.md:17246) severs a limb when the Troll
+    ends a turn Bloodied after 15+ Slashing. C26 types it and the Turn tallies
+    each hit's Slashing (troll_limbs), so a Longsword on a Troll, Bloodied or
+    not, is rolled by the real pass. Untyped (C25, m1-playtest-combat; here
+    ``troll_limbs.severance`` unread) no state records that, so Slashing runs
+    only on a Troll at its maximum with a bound under 15: a Longsword (a
+    Critical Hit can deal 16+) fails the Turn closed before any die, naming
+    it; a Sickle (at most 8 + 3 on a Critical Hit) on an unhurt Troll rolls.
+    This rig never stores the Troll, so the commit of its Hit Points fails
+    after the dice: the rig's limit."""
+    if not typed:
+        from afterworlds.pipeline.rpg import troll_limbs
+
+        monkeypatch.setattr(troll_limbs, "severance", lambda _s: None)
     _faces(monkeypatch, {"d20": 15, "d8": 3, "d4": 3})
     troll = _ac1_creature({"creature": "monsters.troll.troll", "hp": hp, "max_hp": 94})
     # Fighter 2: below the subclass, whose Improved Critical holds every

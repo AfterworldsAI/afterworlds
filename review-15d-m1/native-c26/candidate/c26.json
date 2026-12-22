@@ -1,0 +1,886 @@
+{
+ "accepted_proposals": [
+  {
+   "batch": "monsters",
+   "bound_by": "recorded C25's schema anchor for monsters",
+   "identity": "6362b43fced5015afe7724c9d2bf33faad143f5da85067706fba687957d0b1dd",
+   "path": "review-15d-m1/native-c21/preview/monsters-C21-PROPOSAL.json",
+   "rendered_sha256": "6dc16a561459b1689e9afd141af438b0e3cfacd17db92b3d1a11a2e68329bad1",
+   "schema": "5d-representation-schema-33"
+  },
+  {
+   "batch": "character-origins-feats",
+   "bound_by": "recorded C25's schema anchor for character-origins-feats",
+   "identity": "ad3f739ba6a5d36b7ebab1dd245d0e6195b41b7f724730435b5dbbd35ae128b0",
+   "path": "review-15d-m1/native-c24/preview/character-origins-feats-C24-PROPOSAL.json",
+   "rendered_sha256": "f4319619f2cf0b3f45f59ad27c9c4b5ff8ef40d0c5cf3c9d0c8dbcc812780d8a",
+   "schema": "5d-representation-schema-36"
+  },
+  {
+   "batch": "classes",
+   "bound_by": "recorded C25's schema anchor for classes",
+   "identity": "abc143bbe3b5e5199008ba32d38cfdc3b9bcef1e0cd3ffd18a0e9be8de73fdb4",
+   "path": "review-15d-m1/native-c25/preview/classes-C25-PROPOSAL.json",
+   "rendered_sha256": "2bd1ed584d677b776e2db2c8621dcfd57cb1d6e229a6761c2ae5645b183bc640",
+   "schema": "5d-representation-schema-37"
+  }
+ ],
+ "accepted_proposals_how": "Each render is the write-once preview output of the packet that last changed its batch (C21 for monsters, C24 for character-origins-feats, C25 for classes). They are git-ignored in this checkout. Each is pinned by SHA and its identity equals recorded C25's schema anchor; the builder refuses any other file",
+ "anchored_successor_sha256": "f0bb90a4f05dd71eda554cbcb6174cc8aeced30c239becb13bb3c16a5839d54c",
+ "baseline": {
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c25.json",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-37",
+  "successor": "C25"
+ },
+ "batches": {
+  "character-origins-feats": [
+   "feats.archery/archery",
+   "feats.archery/category",
+   "feats.defense/category",
+   "feats.defense/defense",
+   "feats.great_weapon_fighting/category",
+   "feats.great_weapon_fighting/great_weapon_fighting",
+   "feats.two_weapon_fighting/category",
+   "feats.two_weapon_fighting/two_weapon_fighting"
+  ],
+  "classes": [
+   "classes.fighter.champion.additional_fighting_style/additional_fighting_style",
+   "classes.fighter.fighting_style/fighting_style",
+   "classes.paladin.fighting_style/blessed_warrior",
+   "classes.paladin.fighting_style/fighting_style",
+   "classes.ranger.fighting_style/druidic_warrior",
+   "classes.ranger.fighting_style/fighting_style"
+  ],
+  "monsters": [
+   "monsters.troll.troll/traits"
+  ]
+ },
+ "candidate_id": "15d-C26-m1-fighting-style-loathsome-limbs",
+ "component_applicability": [],
+ "determinations": {},
+ "dry_run_base": false,
+ "facts": [
+  {
+   "component_key": "category",
+   "fact": {
+    "family": "fighting_style_feat"
+   },
+   "record_key": "feats.archery",
+   "source": {
+    "clause": "Fighting Style Feat (Prerequisite: Fighting Style Feature)",
+    "file": "feats.md",
+    "line": 87,
+    "quote": "_Fighting Style Feat (Prerequisite: Fighting Style Feature)_"
+   }
+  },
+  {
+   "component_key": "archery",
+   "fact": {
+    "bonus": 2,
+    "family": "weapon_attack_roll_bonus",
+    "range_class": "ranged"
+   },
+   "record_key": "feats.archery",
+   "source": {
+    "clause": "You gain a +2 bonus to attack rolls you make with Ranged weapons.",
+    "file": "feats.md",
+    "line": 89,
+    "quote": "You gain a +2 bonus to attack rolls you make with Ranged weapons."
+   }
+  },
+  {
+   "component_key": "category",
+   "fact": {
+    "family": "fighting_style_feat"
+   },
+   "record_key": "feats.defense",
+   "source": {
+    "clause": "Fighting Style Feat (Prerequisite: Fighting Style Feature)",
+    "file": "feats.md",
+    "line": 93,
+    "quote": "_Fighting Style Feat (Prerequisite: Fighting Style Feature)_"
+   }
+  },
+  {
+   "component_key": "defense",
+   "fact": {
+    "bonus": 1,
+    "family": "armored_armor_class_bonus",
+    "while_wearing": [
+     "light",
+     "medium",
+     "heavy"
+    ]
+   },
+   "record_key": "feats.defense",
+   "source": {
+    "clause": "While you're wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class.",
+    "file": "feats.md",
+    "line": 95,
+    "quote": "While you're wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class."
+   }
+  },
+  {
+   "component_key": "category",
+   "fact": {
+    "family": "fighting_style_feat"
+   },
+   "record_key": "feats.great_weapon_fighting",
+   "source": {
+    "clause": "Fighting Style Feat (Prerequisite: Fighting Style Feature)",
+    "file": "feats.md",
+    "line": 99,
+    "quote": "_Fighting Style Feat (Prerequisite: Fighting Style Feature)_"
+   }
+  },
+  {
+   "component_key": "great_weapon_fighting",
+   "fact": {
+    "faces_at_most": 2,
+    "family": "damage_die_floor",
+    "held_with_two_hands": true,
+    "optional": true,
+    "range_class": "melee",
+    "treated_as": 3,
+    "weapon_properties_any_of": [
+     "two_handed",
+     "versatile"
+    ]
+   },
+   "more_sources": [
+    {
+     "clause": "The weapon must have the Two-Handed or Versatile property to gain this benefit.",
+     "file": "feats.md",
+     "line": 101,
+     "quote": "When you roll damage for an attack you make with a Melee weapon that you are holding with two hands, you can treat any 1 or 2 on a damage die as a 3. The weapon must have the Two-Handed or Versatile property to gain this benefit."
+    }
+   ],
+   "record_key": "feats.great_weapon_fighting",
+   "source": {
+    "clause": "When you roll damage for an attack you make with a Melee weapon that you are holding with two hands, you can treat any 1 or 2 on a damage die as a 3.",
+    "file": "feats.md",
+    "line": 101,
+    "quote": "When you roll damage for an attack you make with a Melee weapon that you are holding with two hands, you can treat any 1 or 2 on a damage die as a 3. The weapon must have the Two-Handed or Versatile property to gain this benefit."
+   }
+  },
+  {
+   "component_key": "category",
+   "fact": {
+    "family": "fighting_style_feat"
+   },
+   "record_key": "feats.two_weapon_fighting",
+   "source": {
+    "clause": "Fighting Style Feat (Prerequisite: Fighting Style Feature)",
+    "file": "feats.md",
+    "line": 105,
+    "quote": "_Fighting Style Feat (Prerequisite: Fighting Style Feature)_"
+   }
+  },
+  {
+   "component_key": "two_weapon_fighting",
+   "fact": {
+    "family": "extra_attack_ability_damage",
+    "of": {
+     "component_key": "light",
+     "record_key": "equipment.weapons.light"
+    }
+   },
+   "record_key": "feats.two_weapon_fighting",
+   "source": {
+    "clause": "When you make an extra attack as a result of using a weapon that has the Light property, you can add your ability modifier to the damage of that attack if you aren't already adding it to the damage.",
+    "file": "feats.md",
+    "line": 107,
+    "quote": "When you make an extra attack as a result of using a weapon that has the Light property, you can add your ability modifier to the damage of that attack if you aren't already adding it to the damage."
+   }
+  },
+  {
+   "component_key": "fighting_style",
+   "fact": {
+    "count": 1,
+    "family": "fighting_style_feat_choice",
+    "gain_levels": {
+     "entitlement_key": "classes.fighter.fighting_style"
+    },
+    "replaceable_on_class_level_gain": true
+   },
+   "more_sources": [
+    {
+     "clause": "Whenever you gain a Fighter level, you can replace the feat you chose with a different Fighting Style feat.",
+     "file": "classes.md",
+     "line": 4717,
+     "quote": "Whenever you gain a Fighter level, you can replace the feat you chose with a different Fighting Style feat."
+    }
+   ],
+   "record_key": "classes.fighter.fighting_style",
+   "source": {
+    "clause": "You have honed your martial prowess and gain a Fighting Style feat of your choice",
+    "file": "classes.md",
+    "line": 4715,
+    "quote": "You have honed your martial prowess and gain a Fighting Style feat of your choice (see \"Feats\"). Defense is recommended."
+   }
+  },
+  {
+   "component_key": "additional_fighting_style",
+   "fact": {
+    "count": 1,
+    "family": "fighting_style_feat_choice",
+    "gain_levels": {
+     "entitlement_key": "classes.fighter.champion.additional_fighting_style"
+    },
+    "replaceable_on_class_level_gain": false
+   },
+   "record_key": "classes.fighter.champion.additional_fighting_style",
+   "source": {
+    "clause": "You gain another Fighting Style feat of your choice.",
+    "file": "classes.md",
+    "line": 4803,
+    "quote": "You gain another Fighting Style feat of your choice."
+   }
+  },
+  {
+   "component_key": "fighting_style",
+   "fact": {
+    "count": 1,
+    "family": "fighting_style_feat_choice",
+    "gain_levels": {
+     "entitlement_key": "classes.paladin.fighting_style"
+    },
+    "replaceable_on_class_level_gain": false
+   },
+   "more_sources": [
+    {
+     "clause": "Instead of choosing one of those feats, you can choose the option below.",
+     "file": "classes.md",
+     "line": 5578,
+     "quote": "You gain a Fighting Style feat of your choice (see \"Feats\" for feats). Instead of choosing one of those feats, you can choose the option below."
+    }
+   ],
+   "record_key": "classes.paladin.fighting_style",
+   "source": {
+    "clause": "You gain a Fighting Style feat of your choice",
+    "file": "classes.md",
+    "line": 5578,
+    "quote": "You gain a Fighting Style feat of your choice (see \"Feats\" for feats). Instead of choosing one of those feats, you can choose the option below."
+   }
+  },
+  {
+   "component_key": "blessed_warrior",
+   "fact": {
+    "cantrips": 2,
+    "counts_as_spells_of": "classes.paladin",
+    "family": "fighting_style_cantrip_option",
+    "instead_of": {
+     "component_key": "fighting_style",
+     "record_key": "classes.paladin.fighting_style"
+    },
+    "replace_one_on_class_level_gain": true,
+    "spell_list_of": "classes.cleric",
+    "spellcasting_ability": "charisma"
+   },
+   "more_sources": [
+    {
+     "clause": "The chosen cantrips count as Paladin spells for you, and Charisma is your spellcasting ability for them.",
+     "file": "classes.md",
+     "line": 5580,
+     "quote": "**Blessed Warrior.** You learn two Cleric cantrips of your choice (see the Cleric class's section for a list of Cleric spells). _Guidance_ and _Sacred Flame_ are recommended. The chosen cantrips count as Paladin spells for you, and Charisma is your spellcasting ability for them. Whenever you gain a Paladin level, you can replace one of these cantrips with another Cleric cantrip."
+    },
+    {
+     "clause": "Whenever you gain a Paladin level, you can replace one of these cantrips with another Cleric cantrip.",
+     "file": "classes.md",
+     "line": 5580,
+     "quote": "**Blessed Warrior.** You learn two Cleric cantrips of your choice (see the Cleric class's section for a list of Cleric spells). _Guidance_ and _Sacred Flame_ are recommended. The chosen cantrips count as Paladin spells for you, and Charisma is your spellcasting ability for them. Whenever you gain a Paladin level, you can replace one of these cantrips with another Cleric cantrip."
+    }
+   ],
+   "record_key": "classes.paladin.fighting_style",
+   "source": {
+    "clause": "You learn two Cleric cantrips of your choice",
+    "file": "classes.md",
+    "line": 5580,
+    "quote": "**Blessed Warrior.** You learn two Cleric cantrips of your choice (see the Cleric class's section for a list of Cleric spells). _Guidance_ and _Sacred Flame_ are recommended. The chosen cantrips count as Paladin spells for you, and Charisma is your spellcasting ability for them. Whenever you gain a Paladin level, you can replace one of these cantrips with another Cleric cantrip."
+   }
+  },
+  {
+   "component_key": "fighting_style",
+   "fact": {
+    "count": 1,
+    "family": "fighting_style_feat_choice",
+    "gain_levels": {
+     "entitlement_key": "classes.ranger.fighting_style"
+    },
+    "replaceable_on_class_level_gain": false
+   },
+   "more_sources": [
+    {
+     "clause": "Instead of choosing one of those feats, you can choose the option below.",
+     "file": "classes.md",
+     "line": 6362,
+     "quote": "You gain a Fighting Style feat of your choice (see \"Feats\"). Instead of choosing one of those feats, you can choose the option below."
+    }
+   ],
+   "record_key": "classes.ranger.fighting_style",
+   "source": {
+    "clause": "You gain a Fighting Style feat of your choice",
+    "file": "classes.md",
+    "line": 6362,
+    "quote": "You gain a Fighting Style feat of your choice (see \"Feats\"). Instead of choosing one of those feats, you can choose the option below."
+   }
+  },
+  {
+   "component_key": "druidic_warrior",
+   "fact": {
+    "cantrips": 2,
+    "counts_as_spells_of": "classes.ranger",
+    "family": "fighting_style_cantrip_option",
+    "instead_of": {
+     "component_key": "fighting_style",
+     "record_key": "classes.ranger.fighting_style"
+    },
+    "replace_one_on_class_level_gain": true,
+    "spell_list_of": "classes.druid",
+    "spellcasting_ability": "wisdom"
+   },
+   "more_sources": [
+    {
+     "clause": "The chosen cantrips count as Ranger spells for you, and Wisdom is your spellcasting ability for them.",
+     "file": "classes.md",
+     "line": 6364,
+     "quote": "_Druidic Warrior._ You learn two Druid cantrips of your choice (see the Druid class's section for a list of Druid spells). _Guidance_ and _Starry Wisp_ are recommended. The chosen cantrips count as Ranger spells for you, and Wisdom is your spellcasting ability for them. Whenever you gain a Ranger level, you can replace one of these cantrips with another Druid cantrip."
+    },
+    {
+     "clause": "Whenever you gain a Ranger level, you can replace one of these cantrips with another Druid cantrip.",
+     "file": "classes.md",
+     "line": 6364,
+     "quote": "_Druidic Warrior._ You learn two Druid cantrips of your choice (see the Druid class's section for a list of Druid spells). _Guidance_ and _Starry Wisp_ are recommended. The chosen cantrips count as Ranger spells for you, and Wisdom is your spellcasting ability for them. Whenever you gain a Ranger level, you can replace one of these cantrips with another Druid cantrip."
+    }
+   ],
+   "record_key": "classes.ranger.fighting_style",
+   "source": {
+    "clause": "You learn two Druid cantrips of your choice",
+    "file": "classes.md",
+    "line": 6364,
+    "quote": "_Druidic Warrior._ You learn two Druid cantrips of your choice (see the Druid class's section for a list of Druid spells). _Guidance_ and _Starry Wisp_ are recommended. The chosen cantrips count as Ranger spells for you, and Wisdom is your spellcasting ability for them. Whenever you gain a Ranger level, you can replace one of these cantrips with another Druid cantrip."
+   }
+  },
+  {
+   "component_key": "traits",
+   "fact": {
+    "at": "end_of_turn",
+    "becomes": "monsters.troll.troll_limb",
+    "damage_type": "slashing",
+    "entry": "Loathsome Limbs",
+    "exhaustion_levels_per_missing_limb": 1,
+    "family": "creature_limb_severance",
+    "limbs_per_trigger": 1,
+    "minimum_damage_during_turn": 15,
+    "on_any_turn": true,
+    "placed_in_source_space": true,
+    "regrows_on_next_hit_point_regain": true,
+    "requires_bloodied": true,
+    "section": "trait"
+   },
+   "more_sources": [
+    {
+     "clause": "The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.",
+     "file": "monsters-A-Z.md",
+     "line": 17246,
+     "quote": "**_Loathsome Limbs (4/Day)._** If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a **Troll Limb**. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points."
+    }
+   ],
+   "record_key": "monsters.troll.troll",
+   "source": {
+    "clause": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a",
+    "file": "monsters-A-Z.md",
+    "line": 17246,
+    "quote": "**_Loathsome Limbs (4/Day)._** If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a **Troll Limb**. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points."
+   }
+  }
+ ],
+ "facts_added_to_mixed": [
+  {
+   "component_key": "additional_fighting_style",
+   "record_key": "classes.fighter.champion.additional_fighting_style"
+  },
+  {
+   "component_key": "traits",
+   "record_key": "monsters.troll.troll"
+  }
+ ],
+ "handling_moves": [
+  {
+   "component_key": "category",
+   "from": "prose_bound",
+   "record_key": "feats.archery",
+   "to": "mixed"
+  },
+  {
+   "component_key": "category",
+   "from": "prose_bound",
+   "record_key": "feats.defense",
+   "to": "mixed"
+  },
+  {
+   "component_key": "category",
+   "from": "prose_bound",
+   "record_key": "feats.great_weapon_fighting",
+   "to": "mixed"
+  },
+  {
+   "component_key": "category",
+   "from": "prose_bound",
+   "record_key": "feats.two_weapon_fighting",
+   "to": "mixed"
+  },
+  {
+   "component_key": "archery",
+   "from": "prose_bound",
+   "record_key": "feats.archery",
+   "to": "mixed"
+  },
+  {
+   "component_key": "defense",
+   "from": "prose_bound",
+   "record_key": "feats.defense",
+   "to": "mixed"
+  },
+  {
+   "component_key": "great_weapon_fighting",
+   "from": "prose_bound",
+   "record_key": "feats.great_weapon_fighting",
+   "to": "mixed"
+  },
+  {
+   "component_key": "two_weapon_fighting",
+   "from": "prose_bound",
+   "record_key": "feats.two_weapon_fighting",
+   "to": "mixed"
+  },
+  {
+   "component_key": "fighting_style",
+   "from": "prose_bound",
+   "record_key": "classes.fighter.fighting_style",
+   "to": "mixed"
+  },
+  {
+   "component_key": "fighting_style",
+   "from": "prose_bound",
+   "record_key": "classes.paladin.fighting_style",
+   "to": "mixed"
+  },
+  {
+   "component_key": "fighting_style",
+   "from": "prose_bound",
+   "record_key": "classes.ranger.fighting_style",
+   "to": "mixed"
+  },
+  {
+   "component_key": "blessed_warrior",
+   "from": "prose_bound",
+   "record_key": "classes.paladin.fighting_style",
+   "to": "mixed"
+  },
+  {
+   "component_key": "druidic_warrior",
+   "from": "prose_bound",
+   "record_key": "classes.ranger.fighting_style",
+   "to": "mixed"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "file": "classes.md",
+   "lines": [
+    234,
+    280
+   ],
+   "why": "The two feature headings, 'Level 1: Rage' and 'Level 3: Primal Knowledge'. Feature gain at Barbarian 1 and 3 is already typed by the class's progression and advancement rows"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    240
+   ],
+   "why": "'While active, your Rage follows the rules below.' The scope sentence; each rule below is typed or left prose on its own component"
+  },
+  {
+   "clause": "When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses.",
+   "file": "classes.md",
+   "lines": [
+    284
+   ],
+   "why": "Flavor; no mechanical consequence"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1027,
+    1277
+   ],
+   "why": "The two glossary headings, 'Long Rest' and 'Short Rest'. Each record is already keyed by them"
+  },
+  {
+   "clause": "such as reading, talking, eating, or standing watch",
+   "file": "rules-glossary.md",
+   "lines": [
+    1029
+   ],
+   "why": "The examples of light activity. The typed bound is the level (light_activity); the examples illustrate it and add no field. :1279 names the same four, which is how its 'nothing more strenuous than' reads as light_activity (readings_to_check.activity_is_not_interruption)"
+  },
+  {
+   "clause": "_See also_ \"Short Rest.\"",
+   "file": "rules-glossary.md",
+   "lines": [
+    1050
+   ],
+   "why": "A cross-reference; the benefits it points at are typed as benefits_of: short_rest"
+  },
+  {
+   "clause": "You don't need to sleep, and magic can't put you to sleep.",
+   "file": "character-origins.md",
+   "lines": [
+    233
+   ],
+   "why": "Left on character_origins.elf/trance beside the typed alternative. The first sentence says the Elf needs no sleep; the trance's own Long Rest is typed as rest_alternative, so the glossary's 6-hour sleep bound is not what an Elf finishing a Long Rest in trance must meet. Immunity to magical sleep is a condition rule of another kind, not a rest fact, and is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    258
+   ],
+   "why": "The heading 'Level 1: Unarmored Defense'. The record classes.barbarian.unarmored_defense is already keyed by it, and its level is the class progression's (classes.md :74, 'Rage, Unarmored Defense, Weapon Mastery' at level 1), unchanged"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    298
+   ],
+   "why": "The feature heading 'Level 7: Feral Instinct'. Feature gain at Barbarian 7 is already typed by the class's progression row (Barbarian Features table, :122), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.feral_instinct, level 7}"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    313,
+    327
+   ],
+   "why": "The two feature headings, 'Level 11: Relentless Rage' and 'Level 15: Persistent Rage'. Feature gain at Barbarian 11 and 15 is already typed by the class's progression rows (Barbarian Features table, :154 and :186)"
+  },
+  {
+   "clause": "Your Rage can keep you fighting despite grievous wounds.",
+   "file": "classes.md",
+   "lines": [
+    315
+   ],
+   "why": "Introductory sentence; states no rule"
+  },
+  {
+   "clause": "When you receive healing, add the restored Hit Points to your current Hit Points.",
+   "file": "playing-the-game.md",
+   "lines": [
+    1205
+   ],
+   "why": "The rest of the Healing paragraph beside the typed cap: adding restored Hit Points to current Hit Points, 'so any Hit Points regained in excess of the maximum are lost', and the worked example (8 Hit Points of healing at 14 of 20 restores 6). C20 types only the cap 'Your Hit Points can't exceed your Hit Point maximum'; healing arithmetic is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    268
+   ],
+   "why": "The feature heading 'Level 2: Danger Sense'. Feature gain at Barbarian 2 is already typed by the class's progression row (Barbarian Features table, :82), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.danger_sense, level 2}"
+  },
+  {
+   "clause": "You gain an uncanny sense of when things aren't as they should be, giving you an edge when you dodge perils.",
+   "file": "classes.md",
+   "lines": [
+    270
+   ],
+   "why": "Introductory sentence; states no rule. The second sentence of :270 is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    190,
+    192,
+    194,
+    210,
+    216,
+    222
+   ],
+   "why": "Elven Lineage's other clauses stay prose on character_origins.elf/elven_lineage: the lineage choice itself (the sheet records it as the elven_lineage vocabulary), the level 3 and 5 spells, the spellcasting-ability choice, the Drow Darkvision range, the High Elf cantrip swap and the Wood Elf's Druidcraft. Only the Wood Elf's 'Your Speed increases to 35 feet.' (:222) is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    335,
+    337,
+    339,
+    355,
+    361,
+    367
+   ],
+   "why": "Fiendish Legacy's other clauses stay prose on character_origins.tiefling/fiendish_legacy: the legacy choice, the cantrips and the level 3 and 5 spells. Only each row's 'You have Resistance to X damage.' is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    8611
+   ],
+   "why": "Elemental Affinity's rider, adding the Charisma modifier to one damage roll of a spell of the chosen type, stays prose; only the Resistance is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4469
+   ],
+   "why": "Nature's Ward's 'You are immune to the Poisoned condition' stays prose (see not_in_this_candidate); only the land-keyed Resistance is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    8572
+   ],
+   "why": "Draconic Resilience's 'Parts of you are also covered by dragon-like scales.' is descriptive; the unarmored Armor Class sentence is typed and the Hit Point sentence (:8570) was already typed"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    419
+   ],
+   "why": "The sidebar line's first sentence, 'Sometimes the GM or a rule gives you Heroic Inspiration.', stays prose on play.d20_tests/heroic_inspiration: a GM award is latitude, and the rule-given gains are typed where they are printed (Human Resourceful, C19). Only the second sentence, the reroll, is typed"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    415
+   ],
+   "why": "The Heroic Inspiration example under Interactions with Rerolls stays supporting prose on play.d20_tests/rerolls. It illustrates :413 with Heroic Inspiration and states no rule of its own"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1493
+   ],
+   "why": "The Unarmed Strike definition's first sentence ('Instead of using a weapon to make a melee attack, you can use a punch, kick, headbutt, or similar forceful blow.') stays prose on glossary.unarmed_strike/definition: it names the blows and states no rule beyond the second sentence, which is typed (attack_reach)"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    9038,
+    9040,
+    9042
+   ],
+   "why": "Gift of the Depths' prerequisite (Level 5+ Warlock), 'You can breathe underwater' and the free Water Breathing cast once per Long Rest stay prose on its one component; only the Swim Speed is typed (speed_grant). Not asked for, and no accepted family states breathing or a free spell cast"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4797
+   ],
+   "why": "'Thanks to your athleticism,' is flavour; the rest of the line is typed as two advantage facts on classes.fighter.champion.remarkable_athlete/remarkable_athlete"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4799
+   ],
+   "why": "Remarkable Athlete's move after a Critical Hit ('you can move up to half your Speed without provoking Opportunity Attacks') stays prose. No runtime reads it in C24: every Champion attack is already refused by name for Improved Critical (Champion 3), which masks it. Typing it needs a post-critical movement offer, not M1"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4807
+   ],
+   "why": "Heroic Warrior's first sentence, 'The thrill of battle drives you toward victory.', is flavour; the second is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    2176,
+    3450
+   ],
+   "why": "Thaumaturge's and Magician's first sentence ('You know one extra cantrip from the ... spell list.') stays prose: cantrip knowledge is spellcasting (#231 M3). Only the check bonus is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    323
+   ],
+   "why": "'not killed outright' is not restated: it defers to the Instant Death rules, which keep their own accepted facts (as Relentless Rage's zero_hit_point_save_option does)"
+  },
+  {
+   "file": "magic-items.md",
+   "lines": [
+    3568
+   ],
+   "why": "'When you fall while wearing this ring,' is not restated: falling is the trigger the family names, and wearing (with the item's 'Requires Attunement') is the runtime's, which reads worn and attuned items already"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    423
+   ],
+   "why": "Only 'Your GM can give you Heroic Inspiration' is typed (heroic_inspiration_award). 'for a variety of reasons. Typically, GMs award it when you do something particularly heroic, in character, or entertaining. It's a reward for making the game more fun for everyone playing.' is the GameMaster's latitude and stays prose on play.d20_tests/gaining_heroic_inspiration, which keeps its accepted irreducibility reason gamemaster_latitude"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    425
+   ],
+   "why": "'Other rules might allow your character to gain Heroic Inspiration independent of the GM's decision. For example, Human characters start each day with Heroic Inspiration.' is a cross-reference: the rule-given gains are typed where they are printed (Human Resourceful, C19; Heroic Warrior, C24). As C19 recorded, the Human example paraphrases character-origins.md:303, which is what is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    5623
+   ],
+   "why": "'protective, unseeable' is not typed: no rule of play reads whether the aura can be seen. The Emanation's size, its origin and its inactivity while Incapacitated are typed (feature_aura)"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4715
+   ],
+   "why": "'(see \"Feats\")' is a cross-reference and 'Defense is recommended.' is advice; only 'gain a Fighting Style feat of your choice' is typed (fighting_style_feat_choice)"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    5578,
+    6362
+   ],
+   "why": "'(see \"Feats\" for feats)' and '(see \"Feats\")' are cross-references. Both sentences around them are typed (fighting_style_feat_choice, and the option's instead_of)"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    5580,
+    6364
+   ],
+   "why": "The option's name, the spell-list cross-reference '(see the Cleric (Druid) class's section ...)' and the recommended cantrips ('Guidance and Sacred Flame (Starry Wisp) are recommended.') are advice and cross-reference; the cantrips learned, the list, the class they count for, the ability and the replacement are typed (fighting_style_cantrip_option)"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    17246
+   ],
+   "why": "'The limb acts immediately after the troll's turn.' is already typed on the same component (created_creature_turn {after_creator}, C20) and '(4/Day)' is its creature_entry_usage (C20); neither is restated. The rest of the entry is typed (creature_limb_severance)"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "what": "every C17 to C25 fact",
+   "why": "carried from recorded C25 unchanged. C26 adds facts to 15 components of the character-origins-feats, classes and monsters batches, changing only their facts and, for the 13 prose_bound ones, their handling"
+  },
+  {
+   "file": "feats.md",
+   "lines": [
+    17
+   ],
+   "what": "A feat is taken once unless its description says otherwise",
+   "why": "Already the accepted general feat rule; each Fighting Style feat says nothing otherwise, so a second style feature's feat must differ. The style feat choice reads it, nothing is re-typed"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    17248
+   ],
+   "what": "Troll Regeneration",
+   "why": "Already typed and accepted (creature_regeneration, C20). The Troll's death stays Regeneration's rule"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    17264
+   ],
+   "what": "The Troll Limb stat block",
+   "why": "Already its own accepted creature record (monsters.troll.troll_limb), which creature_limb_severance.becomes names"
+  },
+  {
+   "file": "monsters.md",
+   "lines": [
+    429
+   ],
+   "what": "X/Day uses return on a Long Rest",
+   "why": "Already typed and accepted on monsters.parts_of_a_stat_block/limited_usage (usage_limit_rule {per_day, regain [long_rest]}); the Troll's 4/Day reads it"
+  },
+  {
+   "what": "Magic Resistance (34 holders)",
+   "why": "No data is needed: each holder already carries creature_roll_modifier with applies_when.stated forcing_effect_is_a_spell_or_magical. The over-refusal is the runtime's reader (saves), which the AC1 sibling audit's reviewed table prose_holds.MAGICAL_EFFECTS can answer"
+  },
+  {
+   "what": "Troll Spawn (the 24-hour, 1d12 regrowth of a severed limb into a troll)",
+   "why": "Not on the Troll stat block this candidate types; #231 M4"
+  }
+ ],
+ "pins": {
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "docs/sources/community/dnd-5e-srd-markdown/feats.md": "3894f4a147df40adb8b090825b4c2e3e5ee2c67851aca42305b11f2477bcfbf7",
+  "docs/sources/community/dnd-5e-srd-markdown/monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2",
+  "review-15d-m1/candidate-c25/c25.json": "3435a95732131d86d15a0b089c6818bc208d7f7dec780b9391d8bee17fca1974",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c25.json": "f0bb90a4f05dd71eda554cbcb6174cc8aeced30c239becb13bb3c16a5839d54c"
+ },
+ "readings_to_check": {
+  "archery_is_the_weapons_range_class": "'attack rolls you make with Ranged weapons' is weapon_attack_roll_bonus {2, ranged}: the weapon's class decides, so a thrown Melee weapon gains nothing (SRD-literal)",
+  "defense_needs_worn_armor": "'While you're wearing Light, Medium, or Heavy armor' is while_wearing [light, medium, heavy]; a Shield is not armor",
+  "fighter_replacement_scope": "':4717 you can replace the feat you chose' is the Fighter level-1 feature's own feat (replaceable_on_class_level_gain true). The Champion's Additional Fighting Style states no replacement (false). Owner decision open: also allow the Champion's feat (player-favorable)",
+  "gwf_every_damage_die": "'any 1 or 2 on a damage die' applies to every damage die rolled for the attack, critical dice included. It is never worse to apply, so the runtime may apply it without asking (optional records the printed 'can')",
+  "gwf_two_sentences_one_fact": "The weapon-property sentence is the same benefit's condition: weapon_properties_any_of [two_handed, versatile], cited as the fact's second source",
+  "limb_severed_off_the_trolls_turn": "'The limb acts immediately after the troll's turn' (created_creature_turn after_creator): a limb severed at the end of another creature's turn first acts after the Troll's next turn. A runtime reading; Owner decision open",
+  "limbs_bloodied_includes_zero": "Bloodied is 'half its Hit Points or fewer' (rules-glossary.md:269), so a Troll at 0 Hit Points is Bloodied",
+  "limbs_checked_at_every_turn_end": "'If the troll ends any turn' is at end_of_turn with on_any_turn true: every creature's turn end, not only the Troll's",
+  "limbs_damage_is_per_turn_total": "'took 15+ Slashing damage during that turn' is the Slashing damage totalled over that turn (after resistance and the like), minimum_damage_during_turn 15",
+  "limbs_exhaustion_per_missing_limb": "'1 Exhaustion level for each missing limb' is a standing count of missing limbs, not a level gained per firing that persists after regrowth",
+  "limbs_one_per_trigger_and_use": "One limb is severed per firing, and each firing spends one of the 4/Day uses (creature_entry_usage, C20); uses return when the Troll finishes a Long Rest (monsters.md:429)",
+  "limbs_regrow_on_next_regain": "'grows replacement limbs the next time it regains Hit Points' regrows every missing limb at once and ends those Exhaustion levels; severed Troll Limbs stay",
+  "option_cantrips_and_replacement": "'You learn two Cleric cantrips of your choice' is cantrips 2 from classes.cleric's list (level 0); they count as classes.paladin spells with charisma; on gaining a Paladin level one may be replaced by another Cleric cantrip. Druidic Warrior likewise (classes.druid, classes.ranger, wisdom)",
+  "option_instead_of_the_feat": "'Instead of choosing one of those feats, you can choose the option below' is cited by the feature's choice and named by the option's instead_of: the character takes the feat or the option, never both",
+  "style_feat_prerequisite_holds_with_the_option": "A Paladin who took Blessed Warrior (or a Ranger, Druidic Warrior) still has the Fighting Style feature, so meets the prerequisite. Player-favorable with no tradeoff; the SRD does not say otherwise",
+  "style_feat_prerequisite_is_the_resolved_feature": "':87 Fighting Style Feat (Prerequisite: Fighting Style Feature)' is fighting_style_feat with no field. Which features are the Fighting Style Feature is the accepted reference resolution on the same component (alternatives-17-feats.<feat>-category: Fighter 1, Paladin 2, Ranger 2), not restated",
+  "twf_names_the_light_extra_attack": "'an extra attack as a result of using a weapon that has the Light property' is the extra attack of the accepted Light rule (equipment.weapons.light/light light_extra_attack); extra_attack_ability_damage names it. A negative modifier is already added, so it is never added twice",
+  "twf_through_nick": "Nick moves the same Light extra attack into the Attack action; it is still 'an extra attack as a result of using a weapon that has the Light property', so the modifier is added (player-favorable, no tradeoff). A runtime reading; the fact names the Light rule only"
+ },
+ "reasons_kept": [],
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: follow the SRD 5.2.1; prefer the player-favorable reading where there is no real tradeoff. Ingestion types only what the SRD states"
+ },
+ "schema_delta": {
+  "new_families": [
+   "armored_armor_class_bonus",
+   "creature_limb_severance",
+   "damage_die_floor",
+   "extra_attack_ability_damage",
+   "fighting_style_cantrip_option",
+   "fighting_style_feat",
+   "fighting_style_feat_choice",
+   "weapon_attack_roll_bonus"
+  ],
+  "new_value_objects": [],
+  "new_vocabulary": {},
+  "new_vocabulary_members": {},
+  "reused_families": [],
+  "reused_value_objects": [
+   "ComponentReference",
+   "ProgressionReference"
+  ],
+  "reused_vocabulary": [
+   "AbilityScore",
+   "ArmorCategory",
+   "DamageType",
+   "EntrySection",
+   "RangeClass",
+   "RecurrenceBoundary",
+   "WeaponProperty"
+  ],
+  "to": "5d-representation-schema-38"
+ },
+ "status": "RAW CANDIDATE: not accepted, recorded or published",
+ "supersedes_deferrals": [
+  {
+   "deferred_by": "C25 not_in_this_candidate ('Troll Loathsome Limbs (beyond its typed 4/Day)': executing it needs a per-turn Slashing record, limb, Exhaustion and use state, and creation of the Troll Limb (#231 M2 combat engine))",
+   "file": "monsters-A-Z.md",
+   "lines": [
+    17246
+   ],
+   "why": "The #231 M1 instruction asks for working Troll Loathsome Limbs, including limb timing, Exhaustion, regrowth and daily uses, and the Troll runtime session builds the per-turn state on this fact (troll-runtime-contract.md). C26 types the trigger, the limb, the Exhaustion and the regrowth; the 4/Day and the limb's turn stay their accepted C20 facts"
+  }
+ ]
+}

@@ -293,8 +293,8 @@ def test_a_fighter_10_sets_heroic_warriors_preferences_with_the_pick(
     ]
     assert preview.proposal.unrecorded == [
         "Additional Fighting Style (Fighter 7): a Fighting Style feat of your "
-        "choice, which this Rules Package does not type well enough to certify "
-        "is not recorded"
+        "choice (asked for on the sheet afterwards where the Rules Package "
+        "types it) is not recorded"
     ]
     assert reloaded(table, sheet) == (1, old)
     seam.run_sheet_repair(table.factory, story, _request(1, True, PICK, TURN))

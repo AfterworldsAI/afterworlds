@@ -260,6 +260,9 @@ from tests.ingestion.mechanical.test_feature_effect_facts import (
     RAGE_LASTS,
     RAGE_USES,
 )
+from tests.ingestion.mechanical.test_fighting_style_and_limb_facts import (
+    ALL as C26_PAYLOADS,
+)
 from tests.ingestion.mechanical.test_hit_point_facts import ROWS as HIT_POINT_ROWS
 from tests.ingestion.mechanical.test_multiclass_entry_facts import (
     ROWS as MULTICLASS_ENTRY_ROWS,
@@ -864,6 +867,7 @@ for _payload in (
     *C23_PAYLOADS,
     *C24_PAYLOADS,
     *C25_PAYLOADS,
+    *C26_PAYLOADS,
 ):
     _fact = fact_from_payload(_payload)
     EXEMPLARS.setdefault(_fact.FAMILY, _fact)  # type: ignore[union-attr]

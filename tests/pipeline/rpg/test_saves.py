@@ -122,11 +122,16 @@ def test_a_contributing_species_trait_refuses_until_it_executes() -> None:
     assert saves.prepare(halfling, AbilityScore.WISDOM, 12, "x").expression == "1d20"
 
 
-def test_exhaustion_refuses_and_unrecorded_conditions_are_missing_state() -> None:
+def test_exhaustion_reduces_the_save_and_unrecorded_conditions_are_missing_state() -> (
+    None
+):
+    plain = saves.prepare(_wizard(), AbilityScore.WISDOM, 12, "x")
     tired = _wizard(conditions=(_condition("exhaustion", level=1),))
-    assert _refused(tired, AbilityScore.WISDOM).kind is (
-        RefusalKind.UNSUPPORTED_CAPABILITY
-    )
+    reduced = saves.prepare(tired, AbilityScore.WISDOM, 12, "x")
+    assert reduced.breakdown["exhaustion"] == -2
+    assert reduced.modifier == plain.modifier - 2
+    rolled = saves.roll(reduced, _dice(10))
+    assert (rolled.chosen, rolled.total) == (10, 10 + plain.modifier - 2)
     unknown = _wizard(conditions=None)
     assert _refused(unknown, AbilityScore.WISDOM).kind is RefusalKind.MISSING_STATE
 

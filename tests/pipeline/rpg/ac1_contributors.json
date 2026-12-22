@@ -63,6 +63,20 @@
    "patterns": [
     "\\bscores? increases? by \\d"
    ]
+  },
+  {
+   "id": "attack_outcomes",
+   "about": "what an attack's hit and damage read besides the roll: the target's Armor Class and the damage dealt (#231 M1 C26, the Fighting Style feats)",
+   "files": [
+    "classes.md",
+    "feats.md",
+    "character-origins.md"
+   ],
+   "section": null,
+   "patterns": [
+    "\\bbonus to (your )?(AC|Armor Class)\\b|Armor Class (increases|equals)",
+    "\\broll damage\\b|damage die|to the damage\\b|damage of that attack|treat any \\d"
+   ]
   }
  ],
  "reasons": {
@@ -636,22 +650,23 @@
   "loathsome_limbs": {
    "source": "monsters-A-Z.md:17246",
    "quote": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn",
-   "path": "creature damage",
+   "path": "creature damage, any turn's end",
    "names": [
-    "Loathsome Limbs"
+    "Loathsome Limbs",
+    "loathsome_limbs",
+    "turn_slashing"
    ],
-   "finding": "Loathsome Limbs over-holds, before any die, because no per-turn Slashing record exists. (1) Slashing runs only on a Troll at its maximum with a bound under 15, and the bound counts a Critical Hit, so a d8 or larger Slashing weapon (Longsword, Battleaxe, Greatsword...) never runs against a Troll, and a d6 one only with a modifier of +2 or less. (2) After any damage, all Slashing is held until the Troll is back at its maximum, which in a live fight is likely the rest of the fight. (3) A second damaging operation on a Troll in one Turn needs a later turn (prose_holds.state_held), Slashing or not. Fire, Acid and other damage run; Regeneration is unchanged",
-   "owner": "#231 combat engine: a per-turn Slashing damage record on the creature state (M2 successor) lifts it",
    "cases": [
     {
      "role": "applicable",
      "kind": "creature_damage",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {"creature": "monsters.troll.troll", "hp": 50, "max_hp": 94},
      "damage_type": "slashing",
      "amount": 10,
      "most": 10,
-     "note": "a damaged Troll: its earlier damage may be this turn's Slashing, so Slashing is held before any die"
+     "shows": "turn_slashing",
+     "note": "Slashing on a damaged Troll is tallied for the turn (C25: held before any die)"
     },
     {
      "role": "inapplicable",
@@ -661,35 +676,38 @@
      "damage_type": "bludgeoning",
      "amount": 40,
      "most": 40,
-     "note": "other damage adds no Slashing, and the Slashing a turn executes stays under 15 (it runs only from the maximum and under 15), so this cannot complete the trigger"
+     "note": "other damage adds no Slashing: no tally"
     },
     {
      "role": "applicable",
      "kind": "weapon_attack",
-     "expect": "refused_naming",
+     "expect": "executed",
      "target": {"creature": "monsters.troll.troll", "hp": 40, "max_hp": 94},
      "weapon": "equipment.weapons.longsword",
-     "note": "the delivered weapon route: a Longsword on a Bloodied Troll"
+     "shows": "turn_slashing",
+     "note": "the delivered weapon route: a Longsword on a Bloodied Troll rolls and its Slashing is tallied (C25: held)"
     },
     {
      "role": "applicable",
      "kind": "creature_damage",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {"creature": "monsters.troll.troll", "hp": 94},
      "damage_type": "slashing",
      "amount": 16,
      "most": 16,
-     "note": "16 Slashing from the maximum: later damage this turn could leave it Bloodied, so it is held"
+     "shows": "turn_slashing",
+     "note": "16 Slashing from the maximum is tallied (C25: held)"
     },
     {
-     "role": "inapplicable",
+     "role": "applicable",
      "kind": "creature_damage",
-     "expect": "silent",
+     "expect": "executed",
      "subject": {"creature": "monsters.troll.troll", "hp": 94},
      "damage_type": "slashing",
      "amount": 10,
      "most": 10,
-     "note": "at its maximum (no damage yet) and under 15"
+     "shows": "turn_slashing",
+     "note": "10 Slashing at its maximum counts toward the turn's 15 (C25: inapplicable, since the hold kept a turn's Slashing under 15)"
     },
     {
      "role": "inapplicable",
@@ -705,23 +723,166 @@
     {
      "role": "applicable",
      "kind": "weapon_attack",
-     "expect": "refused_naming",
+     "expect": "executed",
      "target": {"creature": "monsters.troll.troll", "hp": 94},
      "weapon": "equipment.weapons.longsword",
-     "note": "a Longsword on an unhurt Troll: a Critical Hit can deal 15+ Slashing, which later damage this turn could complete, so it is held before any die"
+     "shows": "turn_slashing",
+     "note": "a Longsword on an unhurt Troll rolls and is tallied (C25: held, a Critical Hit can deal 15+)"
     },
     {
-     "role": "inapplicable",
+     "role": "applicable",
      "kind": "creature_damage",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {"creature": "monsters.troll.troll", "hp": 90, "max_hp": 94},
      "damage_type": "slashing",
      "amount": 10,
      "most": 10,
-     "note": "over-hold when the 4 damage was an earlier turn's: no state records which turn's damage it was"
+     "shows": "turn_slashing",
+     "note": "the recorded C25 over-hold (4 damage from an earlier turn) is lifted: the tally names its own turn"
+    },
+    {
+     "role": "applicable",
+     "kind": "end_turn",
+     "expect": "executed",
+     "subject": {"creature": "monsters.troll.troll", "hp": 47, "max_hp": 94, "slashing": [9, 15]},
+     "shows": ["\"slashing_taken\": 15", "\"missing_limbs\": 1", "\"uses_left\": 3", "\"created\": [\"creature\"]"],
+     "note": "Bloodied (47 of 94 is half) and 15 Slashing this turn: any turn's end (a wolf's) severs one limb, a Troll Limb is created, one of 4/Day is spent"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "end_turn",
+     "expect": "silent",
+     "subject": {"creature": "monsters.troll.troll", "hp": 47, "max_hp": 94, "slashing": [9, 14]},
+     "note": "14 Slashing this turn: under 15"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "end_turn",
+     "expect": "silent",
+     "subject": {"creature": "monsters.troll.troll", "hp": 48, "max_hp": 94, "slashing": [9, 20]},
+     "note": "48 of 94: not Bloodied"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "end_turn",
+     "expect": "silent",
+     "subject": {"creature": "monsters.troll.troll", "hp": 40, "max_hp": 94, "slashing": [8, 20]},
+     "note": "20 Slashing in an earlier turn (8), not the ending one (9)"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "end_turn",
+     "expect": "silent",
+     "subject": {"creature": "monsters.troll.troll", "hp": 40, "max_hp": 94, "slashing": [9, 20], "spent": {"monsters.troll.troll/Loathsome Limbs": [4, 4]}},
+     "note": "4/Day spent: no use left"
+    },
+    {
+     "role": "applicable",
+     "kind": "end_turn",
+     "expect": "executed",
+     "subject": {"creature": "monsters.troll.troll", "hp": 40, "max_hp": 94, "slashing": [9, 20], "conditions": [["exhaustion", 5]]},
+     "shows": ["\"missing_limbs\": 1", "\"created\": [\"creature\"]"],
+     "note": "Exhaustion 5 from elsewhere: the severance still happens and does not kill, as troll_limbs reads it (Regeneration's 'dies only if', :17248, over Exhaustion's death); unreachable in play, where only the 4/Day trait gives a creature Exhaustion"
     }
    ],
-   "note": "m1-playtest-combat: guarded, not executed. No state records a turn's Slashing damage, the severed limbs, the Exhaustion they cause or the 4/Day uses, and no route creates the Troll Limb. prose_holds.refuse_limbs caps Slashing, before any die and again on the rolled hit: Slashing runs only on a Troll at its maximum (no damage yet this turn) with a bound under 15, so a turn's executed Slashing stays under 15 and the trigger cannot be reached; other damage is never held. Recorded over-hold (case 7, finding and owner): Slashing on a Troll damaged in an earlier turn is held until it is back at its maximum. Before this batch the trait was silent (dispositioned as an end-of-turn trigger)."
+   "evidence": [
+    "tests/pipeline/rpg/test_troll_limbs.py",
+    "tests/pipeline/orchestrator/test_troll_limbs_turn.py"
+   ],
+   "guard": "Executed on the C26 typed CreatureLimbSeveranceFact (troll_limbs, #231 M1): each hit's Slashing is tallied for the turn it lands in; any turn's end severs a limb of a Bloodied Troll with 15+ that turn and a use left, raising its Exhaustion and creating a Troll Limb. A severance never kills (case 13, the runtime's reading of Regeneration over Exhaustion's death; earlier drafts refused it as an Owner reading). Not made: the limb's map token, Troll Spawn. Under a binding that does not type the trait the C25 hold (prose_holds.refuse_limbs) re-arms (test_bypassing_loathsome_limbs_is_reported).",
+   "note": "m1-playtest-combat held it (C25: no per-turn Slashing record; Slashing ran only on a Troll at its maximum under 15, recorded over-hold on a Troll damaged in an earlier turn). C26 types it; cases 0-7 keep their positions and moved from that hold to execution, case 4 from inapplicable to applicable (its 10 Slashing now counts toward 15), case 7's over-hold is lifted. Cases 8-13 are the end-of-turn trigger and its source boundaries (monsters-A-Z.md:17246; Bloodied, rules-glossary.md:269)."
+  },
+  "exhaustion_d20": {
+   "source": "rules-glossary.md:780",
+   "quote": "When you make a D20 Test, the roll is reduced by 2 times your Exhaustion level.",
+   "path": "check, save, attack, Initiative, death save",
+   "names": [
+    "exhaustion",
+    "Exhaustion"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "check",
+     "expect": "executed",
+     "subject": {"cls": "classes.wizard", "level": 3, "species": "human", "conditions": [["exhaustion", 2]]},
+     "ability": "intelligence",
+     "shows": "\"exhaustion\": -4",
+     "note": "level 2: the check is reduced by 4"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "silent",
+     "subject": {"cls": "classes.wizard", "level": 3, "species": "human"},
+     "ability": "intelligence",
+     "note": "unexhausted: nothing to take off"
+    },
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "executed",
+     "subject": {"cls": "classes.wizard", "level": 3, "species": "human", "conditions": [["exhaustion", 1], ["exhaustion", 2]]},
+     "ability": "dexterity",
+     "shows": "\"exhaustion\": -6",
+     "note": "cumulative (rules-glossary.md:778): two instances, levels 1 and 2, reduce the save by 6"
+    },
+    {
+     "role": "applicable",
+     "kind": "initiative",
+     "expect": "executed",
+     "subject": {"cls": "classes.wizard", "level": 3, "species": "human", "conditions": [["exhaustion", 1]]},
+     "shows": "\"exhaustion\": -2",
+     "note": "Initiative is a Dexterity check, so a D20 Test"
+    },
+    {
+     "role": "applicable",
+     "kind": "death_save",
+     "expect": "executed",
+     "subject": {"cls": "classes.wizard", "level": 3, "species": "human", "conditions": [["exhaustion", 1]]},
+     "shows": "\"exhaustion\": -2",
+     "note": "a death save is a saving throw, so a D20 Test (rules-glossary.md D20 Tests)"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "attacker_subject": {"cls": "classes.wizard", "level": 3, "species": "human", "conditions": [["exhaustion", 1]]},
+     "target": {"creature": "animals.wolf", "hp": 11},
+     "shows": "\"exhaustion\": -2",
+     "note": "the attacker's own attack roll"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {"cls": "classes.wizard", "level": 3, "species": "human"},
+     "target": {"creature": "animals.wolf", "hp": 11, "conditions": [["exhaustion", 2]]},
+     "note": "the target's Exhaustion: not its D20 Test, so the attack is unchanged (formerly refused)"
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_save",
+     "expect": "executed",
+     "subject": {"creature": "monsters.troll.troll", "hp": 94, "conditions": [["exhaustion", 1]]},
+     "ability": "constitution",
+     "shows": "\"exhaustion\": -2",
+     "note": "a creature's save: a Troll missing a limb (Loathsome Limbs' Exhaustion)"
+    },
+    {
+     "role": "applicable",
+     "kind": "save",
+     "expect": "refused_naming",
+     "subject": {"cls": "classes.wizard", "level": 3, "species": "human", "conditions": [["exhaustion", 6]]},
+     "ability": "dexterity",
+     "note": "level 6: the subject dies (rules-glossary.md:778), which is not executed; refused before any die"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_exhaustion_d20.py"
+   ],
+   "guard": "Executed on the typed glossary.exhaustion/d20_tests_affected fact (conditions.d20_reduction, #231 M1): checks, Initiative, saves, death saves, the character's attack and a creature's save, attack, Initiative and contest (the creature routes are witnessed in the evidence). A total level of 6 refuses before any die. Open: no delivered Turn witnesses the reduction.",
+   "note": "Found by the troll contract (m1-exhaustion), not by a scan: rules-glossary.md is not a scanned file, so this is a blanket row; its quote is checked by hand against line 780. Before M1 every exhausted D20 Test refused, and a target's Exhaustion refused an attack on it."
   },
   "aura_of_devotion": {
    "source": "classes.md:5978",
@@ -3159,7 +3320,7 @@
      "damage_type": "slashing",
      "amount": 6,
      "most": 6,
-     "note": "the route's bound (a weapon attack's, as case 2): unbounded, Slashing to a Troll is held by Loathsome Limbs (its row)"
+     "note": "the route's bound (a weapon attack's, as case 2); Regeneration is unchanged by Slashing (C26 tallies it for Loathsome Limbs, its row; on C25 unbounded Slashing was held)"
     },
     {
      "role": "applicable",
@@ -3514,17 +3675,55 @@
    "cases": [
     {
      "role": "applicable",
+     "kind": "save_effect_on_creature",
+     "expect": "executed",
+     "source": "monsters.sphinxes.sphinx_of_valor",
+     "entry": "Third Roar",
+     "target": {
+      "creature": "monsters.vrock.vrock",
+      "hp": 104
+     },
+     "shows": "monsters.vrock.vrock/Magic Resistance",
+     "note": "m1-magic: 'The sphinx emits a magical roar' (monsters-A-Z.md:16154): the Vrock saves with Advantage"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "breath_on_creature",
+     "expect": "silent",
+     "target": {
+      "creature": "monsters.vrock.vrock",
+      "hp": 104
+     },
+     "note": "m1-magic: a dragon's breath is no spell, magic item or phenomenon a rule labels magical (rules-glossary.md:1062): one die, a natural 20, half damage"
+    },
+    {
+     "role": "applicable",
      "kind": "creature_save",
      "expect": "refused_naming",
      "subject": {
-      "creature": "monsters.balor.balor",
-      "hp": 50
+      "creature": "monsters.vrock.vrock",
+      "hp": 104
      },
-     "ability": "dexterity"
+     "ability": "dexterity",
+     "note": "the bare seam: a caller that does not establish whether its effect is magical refuses by name, never granting or dropping the Advantage"
+    },
+    {
+     "role": "applicable",
+     "kind": "save_effect_on_creature",
+     "expect": "refused_other",
+     "masked_by": "Legendary Resistance",
+     "source": "monsters.sphinxes.sphinx_of_valor",
+     "entry": "Third Roar",
+     "target": {
+      "creature": "monsters.balor.balor",
+      "hp": 287
+     },
+     "note": "m1-magic: Magic Resistance settled, the Balor's Legendary Resistance (a save override, not executed) still refuses before any die: another trait is not disregarded"
     }
    ],
-   "finding": "Over-refusal: a Magic Resistance creature refuses every save, including against nonmagical effects (its typed circumstance, spells and magical effects, is not evaluable), so it cannot save against a Topple or a creature's breath.",
-   "owner": "#231 M4 (proposed), family: Roll alterations, bystanders and turn triggers; seam: saves._creature_trait"
+   "finding": "Executed (m1-magic): the save is told whether its forcing effect is magical. A roster entry is magical exactly when prose_holds.MAGICAL_EFFECTS (the reviewed magic_scan) lists it; Topple and a death save are never magical. Magical: Advantage, combined with every other contributor (Restrained cancels it on Dexterity). Nonmagical: an ordinary roll. Unestablished (a caller passing no classification): refused by name. Through the roar, breath, Topple and death-save routes (review-15d-m1/m1-magic/sweep.out): 27 of the 34 holders execute; the 6 with Legendary Resistance (Balor, Mummy Lord, Pit Fiend, Solar, Tarrasque, Unicorn) still refuse by that name; the Archmage's damaging routes refuse naming its conditional condition immunity (its death save rolls). No spell or magic-item route exists yet: one must pass magical=True.",
+   "owner": "#231 M1 (m1-magic); Legendary Resistance: #231 M4 (proposed), seam: saves.refuse_contributors",
+   "guard": "saves._creature_trait: forcing_effect_is_a_spell_or_magical reads the caller's magical (True/False); None refuses by name. Callers: creature_effects.prepare and creature_attacks._check_rider (MAGICAL_EFFECTS), attacks._mastery Topple (False), lifecycle.prepare death save (False)."
   },
   "greater_magic_resistance": {
    "source": "monsters-A-Z.md:13797",
@@ -5171,14 +5370,230 @@
       "species": "human",
       "feat": "feats.archery"
      },
+     "weapon": "equipment.weapons.shortbow",
+     "ammunition": "equipment.adventuring_gear.arrows",
      "target": {
       "creature": "animals.wolf",
       "hp": 11
      },
-     "note": "holder-wide: also a melee club attack"
+     "note": "a Ranged weapon: read where it applies (#231 M1 Fighting Style)"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "human",
+      "feat": "feats.archery"
+     },
+     "target": {
+      "creature": "animals.wolf",
+      "hp": 11
+     },
+     "note": "a melee club attack: Archery can't change it, so it plays"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "attacker_subject": {"cls": "classes.fighter", "level": 1, "species": "human", "feat": "feats.archery", "feat_source": ["classes.fighter.fighting_style", "fighting_style"]},
+     "weapon": "equipment.weapons.shortbow",
+     "ammunition": "equipment.adventuring_gear.arrows",
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "shows": "\"archery\": 2",
+     "note": "a Fighter 1 holding Archery through its Fighting Style feature: +2 to a Ranged weapon's attack roll (feats.md:89)"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {"cls": "classes.fighter", "level": 1, "species": "human", "feat": "feats.archery", "feat_source": ["classes.fighter.fighting_style", "fighting_style"]},
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "note": "the same Fighter's melee club attack: no bonus"
     }
    ],
-   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+   "evidence": [
+    "tests/pipeline/rpg/test_fighting_style_play.py"
+   ],
+   "guard": "Executed on the C26 typed Fighting Style feat (grants.fighting_style, #231 M1): +2 on a legally held pick's Ranged weapon attack (case 2), none in melee (case 3). Case 0 is a sheet boundary, not a gap: a Wizard citing Archery to its class holds no style, so the ranged attack refuses before any die naming it (never a +2 by assumption, never silently dropped; repair on the sheet).",
+   "note": "C25 typed no Archery value: case 0 refused naming it, which on C26 still refuses, but because the pick is illegal. Cases 2-3 are the legal holder (C26)."
+  },
+  "defense": {
+   "source": "feats.md:95",
+   "quote": "While you're wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class.",
+   "path": "attack against a character",
+   "names": [
+    "feats.defense",
+    "\"defense\": "
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "target": {"cls": "classes.fighter", "level": 1, "species": "human", "feat": "feats.defense", "feat_source": ["classes.fighter.fighting_style", "fighting_style"], "items": ["equipment.armor.chain_mail"]},
+     "target_is_enemy": true,
+     "shows": "\"defense\": 1",
+     "note": "a Fighter in Chain Mail holding Defense: +1 to the Armor Class the attack is judged against"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {"cls": "classes.fighter", "level": 1, "species": "human", "feat": "feats.defense", "feat_source": ["classes.fighter.fighting_style", "fighting_style"]},
+     "target_is_enemy": true,
+     "note": "the same Fighter unarmored: no bonus"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_fighting_style_play.py"
+   ],
+   "guard": "Executed on the C26 typed feat (defense._character_ac): +1 while wearing armor, on every attack against the character (the creature attack route reads the same Armor Class; witnessed in the evidence)."
+  },
+  "great_weapon_fighting": {
+   "source": "feats.md:101",
+   "quote": "you can treat any 1 or 2 on a damage die as a 3",
+   "path": "attack damage",
+   "names": [
+    "feats.great_weapon_fighting"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "attacker_subject": {"cls": "classes.fighter", "level": 1, "species": "human", "feat": "feats.great_weapon_fighting", "feat_source": ["classes.fighter.fighting_style", "fighting_style"]},
+     "weapon": "equipment.weapons.greatsword",
+     "faces": [1, 2],
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "shows": "\"damage_counted\": [3, 3]",
+     "note": "a Greatsword (Two-Handed), faces 1 and 2: each counted as 3"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "attacker_subject": {"cls": "classes.fighter", "level": 1, "species": "human", "feat": "feats.great_weapon_fighting", "feat_source": ["classes.fighter.fighting_style", "fighting_style"]},
+     "weapon": "equipment.weapons.longsword",
+     "two_handed": true,
+     "faces": [2],
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "shows": "\"damage_counted\": [3]",
+     "note": "a Versatile Longsword held in two hands: face 2 counted as 3"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {"cls": "classes.fighter", "level": 1, "species": "human", "feat": "feats.great_weapon_fighting", "feat_source": ["classes.fighter.fighting_style", "fighting_style"]},
+     "weapon": "equipment.weapons.longsword",
+     "faces": [2],
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "note": "the Longsword in one hand: not held with two hands, the face stays 2"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_fighting_style_play.py"
+   ],
+   "guard": "Executed on the C26 typed feat (attacks.prepare, damage_die_floor): each 1 or 2 counted as 3 on a Two-Handed, or two-handed Versatile, melee weapon. A reported total that hides the faces refuses (evidence)."
+  },
+  "two_weapon_fighting": {
+   "source": "feats.md:107",
+   "quote": "you can add your ability modifier to the damage of that attack",
+   "path": "attack damage",
+   "names": [
+    "feats.two_weapon_fighting"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "attacker_subject": {"cls": "classes.fighter", "level": 1, "species": "human", "feat": "feats.two_weapon_fighting", "feat_source": ["classes.fighter.fighting_style", "fighting_style"]},
+     "weapon": "equipment.weapons.dagger",
+     "other_hand": "equipment.weapons.club",
+     "extra": "light",
+     "ability": "dexterity",
+     "faces": [3],
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "shows": ["\"dexterity_modifier\": 2", "\"rolled\": 5"],
+     "note": "Light's extra attack with a Dagger: its positive Dexterity modifier (+2) is added, 3 + 2"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {"cls": "classes.fighter", "level": 1, "species": "human", "feat": "feats.two_weapon_fighting", "feat_source": ["classes.fighter.fighting_style", "fighting_style"]},
+     "weapon": "equipment.weapons.dagger",
+     "ability": "dexterity",
+     "faces": [3],
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "note": "an ordinary Dagger attack: the modifier is already added, nothing to change"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_fighting_style_play.py"
+   ],
+   "guard": "Executed on the C26 typed feat (attacks.prepare): a positive modifier Light (or Nick) leaves out of the extra attack is added."
+  },
+  "rage_damage": {
+   "source": "classes.md:244",
+   "quote": "When you make an attack using Strength",
+   "path": "attack damage",
+   "names": [
+    "Rage Damage",
+    "\"damage_bonus\": 2"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "attacker_subject": {"cls": "classes.barbarian", "level": 1, "species": "human", "raging": true},
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "shows": "\"rolled\": 5",
+     "note": "a raging Barbarian 1's Strength club attack: +2 (the table's level-1 Rage Damage), face 4 - 1 + 2"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {"cls": "classes.barbarian", "level": 1, "species": "human", "raging": true},
+     "weapon": "equipment.weapons.dagger",
+     "ability": "dexterity",
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "note": "a Dexterity attack while raging: no bonus"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {"cls": "classes.barbarian", "level": 1, "species": "human"},
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "note": "not raging"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_rage_combat.py"
+   ],
+   "guard": "Executed on the C19 typed Rage benefit (rage.for_attack): the table's bonus on a Strength attack's damage while raging.",
+   "note": "Found by the attack_outcomes scan added for the Fighting Style feats (#231 M1 C26); not in the catalogue before. Already executed on the delivered route, so no claim reopens; the name '\"damage_bonus\": 2' is the level-1 bonus the record carries, so a 0 bonus (the Dexterity case) is not read as executed."
+  },
+  "base_armor_class": {
+   "source": "classes.md:260",
+   "quote": "your base Armor Class equals 10 plus your Dexterity and Constitution modifiers",
+   "path": "attack against a character",
+   "names": [
+    "Unarmored Defense"
+   ],
+   "evidence": [
+    "tests/services/dnd5e_state/test_base_armor_class_legality.py",
+    "tests/services/dnd5e_state/test_base_armor_class_choice.py",
+    "tests/pipeline/orchestrator/test_base_armor_class_turn.py"
+   ],
+   "guard": "A base Armor Class formula, not a bonus added to a roll: Barbarian and Monk Unarmored Defense (classes.md:260, :5072) and Draconic Resilience (:8572) are C22 typed bases, validated at setup and level gain and chosen once on the sheet (AC2); defense._character_ac reads the recorded base on every attack against the character (the evidence)."
   },
   "irresistible_offense": {
    "source": "feats.md:151",
@@ -6020,6 +6435,17 @@
   "feats.md:77": "grappler",
   "feats.md:79": "grappler",
   "feats.md:89": "archery",
+  "feats.md:95": "defense",
+  "feats.md:101": "great_weapon_fighting",
+  "feats.md:107": "two_weapon_fighting",
+  "classes.md:244": "rage_damage",
+  "classes.md:260": "base_armor_class",
+  "classes.md:5072": "base_armor_class",
+  "classes.md:8572": "base_armor_class",
+  "classes.md:2210": "-spellcasting",
+  "classes.md:3535": "-spellcasting",
+  "classes.md:6416": "-spellcasting",
+  "classes.md:7668": "-spellcasting",
   "feats.md:129": "-other_family",
   "feats.md:151": "irresistible_offense",
   "character-origins.md:251": "-item_or_object",

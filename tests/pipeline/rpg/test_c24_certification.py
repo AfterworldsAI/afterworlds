@@ -120,10 +120,12 @@ def test_an_override_of_a_c24_component_refuses_its_reader(
 def test_the_turn_start_governs_what_heroic_rally_reads() -> None:
     index = real_index()
     assert {*BLOODIED, CEILING} <= set(_governing(index, Operation.BEGIN_TURN))
-    # end_turn shares the turn procedure but heals no one.
+    # end_turn shares the turn procedure but heals no one. Since #231 M1
+    # combat styles it reads Bloodied for Loathsome Limbs (test_c26_
+    # certification); the death save still reads neither.
     for operation in (Operation.END_TURN, Operation.DEATH_SAVING_THROW):
         assert CEILING not in set(_governing(index, operation)), operation
-        assert BLOODIED[0] not in set(_governing(index, operation)), operation
+    assert BLOODIED[0] not in set(_governing(index, Operation.DEATH_SAVING_THROW))
 
 
 @_CHANGES
@@ -148,7 +150,10 @@ def test_a_changed_bloodied_rule_refuses_the_turn_start() -> None:
         real_index(), *BLOODIED[0], supplied_by_override_id="house-rule"
     )
     _refused(Operation.BEGIN_TURN, changed, RefusalKind.INCOMPATIBLE_CERTIFICATION)
-    _certified(Operation.END_TURN, changed)
+    # Loathsome Limbs reads it at any turn's end (#231 M1 combat styles); a
+    # death save reads no Bloodied rule.
+    _refused(Operation.END_TURN, changed, RefusalKind.INCOMPATIBLE_CERTIFICATION)
+    _certified(Operation.DEATH_SAVING_THROW, changed)
 
 
 # Dark One's Blessing: Temporary Hit Points don't stack. The holder's own drop

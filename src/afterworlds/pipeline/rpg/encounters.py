@@ -515,7 +515,7 @@ def _creature(
             "it places its turn, which is not executable here, and it does "
             "not roll Initiative as an ordinary combatant",
         )
-    advantage, disadvantage = checks._advantage(  # noqa: SLF001
+    advantage, disadvantage, exhausted = checks._advantage(  # noqa: SLF001
         creature,  # type: ignore[arg-type]
         index,
         AbilityScore.DEXTERITY,
@@ -524,12 +524,16 @@ def _creature(
     )
     if surprised:
         disadvantage = (*disadvantage, _surprise_source(index))
+    # An exhausted creature's roll differs, so it never shares a group's.
+    breakdown = {"initiative_modifier": modifier}
+    if exhausted:
+        breakdown["exhaustion"] = exhausted
     return InitiativeGroup(
         members=refs,
         roller=_key(refs[0]),
         label="Initiative",
-        modifier=modifier,
-        breakdown={"initiative_modifier": modifier},
+        modifier=modifier + exhausted,
+        breakdown=breakdown,
         advantage_sources=advantage,
         disadvantage_sources=disadvantage,
         surprised=surprised,

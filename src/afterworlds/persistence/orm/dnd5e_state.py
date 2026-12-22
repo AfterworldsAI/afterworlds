@@ -314,7 +314,7 @@ class RpgTurnEdgeORM(Base):
         sa.CheckConstraint(
             "kind IN ('begin', 'end', 'use', 'start_encounter', 'end_encounter',"
             " 'leave', 'move', 'reaction', 'ready', 'attacked', 'join',"
-            " 'sunlight')",
+            " 'sunlight', 'placed_after')",
             name="ck_rpg_turn_edges_kind",
         ),
         sa.CheckConstraint(
@@ -327,7 +327,7 @@ class RpgTurnEdgeORM(Base):
         ),
         sa.CheckConstraint(
             "(kind IN ('start_encounter', 'end_encounter', 'move', 'ready', 'join',"
-            " 'sunlight')) = (payload IS NOT NULL)",
+            " 'sunlight', 'placed_after')) = (payload IS NOT NULL)",
             name="ck_rpg_turn_edges_payload",
         ),
     )

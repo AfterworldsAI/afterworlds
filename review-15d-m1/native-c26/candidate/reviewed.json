@@ -1,0 +1,50 @@
+{
+ "left_prose_bound_added": [
+  {"file": "classes.md", "lines": [4715], "why": "'(see \"Feats\")' is a cross-reference and 'Defense is recommended.' is advice; only 'gain a Fighting Style feat of your choice' is typed (fighting_style_feat_choice)"},
+  {"file": "classes.md", "lines": [5578, 6362], "why": "'(see \"Feats\" for feats)' and '(see \"Feats\")' are cross-references. Both sentences around them are typed (fighting_style_feat_choice, and the option's instead_of)"},
+  {"file": "classes.md", "lines": [5580, 6364], "why": "The option's name, the spell-list cross-reference '(see the Cleric (Druid) class's section ...)' and the recommended cantrips ('Guidance and Sacred Flame (Starry Wisp) are recommended.') are advice and cross-reference; the cantrips learned, the list, the class they count for, the ability and the replacement are typed (fighting_style_cantrip_option)"},
+  {"file": "monsters-A-Z.md", "lines": [17246], "why": "'The limb acts immediately after the troll's turn.' is already typed on the same component (created_creature_turn {after_creator}, C20) and '(4/Day)' is its creature_entry_usage (C20); neither is restated. The rest of the entry is typed (creature_limb_severance)"}
+ ],
+ "supersedes_deferrals": [
+  {"file": "monsters-A-Z.md", "lines": [17246], "deferred_by": "C25 not_in_this_candidate ('Troll Loathsome Limbs (beyond its typed 4/Day)': executing it needs a per-turn Slashing record, limb, Exhaustion and use state, and creation of the Troll Limb (#231 M2 combat engine))", "why": "The #231 M1 instruction asks for working Troll Loathsome Limbs, including limb timing, Exhaustion, regrowth and daily uses, and the Troll runtime session builds the per-turn state on this fact (troll-runtime-contract.md). C26 types the trigger, the limb, the Exhaustion and the regrowth; the 4/Day and the limb's turn stay their accepted C20 facts"}
+ ],
+ "not_in_this_candidate": [
+  {"what": "every C17 to C25 fact", "why": "carried from recorded C25 unchanged. C26 adds facts to 15 components of the character-origins-feats, classes and monsters batches, changing only their facts and, for the 13 prose_bound ones, their handling"},
+  {"file": "feats.md", "lines": [17], "what": "A feat is taken once unless its description says otherwise", "why": "Already the accepted general feat rule; each Fighting Style feat says nothing otherwise, so a second style feature's feat must differ. The style feat choice reads it, nothing is re-typed"},
+  {"file": "monsters-A-Z.md", "lines": [17248], "what": "Troll Regeneration", "why": "Already typed and accepted (creature_regeneration, C20). The Troll's death stays Regeneration's rule"},
+  {"file": "monsters-A-Z.md", "lines": [17264], "what": "The Troll Limb stat block", "why": "Already its own accepted creature record (monsters.troll.troll_limb), which creature_limb_severance.becomes names"},
+  {"file": "monsters.md", "lines": [429], "what": "X/Day uses return on a Long Rest", "why": "Already typed and accepted on monsters.parts_of_a_stat_block/limited_usage (usage_limit_rule {per_day, regain [long_rest]}); the Troll's 4/Day reads it"},
+  {"what": "Magic Resistance (34 holders)", "why": "No data is needed: each holder already carries creature_roll_modifier with applies_when.stated forcing_effect_is_a_spell_or_magical. The over-refusal is the runtime's reader (saves), which the AC1 sibling audit's reviewed table prose_holds.MAGICAL_EFFECTS can answer"},
+  {"what": "Troll Spawn (the 24-hour, 1d12 regrowth of a severed limb into a troll)", "why": "Not on the Troll stat block this candidate types; #231 M4"}
+ ],
+ "readings_to_check": {
+  "style_feat_prerequisite_is_the_resolved_feature": "':87 Fighting Style Feat (Prerequisite: Fighting Style Feature)' is fighting_style_feat with no field. Which features are the Fighting Style Feature is the accepted reference resolution on the same component (alternatives-17-feats.<feat>-category: Fighter 1, Paladin 2, Ranger 2), not restated",
+  "style_feat_prerequisite_holds_with_the_option": "A Paladin who took Blessed Warrior (or a Ranger, Druidic Warrior) still has the Fighting Style feature, so meets the prerequisite. Player-favorable with no tradeoff; the SRD does not say otherwise",
+  "archery_is_the_weapons_range_class": "'attack rolls you make with Ranged weapons' is weapon_attack_roll_bonus {2, ranged}: the weapon's class decides, so a thrown Melee weapon gains nothing (SRD-literal)",
+  "defense_needs_worn_armor": "'While you're wearing Light, Medium, or Heavy armor' is while_wearing [light, medium, heavy]; a Shield is not armor",
+  "gwf_every_damage_die": "'any 1 or 2 on a damage die' applies to every damage die rolled for the attack, critical dice included. It is never worse to apply, so the runtime may apply it without asking (optional records the printed 'can')",
+  "gwf_two_sentences_one_fact": "The weapon-property sentence is the same benefit's condition: weapon_properties_any_of [two_handed, versatile], cited as the fact's second source",
+  "twf_names_the_light_extra_attack": "'an extra attack as a result of using a weapon that has the Light property' is the extra attack of the accepted Light rule (equipment.weapons.light/light light_extra_attack); extra_attack_ability_damage names it. A negative modifier is already added, so it is never added twice",
+  "twf_through_nick": "Nick moves the same Light extra attack into the Attack action; it is still 'an extra attack as a result of using a weapon that has the Light property', so the modifier is added (player-favorable, no tradeoff). A runtime reading; the fact names the Light rule only",
+  "fighter_replacement_scope": "':4717 you can replace the feat you chose' is the Fighter level-1 feature's own feat (replaceable_on_class_level_gain true). The Champion's Additional Fighting Style states no replacement (false). Owner decision open: also allow the Champion's feat (player-favorable)",
+  "option_instead_of_the_feat": "'Instead of choosing one of those feats, you can choose the option below' is cited by the feature's choice and named by the option's instead_of: the character takes the feat or the option, never both",
+  "option_cantrips_and_replacement": "'You learn two Cleric cantrips of your choice' is cantrips 2 from classes.cleric's list (level 0); they count as classes.paladin spells with charisma; on gaining a Paladin level one may be replaced by another Cleric cantrip. Druidic Warrior likewise (classes.druid, classes.ranger, wisdom)",
+  "limbs_checked_at_every_turn_end": "'If the troll ends any turn' is at end_of_turn with on_any_turn true: every creature's turn end, not only the Troll's",
+  "limbs_bloodied_includes_zero": "Bloodied is 'half its Hit Points or fewer' (rules-glossary.md:269), so a Troll at 0 Hit Points is Bloodied",
+  "limbs_damage_is_per_turn_total": "'took 15+ Slashing damage during that turn' is the Slashing damage totalled over that turn (after resistance and the like), minimum_damage_during_turn 15",
+  "limbs_one_per_trigger_and_use": "One limb is severed per firing, and each firing spends one of the 4/Day uses (creature_entry_usage, C20); uses return when the Troll finishes a Long Rest (monsters.md:429)",
+  "limbs_exhaustion_per_missing_limb": "'1 Exhaustion level for each missing limb' is a standing count of missing limbs, not a level gained per firing that persists after regrowth",
+  "limbs_regrow_on_next_regain": "'grows replacement limbs the next time it regains Hit Points' regrows every missing limb at once and ends those Exhaustion levels; severed Troll Limbs stay",
+  "limb_severed_off_the_trolls_turn": "'The limb acts immediately after the troll's turn' (created_creature_turn after_creator): a limb severed at the end of another creature's turn first acts after the Troll's next turn. A runtime reading; Owner decision open"
+ },
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: follow the SRD 5.2.1; prefer the player-favorable reading where there is no real tradeoff. Ingestion types only what the SRD states"
+ },
+ "determinations": {},
+ "accepted_proposals": [
+  {"batch": "monsters", "path": "review-15d-m1/native-c21/preview/monsters-C21-PROPOSAL.json", "rendered_sha256": "6dc16a561459b1689e9afd141af438b0e3cfacd17db92b3d1a11a2e68329bad1", "identity": "6362b43fced5015afe7724c9d2bf33faad143f5da85067706fba687957d0b1dd", "schema": "5d-representation-schema-33", "bound_by": "recorded C25's schema anchor for monsters"},
+  {"batch": "character-origins-feats", "path": "review-15d-m1/native-c24/preview/character-origins-feats-C24-PROPOSAL.json", "rendered_sha256": "f4319619f2cf0b3f45f59ad27c9c4b5ff8ef40d0c5cf3c9d0c8dbcc812780d8a", "identity": "ad3f739ba6a5d36b7ebab1dd245d0e6195b41b7f724730435b5dbbd35ae128b0", "schema": "5d-representation-schema-36", "bound_by": "recorded C25's schema anchor for character-origins-feats"},
+  {"batch": "classes", "path": "review-15d-m1/native-c25/preview/classes-C25-PROPOSAL.json", "rendered_sha256": "2bd1ed584d677b776e2db2c8621dcfd57cb1d6e229a6761c2ae5645b183bc640", "identity": "abc143bbe3b5e5199008ba32d38cfdc3b9bcef1e0cd3ffd18a0e9be8de73fdb4", "schema": "5d-representation-schema-37", "bound_by": "recorded C25's schema anchor for classes"}
+ ],
+ "accepted_proposals_how": "Each render is the write-once preview output of the packet that last changed its batch (C21 for monsters, C24 for character-origins-feats, C25 for classes). They are git-ignored in this checkout. Each is pinned by SHA and its identity equals recorded C25's schema anchor; the builder refuses any other file"
+}

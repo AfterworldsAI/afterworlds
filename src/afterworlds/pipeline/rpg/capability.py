@@ -210,8 +210,27 @@ __all__ = [
 #: setup, revision and the sheet; a Paladin's, Ranger's or Rogue's mastery
 #: kind is admitted in play when the character is proficient with it), so
 #: the adapter version moves.
-MANIFEST_VERSION = "15b-manifest-18"
-ADAPTER_VERSION = "15b-d20-25"
+#: CRD Issue 15d (#231) M1 combat styles, on C26: ``-18`` and ``-25``
+#: are on ``main``. ``end_turn`` now executes Loathsome Limbs at any turn's
+#: end (:mod:`.troll_limbs`): it reads the Bloodied predicate, creates the
+#: severed Troll Limb with its printed Hit Points and places it in the
+#: Initiative order, so those rules join its governing set (its own, not the
+#: turn procedure ``begin_turn`` shares) and its fingerprint moves. Magic
+#: Resistance now turns on whether the forcing effect is magical, settled
+#: by ``weapon_attack`` (a mastery save, nonmagical), ``creature_attack``
+#: and ``creature_save_effect``: each governs the Magical Effect rule
+#: (``glossary.magical_effect``), so their three fingerprints move. The
+#: exclusion of a creature's creation is narrowed. The manifest version
+#: moves (``review-15d-m1/m1-c26-cert/``). Runtime behaviour changed too
+#: (Exhaustion's typed D20 Test reduction on checks, Initiative, saves, death
+#: saves, contests and attacks; Magic Resistance settled by the forcing
+#: effect's reviewed magical classification; the Fighting Style feats'
+#: choice, legality and repair, and Archery, Defense, Great Weapon Fighting
+#: and Two-Weapon Fighting in play, each executed only where the binding
+#: types it, C26, and refused by name where it applies otherwise), so the
+#: adapter version moves.
+MANIFEST_VERSION = "15b-manifest-19"
+ADAPTER_VERSION = "15b-d20-26"
 
 
 class RefusalKind(StrEnum):
@@ -408,6 +427,14 @@ _BLOODIED_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("play.damage_and_healing", "hit_points"),
     ("play.damage_and_healing", "temporary_hit_points"),
 )
+#: Whether the effect forcing a save is magical (#231 M1): the prose rule a
+#: creature's Magic Resistance turns on, applied through the reviewed
+#: classification of each forcing entry (``prose_holds.MAGICAL_EFFECTS``)
+#: by every route that settles it (a creature's rider or save effect; a
+#: weapon's mastery save, nonmagical).
+_MAGICAL_EFFECT: tuple[tuple[str, str], ...] = (
+    ("glossary.magical_effect", "magical_effect"),
+)
 #: The typed ammunition supplies a weapon attack fires (C7 ``ammunition_supply``).
 _AMMUNITION_SUPPLIES: tuple[tuple[str, str], ...] = tuple(
     (f"equipment.adventuring_gear.{name}", name)
@@ -554,8 +581,16 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C25 successor (schema 37), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C24
+#: Issue 15d C26 successor (schema 38), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C25
+#: (projection ``bca371d8-…``): C26 types the Fighting Style feats (Archery,
+#: Defense, Great Weapon Fighting, Two-Weapon Fighting), the Fighter's,
+#: Champion's, Paladin's and Ranger's style choices, and the Troll's
+#: Loathsome Limbs: 15 facts on 15 components of nine per-subject records,
+#: in no shared governing set, so no operation, fall or award fingerprint
+#: moved with the data (``review-15d-m1/m1-c26-cert/recert/``); the four that
+#: moved, moved with the code (see MANIFEST_VERSION). A story still bound to
+#: C25 is refused on its projection. C25 was itself recertified from C24
 #: (projection ``6f4cce5b-…``): C25 types the GameMaster's Heroic
 #: Inspiration award on ``play.d20_tests`` and Aura of Protection, Aura
 #: Expansion, Aura of Courage, Aura of Devotion and Mindless Rage on their
@@ -674,7 +709,7 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("bca371d8-c6cb-56de-a846-c5a08bf1e119"),
+    UUID("e2a302e9-ace9-542f-93cb-ba29ed6a16ca"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -726,7 +761,8 @@ MANIFEST: dict[Operation, Capability] = {
             "conditions; C24: Remarkable Athlete's Advantage on Strength "
             "(Athletics), and the Thaumaturge's or Magician's Wisdom bonus "
             "(minimum +1) on its Intelligence skills, the role read from the "
-            "recorded extra cantrip"
+            "recorded extra cantrip; Exhaustion's typed D20 Test reduction "
+            "per level (a level of 6 refused)"
         ),
         effects=(
             "success or failure against the typed DC; no state mutation but a "
@@ -778,7 +814,8 @@ MANIFEST: dict[Operation, Capability] = {
         inputs=(
             "the typed Initiative roll (a Dexterity check); Advantage/"
             "Disadvantage from typed condition facts, including Initiative's "
-            "own; a Champion's Remarkable Athlete Advantage (C24)"
+            "own; a Champion's Remarkable Athlete Advantage (C24); Exhaustion's "
+            "typed D20 Test reduction, a character's or a creature's"
         ),
         effects="an Initiative total with outcome `undetermined`; no order",
         fingerprint="201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf",  # noqa: E501  # pragma: allowlist secret
@@ -794,7 +831,17 @@ MANIFEST: dict[Operation, Capability] = {
             "ability; for an Ammunition weapon, a held ammunition item whose typed "
             "supply serves it; as Berserker Retaliation (C23), offered after "
             "damage from a creature within 5 feet, a melee weapon in hand or "
-            "the typed Unarmed Strike against that creature"
+            "the typed Unarmed Strike against that creature; the attacker's "
+            "Exhaustion reduction (a mastery save's saver its own; that save "
+            "is nonmagical, so a creature's Magic Resistance gives no "
+            "Advantage on it); a Fighting Style feat the character holds "
+            "through a gained style feature or another legal feat choice, "
+            "read only where its clause applies and only as the binding types "
+            "it (C26; otherwise refused by name): Archery's bonus with a "
+            "Ranged weapon, Great Weapon Fighting's die floor with a Melee "
+            "weapon held in two hands, Two-Weapon Fighting's ability modifier "
+            "on a Light or Nick extra attack, and a target's Defense with "
+            "worn armor"
         ),
         effects=(
             "hit, miss or Critical Hit against the target's AC; damage with its "
@@ -815,7 +862,7 @@ MANIFEST: dict[Operation, Capability] = {
             "non-acting holder already holds another source's Temporary Hit "
             "Points (refused before any die)"
         ),
-        fingerprint="cbd21f923100997ff28878b727c662a4010ecfee7aaed84704ab59f3a3c413ec",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="d62c73eedafc4b9a939d11610cf97365506f2a0877e2940f24f864f977e3e093",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.DEATH_SAVING_THROW: Capability(
         Operation.DEATH_SAVING_THROW,
@@ -823,7 +870,8 @@ MANIFEST: dict[Operation, Capability] = {
         inputs=(
             "made by begin_turn, never named alone: a dying subject (0 Hit "
             "Points, not Stable, not dead) whose turn begins; Advantage/"
-            "Disadvantage from typed condition facts"
+            "Disadvantage from typed condition facts; Exhaustion's typed "
+            "reduction of the total (the natural 1 and 20 stay the die's)"
         ),
         effects=(
             "a success or failure (a natural 1 two failures); three successes "
@@ -883,7 +931,9 @@ MANIFEST: dict[Operation, Capability] = {
         effects=(
             "the subject's turn instance begins (an appended edge); a creature's "
             "typed Regeneration regains Hit Points (at 0 ending its fall's "
-            "Unconscious, leaving it Prone) or, where it defers death, the "
+            "Unconscious, leaving it Prone; a typed Loathsome Limbs holder's "
+            "missing limbs regrow, ending their Exhaustion) or, where it "
+            "defers death, the "
             "creature dies; a Champion's Heroic Rally regains Hit Points while "
             "Bloodied with at least 1, and Heroic Warrior offers Heroic "
             "Inspiration in combat when it has none (C24; declinable; a hidden "
@@ -897,9 +947,19 @@ MANIFEST: dict[Operation, Capability] = {
     Operation.END_TURN: Capability(
         Operation.END_TURN,
         CapabilityStatus.EXECUTABLE,
-        inputs="the subject whose turn is active",
-        effects="its turn instance ends (an appended edge)",
-        fingerprint="ae8ed90aecf62cfc393458854f1704266893851ad919cb4ef87e10d511e5acb4",  # noqa: E501  # pragma: allowlist secret
+        inputs=(
+            "the subject whose turn is active; every creature of the story "
+            "whose template types Loathsome Limbs (C26), read with the Turn"
+        ),
+        effects=(
+            "its turn instance ends (an appended edge); each typed Loathsome "
+            "Limbs holder that took 15+ Slashing during that turn and ends it "
+            "Bloodied and alive, with a daily use left, spends one, gains an "
+            "Exhaustion level per missing limb and has a Troll Limb created "
+            "(printed Hit Points), placed right after it in a tracked fight; "
+            "a severance reaching Exhaustion 6 is refused before any effect"
+        ),
+        fingerprint="a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_ATTACK: Capability(
         Operation.CREATURE_ATTACK,
@@ -911,7 +971,11 @@ MANIFEST: dict[Operation, Capability] = {
             "facts (range band, cover, light, named enemies or allies within 5 "
             "feet, a charge, a follow-up attack, a Multiattack composition, "
             "and which characters each damaged creature is an enemy of and "
-            "within 10 feet of: enemies_within_10_feet)"
+            "within 10 feet of: enemies_within_10_feet); the attacker's "
+            "Exhaustion reduction; a character target's Defense (as for a "
+            "weapon attack); a rider save against a creature's Magic "
+            "Resistance, settled by the entry's reviewed magical "
+            "classification (prose_holds.MAGICAL_EFFECTS)"
         ),
         effects=(
             "hit, miss or Critical Hit against the target's AC; each damage term "
@@ -938,7 +1002,7 @@ MANIFEST: dict[Operation, Capability] = {
             "changes, forced movement, legendary actions, a type or species not "
             "established (creature_types.py)"
         ),
-        fingerprint="c0dda41421466b9c23278e51a159dc4c68471beb1808f92c88c149758a559a78",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="4f15efae484075f8afd2dcc845e077fadd770cc87fcc5527bb1b7ba62a04ca02",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_SAVE_EFFECT: Capability(
         Operation.CREATURE_SAVE_EFFECT,
@@ -947,7 +1011,10 @@ MANIFEST: dict[Operation, Capability] = {
             "a continuing creature and one of its printed save-effect entries; "
             "the targets the GameMaster selects in its area (OD-15c-1); each "
             "target's save under its own binding; the entry's usage (Recharge, "
-            "X/Day); enemies_within_10_feet, as for a creature attack"
+            "X/Day); enemies_within_10_feet, as for a creature attack; a "
+            "target's Magic Resistance settled by the entry's reviewed magical "
+            "classification (Advantage when listed, otherwise none); each "
+            "saver's Exhaustion reduction"
         ),
         effects=(
             "damage rolled once: full on a failure, halved on a success when "
@@ -964,7 +1031,7 @@ MANIFEST: dict[Operation, Capability] = {
             "sight, environment or trigger predicates, formula DCs, failure "
             "effects beyond a condition"
         ),
-        fingerprint="5859189fc1c1ee4ed9ca694a6110e0b40bc5fc271023f9985fa7f7e8b5f2f409",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="74b4748aa9512ee5b423559240f2a1412764d9376c82ca98896f369eaef1452d",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_SPECIES: Capability(
         Operation.CREATURE_SPECIES,
@@ -991,7 +1058,8 @@ MANIFEST: dict[Operation, Capability] = {
             "procedure; a creature's from its C9 printed Skills entry (a listed "
             "skill with its usual ability is the printed total, nothing added; "
             "an atypical ability refuses; unlisted or no skill: the ability "
-            "modifier; no Skills fact: missing authority); whether the acting "
+            "modifier; no Skills fact: missing authority), less a "
+            "participant's Exhaustion reduction; whether the acting "
             "character perceives the opposition"
         ),
         effects=(
@@ -1016,7 +1084,9 @@ MANIFEST: dict[Operation, Capability] = {
             "creature_initiative fact, never rebuilt from Dexterity; the "
             "printed score is not used); a stat block that prints none is "
             "refused. Identical creatures share one roll, unless the map "
-            "hides one of them from the party. A creature whose recorded "
+            "hides one of them from the party or their Exhaustion differs (a "
+            "typed Exhaustion reduction is added to the roll). A creature whose "
+            "recorded "
             "origin is the spell that prints its stat block (Animate Objects, "
             "Giant Insect, Summon Dragon, Find Steed), with its creator "
             "recorded and not dismissed (and still holding the sustaining "
@@ -1057,7 +1127,8 @@ MANIFEST: dict[Operation, Capability] = {
             "continuing creature of the story or a newcomer naming its stat "
             "block; those unaware of the fight; the GameMaster's tie order "
             "over everyone in the fight afterwards, those already in it in "
-            "their Initiative order. A creature its spell places takes the "
+            "their Initiative order; an arrival's typed Exhaustion reduction, "
+            "as at a start. A creature its spell places takes the "
             "same placement as at a start, its creator arriving with it or "
             "standing in the order. Every other recorded placement is refused, "
             "and so is a stat block that prints no Initiative entry and is not "
@@ -1278,7 +1349,8 @@ EXCLUSIONS: tuple[str, ...] = (
     "prints for a creature it creates other than rolling its own Initiative, "
     "beyond Animate Objects, Find Steed, Giant Insect and Summon Dragon "
     "(Split, other summoned and conjured creatures, an item's or a "
-    "creature's creation); rolled stat-block Hit Points",
+    "creature's creation other than a typed Loathsome Limbs' Troll Limb, "
+    "placed after its troll by end_turn); rolled stat-block Hit Points",
     "ammunition recovery after a fight (the source rule is kept, not executed)",
     # #231 M1, C23 types Halfling Luck and Heroic Inspiration only; the rest
     # stay held where they could change a roll (their contributor tables).
@@ -1353,6 +1425,7 @@ def _governing(
             *_ECONOMY_PROCEDURE,
             *_AMMUNITION_SUPPLIES,
             *_BLOODIED_PROCEDURE,
+            *_MAGICAL_EFFECT,
             # Dark One's Blessing (#231 M1, C24): kept or taken, never
             # stacked (the feature is per-subject), the holder's own drop or
             # a bystander's; the creature routes govern it too.
@@ -1369,7 +1442,16 @@ def _governing(
             (_DAMAGE, "receiving_healing"),
             ("spells.find_steed", "effect"),
         ),
-        Operation.END_TURN: _TURN_PROCEDURE,
+        # Loathsome Limbs at any turn's end (#231 M1, :mod:`.troll_limbs`):
+        # a Bloodied holder's limb becomes a creature with its printed Hit
+        # Points, placed after the troll in the Initiative order. The trait,
+        # its uses and the Troll Limb are per-subject templates.
+        Operation.END_TURN: (
+            *_TURN_PROCEDURE,
+            *_BLOODIED_PROCEDURE,
+            ("monsters.parts_of_a_stat_block", "hit_points"),
+            ("play.combat", "initiative_order"),
+        ),
         Operation.DEATH_SAVING_THROW: _DEATH_SAVE_PROCEDURE,
         Operation.STABILIZE: (*_FIRST_AID_PROCEDURE, *_ECONOMY_PROCEDURE),
         Operation.CREATURE_SAVE_EFFECT: (
@@ -1385,6 +1467,7 @@ def _governing(
             ("glossary.reaction", "reaction"),
             # A bystander's Dark One's Blessing (#231 M1): never stacked.
             (_DAMAGE, "no_stacking_temporary"),
+            *_MAGICAL_EFFECT,
         ),
         Operation.CREATURE_ATTACK: (
             *_CREATURE_ATTACK_PROCEDURE,
@@ -1396,6 +1479,7 @@ def _governing(
             *_REACTION_PROCEDURE,
             # A bystander's Dark One's Blessing (#231 M1): never stacked.
             (_DAMAGE, "no_stacking_temporary"),
+            *_MAGICAL_EFFECT,
         ),
         Operation.CREATURE_SPECIES: _CREATURE_TYPES[:-1],
         Operation.CONTEST: (*_CONTEST_PROCEDURE, *_ECONOMY_PROCEDURE),

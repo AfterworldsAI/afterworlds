@@ -243,12 +243,16 @@ def dies_trigger(target: TurnSubject) -> str | None:
 
 
 def drop_sensitive(target: TurnSubject) -> bool:
-    """Whether a held trait of *target* turns on how much damage it takes."""
+    """Whether a held trait of *target* turns on how much damage it takes.
+    Typed Loathsome Limbs is executed, not held (:mod:`.troll_limbs`: each
+    hit's Slashing is tallied on the state it read), so it adds no hold."""
+    from afterworlds.pipeline.rpg import troll_limbs
+
     template = _template(target) or ""
     return (
         dies_trigger(target) is not None
         or template in MULTIPLE_HEADS
-        or template in LOATHSOME_LIMBS
+        or (template in LOATHSOME_LIMBS and troll_limbs.severance(target) is None)
         or _picked(target, GIFT_OF_THE_PROTECTORS)
     )
 

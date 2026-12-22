@@ -934,6 +934,24 @@ class TurnUseRef(BaseModel):
     key: str = Field(min_length=1)
 
 
+class CreatedCreature(BaseModel):
+    """A creature a record brings into play (CRD Issue 15d: a severed Troll
+    Limb), created in the delivered Turn's transaction under the id code
+    minted. ``creator`` is the creature it came from; in a tracked fight it
+    takes its turn immediately after its creator's. ``binding_json`` is the
+    creator's exact binding, which the new instance must share;
+    ``state_json`` its whole initial state."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject: SubjectRef
+    name: str = Field(min_length=1, max_length=120)
+    creator: SubjectRef
+    story_id: UUID
+    binding_json: str
+    state_json: str
+
+
 class TurnEdge(BaseModel):
     """One explicit actor-turn edge (CRD Issue 15c, contract G1)."""
 
@@ -1161,6 +1179,10 @@ class ResolvedAdjudicationRecord(BaseModel):
     #: encounter's findings, replayed and committed with the Turn as a
     #: ``sunlight`` event.
     sunlight: tuple[SunlightFound, ...] = ()
+    #: Creatures this record brings into play (CRD Issue 15d: an end of turn
+    #: severing a Troll Limb), created with the Turn and, in a tracked fight,
+    #: placed after their creator as ``placed_after`` events.
+    created: tuple[CreatedCreature, ...] = ()
 
 
 # ---------------------------------------------------------------------------
@@ -1378,6 +1400,9 @@ class RollInstructionSnapshot(BaseModel):
     contest: ContestLinkage | None = None
     #: A post-roll reroll's die: what it replaces (``None`` otherwise).
     reroll: RerollLink | None = None
+    #: Each die's own face is counted (Great Weapon Fighting), so a total of
+    #: several dice cannot be accepted in place of their faces.
+    faces_counted: bool = False
 
     @model_validator(mode="after")
     def _distinct_ids(self) -> Self:

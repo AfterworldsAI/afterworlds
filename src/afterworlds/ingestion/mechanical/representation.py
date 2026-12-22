@@ -3663,6 +3663,22 @@ class FactFamily(StrEnum):
     AURA_CONDITION_IMMUNITY = "aura_condition_immunity"
     #: Schema 37. Immunity to conditions while another feature's effect is active.
     CONDITION_IMMUNITY_WHILE_ACTIVE = "condition_immunity_while_active"
+    #: Schema 38, CRD Issue 15d C26. A feat of the Fighting Style category.
+    FIGHTING_STYLE_FEAT = "fighting_style_feat"
+    #: Schema 38. A bonus to attack rolls with weapons of a range class.
+    WEAPON_ATTACK_ROLL_BONUS = "weapon_attack_roll_bonus"
+    #: Schema 38. A bonus to Armor Class while wearing armor of named categories.
+    ARMORED_ARMOR_CLASS_BONUS = "armored_armor_class_bonus"
+    #: Schema 38. Low damage-die faces counted as a higher face.
+    DAMAGE_DIE_FLOOR = "damage_die_floor"
+    #: Schema 38. An extra attack adds the ability modifier to its damage.
+    EXTRA_ATTACK_ABILITY_DAMAGE = "extra_attack_ability_damage"
+    #: Schema 38. A class feature's choice of Fighting Style feats.
+    FIGHTING_STYLE_FEAT_CHOICE = "fighting_style_feat_choice"
+    #: Schema 38. Cantrips learned instead of a Fighting Style feat.
+    FIGHTING_STYLE_CANTRIP_OPTION = "fighting_style_cantrip_option"
+    #: Schema 38. A creature's limb severed at a turn's end, and what follows.
+    CREATURE_LIMB_SEVERANCE = "creature_limb_severance"
 
 
 # ---------------------------------------------------------------------------
@@ -8716,6 +8732,196 @@ class ConditionImmunityWhileActiveFact:
 
 
 @dataclass(frozen=True, kw_only=True)
+class FightingStyleFeatFact:
+    """Schema 38 (CRD Issue 15d C26): the feat is of the Fighting Style
+    category and its prerequisite is the Fighting Style Feature. Archery:
+    *"Fighting Style Feat (Prerequisite: Fighting Style Feature)"*.
+
+    Which features are the Fighting Style Feature is the component's accepted
+    reference resolution (Owner Decisions 2026-10-01), not restated here.
+    **Why not** :class:`FeatPrerequisiteFact`: its category vocabulary has no
+    Fighting Style member, and adding one would let the accepted generic feat
+    reader admit these feats through its category branch. No field: the family
+    is the whole claim. Sits only on a feat, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FIGHTING_STYLE_FEAT
+
+
+@dataclass(frozen=True, kw_only=True)
+class WeaponAttackRollBonusFact:
+    """Schema 38 (CRD Issue 15d C26): a ``bonus`` to attack rolls made with a
+    weapon of ``range_class``. Archery: *"You gain a +2 bonus to attack rolls
+    you make with Ranged weapons."*
+
+    The weapon's range class decides, not how the attack is made: a thrown
+    Melee weapon is no Ranged weapon. **Why not** :class:`AttackDamageBonusFact`:
+    damage, not the attack roll. Sits only on a feat, at most once per
+    component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.WEAPON_ATTACK_ROLL_BONUS
+
+    bonus: int
+    range_class: RangeClass
+
+
+@dataclass(frozen=True, kw_only=True)
+class ArmoredArmorClassBonusFact:
+    """Schema 38 (CRD Issue 15d C26): a ``bonus`` to Armor Class while the
+    subject wears armor of a category in ``while_wearing``. Defense: *"While
+    you're wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor
+    Class."*
+
+    A Shield is not armor. **Why not** :class:`ShieldBonusFact`: a Shield's
+    own bonus. ``while_wearing`` is non-empty, in :class:`ArmorCategory` order.
+    Sits only on a feat, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ARMORED_ARMOR_CLASS_BONUS
+
+    bonus: int
+    while_wearing: tuple[ArmorCategory, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class DamageDieFloorFact:
+    """Schema 38 (CRD Issue 15d C26): on the damage roll of an attack with a
+    ``range_class`` weapon having a property in ``weapon_properties_any_of``
+    (held with two hands where ``held_with_two_hands``), any damage die
+    showing ``faces_at_most`` or less may be treated as ``treated_as``.
+    Great Weapon Fighting: *"When you roll damage for an attack you make with a
+    Melee weapon that you are holding with two hands, you can treat any 1 or 2
+    on a damage die as a 3. The weapon must have the Two-Handed or Versatile
+    property to gain this benefit."*
+
+    ``optional`` is the printed *"can"*. **Why not** :class:`DieRerollFact`:
+    a new roll, not a counted face. ``treated_as`` exceeds ``faces_at_most``;
+    ``weapon_properties_any_of`` is non-empty, in :class:`WeaponProperty`
+    order. Sits only on a feat, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.DAMAGE_DIE_FLOOR
+
+    faces_at_most: int
+    treated_as: int
+    range_class: RangeClass
+    held_with_two_hands: bool
+    weapon_properties_any_of: tuple[WeaponProperty, ...]
+    optional: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExtraAttackAbilityDamageFact:
+    """Schema 38 (CRD Issue 15d C26): the extra attack stated by the
+    ``light_extra_attack`` on ``of`` adds the attacker's ability modifier to
+    its damage. Two-Weapon Fighting: *"When you make an extra attack as a
+    result of using a weapon that has the Light property, you can add your
+    ability modifier to the damage of that attack if you aren't already adding
+    it to the damage."*
+
+    It overrides that fact's ``ability_modifier_damage``; a negative modifier
+    is already added, so it is never added twice. That ``of`` holds a
+    ``light_extra_attack`` is relational. Sits only on a feat, at most once
+    per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.EXTRA_ATTACK_ABILITY_DAMAGE
+
+    of: ComponentReference
+
+
+@dataclass(frozen=True, kw_only=True)
+class FightingStyleFeatChoiceFact:
+    """Schema 38 (CRD Issue 15d C26): the class feature grants ``count``
+    Fighting Style feats of the character's choice at the levels of
+    ``gain_levels``; where ``replaceable_on_class_level_gain``, whenever the
+    character gains a level in that class it can replace the feat chosen
+    through this feature with a different Fighting Style feat. Fighter: *"You
+    have honed your martial prowess and gain a Fighting Style feat of your
+    choice (see "Feats"). ... Whenever you gain a Fighter level, you can
+    replace the feat you chose with a different Fighting Style feat."*
+
+    The feats offered are those holding :class:`FightingStyleFeatFact`. A
+    feat is taken once unless it says otherwise (``feats.md``), so a second
+    style feature's feat differs. **Why not** :class:`FeatChoiceFact`: its
+    category vocabulary has no Fighting Style member, and it states no
+    replacement. Sits only on a class feature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FIGHTING_STYLE_FEAT_CHOICE
+
+    count: int
+    gain_levels: ProgressionReference
+    replaceable_on_class_level_gain: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class FightingStyleCantripOptionFact:
+    """Schema 38 (CRD Issue 15d C26): instead of the Fighting Style feat that
+    ``instead_of``'s choice grants, the character learns ``cantrips`` cantrips
+    of its choice from ``spell_list_of``'s spell list; they count as
+    ``counts_as_spells_of``'s spells, with ``spellcasting_ability``; and where
+    ``replace_one_on_class_level_gain``, whenever the character gains a level
+    in that class it can replace one of them with another cantrip of the same
+    list. Blessed Warrior: *"You learn two Cleric cantrips of your choice ...
+    The chosen cantrips count as Paladin spells for you, and Charisma is your
+    spellcasting ability for them. Whenever you gain a Paladin level, you can
+    replace one of these cantrips with another Cleric cantrip."*
+
+    The recommended cantrips are advice and stay prose. ``instead_of`` names
+    another component of the same record holding a
+    :class:`FightingStyleFeatChoiceFact`, and the two class keys name class
+    records; both are relational. **Why not** a spellcasting family: no
+    accepted family grants cantrips known. Sits only on a class feature, at
+    most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FIGHTING_STYLE_CANTRIP_OPTION
+
+    instead_of: ComponentReference
+    cantrips: int
+    spell_list_of: str
+    counts_as_spells_of: str
+    spellcasting_ability: AbilityScore
+    replace_one_on_class_level_gain: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class CreatureLimbSeveranceFact:
+    """Schema 38 (CRD Issue 15d C26): if, ``at`` the end of a turn (any
+    creature's where ``on_any_turn``), the creature is Bloodied (where
+    ``requires_bloodied``) and took at least ``minimum_damage_during_turn``
+    ``damage_type`` damage during that turn, ``limbs_per_trigger`` of its
+    limbs are severed, each becoming a ``becomes`` creature (in its space
+    where ``placed_in_source_space``); it has
+    ``exhaustion_levels_per_missing_limb`` Exhaustion levels per missing limb,
+    and (``regrows_on_next_hit_point_regain``) grows them back the next time
+    it regains Hit Points. Troll: *"If the troll ends any turn Bloodied and
+    took 15+ Slashing damage during that turn, one of the troll's limbs is
+    severed, falls into the troll's space, and becomes a Troll Limb. The limb
+    acts immediately after the troll's turn. The troll has 1 Exhaustion level
+    for each missing limb, and it grows replacement limbs the next time it
+    regains Hit Points."*
+
+    **Not restated:** the entry's uses (its ``creature_entry_usage``, which
+    must sit on the same component under the same ``entry`` and
+    ``section``), the limb's turn (``created_creature_turn``) and the limb's
+    statistics (the ``becomes`` record). **Why not**
+    :class:`ConditionLevelFact`: a standing change with no trigger, count per
+    limb or regrowth. ``becomes`` naming a creature record is relational.
+    Sits only on a creature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CREATURE_LIMB_SEVERANCE
+
+    entry: str
+    section: EntrySection
+    at: RecurrenceBoundary
+    on_any_turn: bool
+    requires_bloodied: bool
+    damage_type: DamageType
+    minimum_damage_during_turn: int
+    limbs_per_trigger: int
+    becomes: str
+    placed_in_source_space: bool
+    exhaustion_levels_per_missing_limb: int
+    regrows_on_next_hit_point_regain: bool
+
+
+@dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
     ``skills`` may be made as an ``ability`` check instead, while the effect
@@ -9976,6 +10182,14 @@ MechanicalFact = (
     | AuraSizeReplacementFact
     | AuraConditionImmunityFact
     | ConditionImmunityWhileActiveFact
+    | FightingStyleFeatFact
+    | WeaponAttackRollBonusFact
+    | ArmoredArmorClassBonusFact
+    | DamageDieFloorFact
+    | ExtraAttackAbilityDamageFact
+    | FightingStyleFeatChoiceFact
+    | FightingStyleCantripOptionFact
+    | CreatureLimbSeveranceFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -14466,6 +14680,17 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     AuraSaveBonusFact: {"minimum": 1},
     AuraBenefitExclusivityFact: {"at_most": 1},
     AuraSizeReplacementFact: {"emanation_ft": 1},
+    # Schema 38 (CRD Issue 15d C26): bonuses, faces, counts and thresholds.
+    WeaponAttackRollBonusFact: {"bonus": 1},
+    ArmoredArmorClassBonusFact: {"bonus": 1},
+    DamageDieFloorFact: {"faces_at_most": 1, "treated_as": 2},
+    FightingStyleFeatChoiceFact: {"count": 1},
+    FightingStyleCantripOptionFact: {"cantrips": 1},
+    CreatureLimbSeveranceFact: {
+        "minimum_damage_during_turn": 1,
+        "limbs_per_trigger": 1,
+        "exhaustion_levels_per_missing_limb": 1,
+    },
 }
 
 
@@ -15116,6 +15341,21 @@ def _rule_condition_immunity_while_active(
     return []
 
 
+def _rule_armored_armor_class_bonus(fact: ArmoredArmorClassBonusFact) -> list[str]:
+    if not _in_order(fact.while_wearing, list(ArmorCategory)):
+        return ["a bonus while armored names each armor category once, in order"]
+    return []
+
+
+def _rule_damage_die_floor(fact: DamageDieFloorFact) -> list[str]:
+    findings = []
+    if not _in_order(fact.weapon_properties_any_of, list(WeaponProperty)):
+        findings.append("a die floor names each weapon property once, in order")
+    if fact.treated_as <= fact.faces_at_most:
+        findings.append("a die floor counts a low face as a higher one")
+    return findings
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -15173,6 +15413,9 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.USES_UNTIL_REST: _rule_uses_until_rest,
     # Schema 37 (CRD Issue 15d C25), likewise.
     FactFamily.CONDITION_IMMUNITY_WHILE_ACTIVE: (_rule_condition_immunity_while_active),
+    # Schema 38 (CRD Issue 15d C26), likewise.
+    FactFamily.ARMORED_ARMOR_CLASS_BONUS: _rule_armored_armor_class_bonus,
+    FactFamily.DAMAGE_DIE_FLOOR: _rule_damage_die_floor,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -15557,6 +15800,30 @@ _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_37_FACT_CLASSES}
 )
 
+#: The eight families schema 38 admitted (CRD Issue 15d C26), on the same terms.
+_SCHEMA_38_FACT_CLASSES: tuple[type[Any], ...] = (
+    FightingStyleFeatFact,
+    WeaponAttackRollBonusFact,
+    ArmoredArmorClassBonusFact,
+    DamageDieFloorFact,
+    ExtraAttackAbilityDamageFact,
+    FightingStyleFeatChoiceFact,
+    FightingStyleCantripOptionFact,
+    CreatureLimbSeveranceFact,
+)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_38_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_38_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_38_FACT_CLASSES}
+)
+
 #: Every family must declare a builder and an invariant checker. A family added
 #: to the union with neither is a family nothing validates and nothing can
 #: reconstruct — a silent hole rather than a visible omission, which is exactly
@@ -15927,7 +16194,17 @@ assert (
 #: object, no field on any accepted family and no component key, so every
 #: accepted fact key and provenance coordinate has the same canonical form
 #: under 36 and 37.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-37"
+#:
+#: Version ``38`` admits eight fact families (CRD Issue 15d C26):
+#: :class:`FightingStyleFeatFact`, :class:`WeaponAttackRollBonusFact`,
+#: :class:`ArmoredArmorClassBonusFact`, :class:`DamageDieFloorFact`,
+#: :class:`ExtraAttackAbilityDamageFact`, :class:`FightingStyleFeatChoiceFact`,
+#: :class:`FightingStyleCantripOptionFact` and
+#: :class:`CreatureLimbSeveranceFact`. No vocabulary member, no value object,
+#: no field on any accepted family and no component key, so every accepted
+#: fact key and provenance coordinate has the same canonical form under 37
+#: and 38.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-38"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -16662,6 +16939,11 @@ def _introductions() -> tuple[_Introduction, ...]:
     rows.extend(
         _Introduction("fact_family", "FactFamily", family.value, SCHEMA_37)
         for family in _SCHEMA_37_FAMILIES
+    )
+    # Schema 38 adds eight families and nothing else.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_38)
+        for family in _SCHEMA_38_FAMILIES
     )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
@@ -17797,6 +18079,13 @@ _SCHEMA_37_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_37_FACT_CLASSES
 )
 
+SCHEMA_38 = "5d-representation-schema-38"
+
+#: The eight families schema 38 admitted, CRD Issue 15d C26.
+_SCHEMA_38_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_38_FACT_CLASSES
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -17894,6 +18183,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_35_FAMILIES, SCHEMA_35),
     (_SCHEMA_36_FAMILIES, SCHEMA_36),
     (_SCHEMA_37_FAMILIES, SCHEMA_37),
+    (_SCHEMA_38_FAMILIES, SCHEMA_38),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -18673,6 +18963,45 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_35,
             SCHEMA_36,
             SCHEMA_37,
+        }
+    ),
+    SCHEMA_38: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
+            SCHEMA_28,
+            SCHEMA_29,
+            SCHEMA_30,
+            SCHEMA_31,
+            SCHEMA_32,
+            SCHEMA_33,
+            SCHEMA_34,
+            SCHEMA_35,
+            SCHEMA_36,
+            SCHEMA_37,
+            SCHEMA_38,
         }
     ),
 }

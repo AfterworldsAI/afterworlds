@@ -68,6 +68,7 @@ from afterworlds.pipeline.rpg import (
     rerolls,
     rest,
     rest_marks,
+    troll_limbs,
 )
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -846,9 +847,18 @@ class D20RulesSystemAdapter:
                 prose_holds.refuse_turn_start(
                     subject, (character, *(subjects or {}).values())
                 )
+                # Its Regeneration may regrow Loathsome Limbs: certified now.
+                troll_limbs.authorities(subject)
                 settled = damage.settles_at_turn_start(subject)
                 if (lifecycle.dying(subject) or unconscious) and not settled:
                     lifecycle.prepare(subject)
+            else:
+                # Loathsome Limbs at any turn's end: what it reads refuses now
+                # (the Turn's own hits are added by the service's preflight).
+                active = coordination.active if coordination is not None else None
+                troll_limbs.check_end(
+                    (subjects or {}).values(), active.instance if active else 0
+                )
             return
         if proposal.operation in _ENCOUNTER:
             self._prepare_encounter(proposal, character, subjects or {})
@@ -1767,6 +1777,18 @@ class D20RulesSystemAdapter:
             subject = with_effects(subject, list(regenerated))
             recharged, recharges = creature_effects.recharge(subject, dice_service)
             expired = (*expired, *regenerated, *recharged)
+        severed: list[troll_limbs.Severed] = []
+        if kind == "end":
+            # Loathsome Limbs, on every holder read: any turn's end can sever.
+            active = coordination.active if coordination is not None else None
+            severed = troll_limbs.at_turn_end(
+                subjects.values(), active.instance if active is not None else 0
+            )
+            expired = (*expired, *(e for s in severed for e in s.effects))
+        limbs: dict[str, object] = (
+            {"loathsome_limbs": [s.record for s in severed]} if severed else {}
+        )
+        created = tuple(s.created for s in severed)
         dying = kind == "begin" and lifecycle.dying(subject)
         # The death save is checked before the player is asked anything.
         death = lifecycle.prepare(subject) if dying else None
@@ -1843,6 +1865,7 @@ class D20RulesSystemAdapter:
                     **({"regeneration": regeneration} if regeneration else {}),
                     **({"steed": steed} if steed else {}),
                     **champion_record,
+                    **limbs,
                 },
                 sort_keys=True,
             ),
@@ -1852,6 +1875,7 @@ class D20RulesSystemAdapter:
             source=source,
             gm_cheating_at_roll=gm_cheating,
             turn_edge=edge,
+            created=created,
         )
 
     def to_writer_view(

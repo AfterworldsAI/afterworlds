@@ -38,6 +38,7 @@ from afterworlds.models.dnd5e_state import (
     Dnd5eCharacterState,
     GrantSource,
     RestAnchors,
+    TurnSlashing,
     UsageCounter,
 )
 from afterworlds.models.rpg import SheetEffect
@@ -212,6 +213,16 @@ def _apply(state: _State, effects: tuple[SheetEffect, ...]) -> _State:
                 if effect.operation != "set" or type(value) is not bool:
                     raise ValueError("regeneration_suppressed: set true or false")
                 state = state.model_copy(update={"regeneration_suppressed": value})
+            elif effect.target == "turn_slashing":
+                # Set whole and stamped with its turn (troll_limbs.stamp), so
+                # a replay is a no-op and an unstamped tally never lands.
+                if not isinstance(state, CreatureState):
+                    raise ValueError("turn_slashing: only a creature's")
+                if effect.operation != "set" or not isinstance(value, dict):
+                    raise ValueError("turn_slashing: set a JSON object")
+                state = state.model_copy(
+                    update={"turn_slashing": TurnSlashing.model_validate(value)}
+                )
             elif effect.target == "heroic_inspiration":
                 # A character holds at most one; set whole, so a replay is a no-op.
                 if not isinstance(state, Dnd5eCharacterState):
