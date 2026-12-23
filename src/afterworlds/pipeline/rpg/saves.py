@@ -448,6 +448,7 @@ def refuse_contributors(
     executed_features: frozenset[str] = frozenset(),
     executed_traits: frozenset[tuple[str, str]] = frozenset(),
     magical: bool | None = None,
+    overrides: bool = True,
 ) -> None:
     """Refuse when anything not executed here could change *subject*'s save:
     an active effect (but the *executed* instances), a relevant feature,
@@ -455,7 +456,9 @@ def refuse_contributors(
     *executed_traits*), a magical contagion or magic item; a creature's save
     override or a standing trait that changes saves. *magical*: whether the
     effect forcing the save is a spell or magical (``None``: not established
-    by the caller), as :func:`_creature_trait` reads it."""
+    by the caller), as :func:`_creature_trait` reads it. *overrides*
+    ``False``: the caller judges a save override itself
+    (:func:`_refuse_override`)."""
     from afterworlds.pipeline.rpg.defense import facts_of
 
     def unsupported(what: str) -> AdjudicationRefusal:
@@ -473,7 +476,7 @@ def refuse_contributors(
     if isinstance(subject, TurnCreature):
         template = template_of(subject)
         for fact in facts_of(index, template):
-            if isinstance(fact, CreatureSaveOverrideFact):
+            if overrides and isinstance(fact, CreatureSaveOverrideFact):
                 raise unsupported(f"{template}/{fact.entry} (a save override)")
             if isinstance(fact, CreatureRollModifierFact) and any(
                 e.roll.context in _SAVE_CONTEXTS for e in fact.effects
@@ -787,7 +790,9 @@ def _creature(
     template = template_of(creature)
     if index.record(template) is None:
         raise _refuse(RefusalKind.MISSING_AUTHORITY, f"template {template} is absent")
-    refuse_contributors(creature, index, ability, frozenset(), magical=magical)
+    refuse_contributors(
+        creature, index, ability, frozenset(), magical=magical, overrides=False
+    )
     facts = facts_of(index, template)
     rows = [
         f
@@ -847,6 +852,22 @@ def prepare(
         modifier += aura[0]
         breakdown = {**breakdown, "aura_of_protection": aura[0]}
         authorities = {**authorities, **aura[2]}
+    if isinstance(subject, TurnCreature) and (failure or 1 + modifier < dc):
+        # Legendary Resistance changes only a failed save (monsters-A-Z.md:75
+        # "If the aboleth fails a saving throw, it can choose to succeed"):
+        # a save no die can fail leaves it nothing to do (a natural 1
+        # misses only an attack roll, playing-the-game.md:393). The schema
+        # types no other override (SaveOverrideTrigger/Outcome: one value).
+        from afterworlds.pipeline.rpg.defense import facts_of
+
+        template = template_of(subject)
+        for fact in facts_of(index, template):
+            if isinstance(fact, CreatureSaveOverrideFact):
+                raise _refuse(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    f"{template}/{fact.entry} (a save override) can change this "
+                    "save and is not executable here",
+                )
     return PreparedSave(
         subject_kind=kind,
         subject_id=str(subject.subject_id),

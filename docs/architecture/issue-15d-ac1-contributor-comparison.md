@@ -1349,3 +1349,180 @@ untyped control:**
 The result was 260 passed and 2 failed. The failures were an evidence path and case 13's reviewed outcome. Both were corrected and the three Loathsome Limbs nodes rerun: 3 passed.
 
 **Not run:** the full suite, coverage, mypy, the inventory check, CI and Codex review.
+
+## M1 playability batch (22 December 2026; `crd-15d/m1-playability-evidence`)
+
+Base `4625fc4f` (#259 merged), on the selected C26 (projection
+`e2a302e9-…`), with the runtime peer's uncommitted engine changes in the
+shared tree (`attacks.py`, `defense.py`, `saves.py`, `orc.py`,
+`service.py`, `mastery_legality.py`, `fighting_style.py`, `encounters.py`,
+`order_roles.py`). Evidence: `review-15d-m1/m1-ac/README.md`. This section
+supersedes the ones above where they differ, closes no row and activates
+nothing. Results are focused diagnostics, not CI, full gates, Codex review or
+acceptance.
+
+### Coverage statement (what the comparison can and cannot catch)
+
+This answers the M1 item "AC1 recurrence protection" (playability doc, M1
+outstanding item 3). It replaces "Limits" above where they differ.
+
+**Source side: 8 scans, 359 reviewed hits** (228 to rows, 131 to reasons). A
+new hit, or a reviewed hit the scan no longer finds, fails
+`test_every_source_hit_has_a_reviewed_disposition`.
+
+| Scan | Files and sections | What it matches |
+| --- | --- | --- |
+| `character`, `character_rolls`, `fixed_increases`, `attack_outcomes`, `weapon_mastery` | `classes.md`, `feats.md` and `character-origins.md`, every line | Phrase families: saves and D20 Tests; 0 Hit Points; turn start; resistance and halving; checks, attacks, Initiative, falls and damage taken; fixed score increases; AC and damage dice; mastery properties (new) |
+| `creature_traits` | `monsters-A-Z.md` and `animals.md`, **Traits** entries | Saves; 0 HP and death; turn start and end; resistance, regaining and damage thresholds |
+| `creature_reactions` (new) | the same two files, **Reactions** entries | **Every entry (22)**, whatever its wording. A first phrase filter missed Protective Magic's *Shield* and Split, so it was dropped |
+| `creature_defense_lines` (new) | the same two files: every Resistances, Immunities and Vulnerabilities line | **By complement, not by phrase.** Any line holding anything but a plain list of the 13 damage types and 15 conditions is a hit, so new qualifying wording cannot slip past (`test_a_new_qualified_defense_line_is_reported`) |
+
+**Typed parity.** Each grouped creature row also requires that the selected
+binding types every scanned member. This now includes Legendary Resistance
+(32 = 32, `typed_entries`; the "entry names vary" limit was wrong) and the
+four conditional defenses (`test_every_conditional_defense_line_is_typed`).
+
+**Runtime side.** There are 108 rows, 101 with cases, giving 410 probes over
+22 probe kinds. A probe is classified by the row's own names and by whether
+the result changed, never by a runtime list.
+
+**What it cannot catch:**
+* **Character prose that avoids every pattern.** The phrase scan's recall is
+  unmeasured. Its misses so far were found late: Halfling Luck, Stroke of
+  Luck, Uncanny Dodge, Rage Damage (C26) and, here, Weapon Mastery.
+* **Creature Traits wording outside the four families.** Traits are not
+  matched for attack-roll or AC wording.
+* **Unscanned creature sections.** These are Actions, Bonus Actions and
+  Legendary Actions.
+  * A creature's own action reaches play only through its executed entries,
+    which the roster and the creature-attack tests govern.
+  * A Legendary or Bonus Action that changes *another* roller's numbers would
+    be missed.
+* **Plain defense lists.** These are read as typed facts and are not compared
+  clause by clause. The comparison checks only that non-plain lines are typed
+  and read.
+* **Blanket coverage only.** Spells, magic items and `equipment.md` are not
+  scanned. They are covered by the blanket rows: an active effect or magic item
+  refuses on saves.
+* **Classification.** An applicable `silent` result on an optional choice means
+  "never offered". Only the row's review says it should have been.
+* **Not compared here.** Initiative and the Invisible Stalker's standing
+  condition belong to the profile peer.
+
+### Newly changed combat behaviors, compared
+
+| Row | Cases (new) | Source |
+| --- | --- | --- |
+| `legendary_resistance` | Case 1: a DC 2 save that no face fails is silent and rolls. Case 2: the same save Paralyzed (an automatic failure) refuses by name. Case 0 keeps its refusal | monsters-A-Z.md:75; playing-the-game.md:393 |
+| `relentless_endurance` | New `orc_multiattack` probe: a Brown Bear's Bite then Claw in one service Turn on a non-acting Orc. Case 9 (40 HP) is silent and rolls. Case 10 (25 HP) refuses by name. The stale "a second operation needs a later turn whatever the bounds" is removed | character-origins.md:323 |
+| `weapon_mastery_choice` (new) | The new `masteries` knob sets the chosen kinds exactly. Refused by name: a Fighter's Club and a Barbarian's Handaxe that the open pick could cover. Silent: a covered Dagger, a complete choice, and a Barbarian's Longbow (Melee kinds only) | classes.md:4729, :264 |
+| `conditional_creature_defense` (new) | Refused by name: Half-Dragon Fire, and Charmed on the Vampire Familiar. Silent: Half-Dragon Slashing, a Club on the Archmage and on the Familiar (both refused before this change), Prone, and a Club on the Rakshasa. The Archmage Club spends Protective Magic's uses; case 11 shows its mask. **Over-holds, recorded with an owner:** the Archmage's Charmed with no Mind Blank in effect, and the Rakshasa's Piercing from a wielder not under Bless or from no weapon | monsters-A-Z.md:8955, :10877, :13787, :17503 |
+| `improved_critical` | Silent: a wolf's Bite on a Champion 3, and a Champion 3's save | classes.md:4793 |
+| `archery` | Paladin 2 and Ranger 2 Longbow shots through their own style feature show `"archery": 2`. A Paladin's Club is silent | feats.md:89 |
+| `defense` | Sibling route: Defense taken through a Fighter 4's Ability Score Improvement shows `"defense": 1`. The same pick on a Cleric 4, who has no Fighting Style feature, refuses by name (a sheet boundary, as `archery[0]`) | feats.md:95, :87; classes.md:288 |
+
+**Mastery scan dispositions.** The 11 hits divide as follows:
+* 7 go to `weapon_mastery_choice`;
+* Tactical Master (`classes.md:4767`) is `-optional_activation`. It is not
+  offered (M2 Fighter execution), and today every Fighter 9 attack refuses on
+  the Champion's Improved Critical first;
+* 3 Long Rest swaps take the new reason `-choice_swap`.
+
+### Newly found contributors (reopened claims)
+
+The new `creature_reactions` scan found creature Reactions with no runtime
+name. These are **unoffered options**: the GameMaster's source-given choice
+is foreclosed and the delivered result is always the "Reaction not used"
+branch. They are not wrong numbers on that branch, though that branch is also
+the player-favorable one. Both are witnessed on the `weapon_attack` seam,
+not in a delivered Turn.
+
+**`protective_magic` (guarded; recheck, 22 December).** The combat peer added
+a scoped guard. `damage.preflight` calls `prose_holds.refuse_hit_reaction`
+on an attack roll's hit against the Lich, the Mage or the Archmage
+(`HIT_REACTIONS`; `monsters-A-Z.md`:10715, :10817, :10912; *Shield*,
+`spells.md`:4913).
+* **Refused by name before any die** (cases 0–2): the Archmage with no uses
+  recorded, the Mage with one of 3 left, and the Lich.
+* **Silent where no Reaction can answer**, each showing the damage dealt:
+  * all three uses spent (case 3);
+  * the Archmage Incapacitated (case 4);
+  * damage with no attack roll (case 5).
+* **Underlying defense stays inspectable.** `conditional_creature_defense[2]`
+  now spends the Archmage's uses, so its Club still shows that the Charmed
+  Immunity changes no damage. New case 11 records the mask (`refused_other`,
+  masked by Protective Magic) with the Reaction available.
+* **Control.** `test_bypassing_the_protective_magic_guard_is_reported`
+  empties `HIT_REACTIONS`. Cases 0 and 1 become omissions, cases 3–5 are
+  unchanged, and case 11's mask is reported as lifted.
+* **Not claimed.** The hold covers any hit, not only one within *Shield*'s
+  +5 margin. Counterspell, the other half of the entry, needs a spell route
+  (M3).
+
+**`creature_attack_reaction`** (13 holders), **open in M1**:
+* **(a) AC added after a hit: witnessed.** This covers Parry ×7, Riposte and
+  Whirlwind of Sand.
+  * Case 0: a Club totalling 18 against a Knight's AC 18 lands its damage.
+    Parry (+2) could have made it miss.
+  * Case 1, a total of 20, is silent: Parry cannot change that hit.
+* **(b) Not witnessed.** These are other shapes:
+  * Redirect Attack changes the target;
+  * Reflexive Antennae is a consequence on a hit;
+  * Protection protects a bystander, the amulet wearer;
+  * Deflect Missile reduces ranged damage.
+
+**`split`.** A Club that Bloodies the Ochre Jelly deals its damage, and
+nothing divides the jelly. On the Black Pudding, Corrosive Form masks it,
+because its weapon hits already refuse.
+
+**`burst_of_ingenuity`.** The Sphinx of Wonder may add 2 to a check or save
+within 30 feet. It is not probed and is recorded as a presumed omission.
+
+**Other Reactions.** Unnerving Gaze is `-forces_target_save`; Shriek and
+Pursuit are `-other_family`.
+
+**Classification (no Owner tradeoff needed).** `creature_attack_reaction`,
+`split` and `burst_of_ingenuity` are pre-existing gaps and stay **open in
+M1**. Under #231, a newly discovered contributor reopens the affected claims
+until resolved (AC1). M1 needs a witnessed correct result or a precise,
+tested refusal before any incorrect result or mutation. Each row carries its
+`#231 M1` owner and seam. The recorded `silent` expectation flips visibly
+when a guard or decision route lands. None were fixed here: there were no
+engine edits in this session.
+
+### Controlled negatives (new)
+
+* `test_bypassing_legendary_resistance_is_reported`: the save override is
+  unread, and cases 0 and 2 are reported as omissions.
+* `test_bypassing_the_conditional_defenses_is_reported`: the conditional fact
+  is unread. Cases 0 and 4 are reported as omissions, and the three over-holds
+  change, also reported.
+* `test_bypassing_the_unmade_mastery_guard_is_reported`: cases 0 and 4 are
+  reported as omissions.
+* `test_unsumming_the_orc_bounds_is_reported`: with a zero bound, case 10 is
+  an omission. With an unknown bound, case 9 refuses again, an over-refusal.
+* `test_bypassing_the_fighting_styles_is_reported` now also requires the
+  Paladin, Ranger and ASI cases.
+* `test_a_new_qualified_defense_line_is_reported`.
+
+**Legendary Resistance narrowing, checked.** `saves.prepare` adds Exhaustion
+and Aura of Protection before it judges whether a face can fail. `saves.roll`
+rolls the prepared expression unchanged, and no `src/` caller alters a
+prepared save's modifier. A Bane-like die penalty would arrive as an active
+effect, which `refuse_contributors` already refuses.
+
+**ASI route (recheck).** `grants.fighting_style` now reads
+`fighting_style.through_feat_choice_rests_on`. `defense[2]` (a Fighter 4's
+Ability Score Improvement) now also shows the new provenance:
+`source:classes.fighter.ability_score_improvement` and
+`source:classes.fighter.fighting_style`. `defense[3]` (a Cleric 4) still
+refuses naming `feats.defense`.
+
+**Evidence (focused diagnostics only).** The final run passed the whole
+comparison module in one process on the settled files (see the README for
+the count and hashes). Black and Ruff are clean on the test file. The
+catalogue now holds 359 hits (228 to rows, 131 to reasons) and 108 rows, 101
+with cases, giving 410 probes.
+
+**Not run:** the full suite, coverage, mypy, the inventory check, CI and Codex
+review.

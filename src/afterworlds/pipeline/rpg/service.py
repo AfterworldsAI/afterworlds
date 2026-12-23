@@ -70,6 +70,7 @@ from afterworlds.models.rpg import (
     ResolvedAdjudicationRecord,
     RollInstructionSnapshot,
     RollProposal,
+    SheetEffect,
     SubjectRef,
     SunlightCall,
     SunlightFound,
@@ -104,6 +105,7 @@ from afterworlds.pipeline.rpg import (
     encounters,
     fiend,
     inspiration,
+    orc,
     prose_holds,
     reactions,
     rerolls,
@@ -2826,6 +2828,8 @@ class RpgAdjudicationPassService:
         changed: set[tuple[str, str]] = set()
         # Orcs above 0 Hit Points an earlier operation can damage.
         damaged: set[tuple[str, str]] = set()
+        # Their summed preflight damage bounds (None: a bound not known).
+        orc_spent: dict[tuple[str, str], int | None] = {}
         # Subjects an earlier operation can damage or grapple (prose holds).
         touched: set[tuple[str, str]] = set()
         # Subjects an earlier operation could change in a way a move's price
@@ -2847,17 +2851,26 @@ class RpgAdjudicationPassService:
                     "zero-HP state, which an earlier operation of this turn can "
                     "change; it needs a later turn",
                 )
-            # Its preflight judged the drop to 0 on the Turn's Hit Points.
+            # Its preflight judged the drop to 0 on the Turn's Hit Points: a
+            # later one is judged on what the earlier ones' bounds can leave
+            # (#231 M1), and refused only when they could already drop it.
             orcs = self._adapter.relentless_targets(proposal, sheet, subjects)
-            relentless, damaged = damaged & orcs, damaged | orcs
-            if relentless:
-                kind, subject_id = sorted(relentless)[0]
-                raise AdjudicationRefusal(
-                    RefusalKind.INVALID_SELECTION,
-                    f"{proposal.check_label!r} damages {kind} {subject_id}, whose "
-                    f"{RELENTLESS_ENDURANCE} turns on Hit Points an earlier "
-                    "operation of this turn can lower; it needs a later turn",
-                )
+            lowered: list[tuple[tuple[str, str], int]] = []
+            for key in sorted(orcs & damaged):
+                hp = (
+                    sheet if key == actor_key else subjects[key]
+                ).stored.state.hit_points
+                assert hp is not None  # noqa: S101 - relentless_targets read it
+                spent = orc_spent.get(key)
+                if spent is None or spent >= hp.current:
+                    raise AdjudicationRefusal(
+                        RefusalKind.INVALID_SELECTION,
+                        f"{proposal.check_label!r} damages {key[0]} {key[1]}, whose "
+                        f"{RELENTLESS_ENDURANCE} turns on Hit Points an earlier "
+                        "operation of this turn can lower; it needs a later turn",
+                    )
+                lowered.append((key, hp.current - spent))
+            damaged |= orcs
             # Likewise a held prose trait (#231 M1, WS-D, prose_holds).
             held = touched & self._adapter.prose_held_targets(proposal, sheet, subjects)
             # And a drop Dark One's Blessing turns on (#231 M1, C24, fiend).
@@ -2979,13 +2992,34 @@ class RpgAdjudicationPassService:
                 troll_limbs.check_end(
                     view_subjects.values(), active.instance if active else 0, touched
                 )
-            try:
-                self._adapter.require_supported(
-                    proposal,
+            if lowered:
+                view, view_subjects = advanced(
                     view,
                     view_subjects,
-                    documents.get(delivered + offset),
+                    tuple(
+                        SheetEffect(
+                            target="current_hp",
+                            operation="set",
+                            value_json=json.dumps(left),
+                            subject_kind=key[0],  # type: ignore[arg-type]
+                            subject_id=key[1],  # type: ignore[arg-type]
+                        )
+                        for key, left in lowered
+                    ),
                 )
+            try:
+                with orc.judging() as judged:
+                    self._adapter.require_supported(
+                        proposal,
+                        view,
+                        view_subjects,
+                        documents.get(delivered + offset),
+                    )
+                for key in orcs:
+                    bound, before = judged.get(key[1]), orc_spent.get(key, 0)
+                    orc_spent[key] = (
+                        None if bound is None or before is None else before + bound
+                    )
             except AdjudicationRefusal:
                 raise
             except Exception as exc:

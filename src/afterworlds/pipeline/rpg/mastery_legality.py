@@ -20,16 +20,17 @@ typed ``WeaponMasteryChoiceFact``:
 
 A feat cited to a class or subclass feature the character has not gained
 (a Wizard recording the Fighter's Fighting Style feat) is invented and
-removable. Which feats a gained Fighting Style admits, and how many, is
-untyped in every release to C25, so it is not judged (a typed successor is
-needed).
+removable. Which feats a gained Fighting Style, or another feat choice,
+admits and how many is :mod:`.fighting_style`'s judgment (typed from C26).
 
 Nothing is chosen for the player. :func:`choices` offers the kinds still to
 choose, :func:`findings` the recorded kinds to remove, :func:`edited` makes
 both, and :func:`revision_failures` refuses only what a revision newly makes
-wrong. Play reads the same record and predicate (:func:`.grants.weapon_mastery`); an
-unmade choice is not guarded there (it uses no mastery), as for other unmade
-choices. The Long Rest swap is a rest's, not this module's.
+wrong. Play reads the same record and predicate
+(:func:`.grants.weapon_mastery`). An attack with a weapon that an unmade
+choice here could cover refuses by name before any die (``attacks``'
+``_refuse_unmade_mastery``, from :func:`choices`); one it could not cover
+plays without a mastery. The Long Rest swap is a rest's, not this module's.
 """
 
 from __future__ import annotations
@@ -245,6 +246,8 @@ class _Judged:
     failures: tuple[StateFailure, ...]
     remove: tuple[tuple[str, str], ...]
     remaining: int
+    #: Kinds that stand but are recorded again: removal keeps one.
+    keep_one: frozenset[str] = frozenset()
 
 
 def _judge(
@@ -362,7 +365,9 @@ def _judge(
             remove += tuple(
                 (_key(source, k), f"more than the {h.count} allowed") for k in good
             )
-        out.append((source, h, _Judged(tuple(found), remove, remaining)))
+        over = len(good) > h.count
+        keep = frozenset(k for k in good if bad.get(k) == "chosen twice" and not over)
+        out.append((source, h, _Judged(tuple(found), remove, remaining, keep)))
     return out
 
 
@@ -371,9 +376,8 @@ def _feat_faults(
 ) -> list[tuple[str, FeatSelection]]:
     """Feats cited to a class or subclass feature the character has not
     gained (a Wizard's Fighting Style feat), each with its removal key.
-    Whether a gained Fighting Style admits the feat is untyped (no
-    ``FeatChoiceFact`` on the feature, no category on the four feats), so it
-    is not judged here."""
+    Which feats a gained feature admits is :mod:`.fighting_style`'s
+    judgment where the binding types it (C26), not this module's."""
     # A subclass feature counts from its own gain level (``gained_by``).
     cited = frozenset(f.source.record_key for f in state.feats or ())
     held = checks._features(state, index, cited)
@@ -458,7 +462,9 @@ def choices(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Choice, 
                 Choice(
                     f"{_title(h.class_key)} Weapon Mastery",
                     "weapon mastery kind",
-                    judged.remaining,
+                    # Never more than it offers: the sheet takes a choice
+                    # whole, so a larger count could never be sent.
+                    min(judged.remaining, len(options)),
                     options,
                 )
             )
@@ -495,6 +501,14 @@ def _refuse(detail: str) -> InvalidStateError:
     )
 
 
+def _first_of(once: set[tuple[str, str, str]], at: tuple[str, str, str]) -> bool:
+    """True the first time *at* is met among *once* (consumed)."""
+    if at in once:
+        once.discard(at)
+        return True
+    return False
+
+
 def edited(
     index: AuthorityIndex,
     state: Dnd5eCharacterState,
@@ -523,19 +537,27 @@ def edited(
         )
     remove = tuple(k for k in remove if k.startswith(PREFIX))
     gone = {tuple(k.removeprefix(PREFIX).rsplit(":", 2)) for k in remove}
+    # A standing kind chosen twice loses its repeats, never itself.
+    once = {
+        (source.record_key, source.component_key or "", k)
+        for source, _, judged in _judge(index, state)
+        for k in judged.keep_one
+    }
     kept: list[ChoiceRecord] = []
     for c in state.choices or ():
         at = (c.source.record_key, c.source.component_key or "")
-        selected = tuple(
-            s
-            for s in c.selected
-            if not (isinstance(s, RecordChoice) and (*at, s.record_key) in gone)
-        )
+        dropped_here = {
+            i: s
+            for i, s in enumerate(c.selected)
+            if isinstance(s, RecordChoice)
+            and (*at, s.record_key) in gone
+            and not _first_of(once, (*at, s.record_key))
+        }
+        selected = tuple(s for i, s in enumerate(c.selected) if i not in dropped_here)
         if len(selected) != len(c.selected):
             changes += [
                 f"Weapon Mastery {s.record_key} from {_where(c.source)} removed"
-                for s in c.selected
-                if isinstance(s, RecordChoice) and s not in selected
+                for s in dropped_here.values()
             ]
         if selected or len(selected) == len(c.selected):
             kept.append(c.model_copy(update={"selected": selected}))

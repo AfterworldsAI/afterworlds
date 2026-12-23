@@ -29,6 +29,9 @@ trait, you can't do so again until you finish a Long Rest."*
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 from afterworlds.ingestion.mechanical.representation import RestKind
@@ -55,6 +58,7 @@ __all__ = [
     "asks",
     "before_damage",
     "judged_on_hit_points",
+    "judging",
     "relentless_endurance",
     "rest_reset",
     "unanswered",
@@ -227,6 +231,28 @@ def before_damage(target: TurnCharacter, most: int | None, offered: bool) -> Non
             f"the target's species trait {RELENTLESS_ENDURANCE} can answer "
             "this damage's drop to 0 Hit Points and is not executable here",
         )
+    judged = _JUDGED.get()
+    if judged is not None:
+        key = str(target.subject_id)
+        judged[key] = max(judged.get(key, 0), most)
+
+
+#: The bound each damage preflight judged an Orc's drop on, by subject id,
+#: while a Turn collects them (:func:`judging`, #231 M1).
+_JUDGED: ContextVar[dict[str, int] | None] = ContextVar("orc_judged", default=None)
+
+
+@contextmanager
+def judging() -> Iterator[dict[str, int]]:
+    """Collect, by subject id, the most damage each Orc's drop was judged on
+    by the preflights run inside: a Turn sums them so a later operation is
+    judged on what the earlier ones can leave."""
+    found: dict[str, int] = {}
+    token = _JUDGED.set(found)
+    try:
+        yield found
+    finally:
+        _JUDGED.reset(token)
 
 
 def asks(target: TurnSubject, hidden: bool) -> bool:

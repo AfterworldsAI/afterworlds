@@ -98,22 +98,26 @@ def _roll(record: Any) -> dict[str, Any]:
     [
         (ARCHMAGE, 7, 17),  # Dexterity +2
         (ABOLETH, 7, 17),  # Dexterity -1
-        (GRAY_OOZE, -2, 13),  # printed -2 (13), as recorded
-        (INVISIBLE_STALKER, 7, 22),  # printed +7 (22), as recorded
+        # printed -2 (13): no trait grants Advantage, and the score is unused
+        (GRAY_OOZE, -2, 13),
+        # printed +7 (22 = 10 + 7 + 5): "The stalker has the Invisible
+        # condition" (monsters-A-Z.md:10103), so Advantage on Initiative
+        # (rules-glossary.md:992), read from the typed trait, not the score
+        (INVISIBLE_STALKER, 7, 22),
     ],
 )
 def test_a_creature_rolls_its_printed_modifier_at_initiative_and_on_joining(
     template: str, modifier: int, score: int
 ) -> None:
+    die = "2d20kh1" if template == INVISIBLE_STALKER else "1d20"
     printed = _printed(template)
     assert (printed.modifier, printed.score) == (modifier, score)
     wizard, creature = _attacker(), _creature(template)
 
     dice = _dice(10)
     started = _resolve(wizard, _start([creature]), dice, creature)
-    # One d20 and the printed modifier: never the static score, and no
-    # Advantage read into an unusual one.
-    assert dice.calls == ["1d20"]
+    # The printed modifier, never the static score.
+    assert dice.calls == [die]
     assert _order(started) == [(str(creature.subject_id), 10 + modifier)]
     assert _roll(started)["breakdown"] == {"initiative_modifier": modifier}
 
@@ -127,7 +131,7 @@ def test_a_creature_rolls_its_printed_modifier_at_initiative_and_on_joining(
         _subjects(creature),
         _fight((wizard, 30)),
     )
-    assert dice.calls == ["1d20"]
+    assert dice.calls == [die]
     event = joined.encounter_event
     assert event is not None and event.kind == "join"
     assert [(str(p.subject.subject_id), p.total) for p in event.order] == [
@@ -266,7 +270,8 @@ def test_every_printed_profile_rolls_its_printed_modifier_through_the_adapter(
     """All 332 printed profiles enter a legal encounter with the Sojourner's
     wizard through the production adapter (``resolve_roll``), each instance
     made as production makes a newcomer's (its printed Hit Points, nothing
-    spent): one d20 each, the recorded total its face plus exactly its
+    spent): one d20 each (the Invisible Stalker two, keeping the higher, for
+    its standing Invisible), the recorded total its face plus exactly its
     printed modifier, and nothing refused. The eight whose roll turns on
     sunlight enter with the GameMaster's determination."""
     index = real_index()
@@ -313,7 +318,8 @@ def test_every_printed_profile_rolls_its_printed_modifier_through_the_adapter(
             totals[str(creature.subject_id)],
             [r["modifier"] for r in mine],
         )
-        if got != ("1d20", 7 + modifier, [modifier]):
+        die = "2d20kh1" if key == INVISIBLE_STALKER else "1d20"
+        if got != (die, 7 + modifier, [modifier]):
             wrong[key] = got
     assert wrong == {}
 

@@ -1531,9 +1531,13 @@ def fighting_style(
     feat; the style feature and the class whose progression grants it, or
     the feat choice's source); ``None`` when the sheet records no selection
     of it. Held through a Fighting Style feature is
-    :func:`.fighting_style.held_style_feats`'s judgment; through any other
-    feat choice (an Ability Score Improvement's "another feat"), the generic
-    feat check's (:func:`_feat_entitled`). Anything those can't confirm, or a
+    :func:`.fighting_style.held_style_feats`'s judgment; through another feat
+    choice (an Ability Score Improvement's "another feat ... for which you
+    qualify"), :func:`.fighting_style.held_through_feat_choices`', which
+    judges the prerequisite when the feat was taken and also certifies the
+    choice's source and the style feature that met it. Otherwise the generic
+    feat check (:func:`_feat_entitled`) judges, and refuses a style feat by
+    name. Anything those can't confirm, or a
     binding that types no value, refuses naming *feat*: never a bonus by
     assumption, never silently omitted (two picks for one feature leave
     which one the character has undetermined)."""
@@ -1547,10 +1551,15 @@ def fighting_style(
         raise _missing(f"{feat} applies here, and this binding types no value for it")
     features = _style_features(index)
     sources = {p.source.record_key for p in picks}
-    if feat in styles.held_style_feats(index, state):
-        # The pick held is the one cited to a gained style feature; "held"
-        # rests on that feature's choice and on the progression gaining it.
-        sources &= features
+    through = styles.through_feat_choice_rests_on(index, state, feat)
+    held = feat in styles.held_style_feats(index, state)
+    if held or through:
+        # The pick held is the one cited to a gained style feature, or the
+        # one taken through another feat choice (an Ability Score
+        # Improvement) after a style feature was gained; "held" rests on
+        # those records and on the progressions gaining them. One value
+        # either way: a feat is held once, never stacked.
+        sources = sources & features if held else set(through)
         sources |= {
             cl.class_record_key
             for cl in state.classes or ()

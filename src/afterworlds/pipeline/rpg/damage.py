@@ -382,6 +382,8 @@ def preflight(
         )
     _as_character(target)
     if isinstance(target, TurnCreature):
+        if attack is not None:  # an attack roll's hit, before its damage
+            prose_holds.refuse_hit_reaction(target, reaction_spent)
         held = ZERO_HP_HELD.get(template_of(target))
         regenerates = regeneration(target)
         if regenerates is not None and _death_deferred(regenerates[1]):

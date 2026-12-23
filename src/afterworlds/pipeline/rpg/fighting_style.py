@@ -20,6 +20,14 @@ feat is taken once, ``feats.md``:17); the option's cantrips distinct, level
 character has not gained is :mod:`.mastery_legality`'s finding, not judged
 twice; an option cantrip cited to one is named here.
 
+A Fighting Style feat taken through another feat choice (an Ability Score
+Improvement's "or another feat of your choice for which you qualify",
+``classes.md``:288) is judged by that choice's typed ``feat_choice`` and the
+feat's typed prerequisite, the Fighting Style feature (``feats.md``:87):
+held when the character has gained any typed style feature, whichever
+option it took there (C26 contract). Identical faulty entries are removed
+together by their one key.
+
 Nothing is chosen for the player. :func:`choices` offers the pick still to
 make, :func:`findings` the entries to remove, :func:`edited` makes both, and
 :func:`revision_failures` refuses only what a revision newly makes wrong. A
@@ -31,12 +39,16 @@ the sheet afterwards, never blocking the level. Play reads
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 
 from afterworlds.ingestion.mechanical.representation import (
+    FeatChoiceFact,
+    FeatGrantFact,
     FightingStyleCantripOptionFact,
     FightingStyleFeatChoiceFact,
     FightingStyleFeatFact,
+    RecordKind,
     SpellDescriptorFact,
 )
 from afterworlds.models.dnd5e_state import (
@@ -63,11 +75,13 @@ __all__ = [
     "failures",
     "findings",
     "held_style_feats",
+    "held_through_feat_choices",
     "judges_cantrip",
     "level_offer",
     "level_gained",
     "level_refusal",
     "revision_failures",
+    "through_feat_choice_rests_on",
 ]
 
 #: Repair keys: ``fighting_style:<feature>:<component>:<verb>[:<record>]``,
@@ -95,6 +109,8 @@ class Finding:
     label: str
     problem: str
     evidence: str = "nothing: remove it, or choose what the feature allows"
+    #: How many identical recorded entries the key removes.
+    entries: int = 1
 
 
 @dataclass(frozen=True)
@@ -216,7 +232,7 @@ def _key(record: str, component: str, verb: str, target: str = "") -> str:
 class _Judged:
     feature: _Feature
     failures: tuple[StateFailure, ...]
-    #: Removal key and why.
+    #: Removal key and why, once per recorded entry it removes.
     remove: tuple[tuple[str, str], ...]
     #: Feats and cantrips that stand.
     feats: tuple[str, ...]
@@ -248,7 +264,8 @@ def _judge(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_Judged]:
         where = f"{f.record}/{f.component}"
         path = f"feats[{where}]"
         found: list[StateFailure] = []
-        remove: list[tuple[str, str]] = []
+        remove: list[tuple[str, str]] = []  # one per faulty entry
+        extra: list[tuple[str, str]] = []  # a standing entry's, once per key
         good_feats: list[str] = []
         cited: dict[str, str] = {}  # each good feat's component, as keyed
 
@@ -334,7 +351,7 @@ def _judge(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_Judged]:
                         "the Sojourner takes one, never both",
                     )
                 )
-                remove += [
+                extra += [
                     (_key(f.record, cited[x], "drop", x), "one pick, not both")
                     for x in good_feats
                 ] + [
@@ -350,7 +367,7 @@ def _judge(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_Judged]:
                         f"cantrips; the sheet records {len(good_cantrips)}",
                     )
                 )
-                remove += [
+                extra += [
                     (_key(f.record, o.component, "drop", x), "more than allowed")
                     for x in good_cantrips
                 ]
@@ -363,7 +380,7 @@ def _judge(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_Judged]:
                     f"sheet records {len(good_feats)}",
                 )
             )
-            remove += [
+            extra += [
                 (_key(f.record, cited[x], "drop", x), "more than allowed")
                 for x in good_feats
             ]
@@ -384,11 +401,15 @@ def _judge(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_Judged]:
                     f"{where}: choose {what}",
                 )
             )
+        # A standing entry is removed once, whichever faults name it.
+        firsts: dict[str, str] = {}
+        for k, why in extra:
+            firsts.setdefault(k, why)
         out.append(
             _Judged(
                 f,
                 tuple(found),
-                tuple(dict.fromkeys(remove)),
+                (*remove, *firsts.items()),
                 tuple(good_feats),
                 tuple(good_cantrips),
             )
@@ -439,12 +460,252 @@ def _ungained_cantrips(
     return out
 
 
+def _through_feat_choices(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[list[tuple[StateFailure, str | None]], dict[str, frozenset[str]]]:
+    """Fighting Style feats recorded through a feat choice that is not a
+    style feature's: each fault with its removal key (``None``: evidence
+    asked for, nothing to remove), and the feats held, each with the records
+    its holding rests on (the choice's source; the style feature that met
+    the prerequisite).
+
+    Judged where the binding types ``fighting_style_feat`` (C26). The
+    source must type a feat grant or choice; the choice admits the feat by
+    name, or by "any feat whose prerequisites are met", and then the
+    character met the prerequisite, a Fighting Style feature, when the feat
+    was taken (:func:`_qualified_gains`); the feat is not held twice; the
+    choice's gains are not exceeded. A class feature not gained is
+    :mod:`.mastery_legality`'s finding, not named twice."""
+    styles = {f.record for f in _features(index)}
+    progressed = {
+        e.entitlement_key
+        for cl in state.classes or ()
+        for e in index.progression(cl.class_record_key)
+        if e.level <= cl.level
+    }
+    first = _first_holders(state)
+    faults: list[tuple[StateFailure, str | None]] = []
+    held: dict[str, frozenset[str]] = {}
+    # Feats an "any feat" choice admits, by source, to judge when taken.
+    timed: dict[tuple[str, str | None], list[tuple[str, FeatChoiceFact]]] = {}
+    for i, sel in enumerate(state.feats or ()):
+        feat, src = sel.feat_record_key, sel.source
+        if src.record_key in styles or not _style_feat(index, feat):
+            continue
+        record = index.record(src.record_key)
+        if (
+            record is not None
+            and record.kind is RecordKind.CLASS_FEATURE
+            and src.record_key not in progressed
+        ):
+            continue
+        facts = _feat_facts(index, src)
+        rules = [x for x in facts if isinstance(x, FeatChoiceFact)]
+        granted = any(isinstance(x, FeatGrantFact) and x.feat == feat for x in facts)
+        where = f"{src.record_key}/{src.component_key}"
+        code, why = FailureCode.INCONSISTENT, ""
+        named = granted or any(r.named_feat == feat for r in rules)
+        anyfeat = [r for r in rules if r.or_any_feat_whose_prerequisites_are_met]
+        if not rules and not granted:
+            why = f"{where} grants no feat"
+        elif not named and not anyfeat:
+            why = f"{where} does not admit a Fighting Style feat"
+        elif first[feat] != i:
+            why = f"{feat} is already held; a feat is taken once"
+        else:
+            allowed = _allowed(index, state, rules)
+            # A repeat is named "already held" alone, so it is not counted:
+            # removing it never takes the entry that stands.
+            taken = sum(
+                (f.source.record_key, f.source.component_key)
+                == (src.record_key, src.component_key)
+                and first[f.feat_record_key] == j
+                for j, f in enumerate(state.feats or ())
+            )
+            if allowed is not None and taken > allowed:
+                code = FailureCode.BOUND_EXCEEDED
+                why = f"{where} entitles {allowed} feat(s); the sheet records {taken}"
+        key = _key(src.record_key, src.component_key or "-", "drop", feat)
+        if why:
+            faults.append((StateFailure(code, f"feats[{where}].{feat}", why), key))
+        elif named:
+            held[feat] = frozenset({src.record_key})
+        else:
+            timed.setdefault((src.record_key, src.component_key), []).append(
+                (feat, anyfeat[0])
+            )
+    for (record_key, component), picks in timed.items():
+        src = GrantSource(record_key=record_key, component_key=component)
+        where = f"{record_key}/{component}"
+        least, most, why, rests = _qualified_gains(index, state, src, picks[0][1])
+        for feat in (f for f, _ in picks):
+            path = f"feats[{where}].{feat}"
+            key = _key(record_key, component or "-", "drop", feat)
+            if len(picks) <= least:
+                held[feat] = frozenset({record_key, *rests})
+            elif len(picks) > most:
+                failure = StateFailure(FailureCode.INCONSISTENT, path, f"{feat} {why}")
+                faults.append((failure, key))
+            else:  # the order of levels decides, and the sheet lacks it
+                ask = (
+                    f"{feat} through {where} requires the Fighting Style feature when "
+                    "it was taken; record the order the levels were gained "
+                    "(level_history) to show it"
+                )
+                faults.append(
+                    (
+                        StateFailure(FailureCode.MISSING_STATE, "level_history", ask),
+                        None,
+                    )
+                )
+    return faults, held
+
+
+def _qualified_gains(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    src: GrantSource,
+    rule: FeatChoiceFact,
+) -> tuple[int, int, str, frozenset[str]]:
+    """How many of *src*'s feat gains came after the character gained a
+    Fighting Style feature (``feats.md``:87; a feat's prerequisite is met
+    when it is taken): the fewest and most any order of levels allows, why
+    a feat beyond that fails, and the style feature(s) a qualified gain
+    rests on. ``level_history`` fixes the order, so the two agree; without
+    it only a class's own levels are ordered. A history that does not match
+    the class levels (stale; the model refuses one, a copy need not) orders
+    nothing.
+
+    The style features are the class-level ones the binding types (the
+    reviewed routes); a subclass's additional style always follows its
+    class's own. A source no class progression gains (none in SRD 5.2.1
+    admits a Fighting Style feat) is never counted as qualified."""
+    route = {f.record for f in _features(index) if f.record.count(".") == 2}
+    entitlement = rule.gain_levels.entitlement_key if rule.gain_levels else None
+    entitlement = entitlement or src.record_key
+    none = "requires the Fighting Style feature, which the character has not gained"
+    history = state.level_history
+    if history is not None and Counter(history) != {
+        cl.class_record_key: cl.level for cl in state.classes or ()
+    }:
+        history = None
+    if history is not None:
+        reached: dict[str, int] = {}
+        style: tuple[int, str] | None = None
+        gains: list[int] = []
+        for at, cls in enumerate(history, 1):
+            reached[cls] = reached.get(cls, 0) + 1
+            for e in index.progression(cls):
+                if e.level != reached[cls]:
+                    continue
+                if e.entitlement_key in route and style is None:
+                    style = at, e.entitlement_key
+                if e.entitlement_key == entitlement:
+                    gains.append(at)
+        if style is None:
+            return 0, 0, none, frozenset()
+        after = sum(at > style[0] for at in gains)
+        levels = ", ".join(str(at) for at in gains) or "none"
+        return (
+            after,
+            after,
+            (
+                "requires the Fighting Style feature when it is taken; by the "
+                "recorded level order the feature came at character level "
+                f"{style[0]}, and "
+                f"{src.record_key}/{src.component_key} at character level(s) {levels}, "
+                f"{after} of them after it"
+            ),
+            frozenset({style[1]}),
+        )
+    own_style: dict[str, tuple[int, str]] = {}
+    gained: list[tuple[str, int]] = []
+    for cl in state.classes or ():
+        for e in index.progression(cl.class_record_key):
+            if e.level > cl.level:
+                continue
+            if e.entitlement_key in route:
+                own_style[cl.class_record_key] = min(
+                    (e.level, e.entitlement_key),
+                    own_style.get(cl.class_record_key, (e.level, e.entitlement_key)),
+                )
+            if e.entitlement_key == entitlement:
+                gained.append((cl.class_record_key, e.level))
+    if not own_style:
+        return 0, 0, none, frozenset()
+    early = [
+        cls for cls, level in gained if cls in own_style and own_style[cls][0] < level
+    ]
+    rests = frozenset(own_style[cls][1] for cls in early)
+    return len(early), len(gained), none, rests
+
+
+def _feat_facts(index: AuthorityIndex, src: GrantSource) -> list[object]:
+    """The facts of *src*'s component; for a citation of the record alone,
+    its one component typing a feat grant or choice (as a legacy style
+    citation is read), else none."""
+    record = index.record(src.record_key)
+    components = [
+        c
+        for c in (record.components if record is not None else ())
+        if c.semantic_key == src.component_key
+        or (
+            src.component_key is None
+            and any(
+                isinstance(x.fact, (FeatChoiceFact, FeatGrantFact)) for x in c.facts
+            )
+        )
+    ]
+    return [x.fact for x in components[0].facts] if len(components) == 1 else []
+
+
+def _allowed(
+    index: AuthorityIndex, state: Dnd5eCharacterState, rules: list[FeatChoiceFact]
+) -> int | None:
+    """How many feats a component's typed choice entitles now (``None``:
+    unstated). A choice gained at levels counts each gain."""
+    if len(rules) != 1:
+        return None
+    rule = rules[0]
+    if rule.gain_levels is None:
+        return rule.count
+    gains = sum(
+        e.entitlement_key == rule.gain_levels.entitlement_key and e.level <= cl.level
+        for cl in state.classes or ()
+        for e in index.progression(cl.class_record_key)
+    )
+    return gains * (rule.count_per_gain or 1)
+
+
+def held_through_feat_choices(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> frozenset[str]:
+    """The Fighting Style feats this character legally holds through a feat
+    choice other than a style feature's (an Ability Score Improvement):
+    the play reader's predicate for that route."""
+    return frozenset(_through_feat_choices(index, state)[1])
+
+
+def through_feat_choice_rests_on(
+    index: AuthorityIndex, state: Dnd5eCharacterState, feat: str
+) -> frozenset[str]:
+    """The records *feat*'s holding through a feat choice rests on: the
+    choice's source and the style feature that met its prerequisite. Empty
+    when it is not so held."""
+    return _through_feat_choices(index, state)[1].get(feat, frozenset())
+
+
 def failures(
     index: AuthorityIndex, state: Dnd5eCharacterState
 ) -> tuple[StateFailure, ...]:
     """Why the recorded Fighting Style picks are not legal; empty when they
     are (and under a binding that does not type them)."""
-    return tuple(dict.fromkeys(x for j in _judge(index, state) for x in j.failures))
+    return tuple(
+        dict.fromkeys(
+            [x for j in _judge(index, state) for x in j.failures]
+            + [x for x, _ in _through_feat_choices(index, state)[0]]
+        )
+    )
 
 
 def revision_failures(
@@ -544,16 +805,33 @@ def choices(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Choice, 
 
 
 def findings(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Finding, ...]:
-    """Each recorded feat or option cantrip the player may remove, with why."""
-    return tuple(
-        Finding(
-            key,
-            f"{_title(key.rsplit(':', 1)[-1])} from {_feature_title(j.feature)}",
-            why,
-        )
+    """Each recorded feat or option cantrip the player may remove, with why;
+    identical entries are one finding naming how many it removes."""
+    found: dict[str, Finding] = {}
+    rows = [
+        (key, f"{_title(key.rsplit(':', 1)[-1])} from {_feature_title(j.feature)}", why)
         for j in _judge(index, state)
         for key, why in j.remove
-    )
+    ] + [
+        (key, f"{_title(key.rsplit(':', 1)[-1])} from {_source_title(key)}", x.detail)
+        for x, key in _through_feat_choices(index, state)[0]
+        if key is not None
+    ]
+    for key, label, why in rows:
+        if key in found:
+            n = found[key].entries + 1
+            found[key] = Finding(key, f"{label} (recorded {n} times)", why, entries=n)
+        else:
+            found[key] = Finding(key, label, why)
+    return tuple(found.values())
+
+
+def _source_title(key: str) -> str:
+    """'Fighter Ability Score Improvement' for a removal key's source."""
+    record = _parse(key)[0]
+    parts = record.split(".")
+    owner = f"{parts[1].title()} " if len(parts) > 2 else ""
+    return owner + _title(record)
 
 
 def _refuse(detail: str) -> InvalidStateError:
@@ -577,14 +855,16 @@ def edited(
     if not choose and not remove:
         return state, ()
     start = state
-    removable = {f.key for f in findings(index, state)}
+    removable = {f.key: f.entries for f in findings(index, state)}
     if any(k not in removable for k in remove) or len(set(remove)) != len(remove):
         raise _refuse("a Fighting Style entry named for removal is not one to remove")
     changes: list[str] = []
-    gone = {_parse(k) for k in remove}
+    # Identical entries share a key; it removes the faulty ones, never one
+    # that stands (a feat held once keeps its first entry).
+    gone = sorted(_parse(k) for k in remove for _ in range(removable[k]))
     feats = list(state.feats or ())
     access = list(state.spell_access or ())
-    for record, component, _, target in sorted(gone):
+    for record, component, _, target in gone:
         at = next(
             (
                 i
