@@ -330,16 +330,32 @@ jobs:
         # installed package requires orjson. If either test fails, a runtime path
         # reaches orjson and this exception no longer holds: remove it and fix the
         # path. Do not change the test to make it pass.
-        run: >-
-          pip-audit
-          --ignore-vuln CVE-2026-45829
-          --ignore-vuln CVE-2026-45830
-          --ignore-vuln CVE-2026-45831
-          --ignore-vuln CVE-2026-45833
-          --ignore-vuln PYSEC-2026-4403
-          --ignore-vuln PYSEC-2026-4404
-          --ignore-vuln PYSEC-2026-4405
-          --ignore-vuln PYSEC-2026-4406
+        #
+        # Pillow CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (CRD Issue 15d PR #259,
+        # Owner decision 2026-12-22). TEMPORARY, this one ID only. ImageMath's
+        # integer divide and modulo (div_I/mod_I) overflow on INT32_MIN and -1.
+        # No fixed release exists; every release through 13.0.0 is affected.
+        # Pillow is installed only because pdfplumber requires it, and pdfplumber
+        # loads it only for page rendering, which Afterworlds never uses.
+        # Evidence: tests/conftest.py fails any test that drives div_I or mod_I,
+        # and tests/test_pillow_imagemath_advisory.py holds a negative control,
+        # the reviewed ImageMath consumer list and a src/ + scripts/ scan.
+        # Expiry: the gate below fails this step once CI resolves a Pillow newer
+        # than 13.0.0, so a release forces reassessment. If it carries the fix,
+        # remove this ignore and the gate; keep the conftest guard until then.
+        # Do not raise the gate's version without the same review.
+        run: |
+          python -c "import importlib.metadata as m, sys; from packaging.version import Version; v = m.version('pillow'); sys.exit(0 if Version(v) <= Version('13.0.0') else f'Pillow {v} is past 13.0.0: reassess the CVE-2026-137940 exception')"
+          pip-audit \
+            --ignore-vuln CVE-2026-45829 \
+            --ignore-vuln CVE-2026-45830 \
+            --ignore-vuln CVE-2026-45831 \
+            --ignore-vuln CVE-2026-45833 \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln CVE-2026-137940
 
   frontend:
     name: Frontend — Typecheck, Lint, Format, Test, Audit, Build
