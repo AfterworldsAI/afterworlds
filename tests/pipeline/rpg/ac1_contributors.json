@@ -77,6 +77,43 @@
     "\\bbonus to (your )?(AC|Armor Class)\\b|Armor Class (increases|equals)",
     "\\broll damage\\b|damage die|to the damage\\b|damage of that attack|treat any \\d"
    ]
+  },
+  {
+   "id": "weapon_mastery",
+   "about": "which weapons' mastery properties an attack may use (#231 M1 m1-ac: the unmade Weapon Mastery choice)",
+   "files": [
+    "classes.md",
+    "feats.md",
+    "character-origins.md"
+   ],
+   "section": null,
+   "patterns": [
+    "\\bmastery propert(y|ies)\\b"
+   ]
+  },
+  {
+   "id": "creature_reactions",
+   "about": "every entry of a stat block's Reactions section, whatever its wording (#231 M1 m1-ac: Parry found unscanned; a phrase filter missed Protective Magic's Shield)",
+   "files": [
+    "monsters-A-Z.md",
+    "animals.md"
+   ],
+   "section": "Reactions",
+   "patterns": [
+    "."
+   ]
+  },
+  {
+   "id": "creature_defense_lines",
+   "about": "a stat block's Resistances, Immunities or Vulnerabilities line holding anything besides a plain list of damage types and conditions (a condition, a choice, an exception). Not a phrase match: the vocabulary is the complement, so any new qualifying wording is a hit (#231 M1 m1-ac: the conditional defenses)",
+   "files": [
+    "monsters-A-Z.md",
+    "animals.md"
+   ],
+   "section": null,
+   "patterns": [
+    "^\\*\\*(?:Resistances|Immunities|Vulnerabilities)\\*\\* (?!(?:(?:Acid|Bludgeoning|Cold|Fire|Force|Lightning|Necrotic|Piercing|Poison|Psychic|Radiant|Slashing|Thunder|Blinded|Charmed|Deafened|Exhaustion|Frightened|Grappled|Incapacitated|Invisible|Paralyzed|Petrified|Poisoned|Prone|Restrained|Stunned|Unconscious)(?:,? and |, |; |;)?)+ *(?:<br>)? *$)"
+   ]
   }
  ],
  "reasons": {
@@ -98,7 +135,8 @@
   "optional_activation": "an option its holder chooses for its own action (Reckless Attack, Brutal Strike, Sacred Weapon, Steady Aim): the operation's selection cannot express it, so it never applies and the result is the one without it (feature execution, #231 M2)",
   "unreachable_activation": "an effect of an activated feature no operation offers (Holy Nimbus), so it is never in effect",
   "check_dc_definition": "defines a check DC other creatures roll against (Druidic's hidden message); a DC, not a contributor to the holder's or anyone's check",
-  "familiar_damage_held": "an Eldritch Invocation's familiar clause (Investment of the Chain Master's Resistance, a Reaction when the familiar takes damage): invocations are recorded as choices, but every damage to a familiar already refuses before any die (familiars.no_zero_hp_path), so the Reaction is never needed"
+  "familiar_damage_held": "an Eldritch Invocation's familiar clause (Investment of the Chain Master's Resistance, a Reaction when the familiar takes damage): invocations are recorded as choices, but every damage to a familiar already refuses before any die (familiars.no_zero_hp_path), so the Reaction is never needed",
+  "choice_swap": "a Long Rest change of an already recorded choice (which weapon kinds): a sheet edit between rests, not a modifier of any roll; the choice it changes has its own row"
  },
  "rows": {
   "danger_sense": {
@@ -2484,9 +2522,24 @@
       "hp": 3
      },
      "note": "m1-precision: the same Club on an Orc at 3 Hit Points can drop it, and this route cannot ask the Orc's player, so it refuses before any die"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "orc_multiattack",
+     "expect": "silent",
+     "hp": 40,
+     "shows": "\"rolls\": 2",
+     "note": "#231 m1-ac: both attack rolls are made (the Claw included; each misses on a 2, so no damage die). A Brown Bear's Bite (at most 19) then Claw (at most 11) in one Turn on a non-acting Orc at 40: together they cannot drop it, so the Claw is judged on the 21 the Bite can leave and rolls"
+    },
+    {
+     "role": "applicable",
+     "kind": "orc_multiattack",
+     "expect": "refused_naming",
+     "hp": 25,
+     "note": "at 25 each alone passes but together (30) they can drop it: the Claw, judged on the 6 the Bite can leave, refuses before any die"
     }
    ],
-   "finding": "Executed on C24 where the route asks the damaged character's own player (cases 4-5: a creature's attack on the acting Orc; used or declined). Routes that cannot offer it (another character's weapon attack, cases 7-8; the bare seam, cases 0-3) refuse before any die only damage whose bound can drop the Orc; m1-precision gave the weapon attack its bound, lifting its over-refusal. With no bound at all (case 3) the seam fails closed; no production route reaches that for an Orc. Still open: a second damaging operation on the same Orc in one Turn needs a later turn whatever the bounds (service, adapter.relentless_targets).",
+   "finding": "Executed on C24 where the route asks the damaged character's own player (cases 4-5: a creature's attack on the acting Orc; used or declined). Routes that cannot offer it (another character's weapon attack, cases 7-8; the bare seam, cases 0-3) refuse before any die only damage whose bound can drop the Orc; m1-precision gave the weapon attack its bound, lifting its over-refusal. With no bound at all (case 3) the seam fails closed; no production route reaches that for an Orc. #231 m1-ac: a later damaging operation on the same Orc in one Turn is judged on the Hit Points the earlier operations' summed bounds can leave (cases 9-10, service pass), and refused only when they could drop it or a bound is unknown. Still open: the offer itself on routes that cannot ask the Orc's player.",
    "owner": "#231 M1 (priority finding), family: Damage, falls and zero-HP triggers; seam: orc.before_damage on routes without an offer",
    "evidence": [
     "tests/pipeline/rpg/test_relentless_endurance_c24.py",
@@ -3899,9 +3952,40 @@
       "hp": 50
      },
      "ability": "dexterity"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_save",
+     "expect": "silent",
+     "subject": {
+      "creature": "monsters.black_dragons.adult_black_dragon",
+      "hp": 50
+     },
+     "ability": "dexterity",
+     "dc": 2,
+     "note": "#231 m1-ac: DC 2 against a positive Dexterity save, so no face fails (a natural 1 fails only an attack roll, playing-the-game.md:393) and the choice 'if it fails' never arises: the save rolls"
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_save",
+     "expect": "refused_naming",
+     "subject": {
+      "creature": "monsters.black_dragons.adult_black_dragon",
+      "hp": 50,
+      "conditions": ["paralyzed"]
+     },
+     "ability": "dexterity",
+     "dc": 2,
+     "note": "Paralyzed: the same save fails automatically however low the DC, so Legendary Resistance can answer it"
     }
    ],
-   "note": "Typed as a save override and refused (the creature's choice after a failed save is not executed). Only the Adult Black Dragon is probed; entry names vary by uses per day, so the typed-member parity check does not cover this group (limit)."
+   "typed_entries": [
+    "Legendary Resistance"
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_m1_playability.py"
+   ],
+   "note": "Typed as a save override (its only typed shape: a failed save may become a success) and refused only where a save can fail (saves.prepare, #231 m1-ac). The 32 scanned members equal the 32 typed holders (typed-member parity). The creature's choice itself is not executed (row open)."
   },
   "aura_of_authority": {
    "source": "monsters-A-Z.md:9519",
@@ -4767,9 +4851,29 @@
       "creature": "animals.wolf",
       "hp": 11
      }
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_attack",
+     "expect": "silent",
+     "subject": {"cls": "classes.fighter", "level": 3, "sub": "classes.fighter.champion", "species": "human"},
+     "attacker": "animals.wolf",
+     "entry": "Bite",
+     "note": "#231 m1-ac: the Champion's own attack rolls only; a wolf's Bite on the Champion plays"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "save",
+     "expect": "silent",
+     "subject": {"cls": "classes.fighter", "level": 3, "sub": "classes.fighter.champion", "species": "human"},
+     "ability": "strength",
+     "note": "and its saves"
     }
    ],
-   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+   "evidence": [
+    "tests/pipeline/rpg/test_m1_playability.py"
+   ],
+   "guard": "Refused before any die naming the contributor; the inapplicable cases (a Fighter 2's attack; the Champion as target and saver) roll (#231 M1 guarded refusal, row open)."
   },
   "superior_critical": {
    "source": "classes.md:4811",
@@ -5412,6 +5516,36 @@
      "attacker_subject": {"cls": "classes.fighter", "level": 1, "species": "human", "feat": "feats.archery", "feat_source": ["classes.fighter.fighting_style", "fighting_style"]},
      "target": {"creature": "animals.wolf", "hp": 40},
      "note": "the same Fighter's melee club attack: no bonus"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "attacker_subject": {"cls": "classes.paladin", "level": 2, "species": "human", "feat": "feats.archery", "feat_source": ["classes.paladin.fighting_style", "fighting_style"]},
+     "weapon": "equipment.weapons.longbow",
+     "ammunition": "equipment.adventuring_gear.arrows",
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "shows": "\"archery\": 2",
+     "note": "#231 m1-ac: a Paladin 2 holding Archery through its own Fighting Style feature"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "attacker_subject": {"cls": "classes.ranger", "level": 2, "species": "human", "feat": "feats.archery", "feat_source": ["classes.ranger.fighting_style", "fighting_style"]},
+     "weapon": "equipment.weapons.longbow",
+     "ammunition": "equipment.adventuring_gear.arrows",
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "shows": "\"archery\": 2",
+     "note": "#231 m1-ac: a Ranger 2, likewise"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {"cls": "classes.paladin", "level": 2, "species": "human", "feat": "feats.archery", "feat_source": ["classes.paladin.fighting_style", "fighting_style"]},
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "note": "the Paladin's melee club attack: no bonus"
     }
    ],
    "evidence": [
@@ -5445,6 +5579,23 @@
      "target": {"cls": "classes.fighter", "level": 1, "species": "human", "feat": "feats.defense", "feat_source": ["classes.fighter.fighting_style", "fighting_style"]},
      "target_is_enemy": true,
      "note": "the same Fighter unarmored: no bonus"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "executed",
+     "target": {"cls": "classes.fighter", "level": 4, "sub": "classes.fighter.champion", "species": "human", "feat": "feats.defense", "feat_source": ["classes.fighter.ability_score_improvement", "ability_score_improvement"], "items": ["equipment.armor.chain_mail"]},
+     "target_is_enemy": true,
+     "shows": ["\"defense\": 1", "source:classes.fighter.ability_score_improvement", "source:classes.fighter.fighting_style"],
+     "note": "#231 m1-ac: Defense taken through a Fighter 4's Ability Score Improvement ('another feat ... for which you qualify', classes.md:288; prerequisite the Fighting Style feature, feats.md:87): the sibling route, read by the generic feat check"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "target": {"cls": "classes.cleric", "level": 4, "sub": "classes.cleric.life_domain", "species": "human", "feat": "feats.defense", "feat_source": ["classes.cleric.ability_score_improvement", "ability_score_improvement"], "items": ["equipment.armor.scale_mail"]},
+     "target_is_enemy": true,
+     "note": "#231 m1-ac: the same pick on a Cleric 4, who has no Fighting Style feature (an illegal holder, a sheet boundary as archery[0]): refused naming it, never a +1 by assumption"
     }
    ],
    "evidence": [
@@ -6137,6 +6288,301 @@
    "guard": "An Intelligence check with a skill the Order bonus names refuses before any die naming it: typed (C24), the role (its extra cantrip, or the alternative's training) must be recorded, and the probe records neither; untyped (C23), it is not executable. Another skill, or a character without the Order, rolls.",
    "finding": "Not yet witnessed executing here: no probe records the role's extra cantrip (spell_access), so the applicable cases refuse MISSING_STATE; the bonus itself is witnessed in test_champion_c24.py and test_champion_turn.py.",
    "owner": "#231 M1 (priority finding), family: Missing or premature check contributors; seam: checks._order_bonus (setup records the role)"
+  },
+  "weapon_mastery_choice": {
+   "source": "classes.md:4729",
+   "quote": "use the mastery properties of three kinds of Simple or Martial weapons of your choice",
+   "path": "attack",
+   "names": [
+    "Weapon Mastery"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {"cls": "classes.fighter", "level": 1, "species": "human", "masteries": ["equipment.weapons.dagger"]},
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "note": "a Fighter 1 chose one of its three kinds (Dagger): a Club could take its Slow had the player chosen it, so the attack refuses before any die naming the unmade choice"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {"cls": "classes.fighter", "level": 1, "species": "human", "masteries": ["equipment.weapons.dagger"]},
+     "weapon": "equipment.weapons.dagger",
+     "ability": "dexterity",
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "note": "the same Fighter's Dagger: its kind is chosen, nothing is missing"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {"cls": "classes.fighter", "level": 1, "species": "human"},
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "note": "the builder's Fighter records every kind it may: no choice is open"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "attacker_subject": {"cls": "classes.barbarian", "level": 1, "species": "human", "masteries": ["equipment.weapons.club"]},
+     "weapon": "equipment.weapons.longbow",
+     "ammunition": "equipment.adventuring_gear.arrows",
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "note": "a Barbarian chooses Melee kinds only (classes.md:264): its open pick can never cover a Longbow"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "attacker_subject": {"cls": "classes.barbarian", "level": 1, "species": "human", "masteries": ["equipment.weapons.club"]},
+     "weapon": "equipment.weapons.handaxe",
+     "target": {"creature": "animals.wolf", "hp": 40},
+     "note": "the same Barbarian's Handaxe (Simple Melee, Vex): its open pick could cover it"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_m1_playability.py"
+   ],
+   "guard": "An attack with a weapon the open pick could cover refuses MISSING_STATE before any die, naming the choice (attacks._refuse_unmade_mastery); the repair is the sheet's (mastery_legality.choices/edited, witnessed with the delivered Turn in the evidence). A covered kind, a complete choice and a kind the rule cannot admit play (#231 M1 AC2 residue; row open)."
+  },
+  "creature_attack_reaction": {
+   "source": "monsters-A-Z.md:10280",
+   "quote": "adds 2 to its AC against that attack, possibly causing it to miss",
+   "path": "attack against a creature (its Reaction)",
+   "names": [
+    "Parry"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {"creature": "monsters.knight.knight", "hp": 52},
+     "d20": 17,
+     "shows": "\"outcome\": \"damaged\"",
+     "note": "a Club totals 18 against the Knight's AC 18 and hits; Parry (+2) could make it miss, but the GameMaster is never asked and nothing refuses: the damage lands"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {"creature": "monsters.knight.knight", "hp": 52},
+     "d20": 19,
+     "note": "a total of 20 still hits AC 20: Parry cannot change it"
+    }
+   ],
+   "finding": "Open in M1 (pre-existing omission; newly found by the creature_reactions scan, no runtime name): a creature's Reaction answering an attack aimed at it is neither offered to the GameMaster nor refused, so the delivered result is always the 'Reaction not used' branch. Shapes: (a) AC added after a hit, witnessed on the weapon_attack seam (case 0): Parry x7 (bandit, erinyes, gladiator, knight, marilith, noble, warrior), Riposte (pirate), Whirlwind of Sand (mummy); (b) not witnessed here: Redirect Attack (goblin; changes the target), Reflexive Antennae (rust monster; a consequence on hit), Protection (the Shield Guardian's amulet wearer; a bystander), Deflect Missile (giant; ranged damage). Case 0: a hit Parry could turn into a miss deals its damage, the GameMaster's source-given choice foreclosed. Not a delivered-Turn witness. Protective Magic, the same shape, is guarded (its own row). Per #231, a newly discovered contributor reopens the affected claims, and M1 needs a witnessed correct result or a precise tested refusal; until then this row stays open in M1.",
+   "owner": "#231 M1 (newly discovered contributor; reopens weapon-attack claims against these 13 holders), family: Roll alterations, bystanders and turn triggers; seam: attacks against a creature target (damage.preflight, as prose_holds.refuse_hit_reaction does for Protective Magic)"
+  },
+  "protective_magic": {
+   "source": "monsters-A-Z.md:10912",
+   "quote": "casts _Counterspell_ or _Shield_ in response to the spell's trigger",
+   "path": "attack against a creature (its Reaction)",
+   "names": [
+    "Protective Magic"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "target": {"creature": "monsters.mages.archmage", "hp": 99},
+     "d20": 17,
+     "note": "Shield (+5 AC) answers being hit by an attack roll (spells.md:4913); no uses recorded, so whether one is left is unknown: refused before any die"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "target": {"creature": "monsters.mages.mage", "hp": 81, "spent": {"monsters.mages.mage/Protective Magic": [2, 3]}},
+     "note": "a Mage with one of its 3/Day uses left"
+    },
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "target": {"creature": "monsters.lich.lich", "hp": 315},
+     "note": "the Lich (monsters-A-Z.md:10715): unlimited, named before any other hold"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {"creature": "monsters.mages.archmage", "hp": 99, "spent": {"monsters.mages.archmage/Protective Magic": [3, 3]}},
+     "d20": 17,
+     "shows": "\"outcome\": \"damaged\"",
+     "note": "all three uses spent: no Reaction can answer, so the Club rolls and the underlying defenses are inspectable (the conditional Charmed Immunity changes no damage)"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {"creature": "monsters.mages.archmage", "hp": 99, "conditions": ["incapacitated"]},
+     "d20": 17,
+     "shows": "\"outcome\": \"damaged\"",
+     "note": "Incapacitated: it can't take Reactions (rules-glossary Incapacitated)"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_damage",
+     "expect": "silent",
+     "subject": {"creature": "monsters.mages.archmage", "hp": 99},
+     "damage_type": "fire",
+     "amount": 5,
+     "note": "damage with no attack roll: Shield's trigger cannot occur"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_m1_playability.py"
+   ],
+   "guard": "damage.preflight on an attack roll's hit calls prose_holds.refuse_hit_reaction: refused before any die by name while the Reaction is available and a use may be left; silent when the Reaction is spent, the holder cannot take Reactions or is dead, or its recorded uses are spent (#231 M1 guarded refusal, row open). Note: the hold covers any hit, not only one within Shield's +5 margin."
+  },
+  "split": {
+   "source": "monsters-A-Z.md:12494",
+   "quote": "it becomes Bloodied or is subjected to Lightning or Slashing damage",
+   "path": "damage (creature Reaction)",
+   "names": [
+    "Split"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {"creature": "monsters.ochre_jelly.ochre_jelly", "hp": 27, "max_hp": 52},
+     "shows": "\"outcome\": \"damaged\"",
+     "note": "a Club takes the Ochre Jelly from 27 to Bloodied (26 or fewer of 52): Split may divide it"
+    }
+   ],
+   "finding": "Omission (newly found by the creature_reactions scan; no runtime name): Split, a Reaction of the Ochre Jelly and Black Pudding (monsters-A-Z.md:12494, :1936), is neither offered nor refused when damage Bloodies the creature or is Lightning or Slashing; case 0 deals the Club's damage and nothing divides. The Black Pudding's weapon hits refuse earlier on Corrosive Form, which masks it there. Not a delivered-Turn witness.",
+   "owner": "#231 M1 (proposed, newly discovered contributor), family: Damage, falls and zero-HP triggers; seam: creature damage"
+  },
+  "burst_of_ingenuity": {
+   "source": "monsters-A-Z.md:15976",
+   "quote": "The sphinx or another creature within 30 feet makes an ability check or a saving throw",
+   "path": "check, save (bystander Reaction)",
+   "names": [
+    "Burst of Ingenuity"
+   ],
+   "not_probed": "no probe places a Sphinx of Wonder beside another roller; no runtime name for it exists (src search), so a nearby character's check or save is presumed to roll without the offer",
+   "finding": "Presumed omission (newly found by the creature_reactions scan): the Sphinx of Wonder may add 2 to its own or a creature's check or save within 30 feet (2/Day); no route offers or refuses it.",
+   "owner": "#231 M1 (proposed, newly discovered contributor), family: Roll alterations, bystanders and turn triggers; seam: check and save bystander discovery"
+  },
+  "conditional_creature_defense": {
+   "source": "monsters-A-Z.md:10877",
+   "quote": "Charmed (with _Mind Blank_)",
+   "path": "damage, condition (creature)",
+   "names": [
+    "conditional defense",
+    "conditional Immunity"
+   ],
+   "cases": [
+    {
+     "role": "applicable",
+     "kind": "creature_damage",
+     "expect": "refused_naming",
+     "subject": {"creature": "monsters.half_dragon.half_dragon", "hp": 80},
+     "damage_type": "fire",
+     "amount": 5,
+     "note": "Fire is in the Draconic Origin vocabulary (monsters-A-Z.md:8964), the GameMaster's unrecorded choice"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_damage",
+     "expect": "silent",
+     "subject": {"creature": "monsters.half_dragon.half_dragon", "hp": 80},
+     "damage_type": "slashing",
+     "amount": 5,
+     "note": "no choice can make Slashing its resistance"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {"creature": "monsters.mages.archmage", "hp": 99, "spent": {"monsters.mages.archmage/Protective Magic": [3, 3]}},
+     "shows": "\"outcome\": \"damaged\"",
+     "note": "a Charmed Immunity changes no damage; before #231 m1-ac this Club refused on it. Protective Magic's uses are spent so its guard cannot mask the defense under test (case 11 shows the mask)"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {"creature": "monsters.vampires.vampire_familiar", "hp": 65},
+     "note": "the same for the Vampire Familiar"
+    },
+    {
+     "role": "applicable",
+     "kind": "condition",
+     "expect": "refused_naming",
+     "subject": {"creature": "monsters.vampires.vampire_familiar", "hp": 65},
+     "condition": "charmed",
+     "note": "immune except from its vampire master (monsters-A-Z.md:17503); the source is not established here, so it refuses by name"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "condition",
+     "expect": "silent",
+     "subject": {"creature": "monsters.vampires.vampire_familiar", "hp": 65},
+     "condition": "prone"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "condition",
+     "expect": "refused_naming",
+     "subject": {"creature": "monsters.mages.archmage", "hp": 99},
+     "condition": "charmed",
+     "note": "an over-hold: no Mind Blank is in effect on this Archmage (no active effect), yet Charmed refuses by name"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "condition",
+     "expect": "silent",
+     "subject": {"creature": "monsters.mages.archmage", "hp": 99},
+     "condition": "prone"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "refused_naming",
+     "weapon": "equipment.weapons.dagger",
+     "ability": "dexterity",
+     "target": {"creature": "monsters.rakshasa.rakshasa", "hp": 221},
+     "note": "an over-hold: the Rakshasa's Vulnerability is to Piercing from weapons wielded by creatures under Bless (monsters-A-Z.md:13787); this wielder has no active effect, yet the Dagger refuses by name before any die"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "creature_damage",
+     "expect": "refused_naming",
+     "subject": {"creature": "monsters.rakshasa.rakshasa", "hp": 221},
+     "damage_type": "piercing",
+     "amount": 5,
+     "note": "an over-hold: Piercing with no weapon at all refuses too"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "silent",
+     "target": {"creature": "monsters.rakshasa.rakshasa", "hp": 221},
+     "note": "Bludgeoning: the Vulnerability cannot apply"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "weapon_attack",
+     "expect": "refused_other",
+     "masked_by": "Protective Magic",
+     "target": {"creature": "monsters.mages.archmage", "hp": 99},
+     "note": "case 2 with Protective Magic available: the Club refuses on that Reaction (its own row) before the conditional defense is reached"
+    }
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_m1_playability.py"
+   ],
+   "guard": "Every conditional defense line (the creature_defense_lines scan: Half-Dragon, Archmage, Rakshasa, Vampire Familiar) is typed (CreatureConditionalDefenseFact) and read where it can apply: damage of a type it may cover, and the condition it names, refuse before any die by name; damage and conditions it cannot cover play.",
+   "finding": "Over-holds (no wrong result or mutation): the typed qualifiers are not read, so the Archmage's Charmed refuses with no Mind Blank in effect (case 6), and the Rakshasa's Piercing Vulnerability refuses for a wielder not under Bless and for Piercing from no weapon (cases 8-9). The applicable Rakshasa case (a Blessed wielder) is not probed: no route casts Bless (M3). The Vampire Familiar's exception (its master's charm) is likewise unread; case 4 refuses correctly because the source is unestablished.",
+   "owner": "#231 M1 (precision, proposed), family: Damage, falls and zero-HP triggers; seam: defense.damage_responses and defense.condition_immune (while_active_effect, attack, attacker_active_effect, unless_source_is)"
   }
  },
  "hits": {
@@ -6461,6 +6907,43 @@
   "classes.md:3444": "-check_dc_definition",
   "classes.md:3450": "magician",
   "classes.md:7064": "-other_family",
-  "classes.md:7090": "-spellcasting"
+  "classes.md:7090": "-spellcasting",
+  "classes.md:264": "weapon_mastery_choice",
+  "classes.md:266": "weapon_mastery_choice",
+  "classes.md:4729": "weapon_mastery_choice",
+  "classes.md:4731": "weapon_mastery_choice",
+  "classes.md:4767": "-optional_activation",
+  "classes.md:5572": "weapon_mastery_choice",
+  "classes.md:5574": "-choice_swap",
+  "classes.md:6347": "weapon_mastery_choice",
+  "classes.md:6350": "-choice_swap",
+  "classes.md:6976": "weapon_mastery_choice",
+  "classes.md:6978": "-choice_swap",
+  "monsters-A-Z.md:1936": "split",
+  "monsters-A-Z.md:6446": "-other_family",
+  "monsters-A-Z.md:10715": "protective_magic",
+  "monsters-A-Z.md:10817": "protective_magic",
+  "monsters-A-Z.md:10912": "protective_magic",
+  "monsters-A-Z.md:12154": "-other_family",
+  "monsters-A-Z.md:12494": "split",
+  "monsters-A-Z.md:1091": "creature_attack_reaction",
+  "monsters-A-Z.md:3555": "-forces_target_save",
+  "monsters-A-Z.md:5882": "creature_attack_reaction",
+  "monsters-A-Z.md:7171": "creature_attack_reaction",
+  "monsters-A-Z.md:7487": "creature_attack_reaction",
+  "monsters-A-Z.md:10280": "creature_attack_reaction",
+  "monsters-A-Z.md:11165": "creature_attack_reaction",
+  "monsters-A-Z.md:12046": "creature_attack_reaction",
+  "monsters-A-Z.md:12409": "creature_attack_reaction",
+  "monsters-A-Z.md:13122": "creature_attack_reaction",
+  "monsters-A-Z.md:14484": "creature_attack_reaction",
+  "monsters-A-Z.md:15147": "creature_attack_reaction",
+  "monsters-A-Z.md:15976": "burst_of_ingenuity",
+  "monsters-A-Z.md:16563": "creature_attack_reaction",
+  "monsters-A-Z.md:17976": "creature_attack_reaction",
+  "monsters-A-Z.md:8955": "conditional_creature_defense",
+  "monsters-A-Z.md:10877": "conditional_creature_defense",
+  "monsters-A-Z.md:13787": "conditional_creature_defense",
+  "monsters-A-Z.md:17503": "conditional_creature_defense"
  }
 }

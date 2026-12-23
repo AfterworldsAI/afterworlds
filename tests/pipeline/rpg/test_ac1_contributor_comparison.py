@@ -19,11 +19,14 @@ other silent result fails. Nothing here imports ``SAVE_CONTRIBUTORS`` or any
 other runtime list to form an expectation; the negative controls delete from
 them to show the comparison catches the omission.
 
-Limits (also in docs/architecture/issue-15d-ac1-contributor-comparison.md):
-the scans are phrase patterns over three character files and the creature
-Traits sections; spells and magic items enter only as the blanket rows; a
-silent result on an optional reaction means "never offered", which the
-probe cannot tell from "not applicable" without the row's review.
+Limits (the coverage statement in
+docs/architecture/issue-15d-ac1-contributor-comparison.md, "M1 playability
+batch"): the character scans and the creature Traits scan are phrase
+patterns; every creature Reactions entry and every non-plain defense line is
+scanned; Actions, Bonus and Legendary Actions are not; spells and magic
+items enter only as the blanket rows; a silent result on an optional
+reaction means "never offered", which the probe cannot tell from "not
+applicable" without the row's review.
 """
 
 from __future__ import annotations
@@ -210,6 +213,26 @@ def test_an_unreviewed_source_line_is_reported() -> None:
     assert len(problems) == 1 and "unreviewed source hit classes.md:" in problems[0]
 
 
+def test_a_new_qualified_defense_line_is_reported() -> None:
+    """Negative control (m1-ac): the defense-line scan matches by complement,
+    so a stat block's defense qualified in words no pattern names fails until
+    reviewed; a plain list of types and conditions does not."""
+
+    def with_lines(name: str) -> list[str]:
+        lines = _read(name)
+        if name == "monsters-A-Z.md":
+            lines = [
+                *lines,
+                "**Resistances** Fire, Cold and Necrotic<br>",
+                "**Immunities** Poison; Poisoned, Prone <br>",
+                "**Resistances** Cold while it is submerged<br>",
+            ]
+        return lines
+
+    problems = unreviewed(scan(with_lines))
+    assert len(problems) == 1 and "while it is submerged" in problems[0], problems
+
+
 @pytest.mark.parametrize("row_id", sorted(_rows()))
 def test_each_row_cites_its_source(row_id: str) -> None:
     row = _rows()[row_id]
@@ -316,6 +339,23 @@ def _character(spec: dict[str, Any]) -> TurnCharacter:
             selected=(RecordChoice(record_key=record),),
         )
         update["choices"] = (*update.get("choices", state.choices or ()), picked)
+    if (
+        "masteries" in spec
+    ):  # exactly these Weapon Mastery kinds chosen, the rest unmade
+        update["choices"] = tuple(
+            (
+                c.model_copy(
+                    update={
+                        "selected": tuple(
+                            RecordChoice(record_key=k) for k in spec["masteries"]
+                        )
+                    }
+                )
+                if c.source.record_key.endswith(".weapon_mastery")
+                else c
+            )
+            for c in update.get("choices", state.choices or ())
+        )
     if "focus_expended" in spec:  # Focus Points spent from the class counter
         update["usage_counters"] = tuple(
             (
@@ -517,14 +557,19 @@ def _rider(case: dict[str, Any], effects: Any, provenance: Any) -> dict[str, Any
 
 
 def _save(case: dict[str, Any]) -> dict[str, Any]:
-    """The subject's save (``saves.prepare``). *imposes*: the conditions a
-    failure applies; each is also put to the seam that applies it
-    (``defense.condition_immune``), so an Immunity that acts there, not on
-    the roll, is seen: the result changed exactly when one would not land."""
+    """The subject's save (``saves.prepare``) against *dc* (15). *imposes*:
+    the conditions a failure applies; each is also put to the seam that
+    applies it (``defense.condition_immune``), so an Immunity that acts
+    there, not on the roll, is seen: the result changed exactly when one
+    would not land."""
     subject = _subject(case["subject"])
     imposes = [ConditionKind(c) for c in case.get("imposes", ())]
     prepared = saves.prepare(
-        subject, AbilityScore(case["ability"]), 15, "ac1", frozenset(imposes)
+        subject,
+        AbilityScore(case["ability"]),
+        case.get("dc", 15),
+        "ac1",
+        frozenset(imposes),
     )
     immune = [c.value for c in imposes if defense.condition_immune(subject, c)]
     # Authorities are left out: a digest says a source was read, not that it
@@ -681,8 +726,9 @@ def _weapon_attack(case: dict[str, Any]) -> dict[str, Any]:
             ),
         }
     faces = tuple(case.get("faces", (4,)))
+    d20 = case.get("d20", 19)  # the attack roll's face
     record = _run(
-        attacker, target, _proposal(target, weapon, **facts), _dice((19,), faces)
+        attacker, target, _proposal(target, weapon, **facts), _dice((d20,), faces)
     )
     provenance = json.loads(record.modifiers_json)
     outcome = (provenance.get("damage") or {}).get("outcome")
@@ -751,6 +797,25 @@ def _save_effect_on_creature(case: dict[str, Any]) -> dict[str, Any]:
 
 def _creature_save(case: dict[str, Any]) -> dict[str, Any]:
     return _save(case)
+
+
+def _condition(case: dict[str, Any]) -> dict[str, Any]:
+    """Whether *condition* lands on the subject, at the seam every route that
+    applies one asks (``defense.condition_immune``)."""
+    immune = defense.condition_immune(
+        _subject(case["subject"]), ConditionKind(case["condition"])
+    )
+    return {"immune": immune, "changed": immune}
+
+
+def _orc_multiattack(case: dict[str, Any]) -> dict[str, Any]:
+    """A Brown Bear's Multiattack (Bite, then Claw) in one Turn on an Orc
+    party member at *hp* who is not the acting character, so the route
+    cannot ask its player (the runtime peer's ``_bear_on``, service pass)."""
+    from tests.pipeline.rpg.test_m1_playability import _bear_on, _orc_ally
+
+    dice = _bear_on(_orc_ally(case["hp"]))
+    return {"rolls": len(dice.roll.call_args_list)}
 
 
 def _begin_turn(case: dict[str, Any]) -> dict[str, Any]:
@@ -1127,6 +1192,8 @@ PROBES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "breath_on_creature": _breath_on_creature,
     "save_effect_on_creature": _save_effect_on_creature,
     "creature_save": _creature_save,
+    "condition": _condition,
+    "orc_multiattack": _orc_multiattack,
     "begin_turn": _begin_turn,
     "end_turn": _end_turn,
     "aura_route": _aura_route,
@@ -1509,8 +1576,15 @@ def test_bypassing_the_fighting_styles_is_reported(
     monkeypatch.setattr(attacks, "fighting_style", lambda *_: None)
     monkeypatch.setattr(defense, "fighting_style", lambda *_: None)
     expected = {
-        "archery": ("[2] applicable weapon_attack",),
-        "defense": ("[0] applicable weapon_attack",),
+        "archery": (
+            "[2] applicable weapon_attack",
+            "[4] applicable weapon_attack",  # Paladin 2 (m1-ac)
+            "[5] applicable weapon_attack",  # Ranger 2 (m1-ac)
+        ),
+        "defense": (
+            "[0] applicable weapon_attack",
+            "[2] applicable weapon_attack",  # through an ASI (m1-ac)
+        ),
         "great_weapon_fighting": (
             "[0] applicable weapon_attack",
             "[1] applicable weapon_attack",
@@ -1586,6 +1660,129 @@ def test_dropping_studied_attacks_is_reported(monkeypatch: pytest.MonkeyPatch) -
         p.startswith(
             "studied_attacks[0] applicable weapon_attack: expected refused_naming, "
             "observed refused_other"
+        )
+        for p in problems
+    ), problems
+
+
+class _Unread:
+    """Stands in for a typed fact class, so no fact is an instance of it: the
+    binding's typing of that fact goes unread."""
+
+
+def test_bypassing_legendary_resistance_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the save override unread (``saves`` imports it by name), both
+    saves Legendary Resistance can answer roll plain: omissions. The save no
+    die can fail is unchanged."""
+    monkeypatch.setattr(saves, "CreatureSaveOverrideFact", _Unread)
+    problems = compare("legendary_resistance")
+    assert len(problems) == 2, problems
+    for where in ("[0] applicable", "[2] applicable"):
+        assert _omitted(problems, f"legendary_resistance{where}"), problems
+
+
+def test_bypassing_the_conditional_defenses_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the typed conditional defenses unread on damage and conditions,
+    the Half-Dragon takes Fire in full and the Familiar is Charmed: each an
+    omission. The over-holds go too (reported as changed outcomes)."""
+    monkeypatch.setattr(defense, "CreatureConditionalDefenseFact", _Unread)
+    problems = compare("conditional_creature_defense")
+    assert _omitted(problems, "conditional_creature_defense[0] applicable"), problems
+    assert _omitted(problems, "conditional_creature_defense[4] applicable"), problems
+    assert {p.split(":")[0].split()[0] for p in problems} == {
+        f"conditional_creature_defense[{i}]" for i in (0, 4, 6, 8, 9)
+    }, problems
+
+
+def test_bypassing_the_protective_magic_guard_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the hit-Reaction holders emptied (as before the guard), a hit
+    Shield could answer rolls plain on the Archmage and the Mage: each an
+    omission. The cases where no Reaction is left are unchanged, and the
+    conditional-defense mask (case 11) is reported as lifted."""
+    monkeypatch.setattr(prose_holds, "HIT_REACTIONS", {})
+    problems = compare("protective_magic")
+    for where in ("[0] applicable", "[1] applicable"):
+        assert _omitted(problems, f"protective_magic{where}"), problems
+    assert not any(
+        p.startswith(f"protective_magic[{i}]") for i in (3, 4, 5) for p in problems
+    ), problems
+    assert any(
+        p.startswith(
+            "conditional_creature_defense[11] inapplicable weapon_attack: "
+            "expected refused_other, observed silent"
+        )
+        for p in compare("conditional_creature_defense")
+    )
+
+
+def test_every_conditional_defense_line_is_typed() -> None:
+    """The defense-line scan is the source side; each hit's stat block must
+    type a conditional defense the code reads, so an untyped one is visible."""
+    from afterworlds.ingestion.mechanical.representation import (
+        CreatureConditionalDefenseFact,
+    )
+
+    index = selected_index()
+    typed = {
+        key
+        for key in index.records
+        if key.startswith(("monsters.", "animals."))
+        and any(
+            isinstance(f, CreatureConditionalDefenseFact) for f in facts_of(index, key)
+        )
+    }
+    members = [
+        k for k, v in catalogue()["hits"].items() if v == "conditional_creature_defense"
+    ]
+    assert len(typed) == len(members) == 4, (sorted(typed), members)
+
+
+def test_bypassing_the_unmade_mastery_guard_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unguarded, an attack the open pick could cover plays without the
+    mastery the player never chose: each an omission."""
+    monkeypatch.setattr(attacks, "_refuse_unmade_mastery", lambda *_: None)
+    problems = compare("weapon_mastery_choice")
+    assert len(problems) == 2, problems
+    for where in ("[0] applicable", "[4] applicable"):
+        assert _omitted(problems, f"weapon_mastery_choice{where}"), problems
+
+
+def test_unsumming_the_orc_bounds_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Told every earlier bound is 0, the Claw is judged on the Turn's Hit
+    Points and rolls at 25 (an omission: the summed 30 could drop the Orc
+    unasked). Told no bound is known, the 40 case refuses again (the
+    over-refusal the sum lifted)."""
+    from afterworlds.pipeline.rpg import orc
+
+    class _Zero(dict[str, int]):
+        def get(self, _key: str, _default: Any = None) -> int:  # type: ignore[override]
+            return 0
+
+    @contextmanager
+    def zero() -> Iterator[dict[str, int]]:
+        yield _Zero()
+
+    monkeypatch.setattr(orc, "judging", zero)
+    assert _omitted(compare("relentless_endurance"), "relentless_endurance[10]")
+
+    @contextmanager
+    def unknown() -> Iterator[dict[str, int]]:
+        yield {}
+
+    monkeypatch.setattr(orc, "judging", unknown)
+    problems = compare("relentless_endurance")
+    assert any(
+        p.startswith(
+            "relentless_endurance[9] inapplicable orc_multiattack: expected "
+            "silent, observed refused_naming"
         )
         for p in problems
     ), problems

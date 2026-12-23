@@ -56,15 +56,28 @@ CLUB, GREATCLUB, DAGGER = _wielded("club"), _wielded("greatclub"), _wielded("dag
 GREATSWORD = _wielded("greatsword")
 
 
-def _fighter(*kinds: str, items: tuple[ItemInstance, ...] = ()) -> TurnCharacter:
+#: Kinds a full Fighter 1 choice (3 kinds, ``classes.md``:4727) is padded
+#: with: none is carried here, so a padded pick covers no attack (#231 M1:
+#: an unmade pick refuses an attack it could cover).
+_PADDING = ("lance", "pike", "trident", "war_pick", "whip")
+
+
+def _fighter(
+    *kinds: str, items: tuple[ItemInstance, ...] = (), pad: bool = True
+) -> TurnCharacter:
+    """Fighter 1 choosing *kinds* for Weapon Mastery, padded to its 3 with
+    kinds neither chosen nor carried; ``pad=False`` leaves the rest unmade."""
     index = real_index()
     base = complete_character(index, "classes.fighter", 1)
+    carried = {i.record_key.removeprefix("equipment.weapons.") for i in items}
+    spare = [k for k in _PADDING if k not in carried and k not in kinds]
+    picks = (*kinds, *spare[: max(0, 3 - len(kinds))]) if pad else kinds
     mastery = choice(
         index,
         "wm",
         "classes.fighter.weapon_mastery",
         "weapon_mastery",
-        *(RecordChoice(record_key=f"equipment.weapons.{k}") for k in kinds),
+        *(RecordChoice(record_key=f"equipment.weapons.{k}") for k in picks),
     )
     martial = WeaponProficiencyGrant(
         category="martial",  # type: ignore[arg-type]

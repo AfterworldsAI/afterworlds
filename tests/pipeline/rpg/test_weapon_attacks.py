@@ -553,17 +553,31 @@ def _rows() -> list[tuple[str, str]]:
 
 def _fighter(*items: ItemInstance) -> TurnCharacter:
     """Fighter 1 (Str 8, Dex 14), trained with Simple and Martial weapons
-    by its own core traits; no Weapon Mastery choice, so no mastery applies."""
+    by its own core traits; its 3 Weapon Mastery kinds are ones it does not
+    carry, so no mastery applies (an unmade pick would refuse, #231 M1)."""
     from afterworlds.ingestion.mechanical.representation import WeaponCategory
-    from afterworlds.models.dnd5e_state import WeaponProficiencyGrant
+    from afterworlds.models.dnd5e_state import RecordChoice, WeaponProficiencyGrant
+    from tests.services.dnd5e_state.builders import choice
 
     base = complete_character(real_index(), "classes.fighter", 1)
     martial = WeaponProficiencyGrant(
         category=WeaponCategory.MARTIAL,
         source=GrantSource(record_key="classes.fighter", component_key="core_traits"),
     )
+    carried = {i.record_key for i in items}
+    kinds = [k for k in _weapon_records() if k not in carried][:3]
+    mastery = choice(
+        real_index(),
+        "wm",
+        "classes.fighter.weapon_mastery",
+        "weapon_mastery",
+        *(RecordChoice(record_key=k) for k in kinds),
+    )
     state = base.model_copy(
-        update={"weapon_proficiencies": (*(base.weapon_proficiencies or ()), martial)}
+        update={
+            "weapon_proficiencies": (*(base.weapon_proficiencies or ()), martial),
+            "choices": (*(base.choices or ()), mastery),
+        }
     )
     return srd_character(state, items=items)
 

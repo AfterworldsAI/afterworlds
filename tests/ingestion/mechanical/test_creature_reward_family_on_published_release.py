@@ -135,14 +135,22 @@ def test_a_held_template_kill_pays_nothing(
     template: str,
 ) -> None:
     """The engine records each of these dead by its generic monster death
-    (for the Zombie, after a Critical Hit, which Undead Fortitude excludes;
-    for the Stalker, a hit that skipped its Invisible Disadvantage), except
-    the Mephit: C24 holds damage that can kill a Death Burst holder before
-    any die, so the throw is refused and the Mephit lives. These assert
-    today's damage path and change when it executes the trait. The claim is
-    refused and nothing is written."""
+    (for the Zombie, after a Critical Hit, which Undead Fortitude excludes),
+    except two held before any die, which live: the Mephit (C24 holds damage
+    that can kill a Death Burst holder) and the Stalker (its standing
+    Invisible, ``monsters-A-Z.md``:10103, refuses as a recorded one: #231
+    M1). These assert today's path and change when it executes the trait.
+    The claim is refused and nothing is written."""
     story = play.story(DiceHandling.AI_ROLLS)
     beast = play.creature(story, template=template, hp=2, name="Beast")
+    held = {
+        "monsters.mephits.dust_mephit": (
+            "monsters.mephits.dust_mephit/Death Burst resolves when it dies"
+        ),
+        "monsters.invisible_stalker.invisible_stalker": (
+            "invisible: sight that depends on a sense's range is not executable"
+        ),
+    }
     if template == "monsters.zombies.zombie":
 
         def critical_kill(stack: Stack, gm: GM, story: Story_, b: UUID) -> None:
@@ -151,7 +159,7 @@ def test_a_held_template_kill_pays_nothing(
 
         fight(play, gm, monkeypatch, story, (beast,), kill=critical_kill)
         assert play.hp(beast)[1] == 0
-    elif template == "monsters.mephits.dust_mephit":
+    elif template in held:
 
         def held_throw(stack: Stack, gm: GM, story: Story_, b: UUID) -> None:
             before = stack.hp(b)
@@ -160,8 +168,7 @@ def test_a_held_template_kill_pays_nothing(
             result = stack.turn(story, "I throw my dagger.")
             assert result.disposition is PipelineDisposition.PIPELINE_ERROR, result
             why = result.pipeline_error_summary or ""
-            burst = "monsters.mephits.dust_mephit/Death Burst resolves when it dies"
-            assert f"[unsupported_capability] {burst}" in why, result
+            assert f"[unsupported_capability] {held[template]}" in why, result
             assert thrown == []
             assert stack.hp(b) == before
             # Nothing of the refused Turn committed: its turn still begins.

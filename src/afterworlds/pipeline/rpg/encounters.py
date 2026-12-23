@@ -13,7 +13,9 @@ those surprised, and a tie order; code does the rest on the dice rails:
   never rebuilt from Dexterity. The printed score is the source's alternative
   to rolling and is not used. Anything typed that could change the roll (a
   trait affecting its checks, an active effect, a magic item, a condition)
-  still refuses or applies as before. A stat block that prints no Initiative
+  still refuses or applies as before. A condition a trait gives the creature
+  standing (the Invisible Stalker's Invisible) counts as one it has, for this
+  roll only (:func:`_with_standing`). A stat block that prints no Initiative
   entry (the four a spell creates) is never rolled in: its creating effect
   places its turn (:mod:`.created_turns`).
 * **Surprise** (``glossary.surprise`` › ``surprised``): a combatant the
@@ -113,9 +115,12 @@ from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
     AdvantageFact,
     AdvantageState,
+    CreatureConditionGrantFact,
     CreatureDefenseFact,
     CreatureInitiativeFact,
     CreatureRollModifierFact,
+    EntrySection,
+    EntrySubject,
     RecordKind,
     RollActor,
     RollContext,
@@ -124,8 +129,10 @@ from afterworlds.mapper import store as map_store
 from afterworlds.mapper.models import RebindToken
 from afterworlds.mapper.updates import UpdateRefused
 from afterworlds.models.dnd5e_state import (
+    ConditionInstance,
     CreatureState,
     DeathState,
+    GrantSource,
     HitPoints,
     InitiativeEntry,
     SubjectReference,
@@ -133,7 +140,7 @@ from afterworlds.models.dnd5e_state import (
     TurnCoordination,
     ZeroHitPointTreatment,
 )
-from afterworlds.models.enums import RollPurpose, RollVisibility
+from afterworlds.models.enums import ConditionVisibility, RollPurpose, RollVisibility
 from afterworlds.models.rpg import (
     DiceResult,
     EncounterEvent,
@@ -148,7 +155,7 @@ from afterworlds.models.rpg import (
     TokenBinding,
 )
 from afterworlds.persistence.orm.spatial import SpatialMapORM
-from afterworlds.pipeline.rpg import checks, created_turns, rage
+from afterworlds.pipeline.rpg import checks, conditions, created_turns, rage
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -516,7 +523,7 @@ def _creature(
             "not roll Initiative as an ordinary combatant",
         )
     advantage, disadvantage, exhausted = checks._advantage(  # noqa: SLF001
-        creature,  # type: ignore[arg-type]
+        _with_standing(creature, index, template),  # type: ignore[arg-type]
         index,
         AbilityScore.DEXTERITY,
         None,
@@ -540,6 +547,66 @@ def _creature(
         templates={f"creature:{creature.subject_id}": digest},
         in_sunlight=in_sunlight,
     )
+
+
+def _with_standing(
+    creature: TurnCreature, index: AuthorityIndex, template: str
+) -> TurnCreature:
+    """*creature* with each condition a trait of its stat block gives it
+    standing (``CreatureConditionGrantFact``; in C26 only the Invisible
+    Stalker's "has the Invisible condition", ``monsters-A-Z.md``:10103), for
+    reading its Initiative roll by that condition's rules ("If you're
+    Invisible when you roll Initiative, you have Advantage on the roll",
+    ``rules-glossary.md``:992). A condition it already has is not added
+    again. Nothing is stored: attacks, defenses and the sheet read recorded
+    conditions only. A grant this code cannot place refuses."""
+    record = index.record(template)
+    if record is None or creature.stored.state.conditions is None:
+        return creature  # the certification or the condition reader refuses
+    grants: list[tuple[str, CreatureConditionGrantFact]] = []
+    for component in record.components:
+        for ef in component.facts:
+            fact = ef.fact
+            if not isinstance(fact, CreatureConditionGrantFact):
+                continue
+            if (
+                fact.section is not EntrySection.TRAIT
+                or fact.subject is not EntrySubject.SELF
+                or component.applies_when is not None
+                or ef.qualifier is not None
+            ):
+                raise _refuse(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    f"{template}/{fact.entry} gives a condition under "
+                    "circumstances that are not executable here",
+                )
+            grants.append((component.semantic_key, fact))
+    if not grants:
+        return creature
+    have = {e.condition for e in conditions.effective(creature, index)}
+    added = []
+    for component_key, fact in grants:
+        for condition in fact.conditions:
+            if condition in have:
+                continue
+            have.add(condition)
+            added.append(
+                ConditionInstance(
+                    instance_id=f"standing:{template}/{component_key}:{condition.value}",
+                    condition=condition,
+                    visibility=ConditionVisibility.HIDDEN,
+                    source=GrantSource(
+                        record_key=template, component_key=component_key
+                    ),
+                )
+            )
+    if not added:
+        return creature
+    state = creature.stored.state
+    standing = state.model_copy(
+        update={"conditions": (*state.conditions, *added)}  # type: ignore[misc]
+    )
+    return replace(creature, stored=replace(creature.stored, state=standing))
 
 
 def _on_initiative(fact: CreatureRollModifierFact) -> list[AdvantageFact]:

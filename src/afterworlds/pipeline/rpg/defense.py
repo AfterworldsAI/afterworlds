@@ -43,6 +43,7 @@ from afterworlds.ingestion.mechanical.representation import (
     ArmorClassFormulaFact,
     BaseArmorClassFact,
     ChosenOption,
+    ConditionalDefenseKind,
     ConditionEffectFact,
     ConditionEffectKind,
     ConditionKind,
@@ -790,8 +791,13 @@ def damage_responses(
         template = _template(target, index)
         found = []
         for f in facts_of(index, template):
-            if isinstance(f, CreatureConditionalDefenseFact) and (
-                f.damage_type in (None, damage_type)
+            if (
+                isinstance(f, CreatureConditionalDefenseFact)
+                # A condition immunity changes no damage (condition_immune
+                # asks about it); a selected type is one of its vocabulary.
+                and f.kind is not ConditionalDefenseKind.CONDITION_IMMUNITY
+                and f.damage_type in (None, damage_type)
+                and (f.selection is None or damage_type in f.selection.vocabulary)
             ):
                 raise _refuse(
                     RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -913,7 +919,22 @@ def condition_immune(target: TurnSubject, condition: ConditionKind) -> bool:
     if auras.immune(target, condition):
         return True
     if isinstance(target, TurnCreature):
-        return immune(facts_of(index, _template(target, index)))
+        template = _template(target, index)
+        facts = facts_of(index, template)
+        if immune(facts):
+            return True
+        for f in facts:
+            if (
+                isinstance(f, CreatureConditionalDefenseFact)
+                and f.kind is ConditionalDefenseKind.CONDITION_IMMUNITY
+                and f.condition is condition
+            ):
+                raise _refuse(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    f"{template} has a conditional Immunity to the "
+                    f"{condition.value} condition, which is not executable here",
+                )
+        return False
     if condition in (target.stored.state.condition_immunities or ()):
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,

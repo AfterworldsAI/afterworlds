@@ -128,6 +128,7 @@ from afterworlds.pipeline.rpg.damage import (
     bloodied,
     knockout_rule,
     preflight,
+    reaction_gone,
     take_damage,
     with_undead_fortitude,
 )
@@ -820,6 +821,12 @@ def _conditions(
     index = subject.index
     assert index is not None
     attacking = actor is RollActor.SUBJECT
+    if isinstance(subject, TurnCreature):
+        # A stat block's standing condition (the Invisible Stalker's
+        # Invisible) is read as a recorded one (#231 M1).
+        from afterworlds.pipeline.rpg.encounters import _with_standing
+
+        subject = _with_standing(subject, index, template_of(subject))
     found = effective(subject, index)
     if attacking:
         out.exhaustion = d20_reduction(found, index)
@@ -960,6 +967,24 @@ class _Mastery:
 _HELD_MASTERIES: dict[WeaponMastery, str] = {}
 
 
+def _refuse_unmade_mastery(
+    index: AuthorityIndex, state: Dnd5eCharacterState, weapon_record: str
+) -> None:
+    """Refuse, before any die, an attack with *weapon_record* that an unmade
+    Weapon Mastery choice could cover (#231 M1 AC2: the property would apply
+    had the player chosen it), as an unmade Expertise refuses a check."""
+    from afterworlds.pipeline.rpg import mastery_legality
+
+    for choice in mastery_legality.choices(index, state):
+        if any(o.key.rsplit(":", 1)[-1] == weapon_record for o in choice.options):
+            raise _refuse(
+                RefusalKind.MISSING_STATE,
+                f"{choice.source} has {choice.remaining} weapon kind(s) the sheet "
+                f"has not chosen, and {weapon_record} is one it may choose; make "
+                "the choice on the sheet first",
+            )
+
+
 def _mastery(
     sel: WeaponAttackSelection,
     actor: TurnCharacter,
@@ -980,6 +1005,8 @@ def _mastery(
         index, actor.stored.state, weapon.record, weapon.category
     )
     if not has:
+        if len(printed) == 1:
+            _refuse_unmade_mastery(index, actor.stored.state, weapon.record)
         if sel.mastery or sel.push_ft is not None:
             raise _refuse(
                 RefusalKind.INVALID_SELECTION,
@@ -1285,8 +1312,10 @@ def prepare(
     proposal: RollProposal,
     actor: TurnCharacter,
     subjects: dict[tuple[str, str], TurnSubject],
+    coordination: TurnCoordination | None = None,
 ) -> PreparedAttack:
-    """Validate a ``weapon_attack`` and derive every input, or refuse."""
+    """Validate a ``weapon_attack`` and derive every input, or refuse.
+    *coordination*: the Turn's, so a target's spent Reaction is read."""
     sel = proposal.weapon_attack
     if sel is None:
         raise _refuse(
@@ -1633,6 +1662,7 @@ def prepare(
         damage_type,
         attack="ranged" if ranged else "melee",
         light=sel.target_light,
+        reaction_spent=reaction_gone(coordination, target),
         within_5_feet=within_5_feet,
         most=_most(proposal, actor, target, unarmed, dice, flat, modifier, ability),
     )

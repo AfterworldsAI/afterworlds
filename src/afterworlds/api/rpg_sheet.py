@@ -201,7 +201,7 @@ def _view(
             RpgGrantChoiceDTO(
                 source=c.source,
                 kind=c.kind,
-                remaining=1,
+                remaining=c.remaining,
                 options=[
                     RpgGrantOptionDTO(key=o.key, label=o.label) for o in c.options
                 ],

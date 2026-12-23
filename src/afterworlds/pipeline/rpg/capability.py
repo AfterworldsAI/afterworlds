@@ -229,8 +229,23 @@ __all__ = [
 #: and Two-Weapon Fighting in play, each executed only where the binding
 #: types it, C26, and refused by name where it applies otherwise), so the
 #: adapter version moves.
+#: CRD Issue 15d (#231) M1 playability evidence, still on C26: ``-19`` and
+#: ``-26`` are on ``main``. No fact, operation, governing set, pin or
+#: exclusion moved (``review-15d-m1/m1-cert/``), so the manifest stays.
+#: Runtime behaviour changed (an unmade Weapon Mastery choice refuses an
+#: attack it could cover; Legendary Resistance holds only a save a die can
+#: fail; a creature's conditional condition Immunity refuses that condition
+#: by name and no longer holds its damage; an Orc's later damage in a Turn
+#: is judged on the earlier operations' summed bounds; the Invisible
+#: Stalker's standing Invisible gives Advantage on its Initiative, at a start
+#: and on joining, and counts as Invisible in attack rolls by or against it;
+#: an attack roll's hit a Lich's, Mage's or Archmage's Protective Magic could
+#: answer refuses unless its Reaction is spent, it cannot take one or its
+#: typed uses are spent; a Fighting Style feat through an Ability Score
+#: Improvement is judged at the sheet and in play; identical faulty sheet
+#: entries are repaired together), so the adapter version moves.
 MANIFEST_VERSION = "15b-manifest-19"
-ADAPTER_VERSION = "15b-d20-26"
+ADAPTER_VERSION = "15b-d20-27"
 
 
 class RefusalKind(StrEnum):

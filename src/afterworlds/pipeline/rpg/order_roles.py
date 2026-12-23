@@ -108,6 +108,9 @@ class Choice:
     source: str
     kind: str
     options: tuple[Option, ...]
+    #: Picks the choice takes, each a different option: identical faulty
+    #: entries are one choice, one pick per entry (a lone "Remove" takes all).
+    remaining: int = 1
 
 
 def _title(key: str) -> str:
@@ -471,12 +474,14 @@ def choices(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Choice, 
         if options:
             out.append(Choice(feature, f"{_title(feature)} role", tuple(options)))
     held = {cl.class_record_key for cl in state.classes or ()}
+    # Identical entries share their key (``class_cantrip:<cls>:<component>:
+    # <old>:<new>``), so they are one choice taking one pick per entry.
+    stems: dict[str, int] = {}
     for fault in _cantrip_faults(index, state):
-        if not fault.repairable:
-            continue
-        a = fault.entry
-        cls, old = a.source.record_key, a.spell_record_key
-        stem = f"{CANTRIP_PREFIX}{cls}:{a.source.component_key or '-'}:{old}:"
+        if fault.repairable:
+            stems[_stem(fault.entry)] = stems.get(_stem(fault.entry), 0) + 1
+    for stem, count in stems.items():
+        cls, _, old, _ = stem.removeprefix(CANTRIP_PREFIX).split(":")
         options = [
             Option(
                 stem + s,
@@ -485,10 +490,27 @@ def choices(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Choice, 
             for s in (_list_cantrips(index, cls) if cls in held else ())
             if s not in fixed
         ]
-        # Nothing lawful to put in its place: the player may remove it.
-        options = options or [Option(stem, f"Remove {_title(old)}")]
-        out.append(Choice(cls, f"cantrip in place of {_title(old)}", tuple(options)))
+        if not options:
+            # Nothing lawful to put in its place: the player may remove it
+            # (every identical entry, each as faulty as the other).
+            options, count = [Option(stem, f"Remove {_title(old)}")], 1
+        kind = f"cantrip in place of {_title(old)}"
+        if stems[stem] > 1:
+            kind = (
+                f"cantrips in place of {_title(old)} (recorded {stems[stem]} times)"
+                if count > 1
+                else f"removal of {_title(old)} (recorded {stems[stem]} times)"
+            )
+        out.append(Choice(cls, kind, tuple(options), min(count, len(options))))
     return tuple(out)
+
+
+def _stem(entry: SpellAccess) -> str:
+    """A class cantrip fault's key, less the pick."""
+    return (
+        f"{CANTRIP_PREFIX}{entry.source.record_key}:"
+        f"{entry.source.component_key or '-'}:{entry.spell_record_key}:"
+    )
 
 
 def _refuse(detail: str) -> InvalidStateError:
@@ -498,21 +520,22 @@ def _refuse(detail: str) -> InvalidStateError:
 def chosen(
     index: AuthorityIndex, state: Dnd5eCharacterState, keys: tuple[str, ...]
 ) -> tuple[Dnd5eCharacterState, tuple[str, ...]]:
-    """*state* with the player's picks (keys of :func:`choices`, one per
-    choice) made, and what changed. A role pick removes what the sheet
-    recorded for either role of that feature and records the one picked; a
-    cantrip pick replaces the off-list entry. Anything not offered, or two
-    picks for one choice, is refused and nothing is done."""
+    """*state* with the player's picks (keys of :func:`choices`, up to a
+    choice's ``remaining``, each different) made, and what changed. A role
+    pick removes what the sheet recorded for either role of that feature and
+    records the one picked; a cantrip pick replaces one off-list entry (the
+    next of identical ones). Anything not offered, a key twice, or more
+    picks than a choice takes is refused and nothing is done."""
     if not keys:
         return state, ()
     offered = {o.key: c for c in choices(index, state) for o in c.options}
-    made: set[Choice] = set()
+    made: dict[Choice, int] = {}
     for key in keys:
         if key not in offered:
             raise _refuse("a choice named is not one the sheet offers")
-        if offered[key] in made:
-            raise _refuse("one pick is made for each choice")
-        made.add(offered[key])
+        made[offered[key]] = made.get(offered[key], 0) + 1
+    if len(set(keys)) != len(keys) or any(n > c.remaining for c, n in made.items()):
+        raise _refuse("one pick is made for each choice")
     # What the picks place (a kept one included). Offers exclude only what no
     # pick moves, so the result is checked below: each is known once.
     placed = {
@@ -538,8 +561,15 @@ def chosen(
             )
             where = cls if component is None else f"{cls}/{component}"
             if not new:
-                del access[at]
-                changes.append(f"{cls} cantrip {old} from {where} removed")
+                # Offered only when nothing may replace it: every identical
+                # entry goes (see :func:`choices`).
+                gone = [
+                    x
+                    for x in access
+                    if x.mode == "cantrip_known" and _stem(x) == _stem(access[at])
+                ]
+                access = [x for x in access if all(x is not g for g in gone)]
+                changes += [f"{cls} cantrip {old} from {where} removed"] * len(gone)
                 continue
             access[at] = access[at].model_copy(
                 update={

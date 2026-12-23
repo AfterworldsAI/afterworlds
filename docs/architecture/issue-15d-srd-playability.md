@@ -3397,6 +3397,162 @@ These statements in earlier sections are no longer true:
   activation and any CI speedup.
 * Graphify was not run for this documentation update.
 
+## M1 current status (playability evidence, 22 December 2026; `crd-15d/m1-playability-evidence`)
+
+This supersedes every earlier status section, and both earlier M1
+outstanding lists, where they differ. It describes the uncommitted working
+tree on `4625fc4f` (the merge of #259).
+* Every result below is a focused diagnostic, not CI, a full gate, Codex
+  review or acceptance. No row closes. Nothing is recorded, published or
+  activated. M1 is not claimed met or accepted.
+* **#259's gates are resolved.** CI run 51210244489 on the merge `4625fc4f`
+  passed 12 of 12 jobs, with 95% coverage, in about 3 h 15. The C26
+  inventory write landed with it (header `15b-d20-26`).
+* **This PR's gates have not run.** The coordinator runs the full gates
+  next; the PR states their results.
+
+### Binding
+
+Recorded C26 (`e2a302e9-ace9-542f-93cb-ba29ed6a16ca`) and manifest
+`15b-manifest-19` are unchanged. The adapter moves `15b-d20-26` → `-27`
+for runtime behavior only. The recertification passed for 25 executable
+operations, with no governing set, pin or exclusion moved
+(`review-15d-m1/m1-cert/`).
+
+### What changed, with evidence
+
+| Change | Evidence |
+| --- | --- |
+| **Unmade Weapon Mastery.** An attack with a weapon a pending pick could cover refuses by name before any die. The player can complete the pick on the sheet (HTTP witness). | `m1-play/` item 1, `m1-legality/` §3 |
+| **Conditional creature defenses.** The Archmage's and Vampire Familiar's conditional Charmed Immunity and the Half-Dragon's chosen resistance no longer refuse unrelated damage. | `m1-play/` items 2, 2b |
+| **Protective Magic (Archmage, Mage, Lich).** An attack-roll hit was dealt with Shield silently not offered. It now refuses by name before any die while a Reaction and use may remain, and plays otherwise. | `m1-play/` item 2c, `m1-ac/` |
+| **Legendary Resistance (32 holders).** A save refuses only when a die could fail it. | `m1-play/` item 3 |
+| **Relentless Endurance, non-acting Orc.** A later operation is preflighted on the summed earlier bounds (seam witness). | `m1-play/` item 4 |
+| **Invisible Stalker.** Its typed standing Invisible is read at Initiative (start and join: `2d20kh1`, one d20 under surprise) and by both attack directions. An attack on or by it refuses by name before any die (sight is not executable). Nothing is persisted. | `m1-profiles/`, `m1-play/` item 2d |
+| **Initiative for the 336 profiles.** Each printed value is checked against its source and binding, and each profile is rolled at both doors, with omission controls. | `m1-profiles/` |
+| **Sheet repair and the ASI style route.** Identical faulty entries clear in one request. A Fighting Style feat taken through an Ability Score Improvement is judged at setup, revision and repair, and plays. | `m1-legality/` §1–2 and runtime |
+| **71 creation/advancement rows and duplicate Heroic Inspiration.** The rows are assessed one by one, and the duplicate has a recommended disposition. | `m1-proofs/` (`STATUS.md`) |
+| **AC1.** New scans and rows, with a coverage statement for "AC1 recurrence protection". | `m1-ac/`, `issue-15d-ac1-contributor-comparison.md` ("M1 playability batch") |
+| **Integrated inventory refresh** (not written). | `m1-evidence/` |
+
+### Dated claims reconciled
+
+These statements in earlier sections are no longer true:
+* **Invisible Stalker at Initiative (`:396`):** "+7 (22) rolls +7 with one
+  d20". The source gives Advantage (`rules-glossary.md`:992), so it rolls
+  `2d20kh1`.
+* **Stalker in attacks (`:833`):** "the attack path does not read it". It
+  now does, and refuses. The creature-XP `unapplied_defense` hold stays, but
+  its docstring reason (`test_creature_reward_family.py`:25) is stale.
+* **Legendary Resistance (22 December, #259):** "the six holders still
+  refuse every route". C26 types 32 holders, and they refuse only as above.
+* **Archmage conditional immunity (22 December):** "a possible sibling
+  over-refusal". It is fixed. The Archmage's hits are now held by
+  Protective Magic while a use may remain.
+* **AC2 and track residue (item 4 of the 20 and 22 December lists):**
+  * "an unmade Weapon Mastery is unguarded in play": it is refused;
+  * "two identical faulty cantrip entries need two requests": one request
+    is enough;
+  * "the Ability Score Improvement style route": it is judged and plays;
+  * "no Paladin or Ranger style attack": witnessed at the adapter. Those
+    level gains stay unadmitted.
+* **Relentless Endurance on a Multiattack's second operation:** it is no
+  longer refused outright.
+* **Open test pins (22 December, item 3):**
+  * the Heroic Inspiration award test already pins C26;
+  * the `test_regeneration.py` C25 holds are deliberate negative controls,
+    and ran (61 passed, `m1-cert/`).
+* **The Heroic Inspiration duplicate and items 6 and 9 (20 December):** they
+  are restated in the list below.
+* **Stale elsewhere, left to its owner:** the AC1 catalogue's
+  `magic_resistance` finding (`ac1_contributors.json`:3777) still says
+  "the 6 with Legendary Resistance … still refuse" and that the Archmage
+  refuses.
+
+### M1: remaining besides the Owner playtest (supersedes both earlier lists)
+
+1. **Gates for this PR:** the full suite with coverage on the final head;
+   pip-audit; detect-secrets; CI; and Codex review.
+2. **Inventory:**
+   * Every proof is still bound to `-26`, so `test_srd_inventory.py` and the
+     linked-proof run fail until the proofs are rebound to `-27`.
+   * `m1-evidence/refresh.py` rebinds them and applies the profile, proofs
+     and AC1 plans. Its last `--dry` showed 10 pending items, all from peers
+     still editing.
+   * Then come its attached no-flag run, the write and
+     `test_srd_inventory.py`.
+3. **Refused or silent legal play (each needs a witness or a precise
+   refusal):**
+   * **Improved Critical.** Every Champion, and so every Fighter 3+ weapon
+     attack, refuses. Executing 19–20 needs a typed successor.
+   * **Discovered optional Reactions.** These are silent today, and so
+     wrong answers, and stay explicitly open in M1:
+     * Parry ×7, Riposte, Whirlwind of Sand, Redirect Attack, Reflexive
+       Antennae, Protection and Deflect Missile;
+     * Split, Burst of Ingenuity, and Shield against Magic Missile.
+
+     Counterspell waits on a character spell route. Only Protective Magic is
+     guarded.
+   * **Protective Magic's hold** refuses every hit, including one that +5 AC
+     could not turn. A refusal, as against silence, reveals whether a
+     Reaction or use remains. Detail withholding on a hidden attack is
+     untested.
+   * **Legendary Resistance's choice** after a save that can fail, and death
+     saves, still refuse.
+   * **Over-holds:**
+     * the Archmage's Charmed refuses with no Mind Blank;
+     * Rakshasa Piercing;
+     * the Vampire Familiar's unread exception;
+     * Relentless Endurance ignores Temporary Hit Points, and its
+       non-acting witness is seam-level.
+   * **The Invisible Stalker's attacks** refuse by name, both ways. Its
+     Wind Swipe refuses earlier.
+   * **Four spell-created profiles** (Find Steed; Giant Insect, Animate
+     Objects, Summon Dragon) are proven at the seam only. Sequencing them
+     against "in a legal encounter" is the already-recorded open Owner item.
+     The Giant Fly and Avatar of Death are created only by unexecuted items.
+   * **Exhaustion** has no delivered Turn. Passive scores and escapes are
+     unaudited.
+   * **Troll residue:** the limb has 14 HP instead of 4d6; there is no map
+     token (#211) and no Troll Spawn; Temporary Hit Points count as
+     Slashing; out-of-turn Slashing is uncounted.
+   * **An Opportunity Attack or Retaliation** with an uncovered weapon
+     refuses its Turn. This is unwitnessed.
+   * **An award beside a contest** is still refused before any die.
+4. **Creation and advancement** (`m1-proofs/STATUS.md`):
+   * 16 runtime gaps: ability-score generation, languages, the background
+     feat, starting equipment, XP against level, Passive Perception, spell
+     DC and attack, species size and trinkets;
+   * 11 `no_play_mechanic` rows need dispositions;
+   * `bonus_feats_at_level_20` carries an M1 label;
+   * a player character can be `unaligned`;
+   * there is no ASI chooser, because level 4 is unadmitted;
+   * the other ten classes' ASI rows are unlinked;
+   * the multiclass sheet view raises without `level_history`
+     (pre-existing).
+5. **The Heroic Inspiration duplicate:** a reviewed disposition is
+   recommended (lost, with no second player character under the
+   single-sheet session). Its row stays open, and two sibling notes are
+   stale.
+6. **Owner records, unchanged:**
+   * the ADR-015b status note and its ledger exception;
+   * the earlier readings under "Surfaced for the Owner";
+   * the four decisions under "Decisions for the Owner" (22 December).
+
+**Pins and links to carry:**
+* `tests/pipeline/rpg/test_m1_playability.py` is untracked. The AC1
+  catalogue and its probe import need it in the same commit.
+* The C26 counts pinned by the catalogue (32 Legendary Resistance holders,
+  4 conditional defenses) and by the profile evidence (323 / 8 / 1 / 4;
+  332 printed lines).
+* The `m1-profiles` and `m1-proofs` TAGs name `-27`.
+* `monsters.parts_of_a_stat_block/initiative`'s note should mention the
+  Stalker's Advantage.
+
+**Not claimed.** Any row closure, the M1 exit, Owner acceptance, closure of
+#231, this PR's gates, the inventory write, publication and activation.
+Graphify was not run for this update.
+
 ## Surfaced for the Owner
 
 * **Rage and Primal Knowledge (policy to confirm).** See "Rage and Primal

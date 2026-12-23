@@ -828,7 +828,7 @@ class D20RulesSystemAdapter:
                 f"{proposal.operation} is not a Reaction decision",
             )
         if proposal.operation == Operation.WEAPON_ATTACK.value:
-            attacks.prepare(proposal, character, subjects or {})
+            attacks.prepare(proposal, character, subjects or {}, coordination)
             return
         if proposal.operation in _EDGES:
             subject = _edge_subject(proposal, character, subjects or {})
@@ -1557,7 +1557,7 @@ class D20RulesSystemAdapter:
             )
         if proposal.operation == Operation.WEAPON_ATTACK.value:
             attack = attacks.roll(
-                attacks.prepare(proposal, character, subjects or {}),
+                attacks.prepare(proposal, character, subjects or {}, coordination),
                 dice_service,
                 character,
                 coordination,

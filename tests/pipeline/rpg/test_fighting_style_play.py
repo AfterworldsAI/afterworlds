@@ -230,11 +230,11 @@ def test_an_invented_style_never_adds_and_never_blocks_an_inapplicable_attack(
 def test_a_style_feat_through_another_feat_choice_takes_the_generic_check(
     typed: AuthorityIndex,
 ) -> None:
-    """Archery recorded through a Fighter's Ability Score Improvement ("or
-    another feat of your choice for which you qualify"): not a style
-    feature's pick, so the generic feat check judges it; on this binding it
-    can't certify a style feat's eligibility and refuses naming it, never a
-    silent omission."""
+    """Archery recorded through the Ability Score Improvement of a Fighter 1,
+    which has not gained it: not held through a feat choice
+    (``test_m1_asi_fighting_style_play.py`` has the held route), so the
+    generic feat check judges it and refuses naming it, never a silent
+    omission."""
     wolf = _creature(hp=40)
     fighter = _fighter(items=(LONGBOW, ARROWS))
     asi = GrantSource(

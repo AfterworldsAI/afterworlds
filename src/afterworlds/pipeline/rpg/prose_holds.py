@@ -19,6 +19,7 @@ from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING
 
 from afterworlds.ingestion.mechanical.representation import (
+    ActionCost,
     ClauseTriggerFact,
     ConditionKind,
     DamageAtZeroHitPointsFact,
@@ -28,7 +29,7 @@ from afterworlds.ingestion.mechanical.representation import (
 from afterworlds.models.dnd5e_state import Dnd5eCharacterState, RecordChoice
 from afterworlds.models.rpg import SubjectRef
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
-from afterworlds.pipeline.rpg.conditions import effective
+from afterworlds.pipeline.rpg.conditions import cannot_act, effective
 from afterworlds.pipeline.rpg.defense import facts_of
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.familiars import is_familiar
@@ -47,6 +48,7 @@ __all__ = [
     "CONTACT_DAMAGE",
     "DAMAGE_TRIGGERED",
     "GIFT_OF_THE_PROTECTORS",
+    "HIT_REACTIONS",
     "INVESTMENT",
     "LOATHSOME_LIMBS",
     "MAGICAL_EFFECTS",
@@ -68,6 +70,7 @@ __all__ = [
     "refuse_damage",
     "refuse_drop",
     "refuse_familiar_effect",
+    "refuse_hit_reaction",
     "refuse_limbs",
     "refuse_magic_resistance",
     "refuse_turn_start",
@@ -180,6 +183,16 @@ START_TURN_SELF: dict[str, str] = {
     _M + "flesh_golem.flesh_golem": "Berserk",
     _M + "barbed_devil.barbed_devil": "Barbed Hide",
 }
+#: A Reaction answering a hit by an attack roll on the creature (#231 M1):
+#: Protective Magic "casts Counterspell or Shield in response to the spell's
+#: trigger" (:10715 Lich, :10817 Mage, :10912 Archmage), Shield's being "hit
+#: by an attack roll" (``spells.md``:4913), +5 AC against it. C26 types only
+#: the Mage's and Archmage's 3/Day (``CreatureEntryUsageFact``), read here.
+HIT_REACTIONS: dict[str, str] = {
+    _M + "lich.lich": "Protective Magic",
+    _M + "mages.mage": "Protective Magic",
+    _M + "mages.archmage": "Protective Magic",
+}
 
 
 def _unsupported(detail: str) -> AdjudicationRefusal:
@@ -265,6 +278,31 @@ def state_held(subject: TurnSubject, turn_start: bool) -> bool:
     if turn_start:
         return template in START_TURN_SELF
     return drop_sensitive(subject) or template in ABSORPTION
+
+
+def refuse_hit_reaction(target: TurnSubject, reaction_spent: bool) -> None:
+    """Refuse, before any die, an attack roll whose hit *target*'s held
+    Reaction (:data:`HIT_REACTIONS`) can answer. Silent where none can: its
+    Reaction is spent (*reaction_spent*), a condition keeps it from taking
+    Reactions, it is dead, or its printed uses are spent. The detail names
+    neither the template nor what is left."""
+    template = _template(target)
+    entry = HIT_REACTIONS.get(template or "")
+    if entry is None or reaction_spent or _dead(target):
+        return
+    if cannot_act(target, ActionCost.REACTION) is not None:
+        return
+    from afterworlds.pipeline.rpg import creature_effects
+
+    assert isinstance(target, TurnCreature)
+    # No counters recorded: whether a use is left is unknown, so it is held.
+    recorded = target.stored.state.usage_counters is not None
+    if recorded and creature_effects.remaining(target, entry) == 0:
+        return
+    raise _unsupported(
+        f"the target's {entry} can answer a hit by this attack roll with a "
+        "Reaction and is not executable here"
+    )
 
 
 def refuse_damage(target: TurnSubject, damage_type: DamageType) -> None:

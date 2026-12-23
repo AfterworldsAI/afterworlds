@@ -396,20 +396,24 @@ def _c23_orc(character: TurnCharacter) -> TurnCharacter:
     )
 
 
-def test_a_second_hit_on_an_orc_in_one_turn_needs_a_later_turn() -> None:
-    """Each hit alone cannot drop the Fighter 10 (its preflight passes), but
-    preflight reads the Turn's starting Hit Points, so the Claw after the
-    Bite refuses before any die; a Human takes both. Untyped (C23)."""
+def test_a_second_hit_on_an_orc_is_judged_on_the_turns_summed_bound() -> None:
+    """Untyped (C23). Bite at most 19, Claw 11: at 40 Hit Points the two
+    together can't drop the Fighter 10, so the Claw after the Bite rolls
+    (#231 M1: formerly refused for following it); at 25 the Claw, judged on
+    the 6 the Bite can leave, refuses before any die. A Human takes both."""
     champion = "classes.fighter.champion"
-    hp = HitPoints(current=40, maximum=40, temporary=0)  # Bite at most 19, Claw 11
-    orc = _c23_orc(
-        _sheet("classes.fighter", 10, sub=champion, species="orc", hit_points=hp)
-    )
-    with pytest.raises(AdjudicationRefusal, match="relentless_endurance") as caught:
-        _bear_turn(orc)
-    assert "an earlier operation of this turn" in caught.value.detail
-    human = _sheet("classes.fighter", 10, sub=champion, species="human", hit_points=hp)
-    assert _bear_turn(human).roll.call_args_list != []
+
+    def fighter(current: int, species: str = "orc") -> TurnCharacter:
+        hp = HitPoints(current=current, maximum=40, temporary=0)
+        made = _sheet(
+            "classes.fighter", 10, sub=champion, species=species, hit_points=hp
+        )
+        return _c23_orc(made) if species == "orc" else made
+
+    assert _bear_turn(fighter(40)).roll.call_args_list != []
+    with pytest.raises(AdjudicationRefusal, match="relentless_endurance"):
+        _bear_turn(fighter(25))
+    assert _bear_turn(fighter(25, "human")).roll.call_args_list != []
 
 
 def test_only_damage_to_an_orc_above_zero_counts_toward_the_turn_guard() -> None:
