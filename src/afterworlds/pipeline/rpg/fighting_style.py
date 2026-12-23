@@ -57,7 +57,11 @@ from afterworlds.models.dnd5e_state import (
     GrantSource,
     SpellAccess,
 )
-from afterworlds.pipeline.rpg.grants import gained_by
+from afterworlds.pipeline.rpg.grants import (
+    feat_grant_component,
+    feat_grant_identity,
+    gained_by,
+)
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.errors import (
     FailureCode,
@@ -486,8 +490,11 @@ def _through_feat_choices(
     first = _first_holders(state)
     faults: list[tuple[StateFailure, str | None]] = []
     held: dict[str, frozenset[str]] = {}
-    # Feats an "any feat" choice admits, by source, to judge when taken.
-    timed: dict[tuple[str, str | None], list[tuple[str, FeatChoiceFact]]] = {}
+    # Feats an "any feat" choice admits, by grant (a bare citation and its
+    # component are one), to judge when taken; each keeps its own citation.
+    timed: dict[
+        tuple[str, str | None], list[tuple[str, GrantSource, FeatChoiceFact]]
+    ] = {}
     for i, sel in enumerate(state.feats or ()):
         feat, src = sel.feat_record_key, sel.source
         if src.record_key in styles or not _style_feat(index, feat):
@@ -516,9 +523,9 @@ def _through_feat_choices(
             allowed = _allowed(index, state, rules)
             # A repeat is named "already held" alone, so it is not counted:
             # removing it never takes the entry that stands.
+            grant = feat_grant_identity(index, src)
             taken = sum(
-                (f.source.record_key, f.source.component_key)
-                == (src.record_key, src.component_key)
+                feat_grant_identity(index, f.source) == grant
                 and first[f.feat_record_key] == j
                 for j, f in enumerate(state.feats or ())
             )
@@ -531,16 +538,17 @@ def _through_feat_choices(
         elif named:
             held[feat] = frozenset({src.record_key})
         else:
-            timed.setdefault((src.record_key, src.component_key), []).append(
-                (feat, anyfeat[0])
+            timed.setdefault(feat_grant_identity(index, src), []).append(
+                (feat, src, anyfeat[0])
             )
     for (record_key, component), picks in timed.items():
         src = GrantSource(record_key=record_key, component_key=component)
         where = f"{record_key}/{component}"
-        least, most, why, rests = _qualified_gains(index, state, src, picks[0][1])
-        for feat in (f for f, _ in picks):
-            path = f"feats[{where}].{feat}"
-            key = _key(record_key, component or "-", "drop", feat)
+        least, most, why, rests = _qualified_gains(index, state, src, picks[0][2])
+        for feat, cited, _ in picks:
+            at = f"{cited.record_key}/{cited.component_key}"
+            path = f"feats[{at}].{feat}"
+            key = _key(cited.record_key, cited.component_key or "-", "drop", feat)
             if len(picks) <= least:
                 held[feat] = frozenset({record_key, *rests})
             elif len(picks) > most:
@@ -643,20 +651,10 @@ def _qualified_gains(
 def _feat_facts(index: AuthorityIndex, src: GrantSource) -> list[object]:
     """The facts of *src*'s component; for a citation of the record alone,
     its one component typing a feat grant or choice (as a legacy style
-    citation is read), else none."""
-    record = index.record(src.record_key)
-    components = [
-        c
-        for c in (record.components if record is not None else ())
-        if c.semantic_key == src.component_key
-        or (
-            src.component_key is None
-            and any(
-                isinstance(x.fact, (FeatChoiceFact, FeatGrantFact)) for x in c.facts
-            )
-        )
-    ]
-    return [x.fact for x in components[0].facts] if len(components) == 1 else []
+    citation is read: :func:`.grants.feat_grant_component`), else none."""
+    resolved = feat_grant_component(index, src)
+    component = None if resolved is None else index.component(src.record_key, resolved)
+    return [x.fact for x in component.facts] if component is not None else []
 
 
 def _allowed(

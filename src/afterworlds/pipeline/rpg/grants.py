@@ -490,11 +490,9 @@ def _check_feat_source(
         if choice.gain_levels is not None:
             gains = _gains(index, classes, choice.gain_levels.entitlement_key)
             allowed = gains * (choice.count_per_gain or 1)
+        here = feat_grant_identity(index, source)
         taken = sum(
-            1
-            for f in state.feats or ()
-            if (f.source.record_key, f.source.component_key)
-            == (source.record_key, source.component_key)
+            1 for f in state.feats or () if feat_grant_identity(index, f.source) == here
         )
         if allowed is not None and taken > allowed:
             raise _invalid(
@@ -505,6 +503,37 @@ def _check_feat_source(
     if not any(isinstance(f, (FeatGrantFact, FeatChoiceFact)) for f in facts):
         raise _missing(f"{_where(source)} states no typed feat grant or choice")
     raise _invalid(f"{_where(source)} does not grant {feat}")
+
+
+def feat_grant_component(index: AuthorityIndex, source: GrantSource) -> str | None:
+    """The component a feat selection's *source* names: its own when the
+    record has it; for a legacy citation of the record alone, the record's
+    one component typing a feat grant or choice. ``None``: absent, or
+    ambiguous (several such components)."""
+    record = index.record(source.record_key)
+    components = [
+        c
+        for c in (record.components if record is not None else ())
+        if c.semantic_key == source.component_key
+        or (
+            source.component_key is None
+            and any(
+                isinstance(x.fact, (FeatChoiceFact, FeatGrantFact)) for x in c.facts
+            )
+        )
+    ]
+    return components[0].semantic_key if len(components) == 1 else None
+
+
+def feat_grant_identity(
+    index: AuthorityIndex, source: GrantSource
+) -> tuple[str, str | None]:
+    """One grant's identity for counting and timing its feat selections: a
+    bare citation and its resolved component are the same grant; an absent
+    or ambiguous citation stays its own."""
+    return source.record_key, (
+        feat_grant_component(index, source) or source.component_key
+    )
 
 
 def _require_held(

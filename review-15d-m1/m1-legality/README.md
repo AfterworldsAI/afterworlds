@@ -144,6 +144,35 @@ The others were checked and are already safe:
   twice (grants.py:1387). The repair now removes only the repeat, so the
   sheet path restores it.
 
+## PR #260 P2: one grant however it is cited
+
+**Defect family:** a feat choice's grant identity. `_feat_facts` read a
+bare citation (`classes.fighter.ability_score_improvement`, no component)
+and the explicit `/ability_score_improvement` as the same grant. But the
+ASI judge counted the two citations separately and grouped them
+separately for timing. So a Fighter 4 could take Archery and Defense
+through one ASI, one per citation form, and play held both.
+
+**The fix:** one resolver, `grants.feat_grant_component` /
+`feat_grant_identity`. It returns the component the citation names, or,
+for a bare record, the record's one feat-typed component. Absent or
+ambiguous resolves to the raw citation, so those cases stay distinct.
+
+| Site | Disposition |
+|---|---|
+| `fighting_style._through_feat_choices`: the count | **patched**: counts by resolved grant, so style and non-style feats under one grant count together |
+| `fighting_style._through_feat_choices`: the timing groups | **patched**: grouped by resolved grant. Each entry keeps its own citation for its path and removal key, so a bare entry stays removable (`…:-:drop:<feat>`). |
+| `fighting_style._feat_facts` | **patched**: now uses the shared resolver (same behaviour) |
+| `grants._check_feat_source`: the count (play's generic feat check) | **patched**: counts by resolved grant. A bare citation never *admits* a feat there (`_facts` refuses it), but it was left out of the count. So an explicit non-style feat (the ASI feat) beside a bare Archery under one gain passed. |
+| `fighting_style._judge` (style-feature picks) | **already safe**: the admission check `component_key in (f.component, None)` puts both forms in one `good_feats` count |
+| `grants.weapon_mastery`, `mastery_legality` | **not this family**: a bare choice is skipped or keyed apart, never resolved to the component |
+| `defense.py`:438/:775, `created_turns.py`:112 | resolve a bare citation for a single read, with no count or timing: **out of scope** |
+
+**Recertification implication:** this is a runtime verdict change in
+`grants` and `fighting_style`, after the `15b-d20-27` recertification
+noted below. The cert peer decides whether to bump the adapter version.
+Legal sheets are unchanged; only over-granted sheets now refuse.
+
 ## Recertification dependencies and inventory links (for integration)
 
 * No adapter, manifest, capability or certification pin is moved here.
@@ -188,6 +217,8 @@ The others were checked and are already safe:
 * `tests/pipeline/rpg/test_m1_asi_fighting_style_play.py` (new);
   `test_fighting_style_play.py` (one docstring)
 * `tests/services/dnd5e_state/test_m1_sheet_legality_repairs.py` (new)
+* `tests/services/dnd5e_state/test_m1_feat_grant_identity.py` (new, PR #260
+  P2)
 * `tests/ingestion/mechanical/test_m1_mastery_choice_on_published_release.py`
   (new)
 * `frontend/src/RpgSheetPanel.identicalCantrips.test.tsx` (new; no
@@ -241,6 +272,25 @@ process at a time, with no coverage.
   * Black, Ruff and `mypy` (3 source files) are clean;
   * the published-store and recertification runs were not done (the cert
     peer's).
+* **PR #260 P2** (on `e6e0dd10`; new
+  `tests/services/dnd5e_state/test_m1_feat_grant_identity.py`, which is
+  separate so the earlier evidence reproduces unchanged). It covers:
+  * both legal forms, on the sheet and in play;
+  * an over-grant in two forms, in either order: each entry named, each
+    removable under its own citation, and play holding neither;
+  * the ASI feat plus a bare Archery: the sheet names Archery, and play's
+    generic count refuses;
+  * two Wizard ASI gains under three level orders, with one feat alone
+    fitting the later gain.
+
+  Results:
+  * the new file, `test_m1_sheet_legality_repairs`, `test_fighting_style`,
+    `test_m1_asi_fighting_style_play`, `test_fighting_style_play`,
+    `test_fighting_style_controls` and `test_mastery_legality`:
+    **158 passed**;
+  * the generic feat-count neighbours `test_bounded_checks` and
+    `test_proficiency_legality`: **175 passed**;
+  * Black, Ruff and `mypy` (`grants.py`, `fighting_style.py`) are clean.
 * **Frontend (run by the reviewer):** `RpgSheetPanel.identicalCantrips`
   **1 passed**, and typecheck, lint and format are clean. This session could
   not run it (`npx`/`npm`/`node` denied).
