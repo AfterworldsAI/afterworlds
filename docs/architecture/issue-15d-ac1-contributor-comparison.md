@@ -1265,3 +1265,87 @@ drop, and a character-treated Death Burst holder ends at 0 HP, Unconscious.
 `mypy src/` clean (380 files). **Not run here:** the full suite, coverage,
 pip-audit, CI and Codex review. The inventory links are listed in
 `review-15d-m1/m1-repair-inventory/README.md`.
+
+## C26 combat styles (22 December 2026; `crd-15d/m1-combat-styles`)
+
+The comparison now runs on the selected, recorded C26 (schema 38, projection
+`e2a302e9-ace9-542f-93cb-ba29ed6a16ca`, adapter `15b-d20-26`, manifest
+`15b-manifest-19`; base `ee8e56a7`). C26 types Loathsome Limbs and the four
+Fighting Style feats. This section supersedes the ones above where they
+differ, closes no row and activates nothing. Whether a guarded row closes on
+C26 is the Owner's decision. The inventory coordination note is
+`.claude-pr/m1-styles-scratch/ac1.md`. Results are focused diagnostics, not
+CI, full gates, Codex review or acceptance.
+
+**Probe changes** (`test_ac1_contributor_comparison.py`):
+* **Conditions.** A condition may be `[condition, level]` (Exhaustion), and
+  creatures take `conditions` too.
+* **Creature state.** A creature may carry `slashing`
+  (`[turn instance, Slashing taken]`) and `spent` (usage counters).
+* **`_dying`** keeps the character's other conditions. `_death_save`
+  reports `exhaustion`.
+* **`feat_source`** names the feature a feat was taken through (a Fighting
+  Style feature).
+* **`_weapon_attack`** takes `faces` (the damage dice), `two_handed`, and
+  `extra` with `other_hand`: Light's extra attack, both weapons held.
+* **New `end_turn` probe.** A wolf's turn (instance 9) ends through the
+  adapter, with the subject read by the Turn. It reports the record's
+  modifiers and the creatures it creates.
+
+**Source scan.** A new `attack_outcomes` scan covers the target's Armor
+Class and the damage dealt. It added 11 hits, each with a disposition:
+* `feats.md:95`, `:101` and `:107` get new rows.
+* `classes.md:2210`, `:3535`, `:6416` and `:7668` take `-spellcasting`.
+* The base-AC lines (`classes.md:260`, `:5072`, `:8572`) get
+  `base_armor_class`, an evidence row for the AC2 base Armor Class tests.
+* **Rage Damage (`classes.md:244`)** was missing from the catalogue. It was
+  already executed, so no claim reopens. It is now the `rage_damage` row.
+
+| Row | Now (C26) | Was (C25) |
+| --- | --- | --- |
+| `loathsome_limbs` | Cases 0–7 keep their positions and are now executed: Slashing is tallied for its turn (`turn_slashing`) on the damage seam and the Longsword route. Case 4 (10 Slashing at the maximum) is relabelled **applicable**, because it now counts toward 15. Case 7's recorded over-hold is lifted. New end-of-turn cases 8–13 use source boundaries (`monsters-A-Z.md:17246`; Bloodied, `rules-glossary.md:269`). Case 8 severs at 15 Slashing and 47 of 94 HP (`missing_limbs` 1, 3 uses left, a Troll Limb created). Cases 9–12 are silent: 14 Slashing, 48 HP (not Bloodied), an earlier turn's tally, and 4/Day spent. Case 13 (Exhaustion 5 from elsewhere) still severs and does not kill: this is the runtime's reading, Regeneration's "dies only if" over Exhaustion's death (`troll_limbs` docstring). It is unreachable in play | guarded (held before any die), over-hold on case 7 |
+| `archery` | Case 0 (a Wizard citing Archery to its class) still refuses by name. That is now a **sheet boundary**, an illegal pick, not a guarded gap. New case 2: a Fighter 1 holding it through its Fighting Style shows `"archery": 2` on a Shortbow. Case 3 (the same Fighter's Club) is silent | refused by name (untyped) |
+| `defense` (new) | A Fighter in Chain Mail is attacked against AC with `"defense": 1`. Unarmored it is silent | no row |
+| `great_weapon_fighting` (new) | A Greatsword with faces 1, 2 shows `"damage_counted": [3, 3]`. A two-handed Longsword with face 2 shows `[3]`. The one-handed Longsword is silent | no row |
+| `two_weapon_fighting` (new) | Light's extra attack with a Dagger adds +2 Dex (`"rolled": 5` from face 3). An ordinary Dagger attack is silent | no row |
+| `rage_damage` (new) | A raging Barbarian 1's Strength attack adds +2 (`"rolled": 5` from face 4, Str −1). A raging Dexterity attack and a non-raging one are silent | no row |
+| `exhaustion_d20` (new, blanket row on `rules-glossary.md:780`) | The reduction is shown as `"exhaustion": -2 × level` on: a check (−4), a cumulative save (levels 1 + 2 = −6), Initiative, a death save, the character's attack and a Troll's save. The target's Exhaustion does not change the attack (silent). Level 6 refuses by name | no row (every exhausted D20 Test refused) |
+
+**Controlled negatives:**
+* **`test_bypassing_loathsome_limbs_is_reported`** (same node, now two steps).
+  * With `troll_limbs.severance` unread, the C25 hold re-arms by name on cases 0, 2, 3, 6 and 7 (the C25 expectations, kept). Case 4 and the severance (case 8) are reported as omissions.
+  * With `prose_holds.refuse_limbs` also bypassed, cases 0 and 2 are omissions.
+* **`test_bypassing_the_fighting_styles_is_reported`** (new). With `attacks.fighting_style` and `defense.fighting_style` bypassed:
+  * these are omissions: `archery[2]`, `defense[0]`, `great_weapon_fighting[0]` and `[1]`, and `two_weapon_fighting[0]`;
+  * the Wizard's illegal pick (`archery[0]`) is also reported, because the reader is what refuses it.
+* **`test_bypassing_the_exhaustion_reduction_is_reported`** (new). With `d20_reduction` bypassed in `attacks`, `checks` and `saves`, all six executed routes are omissions, and the level-6 refusal is reported.
+
+**Old hold tests switched to C26, with the C25 assertion kept as an
+untyped control:**
+* `test_prose_holds.py`:
+  * The Troll leaves `test_a_second_hit_on_a_held_target_needs_a_later_turn`.
+  * `test_two_hits_on_a_typed_troll_roll` is new.
+  * `test_an_untyped_troll_still_needs_a_later_turn` is new. It patches `severance` and asserts the same "needs a later turn" refusal.
+* `test_m1_contributor_turns.py::test_a_longsword_on_a_troll_and_loathsome_limbs`:
+  * The three typed parameters now roll through the real pass.
+  * Three `untyped-*` parameters keep the C25 outcomes: the Longsword fails closed before any die, naming Loathsome Limbs, and the Sickle rolls.
+
+**Earlier masks checked.**
+* `archery[0]` would have passed unchanged on C26 while proving nothing. Hence the legal-holder cases and the control's separate assertion.
+* The old Loathsome Limbs control passed vacuously on C26, because `refuse_limbs` is no longer reached. Hence step one.
+* A one-handed Longsword with face 1 read as executed only because the damage was absorbed. The case uses face 2.
+
+**Residual.**
+* No row closes here.
+* Exhaustion has no delivered-Turn witness.
+* No creature-attack AC1 case shows Defense. Its route is witnessed in `test_fighting_style_play.py`.
+* `rage_damage` has no bypass control of its own.
+
+**Evidence (focused diagnostics only).** One process ran:
+* the comparison module, whole;
+* five `test_prose_holds.py` nodes;
+* the six Longsword Turn parameters.
+
+The result was 260 passed and 2 failed. The failures were an evidence path and case 13's reviewed outcome. Both were corrected and the three Loathsome Limbs nodes rerun: 3 passed.
+
+**Not run:** the full suite, coverage, mypy, the inventory check, CI and Codex review.

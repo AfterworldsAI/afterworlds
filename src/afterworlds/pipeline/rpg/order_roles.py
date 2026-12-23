@@ -22,10 +22,11 @@ only; how many a class knows is not judged here):
   (no unrelated component), the spell's typed level is 0, and it is on the
   class's bound list (``AuthorityIndex.spell_lists``). A class whose list
   has no cantrips (Ranger, Paladin) grants none;
-* cited to a class feature: no fact family types such a grant (Blessed
-  Warrior, ``classes.md``:5580, and Druidic Warrior, :6364, are prose only
-  in the release), so it fails closed as missing authority and is kept, not
-  repaired: it may be legitimate;
+* cited to a class feature: Blessed Warrior (``classes.md``:5580) and
+  Druidic Warrior (:6364) are judged by :mod:`.fighting_style` where the
+  binding types the option (C26); any other, or those on a binding that does
+  not, fails closed as missing authority and is kept, not repaired: it may be
+  legitimate;
 * cited to an Order role the character has not gained: invented, and
   removable (a gained role's entries are the play reader's, above);
 * species, feat and other sources are not this module's.
@@ -62,7 +63,7 @@ from afterworlds.models.dnd5e_state import (
     WeaponProficiencyGrant,
 )
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
-from afterworlds.pipeline.rpg import checks
+from afterworlds.pipeline.rpg import checks, fighting_style
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.grants import chosen_option
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -334,9 +335,11 @@ def _cantrip_faults(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_
             if found is not None:
                 out.append(_Fault(entry, found, True))
         elif kind is RecordKind.CLASS_FEATURE:
-            # No fact family types a feature's cantrip grant other than an
-            # Order role's (Blessed Warrior, Druidic Warrior are prose only):
-            # fail closed, keep the entry.
+            if fighting_style.judges_cantrip(index, entry):
+                continue  # a typed Fighting Style option's: judged there
+            # No other fact family types a feature's cantrip grant than an
+            # Order role's (Blessed Warrior and Druidic Warrior are prose
+            # before C26): fail closed, keep the entry.
             where = f"{entry.source.record_key}/{entry.source.component_key}"
             out.append(
                 _Fault(

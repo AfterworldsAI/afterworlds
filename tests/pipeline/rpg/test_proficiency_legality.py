@@ -1363,8 +1363,9 @@ def test_a_new_class_entry_records_its_fixed_multiclass_grants(
 ) -> None:
     """``gained_state`` on entering Fighter records exactly its multiclass
     traits, sourced to them, and nothing from the Core Traits. Fighter 1 is
-    not an admitted cell (Fighting Style, Weapon Mastery): the roster is
-    patched here to reach the write, which no player can do."""
+    not an admitted cell (Fighting Style, Weapon Mastery): the roster and the
+    untyped-style refusal are patched here to reach the write, which no player
+    can do."""
     index = real_index()
     base = legal_character(index, "classes.wizard", 1).model_copy(
         update={"hit_point_gains": (HitPointGain(method="level_1"),)}
@@ -1374,6 +1375,9 @@ def test_a_new_class_entry_records_its_fixed_multiclass_grants(
         e.entitlement_key for e in index.progression("classes.fighter") if e.level == 1
     )
     monkeypatch.setattr(advancement, "REVIEWED_LEVELS", reviewed)
+    monkeypatch.setattr(
+        advancement.fighting_style, "level_refusal", lambda *a, **k: None
+    )
     # Fighter's Weapon Mastery (three kinds) is chosen with the gain.
     picks = tuple(f"equipment.weapons.{k}" for k in ("club", "dagger", "mace"))
     after = advancement.gained_state(

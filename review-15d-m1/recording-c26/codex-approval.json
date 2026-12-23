@@ -1,0 +1,83 @@
+{
+  "approver": "Codex (under Owner delegation)",
+  "approver_is_owner": false,
+  "approval_sentence": "I, Codex, approve C26 preview SHA256 0256ded80d4f3b7c429f2d2b7057b136ead7000901d58133cbffa523a0f37815, oracle identity b9d65f1020bf12e8e188989f7bd63e806463ec59dfde6246c533ee39069b3b70 under schema 38 on ee8e56a7786d6a9ee358b86168364ef910dab287, using Owner standing delegation, not personal Owner approval. Record and select this C26 in our worktree with a scoped receipt and verified native reproduction following the C25 process. Approval applies only to this verified preview and its source readings, on 2026-12-20 Pacific.",
+  "approval_sentence_source": "Codex's approval, recording instruction and scope sentence, relayed exactly to the recording session on 2026-12-20 Pacific (recorded verbatim); not the Owner's words",
+  "owner_delegation": "You can approve future recordings of verified SRD data.",
+  "owner_delegation_source": "The Owner's own message of 2026-12-07, quoted in review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
+  "approved_on": "2026-12-20",
+  "receipt": "review-15d-m1/recording-c26/codex-approval-2026-12-20.md",
+  "receipt_sha256": "f4a7ec0fcbba93c390ac0a0365bfc0979ec57986c4a535871422676e1ac6a34c",
+  "approved_commit": "ee8e56a7786d6a9ee358b86168364ef910dab287",
+  "approved_commit_role": "the base revision the uncommitted packet ran on; the packet is bound by on-disk SHA-256",
+  "approved_branch": "crd-15d/m1-combat-styles",
+  "recording_branch": "crd-15d/m1-combat-styles",
+  "approved_packet": "review-15d-m1/native-c26/",
+  "approved_packet_report_sha256": "dd1456188d14d122829ee5b8b47bff9d8eb960ca74f78c6ad1c1e92351df6131",
+  "approved_delta_report_sha256": "f6ec090d22433c72968cf8534067e5c9bc07fc6f4f8c6efec4a305ebd93cb893",
+  "approved_builder_sha256": "4935b1632c99e4dcd13de94569079cd193e87d6f0a65799a99d435897332588e",
+  "approved_delta_check_sha256": "a9e8c567cbbc229008a2bf7fe33403f8b52546d2908e50c0df8d13e42521ba19",
+  "schema_patch_sha256": "0612ba1f2da3d165a0bfee1b23a1edb9ca91a0af9b3b4fcb86bce0174c0d635e",
+  "c26_sha256": "3480efd519e36e4dcf409250c292e361554ca80ac3c6782d6dc3347e55638181",
+  "reviewed_preview_sha256": "0256ded80d4f3b7c429f2d2b7057b136ead7000901d58133cbffa523a0f37815",
+  "summary": "types 15 facts on 15 components: the four Fighting Style feats (Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting), their category and effects; the Fighter, Paladin and Ranger Fighting Style features and the Champion's Additional Fighting Style, which grant one; the Paladin's Blessed Warrior and the Ranger's Druidic Warrior cantrip options; and the Troll's Loathsome Limbs",
+  "proposals": {
+    "monsters": {
+      "proposal_identity": "7120c62e45e3d6d45052b930ac7124c89e7b7c31729a107febb28e7e14ebe71e",
+      "rendered_sha256": "a3d5e3c97b9bce7982af5580425fb18aa5f877f84d7c4bca0e9dcffd6f3a41da"
+    },
+    "character-origins-feats": {
+      "proposal_identity": "ea68ce34859c4cd3136ba3ec7230b8a5226268e708c9ee3c321cae2aff2e79da",
+      "rendered_sha256": "2eb8bf2954d5b7413f52bdfa70ccb840c417c915f2c726a992b297379d6af360"
+    },
+    "classes": {
+      "proposal_identity": "141320dcfc174877baf2e2e733904cf641246010b462ead8f34074f8b182359c",
+      "rendered_sha256": "4eb51724573877dc03041f5d777342cd1d5ff9b92236787ce8a39641a269a3bb"
+    }
+  },
+  "replaced_proposals": {
+    "monsters": {
+      "proposal_identity": "6362b43fced5015afe7724c9d2bf33faad143f5da85067706fba687957d0b1dd",
+      "rendered_sha256": "6dc16a561459b1689e9afd141af438b0e3cfacd17db92b3d1a11a2e68329bad1"
+    },
+    "character-origins-feats": {
+      "proposal_identity": "ad3f739ba6a5d36b7ebab1dd245d0e6195b41b7f724730435b5dbbd35ae128b0",
+      "rendered_sha256": "f4319619f2cf0b3f45f59ad27c9c4b5ff8ef40d0c5cf3c9d0c8dbcc812780d8a"
+    },
+    "classes": {
+      "proposal_identity": "abc143bbe3b5e5199008ba32d38cfdc3b9bcef1e0cd3ffd18a0e9be8de73fdb4",
+      "rendered_sha256": "2bd1ed584d677b776e2db2c8621dcfd57cb1d6e229a6761c2ae5645b183bc640"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-38",
+    "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29"
+  ],
+  "lift": "5d-lift-schema-37-to-38",
+  "oracle_identity": "b9d65f1020bf12e8e188989f7bd63e806463ec59dfde6246c533ee39069b3b70",
+  "projection": "e2a302e9-ace9-542f-93cb-ba29ed6a16ca",
+  "projection_payload_hash": "3e873eed6a2f26b17a047435c0afaaed90cd3b9030585f4f7609d3ef2977a35d",
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c25.json",
+  "prior_oracle_sha256": "f0bb90a4f05dd71eda554cbcb6174cc8aeced30c239becb13bb3c16a5839d54c",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c26.json",
+  "permits": [
+    "landing schema 38 in src: exactly schema38.patch, the four ingestion files",
+    "recording the C26 successor on the unchanged recorded C25 successor under schema 38",
+    "selecting the recorded C26 successor in this worktree",
+    "tests of recording and affected ingestion",
+    "verifying native reproduction and publication in a private store copy"
+  ],
+  "does_not_permit": [
+    "git writes (commit, stage)",
+    "pushing",
+    "production publication",
+    "deployment or activation",
+    "merging to main",
+    "rewriting the approved packet or prior oracles",
+    "capability.py versions, governing pins and CERTIFIED_RELEASE",
+    "inventory, runtime and frontend edits",
+    "other agents",
+    "M2 work, acceptance or closing #231"
+  ],
+  "boundary": "Approval applies only to this verified preview and its source readings. Recording installs local worktree authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview, on the three touched batches. Not publication, deployment or activation. capability.py and CERTIFIED_RELEASE, governing pins, certification tests, the runtime and the inventory belong to peers."
+}

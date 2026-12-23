@@ -51,6 +51,7 @@ from afterworlds.ingestion.mechanical.representation import (
     AllowanceScope,
     AmmunitionKind,
     AmmunitionSupplyFact,
+    ArmoredArmorClassBonusFact,
     AttackDamageBonusFact,
     AttackReachFact,
     AuraBenefitExclusivityFact,
@@ -65,13 +66,16 @@ from afterworlds.ingestion.mechanical.representation import (
     ConditionImmunityWhileActiveFact,
     ConditionSaveAdvantageFact,
     CreatedCreatureTurnFact,
+    CreatureEntryUsageFact,
     CreatureExperiencePointsFact,
     CreatureInitiativeFact,
+    CreatureLimbSeveranceFact,
     CreatureRegenerationFact,
     CreatureSizeFact,
     CreatureSkillsFact,
     CreatureSpeedFact,
     CreatureTypeFact,
+    DamageDieFloorFact,
     DamageResponseGrantFact,
     DamageTriggeredAttackFact,
     DieRerollFact,
@@ -85,11 +89,15 @@ from afterworlds.ingestion.mechanical.representation import (
     EffectOptionChoiceFact,
     EffectProhibitionFact,
     ExpendableResource,
+    ExtraAttackAbilityDamageFact,
     FactFamily,
     FallDamageReductionFact,
     FeatureAuraFact,
     FeatureUseRestorationFact,
     FeatureUsesFact,
+    FightingStyleCantripOptionFact,
+    FightingStyleFeatChoiceFact,
+    FightingStyleFeatFact,
     FormulaAttackFact,
     GrantedActivity,
     HeroicInspirationAwardFact,
@@ -101,6 +109,7 @@ from afterworlds.ingestion.mechanical.representation import (
     HitPointMaximumIncreaseFact,
     KillTemporaryHitPointsFact,
     LevelHitPointGainFact,
+    LightExtraAttackFact,
     MulticlassHitPointsFact,
     MulticlassPrerequisiteFact,
     ProgressionEntryFact,
@@ -129,6 +138,7 @@ from afterworlds.ingestion.mechanical.representation import (
     UnarmoredArmorClassFact,
     UnknownFactFamilyError,
     UsesUntilRestFact,
+    WeaponAttackRollBonusFact,
     WeaponProperty,
     WeaponPropertyFact,
     ZeroHitPointAlternativeFact,
@@ -1352,6 +1362,10 @@ _FEATURE_EFFECT_TYPES: tuple[type, ...] = (
     AuraSizeReplacementFact,
     AuraConditionImmunityFact,
     ConditionImmunityWhileActiveFact,
+    # Schema 38 (C26): a Fighting Style feature's feat choice, and its
+    # cantrip option, at most once each.
+    FightingStyleFeatChoiceFact,
+    FightingStyleCantripOptionFact,
 )
 #: Schema 32 (CRD Issue 15d C20): each names another class feature's component
 #: by its typed reference, holding the named family where one is required.
@@ -1399,6 +1413,14 @@ _REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
     FormulaAttackFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
     # Schema 37 (C25): the GameMaster's award, on the general rule printing it.
     HeroicInspirationAwardFact: (RecordKind.GENERAL_RULE, "a general rule"),
+    # Schema 38 (C26): the Fighting Style feats' category and effects, each on
+    # the feat printing it; Loathsome Limbs, on the creature printing it.
+    FightingStyleFeatFact: (RecordKind.FEAT, "a feat"),
+    WeaponAttackRollBonusFact: (RecordKind.FEAT, "a feat"),
+    ArmoredArmorClassBonusFact: (RecordKind.FEAT, "a feat"),
+    DamageDieFloorFact: (RecordKind.FEAT, "a feat"),
+    ExtraAttackAbilityDamageFact: (RecordKind.FEAT, "a feat"),
+    CreatureLimbSeveranceFact: (RecordKind.CREATURE, "a creature"),
 }
 #: Schema 34 (CRD Issue 15d C22): a character's sheet grants, each only on the
 #: species trait, class feature or feat granting it; any number per component
@@ -1563,6 +1585,7 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
                         f"{ref.record_key}/{ref.component_key}, which is no class "
                         "feature component of this release"
                     )
+            findings += _schema_38_references(fact, component, kinds, holds, where)
     for record_key, named in sorted(rests.items()):
         if len(named) > 1:
             findings.append(
@@ -1574,6 +1597,66 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
             findings.append(
                 f"{where}: rest_resumption resumes {rest.value} after an "
                 "interruption its record does not state"
+            )
+    return findings
+
+
+def _schema_38_references(
+    fact: object,
+    component: ComponentDraft,
+    kinds: dict[str, RecordKind],
+    holds: set[tuple[str, str, type]],
+    where: str,
+) -> list[str]:
+    """Schema 38 (CRD Issue 15d C26), relational: a cantrip option is instead
+    of its own record's Fighting Style feat choice and names two class
+    records; Two-Weapon Fighting's extra attack is a component holding
+    ``light_extra_attack``; a limb severance becomes a creature and sits beside
+    the usage of its own entry. Only structurally admitted facts reach here."""
+    findings: list[str] = []
+    if isinstance(fact, FightingStyleCantripOptionFact):
+        ref = fact.instead_of
+        if (
+            ref.record_key != component.record_key
+            or ref.component_key == component.semantic_key
+            or (ref.record_key, ref.component_key, FightingStyleFeatChoiceFact)
+            not in holds
+        ):
+            findings.append(
+                f"{where}: fighting_style_cantrip_option.instead_of names "
+                f"{ref.record_key}/{ref.component_key}, which is no other "
+                "component of this record holding fighting_style_feat_choice"
+            )
+        for name in ("spell_list_of", "counts_as_spells_of"):
+            key = getattr(fact, name)
+            if kinds.get(key) is not RecordKind.CLASS:
+                findings.append(
+                    f"{where}: fighting_style_cantrip_option.{name} names {key}, "
+                    "which is no class of this release"
+                )
+    if isinstance(fact, ExtraAttackAbilityDamageFact):
+        ref = fact.of
+        if (ref.record_key, ref.component_key, LightExtraAttackFact) not in holds:
+            findings.append(
+                f"{where}: extra_attack_ability_damage.of names "
+                f"{ref.record_key}/{ref.component_key}, which is no component of "
+                "this release holding light_extra_attack"
+            )
+    if isinstance(fact, CreatureLimbSeveranceFact):
+        if kinds.get(fact.becomes) is not RecordKind.CREATURE:
+            findings.append(
+                f"{where}: creature_limb_severance becomes {fact.becomes}, which "
+                "is no creature of this release"
+            )
+        if not any(
+            type(f) is CreatureEntryUsageFact
+            and f.entry == fact.entry
+            and f.section is fact.section
+            for f in component.all_facts()
+        ):
+            findings.append(
+                f"{where}: creature_limb_severance sits beside the "
+                f"creature_entry_usage of its entry {fact.entry!r}"
             )
     return findings
 

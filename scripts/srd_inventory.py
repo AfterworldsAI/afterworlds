@@ -6,7 +6,10 @@
     python scripts/srd_inventory.py report --baseline REF  # counts, then every open id
 
 ``--baseline`` is the git revision holding the prior accepted inventory (CI
-passes the pull request's base commit); every linked proof test is run.
+passes the pull request's base commit). Every linked proof test is run, or,
+in the CI gate (``SRD_EVIDENCE_FROM``, ``SRD_EVIDENCE_SHARDS``,
+``GITHUB_RUN_ID``), its outcome is read from this run's shards; see
+``srd_inventory.proof_evidence``.
 
 The logic lives in :mod:`afterworlds.pipeline.rpg.srd_inventory`;
 ``tests/pipeline/rpg/test_srd_inventory.py`` runs the development check in CI.
@@ -44,7 +47,7 @@ def main() -> int:
         inventory,
         membership,
         inv.load_approvals(),
-        evidence=inv.run_evidence(inv.proof_tests(inventory)),
+        evidence=inv.proof_evidence(inv.proof_tests(inventory)),
         baseline=inv.load_baseline(args.baseline),
         release=args.release,
     )

@@ -1,0 +1,136 @@
+monsters.balor.balor                       LR roar   REFUSED unsupported_capability: monsters.balor.balor/Legendary Resistance (a save override) can change this save and is not executable here
+monsters.balor.balor                       LR breath REFUSED unsupported_capability: monsters.balor.balor/Legendary Resistance (a save override) can change this save and is not executable here
+monsters.balor.balor                       LR topple REFUSED unsupported_capability: monsters.balor.balor/Legendary Resistance (a save override) can change this save and is not executable here
+monsters.balor.balor                       LR death  REFUSED unsupported_capability: monsters.balor.balor/Legendary Resistance (a save override) can change this save and is not executable here
+monsters.barbed_devil.barbed_devil            roar   ['2d20kh1'] MR
+monsters.barbed_devil.barbed_devil            breath ['1d20'] -
+monsters.barbed_devil.barbed_devil            topple ['1d20', '1d20'] -
+monsters.barbed_devil.barbed_devil            death  1d20 adv=[]
+monsters.bearded_devil.bearded_devil          roar   ['2d20kh1'] MR
+monsters.bearded_devil.bearded_devil          breath ['1d20'] -
+monsters.bearded_devil.bearded_devil          topple ['1d20', '1d20'] -
+monsters.bearded_devil.bearded_devil          death  1d20 adv=[]
+monsters.bone_devil.bone_devil                roar   ['2d20kh1'] MR
+monsters.bone_devil.bone_devil                breath ['1d20'] -
+monsters.bone_devil.bone_devil                topple ['1d20', '1d20'] -
+monsters.bone_devil.bone_devil                death  1d20 adv=[]
+monsters.chain_devil.chain_devil              roar   ['2d20kh1'] MR
+monsters.chain_devil.chain_devil              breath ['1d20'] -
+monsters.chain_devil.chain_devil              topple ['1d20', '1d20'] -
+monsters.chain_devil.chain_devil              death  1d20 adv=[]
+monsters.clay_golem.clay_golem                roar   ['2d20kh1'] MR
+monsters.clay_golem.clay_golem                breath ['1d20'] -
+monsters.clay_golem.clay_golem                topple ['1d20', '1d20'] -
+monsters.clay_golem.clay_golem                death  1d20 adv=[]
+monsters.deva.deva                            roar   ['2d20kh1'] MR
+monsters.deva.deva                            breath ['1d20'] -
+monsters.deva.deva                            topple ['1d20', '1d20'] -
+monsters.deva.deva                            death  1d20 adv=[]
+monsters.djinni.djinni                        roar   ['2d20kh1'] MR
+monsters.djinni.djinni                        breath ['1d20'] -
+monsters.djinni.djinni                        topple ['1d20', '1d20'] -
+monsters.djinni.djinni                        death  1d20 adv=[]
+monsters.dryad.dryad                          roar   ['2d20kh1'] MR
+monsters.dryad.dryad                          breath ['1d20'] -
+monsters.dryad.dryad                          topple ['1d20', '1d20'] -
+monsters.dryad.dryad                          death  1d20 adv=[]
+monsters.efreeti.efreeti                      roar   ['2d20kh1'] MR
+monsters.efreeti.efreeti                      breath ['1d20'] -
+monsters.efreeti.efreeti                      topple ['1d20', '1d20'] -
+monsters.efreeti.efreeti                      death  1d20 adv=[]
+monsters.erinyes.erinyes                      roar   ['2d20kh1'] MR
+monsters.erinyes.erinyes                      breath ['1d20'] -
+monsters.erinyes.erinyes                      topple ['1d20', '1d20'] -
+monsters.erinyes.erinyes                      death  1d20 adv=[]
+monsters.flesh_golem.flesh_golem              roar   ['2d20kh1'] MR
+monsters.flesh_golem.flesh_golem              breath ['1d20'] -
+monsters.flesh_golem.flesh_golem              topple ['1d20', '1d20'] -
+monsters.flesh_golem.flesh_golem              death  1d20 adv=[]
+monsters.glabrezu.glabrezu                    roar   ['2d20kh1'] MR
+monsters.glabrezu.glabrezu                    breath ['1d20'] -
+monsters.glabrezu.glabrezu                    topple ['1d20', '1d20'] -
+monsters.glabrezu.glabrezu                    death  1d20 adv=[]
+monsters.hezrou.hezrou                        roar   ['2d20kh1'] MR
+monsters.hezrou.hezrou                        breath ['1d20'] -
+monsters.hezrou.hezrou                        topple ['1d20', '1d20'] -
+monsters.hezrou.hezrou                        death  1d20 adv=[]
+monsters.horned_devil.horned_devil            roar   ['2d20kh1'] MR
+monsters.horned_devil.horned_devil            breath ['1d20'] -
+monsters.horned_devil.horned_devil            topple ['1d20', '1d20'] -
+monsters.horned_devil.horned_devil            death  1d20 adv=[]
+monsters.ice_devil.ice_devil                  roar   ['2d20kh1'] MR
+monsters.ice_devil.ice_devil                  breath ['1d20'] -
+monsters.ice_devil.ice_devil                  topple ['1d20', '1d20'] -
+monsters.ice_devil.ice_devil                  death  1d20 adv=[]
+monsters.imp.imp                              roar   ['2d20kh1'] MR
+monsters.imp.imp                              breath ['1d20'] -
+monsters.imp.imp                              topple ['1d20', '1d20'] -
+monsters.imp.imp                              death  1d20 adv=[]
+monsters.iron_golem.iron_golem                roar   ['2d20kh1'] MR
+monsters.iron_golem.iron_golem                breath ['1d20'] -
+monsters.iron_golem.iron_golem                topple ['1d20', '1d20'] -
+monsters.iron_golem.iron_golem                death  1d20 adv=[]
+monsters.mages.archmage                       roar   REFUSED unsupported_capability: monsters.mages.archmage has a conditional defense (condition_immunity) that can apply to this damage and is no
+monsters.mages.archmage                       breath REFUSED unsupported_capability: monsters.mages.archmage has a conditional defense (condition_immunity) that can apply to this damage and is no
+monsters.mages.archmage                       topple REFUSED unsupported_capability: monsters.mages.archmage has a conditional defense (condition_immunity) that can apply to this damage and is no
+monsters.mages.archmage                       death  1d20 adv=[]
+monsters.marilith.marilith                    roar   ['2d20kh1'] MR
+monsters.marilith.marilith                    breath ['1d20'] -
+monsters.marilith.marilith                    topple ['1d20', '1d20'] -
+monsters.marilith.marilith                    death  1d20 adv=[]
+monsters.mummies.mummy_lord                LR roar   REFUSED unsupported_capability: monsters.mummies.mummy_lord/Legendary Resistance (a save override) can change this save and is not executable
+monsters.mummies.mummy_lord                LR breath REFUSED unsupported_capability: monsters.mummies.mummy_lord/Legendary Resistance (a save override) can change this save and is not executable
+monsters.mummies.mummy_lord                LR topple REFUSED unsupported_capability: monsters.mummies.mummy_lord/Legendary Resistance (a save override) can change this save and is not executable
+monsters.mummies.mummy_lord                LR death  REFUSED unsupported_capability: monsters.mummies.mummy_lord/Legendary Resistance (a save override) can change this save and is not executable
+monsters.nalfeshnee.nalfeshnee                roar   ['2d20kh1'] MR
+monsters.nalfeshnee.nalfeshnee                breath ['1d20'] -
+monsters.nalfeshnee.nalfeshnee                topple ['1d20', '1d20'] -
+monsters.nalfeshnee.nalfeshnee                death  1d20 adv=[]
+monsters.night_hag.night_hag                  roar   ['2d20kh1'] MR
+monsters.night_hag.night_hag                  breath ['1d20'] -
+monsters.night_hag.night_hag                  topple ['1d20', '1d20'] -
+monsters.night_hag.night_hag                  death  1d20 adv=[]
+monsters.pit_fiend.pit_fiend               LR roar   REFUSED unsupported_capability: monsters.pit_fiend.pit_fiend/Legendary Resistance (a save override) can change this save and is not executable
+monsters.pit_fiend.pit_fiend               LR breath REFUSED unsupported_capability: monsters.pit_fiend.pit_fiend/Legendary Resistance (a save override) can change this save and is not executable
+monsters.pit_fiend.pit_fiend               LR topple REFUSED unsupported_capability: monsters.pit_fiend.pit_fiend/Legendary Resistance (a save override) can change this save and is not executable
+monsters.pit_fiend.pit_fiend               LR death  REFUSED unsupported_capability: monsters.pit_fiend.pit_fiend/Legendary Resistance (a save override) can change this save and is not executable
+monsters.planetar.planetar                    roar   ['2d20kh1'] MR
+monsters.planetar.planetar                    breath ['1d20'] -
+monsters.planetar.planetar                    topple ['1d20', '1d20'] -
+monsters.planetar.planetar                    death  1d20 adv=[]
+monsters.pseudodragon.pseudodragon            roar   ['2d20kh1'] MR
+monsters.pseudodragon.pseudodragon            breath ['1d20'] -
+monsters.pseudodragon.pseudodragon            topple ['1d20', '1d20'] -
+monsters.pseudodragon.pseudodragon            death  1d20 adv=[]
+monsters.quasit.quasit                        roar   ['2d20kh1'] MR
+monsters.quasit.quasit                        breath ['1d20'] -
+monsters.quasit.quasit                        topple ['1d20', '1d20'] -
+monsters.quasit.quasit                        death  1d20 adv=[]
+monsters.satyr.satyr                          roar   ['2d20kh1'] MR
+monsters.satyr.satyr                          breath ['1d20'] -
+monsters.satyr.satyr                          topple ['1d20', '1d20'] -
+monsters.satyr.satyr                          death  1d20 adv=[]
+monsters.solar.solar                       LR roar   REFUSED unsupported_capability: monsters.solar.solar/Legendary Resistance (a save override) can change this save and is not executable here
+monsters.solar.solar                       LR breath REFUSED unsupported_capability: monsters.solar.solar/Legendary Resistance (a save override) can change this save and is not executable here
+monsters.solar.solar                       LR topple REFUSED unsupported_capability: monsters.solar.solar/Legendary Resistance (a save override) can change this save and is not executable here
+monsters.solar.solar                       LR death  REFUSED unsupported_capability: monsters.solar.solar/Legendary Resistance (a save override) can change this save and is not executable here
+monsters.sphinxes.sphinx_of_wonder            roar   ['2d20kh1'] MR
+monsters.sphinxes.sphinx_of_wonder            breath ['1d20'] -
+monsters.sphinxes.sphinx_of_wonder            topple ['1d20', '1d20'] -
+monsters.sphinxes.sphinx_of_wonder            death  1d20 adv=[]
+monsters.stone_golem.stone_golem              roar   ['2d20kh1'] MR
+monsters.stone_golem.stone_golem              breath ['1d20'] -
+monsters.stone_golem.stone_golem              topple ['1d20', '1d20'] -
+monsters.stone_golem.stone_golem              death  1d20 adv=[]
+monsters.tarrasque.tarrasque               LR roar   REFUSED unsupported_capability: monsters.tarrasque.tarrasque/Legendary Resistance (a save override) can change this save and is not executable
+monsters.tarrasque.tarrasque               LR breath REFUSED unsupported_capability: monsters.tarrasque.tarrasque/Legendary Resistance (a save override) can change this save and is not executable
+monsters.tarrasque.tarrasque               LR topple REFUSED unsupported_capability: monsters.tarrasque.tarrasque/Legendary Resistance (a save override) can change this save and is not executable
+monsters.tarrasque.tarrasque               LR death  REFUSED unsupported_capability: monsters.tarrasque.tarrasque/Legendary Resistance (a save override) can change this save and is not executable
+monsters.unicorn.unicorn                   LR roar   REFUSED unsupported_capability: monsters.unicorn.unicorn/Legendary Resistance (a save override) can change this save and is not executable her
+monsters.unicorn.unicorn                   LR breath REFUSED unsupported_capability: monsters.unicorn.unicorn/Legendary Resistance (a save override) can change this save and is not executable her
+monsters.unicorn.unicorn                   LR topple REFUSED unsupported_capability: monsters.unicorn.unicorn/Legendary Resistance (a save override) can change this save and is not executable her
+monsters.unicorn.unicorn                   LR death  REFUSED unsupported_capability: monsters.unicorn.unicorn/Legendary Resistance (a save override) can change this save and is not executable her
+monsters.vrock.vrock                          roar   ['2d20kh1'] MR
+monsters.vrock.vrock                          breath ['1d20'] -
+monsters.vrock.vrock                          topple ['1d20', '1d20'] -
+monsters.vrock.vrock                          death  1d20 adv=[]

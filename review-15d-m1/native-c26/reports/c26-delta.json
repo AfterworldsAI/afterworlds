@@ -1,0 +1,467 @@
+{
+ "accepted_siblings_unchanged": [
+  "classes.barbarian.rage/rage",
+  "classes.fighter/progression",
+  "classes.paladin/progression",
+  "classes.ranger/progression",
+  "equipment.weapons.light/light",
+  "monsters.parts_of_a_stat_block/limited_usage",
+  "monsters.troll.troll_limb/traits"
+ ],
+ "choices_gain_at_progression_levels": {
+  "classes.fighter.champion.additional_fighting_style/additional_fighting_style": 7,
+  "classes.fighter.fighting_style/fighting_style": 1,
+  "classes.paladin.fighting_style/fighting_style": 2,
+  "classes.ranger.fighting_style/fighting_style": 2
+ },
+ "claimed_spans": {
+  "classes.fighter.champion.additional_fighting_style/additional_fighting_style:fighting_style_feat_choice": [
+   "19a18304-5858-54e0-bc36-2b73c35db4ad"
+  ],
+  "classes.fighter.fighting_style/fighting_style:fighting_style_feat_choice": [
+   "9d43d7aa-3566-5ea1-aa98-66e8df4c3240",
+   "eae0ef0c-b3c2-53cb-82a3-3a83bfb4d86b"
+  ],
+  "classes.paladin.fighting_style/blessed_warrior:fighting_style_cantrip_option": [
+   "544891f4-9ad2-5358-a5d6-09eced909816"
+  ],
+  "classes.paladin.fighting_style/fighting_style:fighting_style_feat_choice": [
+   "b0e953b6-152c-537a-9da5-387c865752fd"
+  ],
+  "classes.ranger.fighting_style/druidic_warrior:fighting_style_cantrip_option": [
+   "7284363c-7349-5588-a95e-5de8c3bb76b4"
+  ],
+  "classes.ranger.fighting_style/fighting_style:fighting_style_feat_choice": [
+   "942ffff1-e538-5c1c-a4c6-86b7dcd63a8f"
+  ],
+  "feats.archery/archery:weapon_attack_roll_bonus": [
+   "20c0f2e2-3999-5d8d-9d71-b5023685c303"
+  ],
+  "feats.archery/category:fighting_style_feat": [
+   "2dd167f5-41d4-5eb9-9a40-67b883f3d71b"
+  ],
+  "feats.defense/category:fighting_style_feat": [
+   "ff022822-07a0-5713-b719-b8a44453495e"
+  ],
+  "feats.defense/defense:armored_armor_class_bonus": [
+   "2a059eb3-5786-5254-99b0-fe309002b2f7"
+  ],
+  "feats.great_weapon_fighting/category:fighting_style_feat": [
+   "78327fd7-28da-5335-abdb-d3474b853644"
+  ],
+  "feats.great_weapon_fighting/great_weapon_fighting:damage_die_floor": [
+   "6c86f7ed-ba3d-5c7e-a376-3b25ca814722"
+  ],
+  "feats.two_weapon_fighting/category:fighting_style_feat": [
+   "19c01b55-2645-558f-aba0-a7ac63b191b0"
+  ],
+  "feats.two_weapon_fighting/two_weapon_fighting:extra_attack_ability_damage": [
+   "b62effb9-feab-5b33-ae20-0e00a60b2c8a"
+  ],
+  "monsters.troll.troll/traits:creature_limb_severance": [
+   "f8ed53ee-0f67-55b5-9b16-3bbc47c046e5"
+  ]
+ },
+ "claims_added": 16,
+ "collections_identical": [
+  "records",
+  "prose_bindings",
+  "relationships",
+  "references",
+  "spans",
+  "reference_resolutions",
+  "release_binding",
+  "acceptance.reference_resolution_records"
+ ],
+ "components_before_after": [
+  3956,
+  3956
+ ],
+ "components_changed": [
+  "classes.fighter.champion.additional_fighting_style/additional_fighting_style",
+  "classes.fighter.fighting_style/fighting_style",
+  "classes.paladin.fighting_style/blessed_warrior",
+  "classes.paladin.fighting_style/fighting_style",
+  "classes.ranger.fighting_style/druidic_warrior",
+  "classes.ranger.fighting_style/fighting_style",
+  "feats.archery/archery",
+  "feats.archery/category",
+  "feats.defense/category",
+  "feats.defense/defense",
+  "feats.great_weapon_fighting/category",
+  "feats.great_weapon_fighting/great_weapon_fighting",
+  "feats.two_weapon_fighting/category",
+  "feats.two_weapon_fighting/two_weapon_fighting",
+  "monsters.troll.troll/traits"
+ ],
+ "every_other_fact_unchanged": true,
+ "expected_rules_added": 15,
+ "facts_added_equal_the_printed_clauses": {
+  "classes.fighter.champion.additional_fighting_style/additional_fighting_style": [
+   {
+    "count": 1,
+    "family": "fighting_style_feat_choice",
+    "gain_levels": {
+     "entitlement_key": "classes.fighter.champion.additional_fighting_style"
+    },
+    "replaceable_on_class_level_gain": false
+   }
+  ],
+  "classes.fighter.fighting_style/fighting_style": [
+   {
+    "count": 1,
+    "family": "fighting_style_feat_choice",
+    "gain_levels": {
+     "entitlement_key": "classes.fighter.fighting_style"
+    },
+    "replaceable_on_class_level_gain": true
+   }
+  ],
+  "classes.paladin.fighting_style/blessed_warrior": [
+   {
+    "cantrips": 2,
+    "counts_as_spells_of": "classes.paladin",
+    "family": "fighting_style_cantrip_option",
+    "instead_of": {
+     "component_key": "fighting_style",
+     "record_key": "classes.paladin.fighting_style"
+    },
+    "replace_one_on_class_level_gain": true,
+    "spell_list_of": "classes.cleric",
+    "spellcasting_ability": "charisma"
+   }
+  ],
+  "classes.paladin.fighting_style/fighting_style": [
+   {
+    "count": 1,
+    "family": "fighting_style_feat_choice",
+    "gain_levels": {
+     "entitlement_key": "classes.paladin.fighting_style"
+    },
+    "replaceable_on_class_level_gain": false
+   }
+  ],
+  "classes.ranger.fighting_style/druidic_warrior": [
+   {
+    "cantrips": 2,
+    "counts_as_spells_of": "classes.ranger",
+    "family": "fighting_style_cantrip_option",
+    "instead_of": {
+     "component_key": "fighting_style",
+     "record_key": "classes.ranger.fighting_style"
+    },
+    "replace_one_on_class_level_gain": true,
+    "spell_list_of": "classes.druid",
+    "spellcasting_ability": "wisdom"
+   }
+  ],
+  "classes.ranger.fighting_style/fighting_style": [
+   {
+    "count": 1,
+    "family": "fighting_style_feat_choice",
+    "gain_levels": {
+     "entitlement_key": "classes.ranger.fighting_style"
+    },
+    "replaceable_on_class_level_gain": false
+   }
+  ],
+  "feats.archery/archery": [
+   {
+    "bonus": 2,
+    "family": "weapon_attack_roll_bonus",
+    "range_class": "ranged"
+   }
+  ],
+  "feats.archery/category": [
+   {
+    "family": "fighting_style_feat"
+   }
+  ],
+  "feats.defense/category": [
+   {
+    "family": "fighting_style_feat"
+   }
+  ],
+  "feats.defense/defense": [
+   {
+    "bonus": 1,
+    "family": "armored_armor_class_bonus",
+    "while_wearing": [
+     "light",
+     "medium",
+     "heavy"
+    ]
+   }
+  ],
+  "feats.great_weapon_fighting/category": [
+   {
+    "family": "fighting_style_feat"
+   }
+  ],
+  "feats.great_weapon_fighting/great_weapon_fighting": [
+   {
+    "faces_at_most": 2,
+    "family": "damage_die_floor",
+    "held_with_two_hands": true,
+    "optional": true,
+    "range_class": "melee",
+    "treated_as": 3,
+    "weapon_properties_any_of": [
+     "two_handed",
+     "versatile"
+    ]
+   }
+  ],
+  "feats.two_weapon_fighting/category": [
+   {
+    "family": "fighting_style_feat"
+   }
+  ],
+  "feats.two_weapon_fighting/two_weapon_fighting": [
+   {
+    "family": "extra_attack_ability_damage",
+    "of": {
+     "component_key": "light",
+     "record_key": "equipment.weapons.light"
+    }
+   }
+  ],
+  "monsters.troll.troll/traits": [
+   {
+    "at": "end_of_turn",
+    "becomes": "monsters.troll.troll_limb",
+    "damage_type": "slashing",
+    "entry": "Loathsome Limbs",
+    "exhaustion_levels_per_missing_limb": 1,
+    "family": "creature_limb_severance",
+    "limbs_per_trigger": 1,
+    "minimum_damage_during_turn": 15,
+    "on_any_turn": true,
+    "placed_in_source_space": true,
+    "regrows_on_next_hit_point_regain": true,
+    "requires_bloodied": true,
+    "section": "trait"
+   }
+  ]
+ },
+ "facts_added_to_mixed": [
+  "classes.fighter.champion.additional_fighting_style/additional_fighting_style",
+  "monsters.troll.troll/traits"
+ ],
+ "handling_changes": {
+  "classes.fighter.fighting_style/fighting_style": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.paladin.fighting_style/blessed_warrior": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.paladin.fighting_style/fighting_style": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.ranger.fighting_style/druidic_warrior": [
+   "prose_bound",
+   "mixed"
+  ],
+  "classes.ranger.fighting_style/fighting_style": [
+   "prose_bound",
+   "mixed"
+  ],
+  "feats.archery/archery": [
+   "prose_bound",
+   "mixed"
+  ],
+  "feats.archery/category": [
+   "prose_bound",
+   "mixed"
+  ],
+  "feats.defense/category": [
+   "prose_bound",
+   "mixed"
+  ],
+  "feats.defense/defense": [
+   "prose_bound",
+   "mixed"
+  ],
+  "feats.great_weapon_fighting/category": [
+   "prose_bound",
+   "mixed"
+  ],
+  "feats.great_weapon_fighting/great_weapon_fighting": [
+   "prose_bound",
+   "mixed"
+  ],
+  "feats.two_weapon_fighting/category": [
+   "prose_bound",
+   "mixed"
+  ],
+  "feats.two_weapon_fighting/two_weapon_fighting": [
+   "prose_bound",
+   "mixed"
+  ]
+ },
+ "label": "independent delta check; standard library only; review material",
+ "lift_added": "5d-lift-schema-37-to-38",
+ "new_family_facts_after": {
+  "armored_armor_class_bonus": 1,
+  "creature_limb_severance": 1,
+  "damage_die_floor": 1,
+  "extra_attack_ability_damage": 1,
+  "fighting_style_cantrip_option": 2,
+  "fighting_style_feat": 4,
+  "fighting_style_feat_choice": 4,
+  "weapon_attack_roll_bonus": 1
+ },
+ "obligations_changed": [
+  "classes.fighter.champion.additional_fighting_style",
+  "classes.fighter.fighting_style",
+  "classes.paladin.fighting_style",
+  "classes.ranger.fighting_style",
+  "feats.archery",
+  "feats.defense",
+  "feats.great_weapon_fighting",
+  "feats.two_weapon_fighting",
+  "monsters.troll.troll"
+ ],
+ "options_are_instead_of_their_own_features_choice": true,
+ "other_batches_identical_in_order": 21,
+ "preview_sha256": "0256ded80d4f3b7c429f2d2b7057b136ead7000901d58133cbffa523a0f37815",
+ "provenance_before_after": [
+  52515,
+  52531
+ ],
+ "provenance_removed": 0,
+ "recorded_c25_sha256": "f0bb90a4f05dd71eda554cbcb6174cc8aeced30c239becb13bb3c16a5839d54c",
+ "result": "all checks passed",
+ "review_units_changed": [
+  "character-origins-feats/archery",
+  "character-origins-feats/defense",
+  "character-origins-feats/great_weapon_fighting",
+  "character-origins-feats/two_weapon_fighting",
+  "classes/champion",
+  "classes/fighter",
+  "classes/paladin",
+  "classes/ranger",
+  "monsters/troll.troll"
+ ],
+ "schema": [
+  {
+   "hash": "10d8d40c70a181687ec4c9b00d59e9b75819c6f3234f5fe3b702489810a793ac",
+   "version": "5d-representation-schema-37"
+  },
+  {
+   "hash": "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29",
+   "version": "5d-representation-schema-38"
+  }
+ ],
+ "simulated_evidence_only_on": [
+  "character-origins-feats",
+  "classes",
+  "monsters"
+ ],
+ "sources_sha256": {
+  "classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "feats.md": "3894f4a147df40adb8b090825b4c2e3e5ee2c67851aca42305b11f2477bcfbf7",
+  "monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2"
+ },
+ "top_level_keys_differing": [
+  "acceptance",
+  "obligations",
+  "representation",
+  "representation_schema",
+  "review_units"
+ ],
+ "touched_batch_rows": {
+  "batches.character-origins-feats": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "batches.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "batches.monsters": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "records.character-origins-feats": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 172
+  },
+  "records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 1028
+  },
+  "records.monsters": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 3139
+  },
+  "review_unit_records.character-origins-feats": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 33
+  },
+  "review_unit_records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 36
+  },
+  "review_unit_records.monsters": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 414
+  },
+  "schema_anchors.character-origins-feats": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  },
+  "schema_anchors.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  },
+  "schema_anchors.monsters": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  }
+ },
+ "troll_uses_stay_the_accepted_4_per_day": true,
+ "twf_names_the_light_rules_extra_attack": true
+}

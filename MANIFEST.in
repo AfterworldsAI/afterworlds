@@ -40,7 +40,8 @@ recursive-include src/afterworlds/ingestion/mechanical/oracles *.json
 # superseded by digest by the CRD Issue 15d C24 successor
 # srd-5-2-1-corpus-8781d4e0-a3b-c24.json, in turn superseded by digest by
 # the CRD Issue 15d C25 successor srd-5-2-1-corpus-8781d4e0-a3b-c25.json,
-# which ships.
+# in turn superseded by digest by the CRD Issue 15d C26 successor
+# srd-5-2-1-corpus-8781d4e0-a3b-c26.json, which ships.
 exclude src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-3fe24ff6-4e3.json
 exclude src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-574662e9-0ef.json
 exclude src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b.json
@@ -64,6 +65,7 @@ exclude src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a
 exclude src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c22.json
 exclude src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c23.json
 exclude src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c24.json
+exclude src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c25.json
 # #205: the content and control Alembic chains ship with the package.
 recursive-include src/afterworlds/migrations *.py *.mako
 # #205: the prompt contracts the runtime reads; setup.py copies them into the package.

@@ -846,9 +846,9 @@ def _fighter() -> TurnCharacter:
     [
         {"creature": _M + "magmin.magmin", "hp": 15},  # each hit's most is 11
         HYDRA,  # each under 25
-        # Loathsome Limbs: a later hit would be judged on an unhurt Troll
-        # (m1-playtest-combat; held even with no Slashing, the recorded over-hold).
-        {"creature": _M + "troll.troll", "hp": 84},
+        # Historical: the Troll (Loathsome Limbs) was held here on C25
+        # (m1-playtest-combat, the recorded over-hold); C26 tallies each hit's
+        # Slashing, see test_two_hits_on_a_typed_troll_roll below.
     ],
 )
 def test_a_second_hit_on_a_held_target_needs_a_later_turn(
@@ -886,6 +886,30 @@ def _club_then_bite(target: Any) -> Any:
 
 def test_two_hits_on_an_ordinary_target_roll() -> None:
     assert _club_then_bite(_mob("animals.wolf", hp=40)).roll.called
+
+
+_TROLL = {"creature": _M + "troll.troll", "hp": 84}
+
+
+def test_two_hits_on_a_typed_troll_roll() -> None:
+    """C26 types Loathsome Limbs: each hit's Slashing is tallied on the state
+    the Turn advanced, so a second hit in one Turn is no longer held (the C25
+    over-hold, m1-playtest-combat, lifted)."""
+    assert _club_then_bite(_creature(_TROLL)).roll.called
+
+
+def test_an_untyped_troll_still_needs_a_later_turn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Controlled negative: with the typed trait unread (a binding that does
+    not type it, as C25), the second hit is held again before any die."""
+    from afterworlds.pipeline.rpg import troll_limbs
+
+    monkeypatch.setattr(troll_limbs, "severance", lambda _s: None)
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _club_then_bite(_creature(_TROLL))
+    assert caught.value.kind is RefusalKind.INVALID_SELECTION, caught.value
+    assert "needs a later turn" in caught.value.detail
 
 
 def test_without_the_turn_check_the_second_hit_rolls(

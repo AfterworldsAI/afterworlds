@@ -1,0 +1,189 @@
+{
+ "all_checks_pass": true,
+ "candidate_sha256": "3480efd519e36e4dcf409250c292e361554ca80ac3c6782d6dc3347e55638181",
+ "checks": {
+  "V01 pins_match_the_files": true,
+  "V02 base_is_recorded_c25_at_schema_37": true,
+  "V03 every_c25_fact_is_in_the_base": true,
+  "V04 exactly_the_fifteen_components": true,
+  "V05 each_component_holds_exactly_its_reread_facts": true,
+  "V06 every_source_quote_is_its_line_and_holds_its_clause": true,
+  "V07 sources_are_the_printed_lines": true,
+  "V08 two_sentence_facts_cite_each_sentence_once": true,
+  "V09 batches_are_the_recorded_batches_of_the_bound_spans": true,
+  "V10 targets_are_unconditioned_reasonless_and_optionless_in_the_base": true,
+  "V11 handling_moves_are_the_thirteen_prose_bound_targets": true,
+  "V12 mixed_targets_are_champion_and_troll": true,
+  "V13 record_kinds_for_placement": true,
+  "V14 no_c26_family_in_the_base": true,
+  "V15 twf_names_the_light_extra_attack": true,
+  "V16 choices_gain_at_their_progression_levels": true,
+  "V17 only_the_fighters_level_1_feat_is_replaceable": true,
+  "V18 options_are_instead_of_their_own_records_choice": true,
+  "V19 troll_uses_and_limb_turn_stay_the_accepted_c20_facts": true,
+  "V20 schema_delta_is_38_with_eight_families_and_no_vocabulary": true,
+  "V21 left_prose_is_c25s_plus_exactly_four": true,
+  "V22 no_inherited_left_prose_line_is_typed": true,
+  "V23 c25_loathsome_limbs_deferral_exists_and_is_superseded_by_name": true,
+  "V24 untyped_neighbours_are_named_and_hold_what_they_are_named_for": true,
+  "V25 readings_name_every_open_question": true,
+  "V26 no_owner_decision_claimed": true,
+  "V27 accepted_proposals_of_the_three_batches_are_on_disk_and_anchored": true
+ },
+ "derive_sha256": "ed1e857b41432ee8cc35cebea482ee3833270884c890e58c5e67f7d42e64beff",
+ "every_mutation_refused": true,
+ "mutations_refused": {
+  "archery_melee": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "archery_plus_1": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "batches_swapped": [
+   "V09 batches_are_the_recorded_batches_of_the_bound_spans"
+  ],
+  "blessed_from_the_druid_list": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "blessed_markup_in_clause": [
+   "V06 every_source_quote_is_its_line_and_holds_its_clause"
+  ],
+  "blessed_replacement_uncited": [
+   "V07 sources_are_the_printed_lines"
+  ],
+  "blessed_three_cantrips": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "blessed_wisdom": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "category_dropped": [
+   "V04 exactly_the_fifteen_components",
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V07 sources_are_the_printed_lines"
+  ],
+  "category_with_a_field": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "champion_replaceable": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V17 only_the_fighters_level_1_feat_is_replaceable"
+  ],
+  "defense_with_a_shield": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "druidic_instead_of_paladin": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V18 options_are_instead_of_their_own_records_choice"
+  ],
+  "dry_run_base": [
+   "V02 base_is_recorded_c25_at_schema_37"
+  ],
+  "edited_quote": [
+   "V06 every_source_quote_is_its_line_and_holds_its_clause"
+  ],
+  "facts_added_to_mixed_dropped": [
+   "V12 mixed_targets_are_champion_and_troll"
+  ],
+  "fighter_not_replaceable": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V17 only_the_fighters_level_1_feat_is_replaceable"
+  ],
+  "fighter_replacement_uncited": [
+   "V07 sources_are_the_printed_lines"
+  ],
+  "gwf_any_melee_weapon": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "gwf_moved_to_archery": [
+   "V04 exactly_the_fifteen_components",
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V07 sources_are_the_printed_lines"
+  ],
+  "gwf_property_sentence_uncited": [
+   "V07 sources_are_the_printed_lines"
+  ],
+  "gwf_reroll_2_to_4": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "handling_move_dropped": [
+   "V11 handling_moves_are_the_thirteen_prose_bound_targets"
+  ],
+  "left_prose_dropped": [
+   "V21 left_prose_is_c25s_plus_exactly_four"
+  ],
+  "limbs_10_slashing": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "limbs_2_exhaustion": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "limbs_become_trolls": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "limbs_fire": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "limbs_only_its_own_turn": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "limbs_regrowth_uncited": [
+   "V07 sources_are_the_printed_lines"
+  ],
+  "limbs_usage_retyped": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V07 sources_are_the_printed_lines",
+   "V08 two_sentence_facts_cite_each_sentence_once",
+   "V19 troll_uses_and_limb_turn_stay_the_accepted_c20_facts",
+   "V20 schema_delta_is_38_with_eight_families_and_no_vocabulary"
+  ],
+  "loathsome_limbs_still_deferred": [
+   "V23 c25_loathsome_limbs_deferral_exists_and_is_superseded_by_name"
+  ],
+  "open_reading_dropped": [
+   "V25 readings_name_every_open_question"
+  ],
+  "owner_ruling_claimed": [
+   "V26 no_owner_decision_claimed"
+  ],
+  "paladin_gains_at_ranger": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V16 choices_gain_at_their_progression_levels"
+  ],
+  "ranger_choice_dropped": [
+   "V04 exactly_the_fifteen_components",
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V07 sources_are_the_printed_lines",
+   "V16 choices_gain_at_their_progression_levels",
+   "V17 only_the_fighters_level_1_feat_is_replaceable"
+  ],
+  "reason_kept_claimed": [
+   "V10 targets_are_unconditioned_reasonless_and_optionless_in_the_base"
+  ],
+  "regeneration_unnamed": [
+   "V24 untyped_neighbours_are_named_and_hold_what_they_are_named_for"
+  ],
+  "render_not_the_accepted_one": [
+   "V27 accepted_proposals_of_the_three_batches_are_on_disk_and_anchored"
+  ],
+  "supersede_unnamed": [
+   "V23 c25_loathsome_limbs_deferral_exists_and_is_superseded_by_name"
+  ],
+  "twf_of_nick": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V15 twf_names_the_light_extra_attack"
+  ],
+  "vocabulary_member_added": [
+   "V20 schema_delta_is_38_with_eight_families_and_no_vocabulary"
+  ],
+  "wrong_source_line": [
+   "V06 every_source_quote_is_its_line_and_holds_its_clause",
+   "V07 sources_are_the_printed_lines"
+  ],
+  "x_per_day_unnamed": [
+   "V24 untyped_neighbours_are_named_and_hold_what_they_are_named_for"
+  ]
+ },
+ "reviewed_sha256": "7d3cca4309ac26522d803a14735f369df30c177f0f813221958b1208725825ed",
+ "validate_sha256": "712d42de7d2f3b73d1725c6867fb4b908e88f504ef985f6dd91213661c5e4019"
+}

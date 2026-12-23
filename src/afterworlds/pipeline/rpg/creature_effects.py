@@ -779,7 +779,12 @@ def prepare(
         prose_holds.refuse_authority(target)
         saves.append(
             prepare_save(
-                target, fact.save, fact.dc, f"{template}/{sel.entry}", _imposed(fact)
+                target,
+                fact.save,
+                fact.dc,
+                f"{template}/{sel.entry}",
+                _imposed(fact),
+                magical=f"{template}:{sel.entry}" in prose_holds.MAGICAL_EFFECTS,
             )
         )
         targets.append(target)

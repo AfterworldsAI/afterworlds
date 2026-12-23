@@ -35,13 +35,17 @@ from afterworlds.ingestion.mechanical.representation import (
     AbilityIncreaseChoiceFact,
     AbilityIncreaseRuleFact,
     AbilityScore,
+    ArmoredArmorClassBonusFact,
     ArmorTrainingGrantFact,
     ComponentReference,
+    DamageDieFloorFact,
     ExpertiseChoiceFact,
     ExpertiseRuleFact,
+    ExtraAttackAbilityDamageFact,
     FeatChoiceFact,
     FeatGrantFact,
     FeatPrerequisiteFact,
+    FightingStyleFeatChoiceFact,
     GrantContext,
     MulticlassProficiencyGrantFact,
     MulticlassSkillProficiencyChoiceFact,
@@ -58,6 +62,7 @@ from afterworlds.ingestion.mechanical.representation import (
     ToolSelector,
     ToolVariant,
     WeaponAndArmorGrantFact,
+    WeaponAttackRollBonusFact,
     WeaponCategory,
     WeaponCategoryFact,
     WeaponMasteryChoiceFact,
@@ -65,6 +70,9 @@ from afterworlds.ingestion.mechanical.representation import (
     WeaponProperty,
     WeaponPropertyFact,
     WeaponRangeClassFact,
+)
+from afterworlds.ingestion.mechanical.representation import (
+    ArmorCategory as ArmoredCategory,
 )
 from afterworlds.models.dnd5e_state import (
     AbilityAdjustment,
@@ -81,7 +89,11 @@ from afterworlds.models.dnd5e_state import (
     WeaponProficiencyGrant,
 )
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.capability import (
+    AdjudicationRefusal,
+    RefusalKind,
+    certify_template,
+)
 from afterworlds.services.dnd5e_state.authority import (
     AuthorityIndex,
     component_schema_id,
@@ -90,7 +102,9 @@ from afterworlds.services.dnd5e_state.validation import tool_variant_failure
 
 __all__ = [
     "EXPERTISE_RULE",
+    "FIGHTING_STYLE_FEATS",
     "ability_score",
+    "fighting_style",
     "armor_training",
     "chosen_option",
     "gained_by",
@@ -1434,3 +1448,145 @@ def mastery_kind_refusal(
                 "are chosen from weapons it is proficient with"
             )
     return None
+
+
+#: The SRD's Fighting Style feats (``feats.md``:85-107). Play asks about one
+#: only where its own clause can change the roll in hand (:mod:`.attacks`,
+#: :mod:`.defense`), so a held style never blocks a roll it can't change.
+ARCHERY = "feats.archery"
+DEFENSE = "feats.defense"
+GREAT_WEAPON_FIGHTING = "feats.great_weapon_fighting"
+TWO_WEAPON_FIGHTING = "feats.two_weapon_fighting"
+FIGHTING_STYLE_FEATS = frozenset(
+    {ARCHERY, DEFENSE, GREAT_WEAPON_FIGHTING, TWO_WEAPON_FIGHTING}
+)
+
+
+_StyleFact = (
+    WeaponAttackRollBonusFact
+    | ArmoredArmorClassBonusFact
+    | DamageDieFloorFact
+    | ExtraAttackAbilityDamageFact
+)
+
+#: Each style's C26 fact (schema 38), so a binding that does not type it
+#: (C25) refuses where it applies.
+_STYLE_FACT: dict[str, type[_StyleFact]] = {
+    ARCHERY: WeaponAttackRollBonusFact,
+    DEFENSE: ArmoredArmorClassBonusFact,
+    GREAT_WEAPON_FIGHTING: DamageDieFloorFact,
+    TWO_WEAPON_FIGHTING: ExtraAttackAbilityDamageFact,
+}
+
+
+def _style_value(fact: _StyleFact) -> int | None:
+    """The number *fact* states when it is the clause play executes
+    (``feats.md``:89, :95, :101, :107): Archery's attack bonus, Defense's AC
+    bonus, Great Weapon Fighting's ``treated_as`` (Two-Weapon Fighting's is
+    its presence, 1); ``None`` for any other shape."""
+    if isinstance(fact, WeaponAttackRollBonusFact):
+        ok = fact.range_class is RangeClass.RANGED
+        return fact.bonus if ok else None
+    if isinstance(fact, ArmoredArmorClassBonusFact):
+        ok = set(fact.while_wearing) == set(ArmoredCategory)
+        return fact.bonus if ok else None
+    if isinstance(fact, DamageDieFloorFact):
+        ok = (
+            fact.faces_at_most == fact.treated_as - 1
+            and fact.range_class is RangeClass.MELEE
+            and fact.held_with_two_hands
+            and set(fact.weapon_properties_any_of)
+            == {WeaponProperty.TWO_HANDED, WeaponProperty.VERSATILE}
+        )
+        return fact.treated_as if ok else None
+    of = (fact.of.record_key, fact.of.component_key)
+    return 1 if of == ("equipment.weapons.light", "light") else None
+
+
+def _style_typed(index: AuthorityIndex, feat: str) -> int | None:
+    """*feat*'s typed value, or ``None`` while the binding types none."""
+    kind = _STYLE_FACT[feat]
+    record = index.record(feat)
+    found = [
+        f.fact
+        for c in (record.components if record is not None else ())
+        for f in c.facts
+        if isinstance(f.fact, kind)
+    ]
+    if not found:
+        return None
+    value = _style_value(found[0]) if len(found) == 1 else None
+    if value is None:
+        raise _missing(
+            f"{feat}'s typed {kind.FAMILY.value} is not the clause executed here"
+        )
+    return value
+
+
+def fighting_style(
+    index: AuthorityIndex, state: Dnd5eCharacterState, feat: str
+) -> tuple[int, dict[str, str]] | None:
+    """*feat*'s typed value when the character holds it, for a roll its
+    clause applies to, with the records that value rests on certified (the
+    feat; the style feature and the class whose progression grants it, or
+    the feat choice's source); ``None`` when the sheet records no selection
+    of it. Held through a Fighting Style feature is
+    :func:`.fighting_style.held_style_feats`'s judgment; through any other
+    feat choice (an Ability Score Improvement's "another feat"), the generic
+    feat check's (:func:`_feat_entitled`). Anything those can't confirm, or a
+    binding that types no value, refuses naming *feat*: never a bonus by
+    assumption, never silently omitted (two picks for one feature leave
+    which one the character has undetermined)."""
+    from afterworlds.pipeline.rpg import fighting_style as styles
+
+    picks = [f for f in state.feats or () if f.feat_record_key == feat]
+    if not picks:
+        return None
+    value = _style_typed(index, feat)
+    if value is None:
+        raise _missing(f"{feat} applies here, and this binding types no value for it")
+    features = _style_features(index)
+    sources = {p.source.record_key for p in picks}
+    if feat in styles.held_style_feats(index, state):
+        # The pick held is the one cited to a gained style feature; "held"
+        # rests on that feature's choice and on the progression gaining it.
+        sources &= features
+        sources |= {
+            cl.class_record_key
+            for cl in state.classes or ()
+            if any(
+                e.level <= cl.level and e.entitlement_key in sources
+                for e in index.progression(cl.class_record_key)
+            )
+            or (
+                cl.subclass_record_key is not None
+                and any(s.startswith(cl.subclass_record_key + ".") for s in sources)
+            )
+        }
+    elif sources & features:
+        raise _invalid(
+            f"{feat} applies here, and the sheet's Fighting Style pick for it is "
+            "not one the character holds; repair it on the sheet"
+        )
+    else:
+        try:
+            _feat_entitled(index, state, _classes(state), feat)
+        except AdjudicationRefusal as refusal:
+            raise AdjudicationRefusal(
+                refusal.kind, f"{feat} applies here: {refusal.detail}"
+            ) from None
+    return value, {
+        f"source:{key}": certify_template(index, key)
+        for key in sorted({feat, *sources})
+    }
+
+
+def _style_features(index: AuthorityIndex) -> set[str]:
+    """The records whose component types a Fighting Style feat choice."""
+    return {
+        key
+        for key, record in index.records.items()
+        for c in record.components
+        for f in c.facts
+        if isinstance(f.fact, FightingStyleFeatChoiceFact)
+    }

@@ -79,6 +79,7 @@ from afterworlds.pipeline.rpg import (
     orc,
     prose_holds,
     rest_marks,
+    troll_limbs,
 )
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -464,7 +465,10 @@ def preflight(
         prose_holds.refuse_drop(
             target, most, 2 if vulnerable else 1, kills_at_zero=kills_at_zero
         )
-        if damage_type is DamageType.SLASHING:  # each type is checked in turn
+        if (
+            damage_type is DamageType.SLASHING  # each type is checked in turn
+            and troll_limbs.severance(target) is None
+        ):
             prose_holds.refuse_limbs(
                 target, None if most is None else most * (2 if vulnerable else 1)
             )
@@ -801,6 +805,7 @@ def take_damage(
     taken = 0
     slashing = 0
     suppressing = False
+    parts: list[tuple[int, DamageType]] = []
     for part, part_type in ((amount, damage_type), *more):
         # As the Turn left it: an earlier hit may have put it below its maximum.
         prose_holds.refuse_damage(target, part_type)
@@ -808,6 +813,7 @@ def take_damage(
         found += part_responses
         part_taken = _modified(index, max(0, part), part_responses)
         taken += part_taken
+        parts.append((part_taken, part_type))
         slashing += part_taken if part_type is DamageType.SLASHING else 0
         suppressing |= (
             regenerates is not None
@@ -815,8 +821,11 @@ def take_damage(
             and part_type in regenerates[1].suppressed_by
         )
     responses = tuple(found)
-    # The hit as rolled, on the troll as the Turn left it.
-    prose_holds.refuse_limbs(target, slashing)
+    # Typed, Loathsome Limbs counts the turn's Slashing (troll_limbs); untyped,
+    # the hit as rolled, on the troll as the Turn left it, is held.
+    tally = troll_limbs.slashing_effect(target, parts)
+    if troll_limbs.severance(target) is None:
+        prose_holds.refuse_limbs(target, slashing)
     amount += sum(part for part, _ in more)
     kind: str = "character" if not isinstance(target, TurnCreature) else "creature"
     subject = {"subject_kind": kind, "subject_id": target.subject_id}
@@ -833,6 +842,8 @@ def take_damage(
     if suppressing:
         # Its Regeneration "doesn't function on the troll's next turn".
         effects.append(effect("regeneration_suppressed", "set", True))
+    if tally is not None:
+        effects.append(tally)
     absorb = _one(index, "lost_first", TemporaryHitPointAbsorptionFact)
     remaining = taken
     if absorb.absorbed_first and hp.temporary and remaining:
@@ -1178,6 +1189,10 @@ def regenerate(
             )
         )
     record: dict[str, object] = {"source": source, "hit_points_before": hp.current}
+    # A Loathsome Limbs holder's regaining regrows its limbs: certified with it.
+    limbs = troll_limbs.authorities(creature)
+    if limbs:
+        record["authorities"] = limbs
     below = fact.minimum_hit_points is not None and hp.current < fact.minimum_hit_points
     maximum = hp.maximum - (hp.maximum_reduction or 0)
     regained = max(0, min(fact.hit_points, maximum - hp.current))
@@ -1217,4 +1232,10 @@ def regenerate(
             )
         )
     record |= {"result": "regenerated", "regained": regained}
+    # Loathsome Limbs: "it grows replacement limbs the next time it regains
+    # Hit Points".
+    grown = troll_limbs.regrown(creature, regained)
+    if grown:
+        effects += grown
+        record["limbs_regrown"] = True
     return tuple(effects), record

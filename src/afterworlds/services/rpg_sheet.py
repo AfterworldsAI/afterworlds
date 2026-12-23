@@ -89,6 +89,7 @@ from afterworlds.pipeline.rpg import (
     advancement,
     armor_class_legality,
     encounter_rewards,
+    fighting_style,
     mastery_legality,
     order_roles,
     proficiency_legality,
@@ -178,6 +179,7 @@ def _judge_revision(
         + advancement.eligibility_revision_failures(index, stored, state)
         + order_roles.revision_failures(index, stored, state)
         + mastery_legality.revision_failures(index, stored, state)
+        + fighting_style.revision_failures(index, stored, state)
     )
     if failures:
         raise InvalidStateError(failures)
@@ -319,6 +321,11 @@ class LevelOffer:
     #: The level gains Heroic Warrior: its standing hidden-turn preference,
     #: sent as ``heroic_warrior_hidden_turn``; unset gains it (#231).
     heroic_warrior_preference_offered: bool = False
+    #: Fighting Style feats the level may take, sent as ``fighting_style``
+    #: (optional: unmade, the sheet asks afterwards); and the feat a Fighter
+    #: level would replace (``None``: a style the level newly brings).
+    fighting_style_options: tuple[str, ...] = ()
+    fighting_style_replacing: str | None = None
 
 
 #: The picks of :class:`advancement.LevelPicks`, as stored and returned.
@@ -334,6 +341,7 @@ _PICKS = (
     "primal_strength",
     "heroic_inspiration_hidden_reroll",
     "heroic_warrior_hidden_turn",
+    "fighting_style",
 )
 #: Removal keys :mod:`trait_legality` owns (``trait_legality.key``).
 _TRAIT_KEYS = tuple(f"{name}:" for name in trait_legality.FIELDS)
@@ -372,6 +380,7 @@ class DieRequest:
     primal_strength: tuple[str, ...] = ()
     heroic_inspiration_hidden_reroll: str | None = None
     heroic_warrior_hidden_turn: str | None = None
+    fighting_style: str | None = None
     #: What those picks record, in words, as reviewed when the request was made.
     grants: tuple[str, ...] = ()
 
@@ -409,6 +418,8 @@ class LevelGain:
     primal_strength: tuple[str, ...] = ()
     heroic_inspiration_hidden_reroll: str | None = None
     heroic_warrior_hidden_turn: str | None = None
+    #: The Fighting Style feat chosen with the level (new, or replacing).
+    fighting_style: str | None = None
     grants: tuple[str, ...] = ()
 
 
@@ -480,6 +491,11 @@ class SheetReview:
     #: kinds to remove (repair ``remove``), by ``mastery_legality`` key.
     mastery_choices: tuple[mastery_legality.Choice, ...] = ()
     mastery_findings: tuple[mastery_legality.Finding, ...] = ()
+    #: A gained Fighting Style's feat or option still to choose (repair
+    #: ``choose``) and its recorded entries to remove (repair ``remove``), by
+    #: ``fighting_style`` key.
+    style_choices: tuple[fighting_style.Choice, ...] = ()
+    style_findings: tuple[fighting_style.Finding, ...] = ()
     #: Recorded subclasses not gained yet or not the class's: the player
     #: removes each (repair ``remove`` by ``SubclassFinding.key``) or keeps it.
     subclass_findings: tuple[advancement.SubclassFinding, ...] = ()
@@ -659,6 +675,8 @@ def _offers(
                 primal_strength_options=picks.strength_options,
                 heroic_inspiration_preference_offered=picks.heroic_preference,
                 heroic_warrior_preference_offered=picks.warrior_preference,
+                fighting_style_options=picks.fighting_style,
+                fighting_style_replacing=picks.fighting_style_replacing,
             )
         )
     return tuple(offers)
@@ -854,6 +872,13 @@ def _full_repair(
     remove = tuple(k for k in remove if k not in unmastered)
     state, kinds = mastery_legality.edited(index, state, masteries, unmastered)
     removed += kinds
+    # Fighting Style entries removed, then the feat or option chosen.
+    styles = tuple(k for k in choose if k.startswith(fighting_style.PREFIX))
+    unstyled = tuple(k for k in remove if k.startswith(fighting_style.PREFIX))
+    choose = tuple(k for k in choose if k not in styles)
+    remove = tuple(k for k in remove if k not in unstyled)
+    state, picked_styles = fighting_style.edited(index, state, styles, unstyled)
+    removed += picked_styles
     state, added = trait_legality.repaired(index, state)
     removed += added
     state, derived = sheet_legality.derived_repaired(index, state)
@@ -1171,6 +1196,13 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     trait_problems += sheet_legality.derived_failures(index, state)
     trait_problems += order_roles.failures(index, state)
     trait_problems += mastery_legality.failures(index, state)
+    # An unchosen style is offered (``style_choices``), not a problem: it may
+    # stay pending, and a sheet without one is otherwise whole.
+    trait_problems += tuple(
+        f
+        for f in fighting_style.failures(index, state)
+        if f.code is not FailureCode.MISSING_STATE
+    )
     # An established sheet's class entries are never judged again on today's
     # scores (``advancement.entry_failures`` is for setup and new entries).
     # A missing subclass is named: the review offers the pick.
@@ -1241,6 +1273,8 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         order_choices=() if closed else order_roles.choices(index, state),
         mastery_choices=() if closed else mastery_legality.choices(index, state),
         mastery_findings=() if closed else mastery_legality.findings(index, state),
+        style_choices=() if closed else fighting_style.choices(index, state),
+        style_findings=() if closed else fighting_style.findings(index, state),
         subclass_findings=(
             () if closed else advancement.subclass_findings(index, state)
         ),

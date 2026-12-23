@@ -177,8 +177,9 @@ def test_bloodied_needs_no_extra_hp_field() -> None:
 
 def test_magic_resistance_on_a_save_refuses_rather_than_always_applying() -> None:
     """Magic Resistance's Advantage turns on whether the forcing effect is a
-    spell or magical, which the save does not establish: it refuses, never
-    granting Advantage on every save."""
+    spell or magical: a save whose caller does not establish it refuses,
+    never granting Advantage on every save (the established cases:
+    ``test_magic_resistance``)."""
     balor = _creature("monsters.balor.balor", hp=287)
     with pytest.raises(AdjudicationRefusal) as caught:
         prepare_save(balor, AbilityScore.DEXTERITY, 13, "test")

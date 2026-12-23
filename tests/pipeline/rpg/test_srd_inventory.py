@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import runpy
 import subprocess
 import sys
@@ -109,8 +110,10 @@ def _claim(
 
 
 def test_the_checked_in_inventory_passes_the_development_check() -> None:
+    """Runs every linked proof locally; CI runs this node once in its gate job
+    over the same run's shard outcomes (:func:`inv.proof_evidence`)."""
     inventory = _inventory()
-    evidence = inv.run_evidence(inv.proof_tests(inventory))
+    evidence = inv.proof_evidence(inv.proof_tests(inventory))
     assert evidence and set(evidence.values()) == {PASSED}
     report = inv.check(
         inventory,
@@ -156,10 +159,10 @@ def test_check_and_report_require_a_baseline() -> None:
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
     assert header["oracle_sha256"] == (
-        "sha256:f0bb90a4f05dd71eda554cbcb6174cc8aeced30c239becb13bb3c16a5839d54c"
+        "sha256:66910f563dbc423b900bdddcb0f24eb53d38daca5bb94d9b7f8d59ed61829440"
     )
-    assert header["projection_uuid"] == "bca371d8-c6cb-56de-a846-c5a08bf1e119"
-    assert header["representation_schema"] == "5d-representation-schema-37"
+    assert header["projection_uuid"] == "e2a302e9-ace9-542f-93cb-ba29ed6a16ca"
+    assert header["representation_schema"] == "5d-representation-schema-38"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
     assert (len(records), len(rows) - len(records)) == (1847, 3956)
@@ -380,7 +383,6 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         "classes.fighter.champion.heroic_warrior/heroic_warrior",
         "classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience",
         "feats.alert/initiative_proficiency",
-        "feats.archery/archery",
         "feats.boon_of_combat_prowess/peerless_aim",
         "feats.boon_of_fate/improve_fate",
         "feats.boon_of_irresistible_offense/overwhelming_strike",
@@ -389,9 +391,11 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         # Guarded at M1 playtest readiness (review-15d-m1/m1-playtest-inventory/).
         "classes.paladin.oath_of_devotion.aura_of_devotion/aura_of_devotion",
         "classes.paladin.aura_of_protection/aura_of_protection",
-        "monsters.troll.troll/traits",
         # Guarded on C25 (review-15d-m1/m1-c25-inventory/): the GameMaster's award.
         "play.d20_tests/gaining_heroic_inspiration",
+        # Reopened on C26 (review-15d-m1/m1-styles-inventory/): Archery
+        # (guarded on C24) and the Troll's traits (at M1 playtest readiness)
+        # now execute where they apply, so each is open with a partial proof.
     }
     # Nothing in 15d is closed yet.
     assert not [r for r in inventory["rows"] if r["disposition"] in inv.CLOSED]
@@ -936,6 +940,218 @@ def test_evidence_is_the_exact_outcome_of_each_linked_test(
             assert errors == []
         else:
             assert errors == [f"{CLIMB}: proof {test} is {outcome.value}"]
+
+
+# ---------------------------------------------------------------------------
+# Evidence reused from the CI shards of the same run and commit
+# ---------------------------------------------------------------------------
+
+
+def _fake_repo(root: Path) -> str:
+    """The fake tests above in a git repository of their own; its HEAD."""
+    (root / "tests").mkdir(parents=True)
+    (root / "tests/test_fake.py").write_text(_FAKE_TESTS, encoding="utf-8")
+    (root / "tests/test_broken.py").write_text("raise ImportError\n", encoding="utf-8")
+    for args in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "fake"]):
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=root,
+            check=True,
+            capture_output=True,
+        )
+    return inv._head(root)
+
+
+def _pytest(root: Path, *args: str, **env: str) -> str:
+    plugin = root / "plugin"
+    plugin.mkdir(exist_ok=True)
+    (plugin / "srd_evidence_plugin.py").write_text(
+        inv.EVIDENCE_PLUGIN_PATH.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    clean = {
+        k: v for k, v in os.environ.items() if not k.startswith(("SRD_", "GITHUB_"))
+    }
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--no-cov", "-q"]
+        + ["--continue-on-collection-errors", "--rootdir", str(root), *args],
+        cwd=root,
+        env={**clean, "PYTHONPATH": str(plugin), **env},
+        capture_output=True,
+        text=True,
+    )
+    return done.stdout
+
+
+def test_shard_outcomes_are_the_same_evidence_as_a_local_run(tmp_path: Path) -> None:
+    """Positive control: the plugin, loaded as each CI shard loads it, records
+    outcomes that classify exactly as the local nested run does."""
+    _fake_repo(tmp_path)
+    for shard, file in enumerate(["tests/test_fake.py", "tests/test_broken.py"]):
+        _pytest(
+            tmp_path,
+            "-p",
+            "srd_evidence_plugin",
+            file,
+            SRD_EVIDENCE_OUT=str(tmp_path / f"outcomes-shard-{shard}.json"),
+            SRD_EVIDENCE_SHARD=str(shard),
+            GITHUB_RUN_ID="77",
+        )
+    nodes = [n for n in _pytest(tmp_path, "--collect-only").splitlines() if "::" in n]
+    (tmp_path / "nodes-all.txt").write_text("\n".join(nodes), encoding="utf-8")
+    f = "tests/test_fake.py::"
+    expected = {
+        f + "test_passes": PASSED,
+        f + "test_param[one]": PASSED,
+        f + "TestGroup::test_inner": PASSED,
+        f + "test_skips": SKIPPED,
+        f + "test_xfails": SKIPPED,
+        f + "test_fails": FAILED,
+        "tests/test_broken.py::test_anything": FAILED,
+        f + "test_param[missing]": ABSENT,
+        f + "helper": ABSENT,
+        "tests/test_missing.py::test_x": ABSENT,
+        INVENTORY_TESTS_NODE: ABSENT,
+    }
+    reused = inv.shard_evidence(
+        expected, tmp_path, shards=2, run_id="77", root=tmp_path
+    )
+    assert reused == expected == inv.run_evidence(expected, tmp_path)
+    durations = json.loads((tmp_path / "outcomes-shard-0.json").read_text())
+    assert set(durations["durations"]) == set(durations["collected"])
+
+
+def test_a_shard_records_no_node_it_deselected(tmp_path: Path) -> None:
+    """CI deselects the development check from the shards; the plugin runs
+    after ``--deselect``, so that node is neither collected nor credited."""
+    _fake_repo(tmp_path)
+    out = tmp_path / "outcomes-shard-0.json"
+    _pytest(
+        tmp_path,
+        "-p",
+        "srd_evidence_plugin",
+        "--deselect",
+        "tests/test_fake.py::test_passes",
+        "tests/test_fake.py",
+        SRD_EVIDENCE_OUT=str(out),
+    )
+    state = json.loads(out.read_text(encoding="utf-8"))
+    assert "tests/test_fake.py::test_fails" in state["collected"]
+    assert "tests/test_fake.py::test_passes" not in state["collected"]
+    assert "tests/test_fake.py::test_passes" not in state["outcomes"]
+
+
+INVENTORY_TESTS_NODE = f"{inv.INVENTORY_TESTS}::test_x"
+_PASS = "tests/test_a.py::test_a"
+_OTHER = "tests/test_b.py::test_b"
+
+
+def _shard_files(root: Path, **change: Any) -> str:
+    """Two valid hand-written shard files for *root*'s HEAD and run ``9``;
+    *change* overrides shard 1's ``stamp`` keys or top-level fields."""
+    head = _fake_repo(root)
+    (root / "tests/test_a.py").write_text("", encoding="utf-8")
+    (root / "tests/test_b.py").write_text("", encoding="utf-8")
+    states = [
+        {"collected": [_PASS], "broken": [], "outcomes": {_PASS: "passed"}},
+        {"collected": [_OTHER], "broken": [], "outcomes": {_OTHER: "passed"}},
+    ]
+    for shard, state in enumerate(states):
+        state["stamp"] = {"commit": head, "run_id": "9", "shard": str(shard)}
+    for key, value in change.items():
+        target = states[1]["stamp"] if key in states[1]["stamp"] else states[1]
+        target[key] = value
+    for shard, state in enumerate(states):
+        (root / f"outcomes-shard-{shard}.json").write_text(json.dumps(state))
+    (root / "nodes-all.txt").write_text(f"{_PASS}\n{_OTHER}\n{inv.DEVELOPMENT_CHECK}")
+    return head
+
+
+def test_valid_shard_files_credit_their_passes(tmp_path: Path) -> None:
+    _shard_files(tmp_path)
+    assert inv.shard_evidence(
+        [_PASS, _OTHER], tmp_path, shards=2, run_id="9", root=tmp_path
+    ) == {_PASS: PASSED, _OTHER: PASSED}
+
+
+@pytest.mark.parametrize(
+    ("change", "match"),
+    [
+        ({"commit": "0" * 40}, "commit"),
+        ({"commit": None}, "commit"),
+        ({"run_id": "8"}, "run 8"),
+        ({"shard": "0"}, "shard indices"),
+        ({"collected": [_PASS]}, "collected twice"),
+        ({"collected": [_OTHER, _OTHER]}, "collected twice"),
+        ({"outcomes": {_OTHER: "passed", "tests/test_b.py::x": "passed"}}, "uncoll"),
+        # A pass for a node the gate's own collection lacks.
+        ({"collected": [_OTHER, "tests/test_b.py::x"]}, "differs"),
+        ({"collected": [], "outcomes": {}}, "differs"),
+    ],
+)
+def test_shard_files_not_from_this_run_and_commit_are_refused(
+    tmp_path: Path, change: dict[str, Any], match: str
+) -> None:
+    _shard_files(tmp_path, **change)
+    with pytest.raises(ValueError, match=match):
+        inv.shard_evidence([_PASS], tmp_path, shards=2, run_id="9", root=tmp_path)
+
+
+def test_a_missing_or_extra_shard_file_is_refused(tmp_path: Path) -> None:
+    _shard_files(tmp_path)
+    with pytest.raises(ValueError, match="expected 3 shard outcome files, found 2"):
+        inv.shard_evidence([_PASS], tmp_path, shards=3, run_id="9", root=tmp_path)
+    (tmp_path / "outcomes-shard-1.json").unlink()
+    with pytest.raises(ValueError, match="expected 2 shard outcome files, found 1"):
+        inv.shard_evidence([_PASS], tmp_path, shards=2, run_id="9", root=tmp_path)
+
+
+def test_a_shard_outcome_short_of_a_pass_is_not_credited(tmp_path: Path) -> None:
+    _shard_files(tmp_path, outcomes={})
+    evidence = inv.shard_evidence(
+        [_PASS, _OTHER], tmp_path, shards=2, run_id="9", root=tmp_path
+    )
+    assert evidence == {_PASS: PASSED, _OTHER: FAILED}
+    _shard_files(tmp_path / "s", outcomes={_OTHER: "skipped"})
+    evidence = inv.shard_evidence(
+        [_OTHER], tmp_path / "s", shards=2, run_id="9", root=tmp_path / "s"
+    )
+    assert evidence == {_OTHER: SKIPPED}
+
+
+def test_requested_shard_evidence_never_falls_back_to_a_local_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(inv, "run_evidence", lambda *a: pytest.fail("fell back"))
+    monkeypatch.setenv("SRD_EVIDENCE_FROM", str(tmp_path))
+    monkeypatch.setenv("SRD_EVIDENCE_SHARDS", "8")
+    monkeypatch.setenv("GITHUB_RUN_ID", "9")
+    with pytest.raises(ValueError, match="expected 8 shard outcome files, found 0"):
+        inv.proof_evidence([_PASS], inv.REPO_ROOT)
+    monkeypatch.delenv("SRD_EVIDENCE_SHARDS")
+    with pytest.raises(ValueError, match="shard count and the run id"):
+        inv.proof_evidence([_PASS], tmp_path)
+    _shard_files(tmp_path)
+    monkeypatch.setenv("SRD_EVIDENCE_SHARDS", "8")
+    with pytest.raises(ValueError, match="expected 8"):
+        inv.proof_evidence([_PASS], tmp_path)
+
+
+def test_without_the_gate_environment_the_check_runs_its_proofs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("SRD_EVIDENCE_FROM", raising=False)
+    calls: list[list[str]] = []
+    monkeypatch.setattr(inv, "run_evidence", lambda t, root: calls.append(list(t)))
+    inv.proof_evidence([_PASS])
+    assert calls == [[_PASS]]
+
+
+def test_ci_runs_the_development_check_in_the_gate_not_a_shard() -> None:
+    workflow = (inv.REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert f"DEV_CHECK: {inv.DEVELOPMENT_CHECK}" in workflow
+    assert workflow.count('--deselect "$DEV_CHECK"') == 2
+    assert workflow.count("SRD_EVIDENCE_FROM: ${{ github.workspace }}") == 2
+    assert "-p srd_evidence_plugin" in workflow
 
 
 def test_a_missing_class_and_parameter_on_a_real_test_is_absent() -> None:

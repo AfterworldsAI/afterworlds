@@ -39,7 +39,7 @@ from afterworlds.models.dnd5e_state import (
     HitPoints,
 )
 from afterworlds.models.enums import ConditionVisibility
-from afterworlds.pipeline.rpg import damage, defense, lifecycle
+from afterworlds.pipeline.rpg import damage, defense, lifecycle, troll_limbs
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.spatial_turn import body_state
@@ -152,7 +152,11 @@ def test_typed_regeneration_lifts_the_hold_but_misty_escape_keeps_it() -> None:
 
 def test_ordinary_damage_is_unchanged_and_marks_nothing() -> None:
     taken = damage.take_damage(_at(TROLL, 84), 10, SLASHING, critical=False)
-    assert taken.outcome == "damaged" and _set(taken.effects) == {"current_hp": 74}
+    # C26: the Slashing is tallied for Loathsome Limbs (stamped by the Turn).
+    assert taken.outcome == "damaged" and _set(taken.effects) == {
+        "current_hp": 74,
+        "turn_slashing": {"taken": 10},
+    }
 
 
 @pytest.mark.parametrize("kind", [ACID, FIRE])
@@ -160,7 +164,11 @@ def test_acid_or_fire_taken_marks_its_next_turn(kind: DamageType) -> None:
     taken = damage.take_damage(
         _at(TROLL, 84), 4, SLASHING, critical=False, more=((3, kind),)
     )
-    assert _set(taken.effects) == {"regeneration_suppressed": True, "current_hp": 77}
+    assert _set(taken.effects) == {
+        "regeneration_suppressed": True,
+        "current_hp": 77,
+        "turn_slashing": {"taken": 4},  # C26: its Slashing part, tallied
+    }
 
 
 def test_a_fire_part_of_0_marks_nothing() -> None:
@@ -196,12 +204,25 @@ def test_a_troll_reduced_to_0_falls_unconscious_and_lives(
     assert body_state(_after(troll, taken.effects)) == "incapacitated"
 
 
+def _c25(troll: TurnCreature) -> TurnCreature:
+    """*troll* read under the recorded C25, which types no Loathsome Limbs."""
+    from tests.pipeline.rpg.test_troll_limbs import c25_index
+
+    return dataclasses.replace(troll, index=c25_index())
+
+
 @pytest.mark.parametrize("current", [5, 0])
 def test_slashing_that_can_set_up_loathsome_limbs_is_held(current: int) -> None:
-    """The same drops by Slashing are held, before and at resolution: the
-    Troll would end the turn Bloodied with Slashing taken that no state
-    records (m1-playtest-combat; the AC1 loathsome_limbs row)."""
-    troll = _at(TROLL, current, treatment=CHARACTER)
+    """On C26 the same drops by Slashing run and are tallied for the turn
+    (troll_limbs). Under C25, which types no Loathsome Limbs, they are held,
+    before and at resolution: the Troll would end the turn Bloodied with
+    Slashing taken that no state records (m1-playtest-combat; the AC1
+    loathsome_limbs row)."""
+    typed = _at(TROLL, current, treatment=CHARACTER)
+    damage.preflight(typed, SLASHING, most=20)
+    taken = damage.take_damage(typed, 20, SLASHING, critical=False)
+    assert _set(taken.effects)["turn_slashing"] == {"taken": 20}
+    troll = _c25(typed)
     for check in (
         lambda: damage.preflight(troll, SLASHING, most=20),
         lambda: damage.take_damage(troll, 20, SLASHING, critical=False),
@@ -212,9 +233,19 @@ def test_slashing_that_can_set_up_loathsome_limbs_is_held(current: int) -> None:
 
 
 def test_loathsome_limbs_caps_slashing_and_never_holds_other_damage() -> None:
-    """Slashing runs only from the maximum and under 15, so other damage can
-    always finish the Troll's turn Bloodied (no deadlock on a chipped Troll)."""
-    troll = _at(TROLL, 84, treatment=CHARACTER)
+    """Under C25 (no typed Loathsome Limbs) Slashing runs only from the
+    maximum and under 15, so other damage can always finish the Troll's turn
+    Bloodied (no deadlock on a chipped Troll). On C26 nothing is capped: the
+    same Slashing runs and is tallied (troll_limbs)."""
+    typed = _at(TROLL, 84, treatment=CHARACTER)
+    damage.preflight(typed, SLASHING, most=15)
+    chipped = _at(TROLL, 70, treatment=CHARACTER)  # 14 below its maximum
+    damage.preflight(chipped, SLASHING, most=1)
+    mixed = damage.take_damage(
+        chipped, 5, BLUDGEONING, critical=False, more=((1, SLASHING),)
+    )
+    assert _set(mixed.effects)["turn_slashing"] == {"taken": 1}
+    troll = _c25(typed)
     damage.preflight(troll, SLASHING, most=14)
     cut = _after(troll, damage.take_damage(troll, 14, SLASHING, critical=False).effects)
     damage.preflight(cut, BLUDGEONING, most=60)
@@ -344,6 +375,10 @@ def test_a_troll_at_0_with_no_hit_point_to_regain_dies_without_waking() -> None:
     doesn't wake, and its turn makes no generic death save."""
     troll = _with(_down(TROLL, treatment=CHARACTER), maximum_reduction=84)
     dead, record = _regenerate(troll)
+    assert record is not None
+    # C26: a Loathsome Limbs holder's regaining is certified with its limbs
+    # (troll_limbs.authorities); test_troll_limbs pins the digests.
+    assert record.pop("authorities") == troll_limbs.authorities(troll)
     assert record == {
         "source": f"{TROLL}/Regeneration",
         "hit_points_before": 0,

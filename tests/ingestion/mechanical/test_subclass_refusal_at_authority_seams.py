@@ -1024,6 +1024,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "ArmorTrainingGrantFact.armor",
     "ArmorTrainingPenaltyFact.abilities",
     "ArmorTrainingPenaltyFact.applies_to",
+    "ArmoredArmorClassBonusFact.while_wearing",
     "AttackAbilityOptionFact.abilities",
     "AttackDamageBonusFact.made_with",
     "AttackDamageBonusFact.bonus_by_level",
@@ -1192,6 +1193,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "DamageNotationOptionFact.options",
     "DamageResponseGrantFact.except_types",
     "DamageResponseGrantFact.selected_after",
+    "DamageDieFloorFact.weapon_properties_any_of",
     "DamageResponseGrantFact.while_in",
     "DamageTerm.addends",
     "DamageTriggeredAttackFact.made_with",
@@ -1331,8 +1333,12 @@ _ACCEPTED_SOURCES = (
     ("character_origins.orc", "relentless_endurance"),
     # Schema 37's (C25): Mindless Rage fills ``conditions``.
     ("classes.barbarian.path_of_the_berserker.mindless_rage", "mindless_rage"),
+    # Schema 38's (C26): Defense fills ``while_wearing``; Great Weapon
+    # Fighting fills ``weapon_properties_any_of``.
+    ("feats.defense", "defense"),
+    ("feats.great_weapon_fighting", "great_weapon_fighting"),
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c25.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c26.json"
 
 
 @cache

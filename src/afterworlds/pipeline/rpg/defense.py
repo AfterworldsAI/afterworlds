@@ -79,7 +79,9 @@ from afterworlds.pipeline.rpg.capability import (
     require_grant_baseline,
 )
 from afterworlds.pipeline.rpg.grants import (
+    DEFENSE,
     ability_score,
+    fighting_style,
     gained_by,
     refuse_unchosen_subclass,
 )
@@ -406,7 +408,8 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
     refuse_unchosen_subclass(
         index, character.stored.state, ARMOR_CLASS_CONTRIBUTORS.__contains__
     )
-    held = _held_features(character, index) & ARMOR_CLASS_CONTRIBUTORS
+    # Defense is read below, only where armor is worn.
+    held = _held_features(character, index) & ARMOR_CLASS_CONTRIBUTORS - {DEFENSE}
     armored = bool(_worn_armor(character, index))
     shielded = any(
         i.equipped and i.record_key == "equipment.armor.shield" for i in character.items
@@ -468,6 +471,12 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
         if formula.dexterity_maximum is not None:
             add = min(add, formula.dexterity_maximum)
         breakdown, source = {"armor_base": formula.base}, record
+        # "While you're wearing Light, Medium, or Heavy armor" (feats.md:95):
+        # trained or not; a Shield is not armor.
+        styled = fighting_style(index, state, DEFENSE)
+        if styled is not None:
+            breakdown["defense"], rests_on = styled
+            authorities |= rests_on
     else:
         bases = [
             f for f in facts_of(index, *_BASE_AC) if isinstance(f, BaseArmorClassFact)

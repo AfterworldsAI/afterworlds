@@ -1014,6 +1014,11 @@ class RpgLevelOfferDTO(BaseModel):
     #: declined as a hidden turn begins, sent as ``heroic_warrior_hidden_turn``;
     #: unset gains it (#231).
     heroic_warrior_preference_offered: bool = False
+    #: Fighting Style feats (record keys) the level may take, sent as
+    #: ``fighting_style``; optional: unmade, the sheet asks afterwards. With
+    #: ``fighting_style_replacing``, the Fighter's feat it would replace.
+    fighting_style_options: list[str] = Field(default_factory=list)
+    fighting_style_replacing: str | None = None
     schema_version: Literal[1] = 1
 
 
@@ -1044,6 +1049,7 @@ class RpgDieRequestDTO(BaseModel):
     primal_strength: list[str] = Field(default_factory=list)
     heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
     heroic_warrior_hidden_turn: Literal["decline"] | None = None
+    fighting_style: str | None = None
     #: What those picks record, in words.
     grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
@@ -1080,6 +1086,7 @@ class RpgLevelGainDTO(BaseModel):
     primal_strength: list[str] = Field(default_factory=list)
     heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
     heroic_warrior_hidden_turn: Literal["decline"] | None = None
+    fighting_style: str | None = None
     grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
@@ -1240,6 +1247,8 @@ class RpgSheetAdvanceRequest(BaseModel):
     #: With ``heroic_warrior_preference_offered``: decline Heroic Warrior's
     #: Heroic Inspiration as a hidden turn begins; unset gains it.
     heroic_warrior_hidden_turn: Literal["decline"] | None = None
+    #: One of ``fighting_style_options`` (a feat record key), or none.
+    fighting_style: str | None = Field(default=None, min_length=1, max_length=120)
     schema_version: Literal[1] = 1
 
 

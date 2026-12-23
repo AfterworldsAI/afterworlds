@@ -25,7 +25,14 @@ from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import TurnSubject
 
-__all__ = ["Effective", "cannot_act", "effective", "established"]
+__all__ = [
+    "EXHAUSTION_D20",
+    "Effective",
+    "cannot_act",
+    "d20_reduction",
+    "effective",
+    "established",
+]
 
 
 @dataclass(frozen=True)
@@ -122,6 +129,60 @@ def established(subject: TurnSubject) -> tuple[Effective, ...]:
         subject = replace(subject, stored=stored)  # type: ignore[arg-type]
     assert subject.index is not None
     return effective(subject, subject.index)
+
+
+#: Exhaustion's D20 Test reduction (``rules-glossary.md``:780).
+EXHAUSTION_D20 = "glossary.exhaustion/d20_tests_affected"
+
+
+def d20_reduction(found: tuple[Effective, ...], index: AuthorityIndex) -> int:
+    """What Exhaustion takes off a D20 Test's roll among *found* (``0``
+    unexhausted, else negative): its typed ``scaling`` of ``d20_test`` times
+    the subject's Exhaustion level, every instance's level counted (the
+    condition is cumulative, ``rules-glossary.md``:778). Added to the total;
+    the die's natural face is unchanged. Refuses an untyped reduction or a
+    level of 6, at which the source says the subject dies."""
+    from afterworlds.ingestion.mechanical.representation import (
+        ScalingBasis,
+        ScalingDirection,
+        ScalingEffect,
+        ScalingFact,
+    )
+
+    levels = [
+        e.instance.level
+        for e in found
+        if e.condition is ConditionKind.EXHAUSTION and e.instance is not None
+    ]
+    if not levels:
+        return 0
+    level = sum(lv or 0 for lv in levels)
+    if level >= 6:
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"Exhaustion level {level}: death by Exhaustion is not executable here",
+        )
+    component = index.component(*EXHAUSTION_D20.split("/"))
+    facts = [
+        ef
+        for ef in (component.facts if component is not None else ())
+        if isinstance(ef.fact, ScalingFact) and ef.fact.effect is ScalingEffect.D20_TEST
+    ]
+    fact = facts[0].fact if len(facts) == 1 else None
+    if (
+        component is None
+        or component.applies_when is not None
+        or not isinstance(fact, ScalingFact)
+        or facts[0].qualifier is not None
+        or fact.basis is not ScalingBasis.CONDITION_LEVEL
+        or fact.direction is not ScalingDirection.DECREASE
+        or fact.amount is None
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_AUTHORITY,
+            f"{EXHAUSTION_D20} states no typed per-level D20 Test reduction",
+        )
+    return -fact.amount * max(0, level - fact.threshold)
 
 
 def cannot_act(

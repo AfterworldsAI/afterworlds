@@ -415,7 +415,7 @@ def test_a_frightened_allys_disadvantage_goes_while_courage_covers_it() -> None:
         _covered(calm, _pc(PALADIN, 9)), ConditionKind.FRIGHTENED
     )
     # (Frightened touches no save: the ability-check path reads the same list.)
-    assert condition_modifiers(_covered(scared, paladin), C25, None) == ([], [], [])
+    assert condition_modifiers(_covered(scared, paladin), C25, None) == ([], [], [], 0)
 
 
 # ---------------------------------------------------------------------------

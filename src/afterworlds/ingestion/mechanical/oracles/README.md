@@ -13,7 +13,28 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c25.json`** (SHA-256 `f0bb90a4…d54c`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c26.json`** (SHA-256 `66910f56…9440`)
+— the CRD Issue 15d C26 successor for the same official-order release at
+representation schema 38 (`b919a86f…3f29`, registered lift
+`5d-lift-schema-37-to-38`), oracle identity `b9d65f10…3b70`,
+projection `e2a302e9-ace9-542f-93cb-ba29ed6a16ca`. On 20 December 2026 (Pacific) Codex
+approved the C26 preview (SHA-256 `0256ded8…7815`, native packet run on
+`ee8e56a7`) and its source readings for recording, under the Owner's
+standing delegation to approve recordings of verified SRD data; the Owner
+did not approve it personally.
+`review-15d-m1/recording-c26/record_successor.py` recorded it natively on the
+C25 successor (2026-12-21 UTC). The `monsters`, `character-origins-feats` and
+`classes` batches were excised, and their exact approved C26 proposals
+accepted in their place. That added 15 facts on 15 components: the four
+Fighting Style feats (category and effect), the Fighter, Paladin, Ranger and
+Champion features that grant one, Blessed Warrior, Druidic Warrior and the
+Troll's Loathsome Limbs. Only the touched batches' reviewer, time and rule
+differ from the reviewed preview (`0256ded8…`, a simulation, preserved).
+The other twenty-one batches' rows equal C25's.
+Record: `review-15d-m1/recording-c26/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c25.json`** (SHA-256 `f0bb90a4…d54c`).
+What follows describes it as it was accepted
 — the CRD Issue 15d C25 successor for the same official-order release at
 representation schema 37 (`10d8d40c…93ac`, registered lift
 `5d-lift-schema-36-to-37`), oracle identity `64c513fe…4482`,

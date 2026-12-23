@@ -576,13 +576,16 @@ def test_the_gate_refuses_new_unsupported_cantrips_and_keeps_feature_grants(
     for added, code in (
         (_cited(None, "spells.bless"), FailureCode.INCONSISTENT),  # levelled
         (_cited("core_traits", "spells.light"), FailureCode.INCONSISTENT),
-        (blessed, FailureCode.MISSING_AUTHORITY),  # untyped: fails closed
+        # C26 types Blessed Warrior: on a character with no Paladin level the
+        # cantrip is invented (fighting_style names it), no longer untyped.
+        (blessed, FailureCode.INCONSISTENT),
     ):
         proposed = thaumaturge.model_copy(
             update={"spell_access": (*(thaumaturge.spell_access or ()), added)}
         )
         caught = refused(table, sheet, proposed)
-        assert [(f.code, f.path) for f in caught.failures] == [(code, "spell_access")]
+        assert [f.code for f in caught.failures] == [code]
+        assert all(f.path.startswith("spell_access") for f in caught.failures)
         assert reloaded(table, sheet) == (1, thaumaturge)
     # A stored feature grant is kept: named, never offered for removal, and
     # it does not block an unrelated revision.

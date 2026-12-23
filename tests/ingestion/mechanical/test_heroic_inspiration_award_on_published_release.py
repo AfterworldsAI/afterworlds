@@ -1,12 +1,13 @@
 """CRD Issue 15d (#231 M1): the GameMaster's Heroic Inspiration award over
-HTTP on the published C25.
+HTTP on the published, selected release (recorded C26, which carries the
+award C25 typed unchanged).
 
 ``create_app`` on a private copy of the temporary store the 15c ``g1_store``
 fixture builds: the real source release finalized and the committed oracle
-for the release (recorded C25) persisted and published through the real
+for the release (recorded C26) persisted and published through the real
 gate, nothing injected. The fake provider and an entitled Sojourner; only the
-GameMaster's adjudication output is scripted. ``c25_selected`` is C25 as
-certified: nothing patched.
+GameMaster's adjudication output is scripted. ``c25_selected`` (named for the
+award's release) is the selected C26 as certified: nothing patched.
 
 Proved: before that certification the award is refused and nothing is
 written; certified, it is delivered in a Turn with no roll and in a Turn
@@ -46,7 +47,7 @@ from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
 from tests.pipeline.rpg.test_inspiration_award import (
     C24_AWARD_PIN,
     C24_PROJECTION,
-    C25_PROJECTION,
+    C26_PROJECTION,
     _release,
     c25_selected,
 )
@@ -117,7 +118,8 @@ def _no_other_pass_saw_it() -> None:
 def test_before_c25_is_certified_the_award_is_refused_and_writes_nothing(
     client: TestClient, gm: list[Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The published C25 under C24's certification: strict, refused."""
+    """The published release (C26 now) under C24's certification: strict,
+    refused."""
     monkeypatch.setattr(capability, "CERTIFIED_RELEASE", _release(C24_PROJECTION))
     monkeypatch.setattr(capability, "AWARD_FINGERPRINT", C24_AWARD_PIN)
     story = _rpg_story(client)
@@ -138,15 +140,15 @@ def test_the_award_is_delivered_reloaded_and_spent_over_http(
 ) -> None:
     caplog.set_level(logging.DEBUG)
     story = _rpg_story(client)
-    # The story is bound to the published, recorded C25: nothing injected.
+    # The story is bound to the published, recorded C26: nothing injected.
     binding = _sheet(client, story).binding
-    assert binding.mechanical_projection_uuid == C25_PROJECTION
+    assert binding.mechanical_projection_uuid == C26_PROJECTION
     gm.append(_award())
     body = _turn(client, story, "I hold the bridge until the last one crosses.")
     assert body["disposition"] == "delivered", body
     [award] = _awards(client, story)
     assert (award["outcome"], award["reason"]) == ("gained", MARKER)
-    assert UUID(award["binding"]["projection_uuid"]) == C25_PROJECTION
+    assert UUID(award["binding"]["projection_uuid"]) == C26_PROJECTION
     assert _held(client, story) is True  # reloaded from the store
     assert MARKER not in _public(client, story, body)
     # The narration is told the award in code's words; no pass but the

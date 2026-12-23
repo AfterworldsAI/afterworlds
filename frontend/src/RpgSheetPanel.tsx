@@ -67,6 +67,9 @@ type LevelPick = {
   // Heroic Warrior's hidden turn: decline its Heroic Inspiration (absent:
   // gained). Asked only by the level that gains it.
   decline_warrior?: boolean;
+  // A Fighting Style feat taken with the level, new or replacing the
+  // Fighter's (absent: kept, or asked on the sheet afterwards).
+  fighting_style?: string;
 };
 // A hidden-check preference edit, bound to the sheet revision it started on.
 type StrengthDraft = { revision: number; skills: string[] };
@@ -324,6 +327,7 @@ function pickFields(p: LevelPick) {
     ...(p.decline_warrior
       ? { heroic_warrior_hidden_turn: "decline" as const }
       : {}),
+    ...(p.fighting_style ? { fighting_style: p.fighting_style } : {}),
   };
 }
 
@@ -1117,6 +1121,41 @@ export default function RpgSheetPanel({
                     disabled={locked}
                   />
                 )}
+                {(offer.fighting_style_options ?? []).length > 0 && (
+                  <fieldset className="rpg-fighting-style">
+                    <legend>
+                      {offer.fighting_style_replacing
+                        ? `Fighting Style: keep ${className(offer.fighting_style_replacing)} or replace it`
+                        : "Fighting Style: choose a feat now, or later on the sheet"}
+                    </legend>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`level-style-${offer.class_record_key}`}
+                        checked={!levelPick.fighting_style}
+                        onChange={() =>
+                          setPick({ ...levelPick, fighting_style: undefined })
+                        }
+                      />
+                      {offer.fighting_style_replacing
+                        ? `Keep ${className(offer.fighting_style_replacing)}`
+                        : "Choose later"}
+                    </label>
+                    {(offer.fighting_style_options ?? []).map((feat) => (
+                      <label key={feat}>
+                        <input
+                          type="radio"
+                          name={`level-style-${offer.class_record_key}`}
+                          checked={levelPick.fighting_style === feat}
+                          onChange={() =>
+                            setPick({ ...levelPick, fighting_style: feat })
+                          }
+                        />
+                        {className(feat)}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
                 {offer.heroic_inspiration_preference_offered && (
                   <fieldset className="rpg-heroic-inspiration">
                     <legend>
@@ -1387,7 +1426,7 @@ export default function RpgSheetPanel({
                       preference choices (#231 AC2) are not proficiencies. */}
                   {mastery ||
                   choice.options.every((o) =>
-                    /^(origin_choice|order_role|class_cantrip|subclass_pick|subclass_preference):/.test(
+                    /^(origin_choice|order_role|class_cantrip|subclass_pick|subclass_preference|fighting_style):/.test(
                       o.key,
                     ),
                   )

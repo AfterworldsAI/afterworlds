@@ -3,11 +3,11 @@
 Status: milestone 1 in progress. Nothing is published or activated, and no
 milestone is accepted. Only the Owner closes #231. #255 (C25, Heroic
 Inspiration, auras and the four M1 regression fixes) is merged at
-`0f8a5830`, and #256 (M1 integrated play) at `5d2d3a96`. The current branch
-and evidence status, with the Owner playtest walkthrough, are in "M1 current
-status (damage reporting and hands-on play, 20 December 2026)". It
-supersedes every earlier status section where they differ; earlier sections
-stay as dated records.
+`0f8a5830`, #256 (M1 integrated play) at `5d2d3a96`, #257 at `0eecdc10` and
+#258 at `ee8e56a7`. The current branch and evidence status is in "M1 current
+status (combat styles on C26, 22 December 2026)". It supersedes every
+earlier status section where they differ; earlier sections stay as dated
+records.
 
 ## Evidence binding
 
@@ -209,11 +209,20 @@ inventory and closes no row. Checks, attacks, falls and Initiative are
 carried over there, not compared. The statement above still holds for
 inventory rows, and neither AC1 nor milestone 1 is complete.
 
+*Later (22 December 2026, `crd-15d/m1-combat-styles`, not yet run in CI):*
+"runs every linked proof" now holds locally only. In CI, each shard records
+its own outcomes (`scripts/srd_evidence_plugin.py`). The development check
+is deselected from the shards and runs once in the gate job. Both checks
+read those outcomes through `srd_inventory.shard_evidence`. It refuses a
+missing, duplicate, foreign-run or foreign-commit file, and any node outside
+the gate's own collection. Only a recorded `passed` is credited. See "CI
+evidence reuse" in the 22 December status.
+
 ## Milestone 1 status
 
-*Dated.* For the current M1 status, see "M1 current status (contributor
-precision and choice repair, 20 December 2026)", which supersedes every
-earlier status section where they differ.
+*Dated.* For the current M1 status, see "M1 current status (combat styles
+on C26, 22 December 2026)", which supersedes every earlier status section
+where they differ.
 
 Delivered in the first PR: the inventory, its CI and release checks, and the
 v1 scope in Construction Readiness and ADR-015 Decision 7. The 23 priority
@@ -3127,6 +3136,266 @@ The 20 December (#257) limits still hold, except as reconciled above.
   claimed either.
 * CI, full gates, Codex review, the inventory write, publication and
   activation.
+
+## M1 current status (combat styles on C26, 22 December 2026; `crd-15d/m1-combat-styles`)
+
+This supersedes every earlier status section where they differ. It
+describes the integrated PR's uncommitted working tree on `ee8e56a7` (#258).
+* Every result below is a focused diagnostic, not CI, a full gate, Codex
+  review or acceptance.
+* No row closes. Nothing is published or activated.
+* The inventory is still being migrated: for its final outcome, see the PR.
+
+Evidence:
+* `review-15d-m1/recording-c26/`: the recording;
+* `m1-c26-cert/`: certification;
+* `m1-styles-sheet/` and `m1-styles-play/`: Fighting Style;
+* `m1-troll/`: Loathsome Limbs;
+* `m1-exhaustion/` and `m1-magic/`: Exhaustion and Magic Resistance;
+* `m1-styles-inventory/`: the inventory migration.
+
+### C26: schema 38, recorded, selected and recertified
+
+* **Approval.** Codex approved the C26 preview and its source readings on 20
+  December 2026, under the Owner's standing delegation for verified SRD
+  recordings. The Owner did not approve it personally
+  (`recording-c26/codex-approval-2026-12-20.md`).
+* **Recording.** C26 was recorded on 21 December over the unchanged recorded
+  C25:
+  * file `srd-5-2-1-corpus-8781d4e0-a3b-c26.json`, SHA-256 `66910f56…9440`;
+  * identity `b9d65f10…3b70`, projection
+    `e2a302e9-ace9-542f-93cb-ba29ed6a16ca`;
+  * schema `5d-representation-schema-38`, lift
+    `5d-lift-schema-37-to-38`.
+
+  C25 (`f0bb90a4…d54c`) is superseded by digest and kept byte for byte.
+* **What C26 types.** 15 facts on 15 components:
+  * the four Fighting Style feats (Archery, Defense, Great Weapon Fighting,
+    Two-Weapon Fighting), with their category and effects;
+  * the Fighter, Paladin and Ranger Fighting Style features, and the
+    Champion's Additional Fighting Style;
+  * the Blessed Warrior and Druidic Warrior cantrip options;
+  * the Troll's Loathsome Limbs.
+
+  13 components move from `prose_bound` to `mixed`.
+* **Selection.** The selection is made in the worktree only.
+  `CERTIFIED_RELEASE` names C26. Manifest `15b-manifest-18` → `-19`; adapter
+  `15b-d20-25` → `-26`. A story bound to C25 is now refused on every
+  operation as a superseded release.
+* **Recertification.** Both scripts passed on the recorded C26
+  (`m1-c26-cert/recert/`).
+  * Only four pins moved, all with code:
+    * `end_turn`: it gains the Bloodied, Hit Point, stat-block Hit Points
+      and initiative-order components the Limbs reads.
+    * `weapon_attack`, `creature_attack` and `creature_save_effect`: each
+      gains `glossary.magical_effect/magical_effect`.
+  * The C26 data moved no pin. Its facts sit on nine per-subject records,
+    which readers certify per subject.
+  * One exclusion is narrowed: a typed Troll Limb is no longer an
+    unexecuted creature creation.
+  * The full `test_certification.py` run (460 passed) is from C25, before
+    the Magical Effect change. On C26, its C25 and C24 superseded matrices
+    and the selected-release tests pass (52).
+
+### Three gameplay tracks: what executes on C26
+
+**1. Fighting Style (sheet and play).**
+* **Sheet.**
+  * The Sojourner chooses one of the four style feats at setup or on the
+    sheet. A Paladin or Ranger may instead take the Warrior option's two
+    list cantrips. The Champion's additional style must differ from every
+    held feat.
+  * A Fighter may choose or replace the style at Fighter 2 and 5.
+  * A legacy sheet's invented, duplicate or surplus entry is named and
+    removable.
+  * A refused pick writes nothing.
+  * The frontend sheet panel shows the choice.
+  * Evidence: an HTTP test on a private published-C26 test store chooses
+    Defense, reloads, sees AC +1, then replaces it with Archery at Fighter 2.
+* **Play.**
+  * Archery: +2 on ranged weapon attacks.
+  * Defense: +1 AC in body armor, on and off turn.
+  * Great Weapon Fighting: counts damage faces of 1–2 as 3 on two-handed
+    melee. Raw faces are kept, and player-rolled pools must report each face.
+  * Two-Weapon Fighting: adds the ability modifier on the Light/Nick extra
+    attack.
+  * Each read certifies the feat, the style feature it cites and the class.
+    An override refuses before any die.
+  * A pending roll stored before the change still resumes, and tampering
+    refuses.
+  * Two-Weapon Fighting also runs as an ordinary turn.
+* **Pending choices.** An unmade style is offered in `grant_choices` and the
+  setup notes. It blocks nothing and grants nothing. It is deliberately not
+  a `grant_problem`, unlike an unmade Weapon Mastery (Owner decision below).
+* **Unadmitted levels.** No progression gate opened:
+  * Fighter 1 as a new class stays outside `REVIEWED_LEVELS`;
+  * Champion 7, Paladin 2 and Ranger 2 remain unadmitted level gains, so
+    their style choices exist at setup and on the sheet only.
+
+  Hence:
+  * no Paladin or Ranger attack with a style is witnessed;
+  * a Champion 7's own weapon attack still refuses on Improved Critical;
+  * there is no Warrior cantrip replacement on a level gain, and no casting
+    of those cantrips.
+* **Still refused by name:** a style feat taken through an Ability Score
+  Improvement, because no prerequisite reader exists.
+
+**2. Troll: Loathsome Limbs, with Exhaustion's D20 reduction.**
+* **Limbs.**
+  * Each hit's Slashing is tallied per turn instance (`turn_slashing`). Two
+    hits in one Turn add up, and an ended fight's tally never counts.
+  * At any turn's end, a typed, alive, Bloodied Troll with a use left and at
+    least 15 Slashing that turn does the following:
+    * spends one of its 4/Day uses;
+    * gains one Exhaustion level per missing limb;
+    * creates a 14 HP Troll Limb, placed directly after it.
+  * Regeneration's next Hit Point regain regrows the limb and clears that
+    Exhaustion. Fire or Acid suppression does not.
+  * The Troll and Limb templates are certified at the `end_turn` and
+    `begin_turn` preflights and again at trigger time.
+  * A delivered story on stored rows covers severance, a full rollback and a
+    retry that severs exactly once, regrowth and a second severance. Its binding, authority
+    index and template loader are rig stand-ins.
+  * The Slashing hold now applies only to an untyped (C25) Troll.
+* **Exhaustion.** Each Exhaustion level reduces a D20 Test by 2, read from
+  the typed `glossary.exhaustion/d20_tests_affected`. This applies to:
+  * character and creature attacks;
+  * saves and death saves;
+  * checks;
+  * character and creature Initiative;
+  * creature contests.
+
+  A target's Exhaustion no longer refuses a weapon attack (an over-refusal
+  removed). A total of level 6 still refuses.
+  * On C26, the −2 is pinned on the Troll's Rend through the real adapter.
+  * The 12-test Exhaustion file ran on C25 and is not shown rerun on C26.
+  * No delivered-Turn witness exists.
+  * Passive scores and Grapple or Shove escapes were not audited.
+
+**3. Ordinary Magic Resistance (34 holders).**
+* **Now.** The trait gives Advantage only against an effect the reviewed
+  `prose_holds.MAGICAL_EFFECTS` table labels magical. Otherwise:
+  * a nonmagical effect (a breath, Topple or a death save) rolls one die;
+  * an unclassified effect refuses by name.
+* **Governance.** The shared Magical Effect rule is now governed by the
+  three routes.
+* **Sweep of all holders over four production routes.**
+  * 27 holders behave as above.
+  * The six Legendary Resistance holders still refuse every route
+    (a separate AC1 row).
+  * The Archmage's roar, breath and Topple refuse on its conditional
+    condition immunity, which `defense.py` matches against any damage. This
+    is a possible sibling over-refusal and is not classified.
+* **Bindings.** The runs predate the C26 selection and are not shown rerun
+  on it.
+* **Future routes.** Spell and magic-item routes do not exist. When they
+  land, they must pass `magical=True`.
+
+### Migration
+
+* **Release.** C25 → C26 is selected, and C25-bound stories are refused as
+  superseded. A C25 index judges, offers and holds no style, so a legacy
+  sheet is never refused for one.
+* **Persistence.** Migration 0061 adds `placed_after` coordination events
+  for the limb's placement.
+* **Inventory.** `m1-styles-inventory/refresh.py` is prepared. The write is
+  the Owner's run, and the final result is in the PR. Its dry run on C26
+  shows these changes:
+  * Header: C26 oracle, projection, schema 38, adapter `-26`, manifest
+    `-19` and the narrowed exclusion.
+  * The 15 typed components re-pin.
+  * Six rows gain `end_turn`.
+  * `glossary.magical_effect` gains the three routes.
+  * Two rows move `guarded_refusal → open` with partial proofs, and none
+    closes:
+    * `feats.archery/archery`;
+    * `monsters.troll.troll/traits`.
+  * Exhaustion and the other three style feats gain partial proofs and stay
+    `open`.
+  * Its earlier play-file blocker (the `_with_facts` fallback) was removed
+    on 22 December.
+* **AC1.** New keys: `exhaustion_d20`, `defense`, `great_weapon_fighting`,
+  `two_weapon_fighting` and `rage_damage`. Rage Damage is a newly found
+  contributor, already executed, and reopens nothing. `loathsome_limbs`
+  moves from hold to execution. Details:
+  `issue-15d-ac1-contributor-comparison.md`.
+
+### CI evidence reuse (design; unverified until this PR's CI run)
+
+* **Measured on the #258 run:**
+  * Job 156430154614 (shard 0) spent 8,429 s of its 11,927 s in
+    `test_the_checked_in_inventory_passes_the_development_check`, a nested
+    rerun of every linked proof.
+  * The gate's `check --baseline` reran them again (about 2 h 15, as the
+    Owner supplied).
+* **Change.** The CI contract note above describes it. Without
+  `SRD_EVIDENCE_FROM`, local runs are unchanged.
+* **No timing claim** is made before this PR's CI run.
+
+### Dated claims reconciled
+
+These statements in earlier sections are no longer true:
+* **Release and versions** (20 December): "Recorded C25 …, schema 37",
+  adapter `-25`, manifest `-18`. Now: recorded C26, schema 38, `-26` and
+  `-19`.
+* **Loathsome Limbs** (20 December): "still an over-hold", and its needed
+  "per-turn Slashing record". The record is built. A typed Troll's Slashing
+  executes. The hold remains only on an untyped binding.
+* **Ordinary Magic Resistance** (20 December): "refuses every save for 34
+  holders". It now refuses only an unclassified effect, plus the Legendary
+  Resistance holders and the Archmage cases above.
+* **Fighting Style** (20 December): "Which feat a gained style takes is
+  still unjudged", and that it "needs a reviewed typed successor". C26 types
+  it, and setup, the sheet and Fighter 2/5 judge it. Only the
+  Ability Score Improvement route remains.
+* **M4 "executing Loathsome Limbs"** (20 December). It executes now for a
+  typed Troll. The limb's rolled HP, its map token and Troll Spawn remain.
+* **Certification gaps** (21 December cert notes): "the Troll templates and
+  a style's feature record are not certified in play". Both were certified
+  by 22 December. Untyped regenerators still certify nothing, as since C21.
+
+### M1: outstanding besides the Owner playtest
+
+1. **This PR's gates:** the full suite with coverage on the final head
+   (including fixture fallout from the new style choices); pip-audit;
+   detect-secrets; CI, including the first proof of the shard-evidence
+   design; and Codex review.
+2. **Inventory:** the C26 write, the linked-proof run and
+   `test_srd_inventory.py`.
+3. **Open test pins:**
+   * `test_heroic_inspiration_award_on_published_release.py:143,149` still
+     pins C25 (recording owner).
+   * The three `test_regeneration.py` C25 holds were restated by the AC1
+     session on 22 December. No run of them is recorded.
+4. **Track residue:**
+   * the Ability Score Improvement style route;
+   * no Paladin or Ranger style attack;
+   * Champion 7's Improved Critical refusal;
+   * Legendary Resistance;
+   * the Archmage's conditional immunity;
+   * Exhaustion without a delivered Turn;
+   * from the Troll README: the limb's 14 HP instead of 4d6, no map token
+     (#211), no Troll Spawn, temporary HP counted as Slashing, and Slashing
+     outside an active turn uncounted.
+5. **Unchanged from 20 December:** items 3–9 of that list, and the AC2
+   residue besides Fighting Style.
+
+### Decisions for the Owner (no ruling recorded)
+
+* **Exhaustion 6 by severance.** As built, it kills no Troll, because
+  Regeneration's "dies only if" supersedes Exhaustion's death. This is
+  unreachable in play today.
+* **A pending style.** It is shown as a choice, not also as a grant
+  problem.
+* **The `guarded_refusal → open` moves** for Archery and the Troll.
+* **Uncertified untyped regenerators** (C21).
+
+**Not claimed.**
+* Any row closure or playable claim, the M1 exit, or Owner acceptance of C26
+  or of M1. Closure of #231 is not claimed either.
+* CI, full gates, Codex review, the inventory write, publication,
+  activation and any CI speedup.
+* Graphify was not run for this documentation update.
 
 ## Surfaced for the Owner
 

@@ -22,9 +22,10 @@ Numbers and their sources:
 Natural 1 and 20 have no special effect on an ability check. Anything that
 could contribute to the roll but is not executed here — an active effect, a
 contributing class feature, species trait or feat, an equipped or attuned
-magic item, worn armor (its rules are held on candidate C1-C), Exhaustion, a
-magical contagion, or a condition fact whose applicability needs judgement —
-refuses the check rather than being ignored.
+magic item, worn armor (its rules are held on candidate C1-C), a magical
+contagion, or a condition fact whose applicability needs judgement — refuses
+the check rather than being ignored. Exhaustion's typed D20 Test reduction is
+added to the total (:func:`.conditions.d20_reduction`).
 """
 
 from __future__ import annotations
@@ -74,7 +75,7 @@ from afterworlds.pipeline.rpg.capability import (
     certify,
     certify_template,
 )
-from afterworlds.pipeline.rpg.conditions import effective
+from afterworlds.pipeline.rpg.conditions import d20_reduction, effective
 from afterworlds.pipeline.rpg.dice import (
     DecisionOption,
     DecisionRequest,
@@ -1009,16 +1010,17 @@ def _advantage(
     ability: AbilityScore,
     skill: Skill | None,
     contexts: frozenset[RollContext] = _CHECK_CONTEXTS,
-) -> tuple[tuple[str, ...], tuple[str, ...]]:
+) -> tuple[tuple[str, ...], tuple[str, ...], int]:
+    """Advantage and Disadvantage sources from the conditions, and
+    Exhaustion's reduction of the roll (:func:`.conditions.d20_reduction`)."""
     advantage: list[str] = []
     disadvantage: list[str] = []
     # Recorded and implied conditions (Unconscious gives Incapacitated).
-    for instance in effective(character, index):
+    found = effective(character, index)
+    reduction = d20_reduction(found, index)
+    for instance in found:
         if instance.condition is ConditionKind.EXHAUSTION:
-            raise _refuse(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                "Exhaustion's D20 Test reduction is not executable here",
-            )
+            continue  # its only roll rule is the reduction above
         record = index.record(f"glossary.{instance.condition.value}")
         if record is None:
             raise _refuse(
@@ -1054,7 +1056,7 @@ def _advantage(
                     advantage.append(where)
                 else:
                     disadvantage.append(where)
-    return tuple(advantage), tuple(disadvantage)
+    return tuple(advantage), tuple(disadvantage), reduction
 
 
 def _tool_applies(index: AuthorityIndex) -> bool:
@@ -1281,9 +1283,11 @@ def _prepared(
         _beyond(spec, initiative, character) | executed,
     )
     bonuses, authorities = _order_bonus(state, index, ability, skill)
-    advantage, disadvantage = _advantage(
+    advantage, disadvantage, exhausted = _advantage(
         character, index, ability, skill, spec.contexts
     )
+    if exhausted:
+        bonuses = {**bonuses, "exhaustion": exhausted}
     for typed in (feral, athlete):
         if typed is not None:
             # Surprise's Disadvantage, if any, cancels it as usual.

@@ -1,6 +1,7 @@
 """Print the test files of one CI shard, so the backend suite runs in parallel.
 
 usage: ci_test_shards.py COUNT INDEX
+       ci_test_shards.py --weights outcomes-shard-*.json   # refresh WEIGHTS
 
 The files are the ones pytest itself collects under the configured discovery,
 each assigned to exactly one of COUNT shards; ``WEIGHTS`` only balances them.
@@ -11,6 +12,7 @@ the shards' coverage before enforcing the configured threshold once.
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -28,8 +30,16 @@ ROOT = Path(__file__).resolve().parents[1]
 #: near the 4.2 s those 391 averaged; the five files shard 6 never reached are
 #: unmeasured. Estimates for balance only: a stale weight unbalances the shards,
 #: never drops a test.
+#:
+#: Each shard now also uploads outcomes-shard-N.json with every node's setup +
+#: call + teardown seconds; ``ci_test_shards.py --weights FILE...`` sums them
+#: per file to refresh this table from a single run.
 WEIGHTS: dict[str, float] = {
-    "tests/pipeline/rpg/test_srd_inventory.py": 4700,
+    # Its development check (8,429 s in #258's job 156430154614, re-running every linked
+    # proof) now runs in the gate job over the shards' outcomes; the rest of
+    # the module, estimated from that run's --durations (the nested-collection
+    # test alone took 73 s).
+    "tests/pipeline/rpg/test_srd_inventory.py": 200,
     "tests/ingestion/mechanical/test_accepted_release_publication.py": 4341,
     "tests/ingestion/mechanical/test_animals_proposal.py": 4152,
     "tests/ingestion/mechanical/test_equipment_spell_references_candidate.py": 1906,
@@ -157,8 +167,9 @@ WEIGHTS: dict[str, float] = {
     # Cold local runs, each module alone: 2 tests in 492 s, 4 tests in 476 s.
     "tests/ingestion/mechanical/test_heroic_inspiration_award_on_published_release.py": 492,  # noqa: E501
     "tests/ingestion/mechanical/test_heroic_inspiration_sheet_on_published_release.py": 476,  # noqa: E501
-    # Cold local run, 1 test (the served app over its own g1_store): 645 s.
-    "tests/ingestion/mechanical/test_m1_owner_play.py": 645,
+    # 1 test (the served app over its own g1_store). #258 CI: call 487 s, setup
+    # under the 47 s floor of that job's --durations=25 (cold local: 645 s).
+    "tests/ingestion/mechanical/test_m1_owner_play.py": 520,
 }
 
 #: Files that run before the rest of their shard. The installed-artifact
@@ -197,7 +208,20 @@ def shards(files: list[str], count: int) -> list[list[str]]:
     return [sorted(group, key=order.__getitem__) for group in groups]
 
 
+def weights(paths: list[str]) -> dict[str, float]:
+    """Observed seconds per test file, summed from shard outcome files."""
+    seconds: dict[str, float] = {}
+    for path in paths:
+        durations = json.loads(Path(path).read_text(encoding="utf-8"))["durations"]
+        for node, spent in durations.items():
+            name = node.split("::", 1)[0]
+            seconds[name] = seconds.get(name, 0.0) + spent
+    return dict(sorted(seconds.items(), key=lambda item: -item[1]))
+
+
 def main(argv: list[str], root: Path = ROOT) -> str:
+    if argv[:1] == ["--weights"]:
+        return "\n".join(f'    "{n}": {s:.0f},' for n, s in weights(argv[1:]).items())
     count, index = int(argv[0]), int(argv[1])
     selected = shards(collected_files(root), count)[index]
     if not selected:

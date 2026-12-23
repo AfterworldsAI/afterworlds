@@ -260,12 +260,15 @@ def _creature(
             # The printed total is the complete bonus: nothing is added.
             modifier = entry.bonus
             breakdown = {f"{skill.value}_printed": entry.bonus}
-    advantage, disadvantage = checks._advantage(  # noqa: SLF001
+    advantage, disadvantage, exhausted = checks._advantage(  # noqa: SLF001
         creature,  # type: ignore[arg-type]
         index,
         ability,
         skill,
     )
+    if exhausted:
+        modifier += exhausted
+        breakdown = {**breakdown, "exhaustion": exhausted}
     return PreparedParticipant(
         ref=participant.subject,
         subject=creature,

@@ -48,6 +48,7 @@ from afterworlds.models.dnd5e_state import (
     ActiveTurn,
     Encounter,
     InitiativeEntry,
+    PlacedAfter,
     ReactionSpent,
     ReadiedAction,
     SubjectReference,
@@ -73,6 +74,7 @@ __all__ = [
     "leave",
     "reassess",
     "logged",
+    "place_after",
     "read",
     "record_move",
     "replay",
@@ -317,6 +319,70 @@ def reassess(
     )
     return document.model_copy(update={"encounter": after}), AppliedEdge(
         "sunlight", None, _instance(document), payload=_with_sunlight({}, sunlight)
+    )
+
+
+def place_after(
+    document: TurnCoordination, creator: SubjectReference, member: SubjectReference
+) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* with *member*, a creature *creator* just made (CRD Issue
+    15d: a severed Troll Limb, which "acts immediately after the troll's
+    turn"), placed in the order directly after *creator* and any it placed
+    there before, on its total; or :class:`EdgeRefused`. Pure.
+
+    The round keeps its place: whoever began last stays the last to have
+    begun, so a member placed after a creator whose turn just ended is next
+    (even where the round had wrapped), and one placed before that point
+    first acts in the next round."""
+    encounter = document.encounter
+    if encounter is None:
+        raise EdgeRefused("no encounter is being tracked")
+    order = encounter.order
+    subjects = [e.subject for e in order]
+    if creator not in subjects:
+        raise EdgeRefused(f"creature {creator.subject_id} is not in the order")
+    if member in subjects:
+        raise EdgeRefused(f"creature {member.subject_id} is already in the order")
+    at = subjects.index(creator)
+    placed = {p.member for p in encounter.placed if p.creator == creator}
+    spot = at + 1
+    while spot < len(order) and order[spot].subject in placed:
+        spot += 1
+    # The last combatant to begin a turn, and the round that turn was in.
+    began = encounter.upcoming - 1
+    round_ = encounter.round
+    if began < 0:
+        began, round_ = len(order) - 1, round_ - 1
+    if round_ < 1:
+        began, round_ = -1, 1  # nobody has begun a turn in this encounter
+    if spot <= began:
+        began += 1
+    after = (
+        *order[:spot],
+        InitiativeEntry(subject=member, total=order[at].total),
+        *order[spot:],
+    )
+    upcoming = began + 1
+    if upcoming == len(after):
+        upcoming, round_ = 0, round_ + 1
+    try:
+        moved = Encounter.model_validate(
+            {
+                **encounter.model_dump(),
+                "order": after,
+                "upcoming": upcoming,
+                "round": round_,
+                "placed": (
+                    *encounter.placed,
+                    PlacedAfter(creator=creator, member=member),
+                ),
+            }
+        )
+    except ValueError as exc:
+        raise EdgeRefused(f"not an Initiative order: {exc}") from exc
+    payload = {"creator": creator.model_dump(mode="json")}
+    return document.model_copy(update={"encounter": moved}), AppliedEdge(
+        "placed_after", member, _instance(document), payload=payload
     )
 
 
@@ -589,6 +655,14 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
         assert event.subject is not None
         if event.kind == "leave":
             document, _ = leave(document, event.subject)
+            continue
+        if event.kind == "placed_after":
+            assert event.payload is not None
+            document, _ = place_after(
+                document,
+                SubjectReference.model_validate(event.payload["creator"]),
+                event.subject,
+            )
             continue
         if event.kind == "move":
             assert event.payload is not None

@@ -13,6 +13,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+env:
+  # The SRD inventory's development check (CRD Issue 15d). It needs every
+  # linked proof's outcome, so the shards deselect it and record their real
+  # outcomes (scripts/srd_evidence_plugin.py); the gate job runs it once over
+  # them, stamped with this run and commit, instead of re-running ~1,500
+  # proof tests twice (srd_inventory.proof_evidence).
+  DEV_CHECK: tests/pipeline/rpg/test_srd_inventory.py::test_the_checked_in_inventory_passes_the_development_check
+
 jobs:
   changes:
     # A change to documentation nothing reads (decision records, architecture
@@ -74,23 +82,40 @@ jobs:
         # stops here instead of letting pytest run with no paths.
         # --durations=25 surfaces the slowest tests each run (visibility only; no
         # wall-clock failure threshold). addopts (pyproject) has no --durations.
+        # The evidence plugin sits alone on PYTHONPATH, so nothing else in
+        # scripts/ becomes importable; it records every node's outcome and
+        # duration, stamped with this commit, run and shard.
         shell: bash
+        env:
+          SRD_EVIDENCE_OUT: outcomes-shard-${{ matrix.shard }}.json
+          SRD_EVIDENCE_SHARD: ${{ matrix.shard }}
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           files=$(python scripts/ci_test_shards.py 8 ${{ matrix.shard }})
           test -n "$files"
-          pytest --collect-only -q --no-cov -p no:cacheprovider $files \
+          pytest --collect-only -q --no-cov -p no:cacheprovider \
+            --deselect "$DEV_CHECK" $files \
             | grep '::' > nodes-shard-${{ matrix.shard }}.txt
-          pytest --cov=src --cov-fail-under=0 --cov-report= --durations=25 $files
+          mkdir -p "$RUNNER_TEMP/srd-evidence"
+          cp scripts/srd_evidence_plugin.py "$RUNNER_TEMP/srd-evidence/"
+          PYTHONPATH="$RUNNER_TEMP/srd-evidence" pytest -p srd_evidence_plugin \
+            --cov=src --cov-fail-under=0 --cov-report= --durations=25 \
+            --deselect "$DEV_CHECK" $files
 
-      - name: Require this shard's coverage data
-        run: test -s "$COVERAGE_FILE"
+      - name: Require this shard's coverage data and outcomes
+        run: |
+          test -s "$COVERAGE_FILE"
+          test -s outcomes-shard-${{ matrix.shard }}.json
 
+      # Uploaded only when the shard passed, so a failed shard's outcomes can
+      # never be read; a re-run of failed jobs replaces it in the same run.
       - uses: actions/upload-artifact@v4
         with:
           name: coverage-shard-${{ matrix.shard }}
           path: |
             ${{ env.COVERAGE_FILE }}
             nodes-shard-${{ matrix.shard }}.txt
+            outcomes-shard-${{ matrix.shard }}.json
           if-no-files-found: error
 
   ci:
@@ -146,15 +171,6 @@ jobs:
           python -c "import sys; sys.modules['orjson'] = None;
           from mypy.__main__ import console_entry; console_entry()" src/
 
-      - name: SRD inventory — transitions against the accepted base (CRD Issue 15d)
-        if: env.FULL == 'true'
-        # The pull request's base commit holds the prior accepted inventory; a
-        # removed identity, erased retirement or changed disposition without a
-        # recorded reason fails here, and every linked proof test is run.
-        run: |
-          git fetch --no-tags --depth=1 origin ${{ github.event.pull_request.base.sha }}
-          python scripts/srd_inventory.py check --baseline ${{ github.event.pull_request.base.sha }}
-
       - name: Tests — every shard passed
         if: env.FULL == 'true'
         run: test "${{ needs.tests.result }}" = success
@@ -165,22 +181,59 @@ jobs:
           pattern: coverage-shard-*
           merge-multiple: true
 
-      - name: Collection — the shards ran every collected test exactly once
+      - name: Collection — the shards and this job ran every collected test exactly once
         if: env.FULL == 'true'
+        # nodes-all.txt is also what the inventory steps below hold the shards'
+        # recorded outcomes to: only a node this commit collects can be credited.
         shell: bash
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(ls nodes-shard-*.txt | wc -l)" -eq 8
           pytest --collect-only -q --no-cov -p no:cacheprovider \
             | grep '::' | sort > nodes-all.txt
-          sort nodes-shard-*.txt > nodes-shards.txt
+          { cat nodes-shard-*.txt; echo "$DEV_CHECK"; } | sort > nodes-shards.txt
           test -z "$(uniq -d nodes-shards.txt)"
           diff nodes-all.txt nodes-shards.txt
 
-      - name: Coverage — all shards combined, configured threshold
+      - name: SRD inventory — development check over the shards' outcomes (CRD Issue 15d)
+        if: env.FULL == 'true'
+        # The node the shards deselected. Its evidence is this run's shard
+        # outcomes for this commit; srd_inventory.shard_evidence refuses a
+        # missing, duplicate, stale or foreign file instead of running locally.
+        # It must pass, not skip: its own recorded outcome is checked.
+        shell: bash
+        env:
+          SRD_EVIDENCE_FROM: ${{ github.workspace }}
+          SRD_EVIDENCE_SHARDS: 8
+          SRD_EVIDENCE_OUT: outcomes-gate.json
+          COVERAGE_CORE: sysmon
+          COVERAGE_FILE: coverage-gate.data
+        run: |
+          mkdir -p "$RUNNER_TEMP/srd-evidence"
+          cp scripts/srd_evidence_plugin.py "$RUNNER_TEMP/srd-evidence/"
+          PYTHONPATH="$RUNNER_TEMP/srd-evidence" pytest -p srd_evidence_plugin \
+            -p no:cacheprovider --cov=src --cov-fail-under=0 --cov-report= \
+            "$DEV_CHECK"
+          python -c "import json, os, sys; o = json.load(open('outcomes-gate.json'))['outcomes']; sys.exit(o != {os.environ['DEV_CHECK']: 'passed'})"
+          test -s "$COVERAGE_FILE"
+
+      - name: SRD inventory — transitions against the accepted base (CRD Issue 15d)
+        if: env.FULL == 'true'
+        # The pull request's base commit holds the prior accepted inventory; a
+        # removed identity, erased retirement or changed disposition without a
+        # recorded reason fails here. Linked proofs: this run's shard outcomes.
+        env:
+          SRD_EVIDENCE_FROM: ${{ github.workspace }}
+          SRD_EVIDENCE_SHARDS: 8
+        run: |
+          git fetch --no-tags --depth=1 origin ${{ github.event.pull_request.base.sha }}
+          python scripts/srd_inventory.py check --baseline ${{ github.event.pull_request.base.sha }}
+
+      - name: Coverage — all shards and the gate's check combined, configured threshold
         if: env.FULL == 'true'
         run: |
           test "$(ls coverage-shard-*.data | wc -l)" -eq 8
-          coverage combine coverage-shard-*.data
+          coverage combine coverage-shard-*.data coverage-gate.data
           coverage report -m --fail-under=80
 
       - name: Dependency audit — pip-audit
@@ -277,16 +330,32 @@ jobs:
         # installed package requires orjson. If either test fails, a runtime path
         # reaches orjson and this exception no longer holds: remove it and fix the
         # path. Do not change the test to make it pass.
-        run: >-
-          pip-audit
-          --ignore-vuln CVE-2026-45829
-          --ignore-vuln CVE-2026-45830
-          --ignore-vuln CVE-2026-45831
-          --ignore-vuln CVE-2026-45833
-          --ignore-vuln PYSEC-2026-4403
-          --ignore-vuln PYSEC-2026-4404
-          --ignore-vuln PYSEC-2026-4405
-          --ignore-vuln PYSEC-2026-4406
+        #
+        # Pillow CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (CRD Issue 15d PR #259,
+        # Owner decision 2026-12-22). TEMPORARY, this one ID only. ImageMath's
+        # integer divide and modulo (div_I/mod_I) overflow on INT32_MIN and -1.
+        # No fixed release exists; every release through 13.0.0 is affected.
+        # Pillow is installed only because pdfplumber requires it, and pdfplumber
+        # loads it only for page rendering, which Afterworlds never uses.
+        # Evidence: tests/conftest.py fails any test that drives div_I or mod_I,
+        # and tests/test_pillow_imagemath_advisory.py holds a negative control,
+        # the reviewed ImageMath consumer list and a src/ + scripts/ scan.
+        # Expiry: the gate below fails this step once CI resolves a Pillow newer
+        # than 13.0.0, so a release forces reassessment. If it carries the fix,
+        # remove this ignore and the gate; keep the conftest guard until then.
+        # Do not raise the gate's version without the same review.
+        run: |
+          python -c "import importlib.metadata as m, sys; from packaging.version import Version; v = m.version('pillow'); sys.exit(0 if Version(v) <= Version('13.0.0') else f'Pillow {v} is past 13.0.0: reassess the CVE-2026-137940 exception')"
+          pip-audit \
+            --ignore-vuln CVE-2026-45829 \
+            --ignore-vuln CVE-2026-45830 \
+            --ignore-vuln CVE-2026-45831 \
+            --ignore-vuln CVE-2026-45833 \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln CVE-2026-137940
 
   frontend:
     name: Frontend — Typecheck, Lint, Format, Test, Audit, Build

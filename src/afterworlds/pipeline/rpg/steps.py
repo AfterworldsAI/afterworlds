@@ -153,6 +153,7 @@ def build_snapshot(
         ),
         critical_on_success=request.critical_on_success,
         contest=_linkage(contest, request, sequence_id, operation, die),
+        faces_counted=request.faces_counted,
         display_expression="",
     )
     return snapshot.model_copy(
@@ -923,10 +924,14 @@ def _options(
 
 def raw_values_required(snapshot: RollInstructionSnapshot) -> bool:
     """Whether each die's face must be reported: a post-roll option chooses
-    among a pool's faces, which an aggregate total does not show."""
-    return any(
-        o.timing is RollAdjustmentTiming.POST_ROLL_BEFORE_OUTCOME
-        for o in snapshot.adjustment_options
+    among a pool's faces, or each face is counted on its own, and an
+    aggregate total does not show them."""
+    return (
+        snapshot.faces_counted
+        or any(
+            o.timing is RollAdjustmentTiming.POST_ROLL_BEFORE_OUTCOME
+            for o in snapshot.adjustment_options
+        )
     ) and any(t.count > 1 for t in snapshot.terms)
 
 

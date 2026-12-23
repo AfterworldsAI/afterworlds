@@ -1,0 +1,1713 @@
+{
+ "base": {
+  "file": "srd-5-2-1-corpus-8781d4e0-a3b-c25.json",
+  "oracle_identity": "64c513fe2938d4d81082920d8be920fad0c11b181a6a8094b71780369b1c4482",
+  "projection": "bca371d8-c6cb-56de-a846-c5a08bf1e119",
+  "schema": [
+   "5d-representation-schema-37",
+   "10d8d40c70a181687ec4c9b00d59e9b75819c6f3234f5fe3b702489810a793ac"
+  ],
+  "sha256": "f0bb90a4f05dd71eda554cbcb6174cc8aeced30c239becb13bb3c16a5839d54c"
+ },
+ "batches": {
+  "character-origins-feats": {
+   "accepted_from_schema": "5d-representation-schema-36",
+   "accepted_proposal_identity": "ad3f739ba6a5d36b7ebab1dd245d0e6195b41b7f724730435b5dbbd35ae128b0",
+   "accepted_proposal_legal_under_schema_38": true,
+   "accepted_rendered_sha256": "f4319619f2cf0b3f45f59ad27c9c4b5ff8ef40d0c5cf3c9d0c8dbcc812780d8a",
+   "applicability_set": [],
+   "claimed_spans": {
+    "feats.archery/archery:weapon_attack_roll_bonus": [
+     "20c0f2e2-3999-5d8d-9d71-b5023685c303"
+    ],
+    "feats.archery/category:fighting_style_feat": [
+     "2dd167f5-41d4-5eb9-9a40-67b883f3d71b"
+    ],
+    "feats.defense/category:fighting_style_feat": [
+     "ff022822-07a0-5713-b719-b8a44453495e"
+    ],
+    "feats.defense/defense:armored_armor_class_bonus": [
+     "2a059eb3-5786-5254-99b0-fe309002b2f7"
+    ],
+    "feats.great_weapon_fighting/category:fighting_style_feat": [
+     "78327fd7-28da-5335-abdb-d3474b853644"
+    ],
+    "feats.great_weapon_fighting/great_weapon_fighting:damage_die_floor": [
+     "6c86f7ed-ba3d-5c7e-a376-3b25ca814722"
+    ],
+    "feats.two_weapon_fighting/category:fighting_style_feat": [
+     "19c01b55-2645-558f-aba0-a7ac63b191b0"
+    ],
+    "feats.two_weapon_fighting/two_weapon_fighting:extra_attack_ability_damage": [
+     "b62effb9-feab-5b33-ae20-0e00a60b2c8a"
+    ]
+   },
+   "claims_added": 8,
+   "components_touched": [
+    "feats.archery/archery",
+    "feats.archery/category",
+    "feats.defense/category",
+    "feats.defense/defense",
+    "feats.great_weapon_fighting/category",
+    "feats.great_weapon_fighting/great_weapon_fighting",
+    "feats.two_weapon_fighting/category",
+    "feats.two_weapon_fighting/two_weapon_fighting"
+   ],
+   "expected_rules_added": 8,
+   "facts_added": 8,
+   "facts_added_to_mixed": [],
+   "handling_changed": [
+    "feats.archery/archery",
+    "feats.archery/category",
+    "feats.defense/category",
+    "feats.defense/defense",
+    "feats.great_weapon_fighting/category",
+    "feats.great_weapon_fighting/great_weapon_fighting",
+    "feats.two_weapon_fighting/category",
+    "feats.two_weapon_fighting/two_weapon_fighting"
+   ],
+   "proposal_identity": "ea68ce34859c4cd3136ba3ec7230b8a5226268e708c9ee3c321cae2aff2e79da",
+   "rendered_proposal_bytes": 445704,
+   "rendered_proposal_sha256": "2eb8bf2954d5b7413f52bdfa70ccb840c417c915f2c726a992b297379d6af360",
+   "review_units_given_rules": [
+    "character-origins-feats/archery",
+    "character-origins-feats/defense",
+    "character-origins-feats/great_weapon_fighting",
+    "character-origins-feats/two_weapon_fighting"
+   ]
+  },
+  "classes": {
+   "accepted_from_schema": "5d-representation-schema-37",
+   "accepted_proposal_identity": "abc143bbe3b5e5199008ba32d38cfdc3b9bcef1e0cd3ffd18a0e9be8de73fdb4",
+   "accepted_proposal_legal_under_schema_38": true,
+   "accepted_rendered_sha256": "2bd1ed584d677b776e2db2c8621dcfd57cb1d6e229a6761c2ae5645b183bc640",
+   "applicability_set": [],
+   "claimed_spans": {
+    "classes.fighter.champion.additional_fighting_style/additional_fighting_style:fighting_style_feat_choice": [
+     "19a18304-5858-54e0-bc36-2b73c35db4ad"
+    ],
+    "classes.fighter.fighting_style/fighting_style:fighting_style_feat_choice": [
+     "9d43d7aa-3566-5ea1-aa98-66e8df4c3240",
+     "eae0ef0c-b3c2-53cb-82a3-3a83bfb4d86b"
+    ],
+    "classes.paladin.fighting_style/blessed_warrior:fighting_style_cantrip_option": [
+     "544891f4-9ad2-5358-a5d6-09eced909816"
+    ],
+    "classes.paladin.fighting_style/fighting_style:fighting_style_feat_choice": [
+     "b0e953b6-152c-537a-9da5-387c865752fd"
+    ],
+    "classes.ranger.fighting_style/druidic_warrior:fighting_style_cantrip_option": [
+     "7284363c-7349-5588-a95e-5de8c3bb76b4"
+    ],
+    "classes.ranger.fighting_style/fighting_style:fighting_style_feat_choice": [
+     "942ffff1-e538-5c1c-a4c6-86b7dcd63a8f"
+    ]
+   },
+   "claims_added": 7,
+   "components_touched": [
+    "classes.fighter.champion.additional_fighting_style/additional_fighting_style",
+    "classes.fighter.fighting_style/fighting_style",
+    "classes.paladin.fighting_style/blessed_warrior",
+    "classes.paladin.fighting_style/fighting_style",
+    "classes.ranger.fighting_style/druidic_warrior",
+    "classes.ranger.fighting_style/fighting_style"
+   ],
+   "expected_rules_added": 6,
+   "facts_added": 6,
+   "facts_added_to_mixed": [
+    "classes.fighter.champion.additional_fighting_style/additional_fighting_style"
+   ],
+   "handling_changed": [
+    "classes.fighter.fighting_style/fighting_style",
+    "classes.paladin.fighting_style/blessed_warrior",
+    "classes.paladin.fighting_style/fighting_style",
+    "classes.ranger.fighting_style/druidic_warrior",
+    "classes.ranger.fighting_style/fighting_style"
+   ],
+   "proposal_identity": "141320dcfc174877baf2e2e733904cf641246010b462ead8f34074f8b182359c",
+   "rendered_proposal_bytes": 3094033,
+   "rendered_proposal_sha256": "4eb51724573877dc03041f5d777342cd1d5ff9b92236787ce8a39641a269a3bb",
+   "review_units_given_rules": [
+    "classes/champion",
+    "classes/fighter",
+    "classes/paladin",
+    "classes/ranger"
+   ]
+  },
+  "monsters": {
+   "accepted_from_schema": "5d-representation-schema-33",
+   "accepted_proposal_identity": "6362b43fced5015afe7724c9d2bf33faad143f5da85067706fba687957d0b1dd",
+   "accepted_proposal_legal_under_schema_38": true,
+   "accepted_rendered_sha256": "6dc16a561459b1689e9afd141af438b0e3cfacd17db92b3d1a11a2e68329bad1",
+   "applicability_set": [],
+   "claimed_spans": {
+    "monsters.troll.troll/traits:creature_limb_severance": [
+     "f8ed53ee-0f67-55b5-9b16-3bbc47c046e5"
+    ]
+   },
+   "claims_added": 1,
+   "components_touched": [
+    "monsters.troll.troll/traits"
+   ],
+   "expected_rules_added": 1,
+   "facts_added": 1,
+   "facts_added_to_mixed": [
+    "monsters.troll.troll/traits"
+   ],
+   "handling_changed": [],
+   "proposal_identity": "7120c62e45e3d6d45052b930ac7124c89e7b7c31729a107febb28e7e14ebe71e",
+   "rendered_proposal_bytes": 14273069,
+   "rendered_proposal_sha256": "a3d5e3c97b9bce7982af5580425fb18aa5f877f84d7c4bca0e9dcffd6f3a41da",
+   "review_units_given_rules": [
+    "monsters/troll.troll"
+   ]
+  }
+ },
+ "builder_sha256": "4935b1632c99e4dcd13de94569079cd193e87d6f0a65799a99d435897332588e",
+ "candidate_id": "15d-C26-m1-fighting-style-loathsome-limbs",
+ "checkout": {
+  "head": "ee8e56a7786d6a9ee358b86168364ef910dab287",
+  "uncommitted_under_src_or_tests": [
+   "src/afterworlds/api/dto.py",
+   "src/afterworlds/api/rpg_sheet.py",
+   "src/afterworlds/models/dnd5e_state.py",
+   "src/afterworlds/models/rpg.py",
+   "src/afterworlds/persistence/orm/dnd5e_state.py",
+   "src/afterworlds/pipeline/orchestrator/service.py",
+   "src/afterworlds/pipeline/rpg/adapter.py",
+   "src/afterworlds/pipeline/rpg/advancement.py",
+   "src/afterworlds/pipeline/rpg/attacks.py",
+   "src/afterworlds/pipeline/rpg/capability.py",
+   "src/afterworlds/pipeline/rpg/checks.py",
+   "src/afterworlds/pipeline/rpg/conditions.py",
+   "src/afterworlds/pipeline/rpg/contests.py",
+   "src/afterworlds/pipeline/rpg/creature_attacks.py",
+   "src/afterworlds/pipeline/rpg/creature_effects.py",
+   "src/afterworlds/pipeline/rpg/damage.py",
+   "src/afterworlds/pipeline/rpg/defense.py",
+   "src/afterworlds/pipeline/rpg/encounters.py",
+   "src/afterworlds/pipeline/rpg/grants.py",
+   "src/afterworlds/pipeline/rpg/lifecycle.py",
+   "src/afterworlds/pipeline/rpg/order_roles.py",
+   "src/afterworlds/pipeline/rpg/saves.py",
+   "src/afterworlds/pipeline/rpg/service.py",
+   "src/afterworlds/pipeline/rpg/srd_inventory.py",
+   "src/afterworlds/services/dnd5e_state/coordination.py",
+   "src/afterworlds/services/dnd5e_state/effects.py",
+   "src/afterworlds/services/rpg_setup.py",
+   "src/afterworlds/services/rpg_sheet.py",
+   "tests/persistence/test_action_resolution_migration.py",
+   "tests/pipeline/orchestrator/test_order_bonus_turn.py",
+   "tests/pipeline/orchestrator/test_roll_source_turn.py",
+   "tests/pipeline/rpg/ac1_contributors.json",
+   "tests/pipeline/rpg/test_ac1_contributor_comparison.py",
+   "tests/pipeline/rpg/test_auras.py",
+   "tests/pipeline/rpg/test_bloodied.py",
+   "tests/pipeline/rpg/test_bounded_checks.py",
+   "tests/pipeline/rpg/test_c24_certification.py",
+   "tests/pipeline/rpg/test_proficiency_legality.py",
+   "tests/pipeline/rpg/test_saves.py",
+   "tests/pipeline/rpg/test_srd_inventory.py",
+   "tests/services/dnd5e_state/test_subclass_pick.py",
+   "tests/test_ci_test_shards.py",
+   "src/afterworlds/migrations/content/versions/0061_placed_after_events.py",
+   "src/afterworlds/pipeline/rpg/fighting_style.py",
+   "src/afterworlds/pipeline/rpg/troll_limbs.py",
+   "tests/persistence/test_migration_0061_placed_after_events.py",
+   "tests/pipeline/orchestrator/test_troll_limbs_turn.py",
+   "tests/pipeline/rpg/test_c26_certification.py",
+   "tests/pipeline/rpg/test_exhaustion_d20.py",
+   "tests/pipeline/rpg/test_fighting_style_play.py",
+   "tests/pipeline/rpg/test_magic_resistance.py",
+   "tests/pipeline/rpg/test_troll_limbs.py",
+   "tests/services/dnd5e_state/test_fighting_style.py"
+  ]
+ },
+ "committed_oracle_files": {
+  "srd-5-2-1-corpus-3fe24ff6-4e3.json": "e6f5f36aa3af13807bbff721797d971dcf0d8e588a97483c7d769cf88cbd1308",
+  "srd-5-2-1-corpus-574662e9-0ef.json": "fc62c47cde83cd341f714b7e51660354a22b69dc59f214c0a6e5ec379dee5a62",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15b-c9.json": "01729b532a0ff46047608d9e46d539851ba2c9a32aaa9e0468ae0babb902ec7b",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c7.json": "2853f30a832ca581c9d4169b82d0c360f3d6a2d78f0ad8980de9997eef51f373",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c-c8.json": "ead7fa9d4fde484098f71221ca5ef82dfb2c82229d8fca80ab5feeb4e4d62d0d",
+  "srd-5-2-1-corpus-8781d4e0-a3b-15c.json": "23e5d8e0fac60e3f5417b3a41e40e6f475366dd385856f38c42104f4dd264f69",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c10.json": "ebaf532cfe28463779e31de13ebbdec27867ed13842ec0661d34510ed15259d3",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c11.json": "787e3068414cee81ef6c768f72f1f33b960de885bc01e850161068327c0228af",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c12.json": "9feca7350006653deb6c022c5badacbf528e836c7709c7a432a553bd2fda44c8",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c13.json": "61dd5661957c01d6688dfe85336a3f590817b7280be0f5ef7c74ab31a891b433",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c14.json": "dfbf56ea0e2c9b1f0f0240dae5bf069622f2c0e8bc8bdf9e6589158f082b015e",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c15.json": "f7e14a750e78110f67ae6a9eab98c1d679afb13077ee6d64a904bee1b0d53595",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c16.json": "6aa3ac8d43b756c51465db81e53ff9428a6b392c624dc8bcdcf92739f118a0a5",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c17.json": "cd9c2d58a1fa6f8b8c2094241aa497c0ac984576f22702d3e07285071833cda3",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c18.json": "970426d2217a2cc05f3ff9e454700bdb426a9c11d2e39adeca1bee2b92d8a80f",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c19.json": "bac6df17d9b3e472431b6995ab11b455518f473151a2b70940f16b38b89010e7",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c20.json": "a2977e16fc83198e264e0535691c2956fce979052628d65a1b266ba1bb00b389",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c21.json": "53e9da063932f0674273df3538e9b0cdb670a449675fbbd354b6a0f63e135832",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c22.json": "294a6e728631a32ef9ca57aceabde921120887604195b8c0e626b84ef6d89f26",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c23.json": "feef6b382e2ba7dfcc47a30b917347517a8907361ab9e7b11fff0ff22e81224c",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c24.json": "b7216657b32f8363c74e52c9a2c9879c0ce6089f299295f923d8f18abb32acdb",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c25.json": "f0bb90a4f05dd71eda554cbcb6174cc8aeced30c239becb13bb3c16a5839d54c",
+  "srd-5-2-1-corpus-8781d4e0-a3b-g1.json": "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258",
+  "srd-5-2-1-corpus-8781d4e0-a3b.json": "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c"
+ },
+ "committed_oracle_files_unchanged_by_run": true,
+ "label": "SIMULATION - review-only native preview; not an Owner acceptance",
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23",
+  "5d-lift-schema-23-to-24",
+  "5d-lift-schema-24-to-25",
+  "5d-lift-schema-25-to-26",
+  "5d-lift-schema-26-to-27",
+  "5d-lift-schema-27-to-28",
+  "5d-lift-schema-28-to-29",
+  "5d-lift-schema-29-to-30",
+  "5d-lift-schema-30-to-31",
+  "5d-lift-schema-31-to-32",
+  "5d-lift-schema-32-to-33",
+  "5d-lift-schema-33-to-34",
+  "5d-lift-schema-34-to-35",
+  "5d-lift-schema-35-to-36",
+  "5d-lift-schema-36-to-37",
+  "5d-lift-schema-37-to-38"
+ ],
+ "native": {
+  "applicability_probes_findings": {},
+  "c25_lifted_own_gate_passes": true,
+  "c25_lifted_payload_hash": "65f9fff3d7643d4c794e6bbff40b8178529ea77c9d95b1d0bc9e22483f871c0d",
+  "c25_lifted_projection": "54dc79d0-4f70-5548-bbab-ac04a6c24886",
+  "c25_lifted_reconstruction_clean": true,
+  "c25_lifted_refused_against_preview": true,
+  "feature_cases": {
+   "archery": [
+    {
+     "bonus": 2,
+     "family": "weapon_attack_roll_bonus",
+     "range_class": "ranged"
+    }
+   ],
+   "blessed_warrior": [
+    {
+     "cantrips": 2,
+     "counts_as_spells_of": "classes.paladin",
+     "family": "fighting_style_cantrip_option",
+     "instead_of": {
+      "component_key": "fighting_style",
+      "record_key": "classes.paladin.fighting_style"
+     },
+     "replace_one_on_class_level_gain": true,
+     "spell_list_of": "classes.cleric",
+     "spellcasting_ability": "charisma"
+    }
+   ],
+   "categories": {
+    "archery": [
+     {
+      "family": "fighting_style_feat"
+     }
+    ],
+    "defense": [
+     {
+      "family": "fighting_style_feat"
+     }
+    ],
+    "great_weapon_fighting": [
+     {
+      "family": "fighting_style_feat"
+     }
+    ],
+    "two_weapon_fighting": [
+     {
+      "family": "fighting_style_feat"
+     }
+    ]
+   },
+   "choice_gain_levels": {
+    "classes.fighter.champion.additional_fighting_style/additional_fighting_style": [
+     7
+    ],
+    "classes.fighter.fighting_style/fighting_style": [
+     1
+    ],
+    "classes.paladin.fighting_style/fighting_style": [
+     2
+    ],
+    "classes.ranger.fighting_style/fighting_style": [
+     2
+    ]
+   },
+   "choices": {
+    "classes.fighter.champion.additional_fighting_style/additional_fighting_style": [
+     {
+      "count": 1,
+      "family": "fighting_style_feat_choice",
+      "gain_levels": {
+       "entitlement_key": "classes.fighter.champion.additional_fighting_style"
+      },
+      "replaceable_on_class_level_gain": false
+     }
+    ],
+    "classes.fighter.fighting_style/fighting_style": [
+     {
+      "count": 1,
+      "family": "fighting_style_feat_choice",
+      "gain_levels": {
+       "entitlement_key": "classes.fighter.fighting_style"
+      },
+      "replaceable_on_class_level_gain": true
+     }
+    ],
+    "classes.paladin.fighting_style/fighting_style": [
+     {
+      "count": 1,
+      "family": "fighting_style_feat_choice",
+      "gain_levels": {
+       "entitlement_key": "classes.paladin.fighting_style"
+      },
+      "replaceable_on_class_level_gain": false
+     }
+    ],
+    "classes.ranger.fighting_style/fighting_style": [
+     {
+      "count": 1,
+      "family": "fighting_style_feat_choice",
+      "gain_levels": {
+       "entitlement_key": "classes.ranger.fighting_style"
+      },
+      "replaceable_on_class_level_gain": false
+     }
+    ]
+   },
+   "defense": [
+    {
+     "bonus": 1,
+     "family": "armored_armor_class_bonus",
+     "while_wearing": [
+      "light",
+      "medium",
+      "heavy"
+     ]
+    }
+   ],
+   "druidic_warrior": [
+    {
+     "cantrips": 2,
+     "counts_as_spells_of": "classes.ranger",
+     "family": "fighting_style_cantrip_option",
+     "instead_of": {
+      "component_key": "fighting_style",
+      "record_key": "classes.ranger.fighting_style"
+     },
+     "replace_one_on_class_level_gain": true,
+     "spell_list_of": "classes.druid",
+     "spellcasting_ability": "wisdom"
+    }
+   ],
+   "each_option_is_instead_of_its_features_choice": true,
+   "families": {
+    "classes.fighter.champion.additional_fighting_style/additional_fighting_style": [
+     "fighting_style_feat_choice",
+     "progression_entry"
+    ],
+    "equipment.weapons.light/light": [
+     "light_extra_attack"
+    ],
+    "monsters.troll.troll/traits": [
+     "created_creature_turn",
+     "creature_entry_usage",
+     "creature_limb_severance",
+     "creature_regeneration"
+    ]
+   },
+   "great_weapon_fighting": [
+    {
+     "faces_at_most": 2,
+     "family": "damage_die_floor",
+     "held_with_two_hands": true,
+     "optional": true,
+     "range_class": "melee",
+     "treated_as": 3,
+     "weapon_properties_any_of": [
+      "two_handed",
+      "versatile"
+     ]
+    }
+   ],
+   "handling": {
+    "classes.fighter.champion.additional_fighting_style/additional_fighting_style": "mixed",
+    "classes.fighter.fighting_style/fighting_style": "mixed",
+    "classes.paladin.fighting_style/blessed_warrior": "mixed",
+    "classes.paladin.fighting_style/fighting_style": "mixed",
+    "classes.ranger.fighting_style/druidic_warrior": "mixed",
+    "classes.ranger.fighting_style/fighting_style": "mixed",
+    "feats.archery/archery": "mixed",
+    "feats.archery/category": "mixed",
+    "feats.defense/category": "mixed",
+    "feats.defense/defense": "mixed",
+    "feats.great_weapon_fighting/category": "mixed",
+    "feats.great_weapon_fighting/great_weapon_fighting": "mixed",
+    "feats.two_weapon_fighting/category": "mixed",
+    "feats.two_weapon_fighting/two_weapon_fighting": "mixed",
+    "monsters.troll.troll/traits": "mixed"
+   },
+   "limb_becomes_a_creature": true,
+   "limb_uses_are_the_entrys_accepted_4_per_day": true,
+   "loathsome_limbs": [
+    {
+     "at": "end_of_turn",
+     "becomes": "monsters.troll.troll_limb",
+     "damage_type": "slashing",
+     "entry": "Loathsome Limbs",
+     "exhaustion_levels_per_missing_limb": 1,
+     "family": "creature_limb_severance",
+     "limbs_per_trigger": 1,
+     "minimum_damage_during_turn": 15,
+     "on_any_turn": true,
+     "placed_in_source_space": true,
+     "regrows_on_next_hit_point_regain": true,
+     "requires_bloodied": true,
+     "section": "trait"
+    }
+   ],
+   "option_lists_and_classes_are_class_records": true,
+   "twf_names_the_light_extra_attack": true,
+   "two_weapon_fighting": [
+    {
+     "family": "extra_attack_ability_damage",
+     "of": {
+      "component_key": "light",
+      "record_key": "equipment.weapons.light"
+     }
+    }
+   ]
+  },
+  "malformed_variants": {
+   "archery_bonus_0": {
+    "findings": 5,
+    "refused_for": [
+     "component feats.archery/archery: bonus 0 is below its least source-valid value 1",
+     "component feats.archery/archery: bonus 0 is below its least source-valid value 1"
+    ]
+   },
+   "archery_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit character-origins-feats/archery: expected rule feats.archery/archery requires fact family 'weapon_attack_roll_bonus', which the component does not carry"
+    ]
+   },
+   "archery_on_a_general_rule": {
+    "findings": 5,
+    "refused_for": [
+     "component play.damage_and_healing/monster_death: weapon_attack_roll_bonus sits only on a feat"
+    ]
+   },
+   "category_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit character-origins-feats/archery: expected rule feats.archery/category requires fact family 'fighting_style_feat', which the component does not carry"
+    ]
+   },
+   "category_on_a_class_feature": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.fighter.fighting_style/fighting_style: fighting_style_feat sits only on a feat"
+    ]
+   },
+   "category_twice": {
+    "findings": 2,
+    "refused_for": [
+     "component feats.archery/category: states 2 fighting_style_feat facts; a component has at most one"
+    ]
+   },
+   "category_without_its_claims": {
+    "findings": 2,
+    "refused_for": [
+     "review unit character-origins-feats/archery: expected rule feats.archery/category requires fact family 'fighting_style_feat' read from ['2dd167f5-41d4-5eb9-9a40-67b883f3d71b'], and the component carries no fact of that family read from there",
+     "fact ['feats.archery', 'category', '47978b2879da644f']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "choice_count_0": {
+    "findings": 6,
+    "refused_for": [
+     "component classes.fighter.fighting_style/fighting_style: count 0 is below its least source-valid value 1",
+     "component classes.fighter.fighting_style/fighting_style: count 0 is below its least source-valid value 1"
+    ]
+   },
+   "choice_dropped": {
+    "findings": 4,
+    "refused_for": [
+     "review unit classes/ranger: expected rule classes.ranger.fighting_style/fighting_style requires fact family 'fighting_style_feat_choice', which the component does not carry"
+    ]
+   },
+   "choice_on_a_feat": {
+    "findings": 6,
+    "refused_for": [
+     "component feats.archery/archery: fighting_style_feat_choice sits only on a class feature"
+    ]
+   },
+   "choice_twice": {
+    "findings": 2,
+    "refused_for": [
+     "component classes.fighter.fighting_style/fighting_style: states 2 fighting_style_feat_choice facts; a component has at most one"
+    ]
+   },
+   "choice_without_its_claims": {
+    "findings": 2,
+    "refused_for": [
+     "review unit classes/fighter: expected rule classes.fighter.fighting_style/fighting_style requires fact family 'fighting_style_feat_choice' read from ['9d43d7aa-3566-5ea1-aa98-66e8df4c3240', 'eae0ef0c-b3c2-53cb-82a3-3a83bfb4d86b'], and the component carries no fact of that family read from there",
+     "fact ['classes.fighter.fighting_style', 'fighting_style', 'e38f04c833cba032']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "defense_bonus_0": {
+    "findings": 5,
+    "refused_for": [
+     "component feats.defense/defense: bonus 0 is below its least source-valid value 1",
+     "component feats.defense/defense: bonus 0 is below its least source-valid value 1"
+    ]
+   },
+   "defense_heavy_first": {
+    "findings": 5,
+    "refused_for": [
+     "component feats.defense/defense: a bonus while armored names each armor category once, in order",
+     "component feats.defense/defense: a bonus while armored names each armor category once, in order"
+    ]
+   },
+   "defense_no_armor": {
+    "findings": 5,
+    "refused_for": [
+     "component feats.defense/defense: a bonus while armored names each armor category once, in order",
+     "component feats.defense/defense: a bonus while armored names each armor category once, in order"
+    ]
+   },
+   "defense_on_a_creature": {
+    "findings": 5,
+    "refused_for": [
+     "component monsters.troll.troll/traits: armored_armor_class_bonus sits only on a feat"
+    ]
+   },
+   "gwf_counts_2_as_2": {
+    "findings": 5,
+    "refused_for": [
+     "component feats.great_weapon_fighting/great_weapon_fighting: a die floor counts a low face as a higher one",
+     "component feats.great_weapon_fighting/great_weapon_fighting: a die floor counts a low face as a higher one"
+    ]
+   },
+   "gwf_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit character-origins-feats/great_weapon_fighting: expected rule feats.great_weapon_fighting/great_weapon_fighting requires fact family 'damage_die_floor', which the component does not carry"
+    ]
+   },
+   "gwf_no_face": {
+    "findings": 5,
+    "refused_for": [
+     "component feats.great_weapon_fighting/great_weapon_fighting: faces_at_most 0 is below its least source-valid value 1",
+     "component feats.great_weapon_fighting/great_weapon_fighting: faces_at_most 0 is below its least source-valid value 1"
+    ]
+   },
+   "gwf_properties_reversed": {
+    "findings": 5,
+    "refused_for": [
+     "component feats.great_weapon_fighting/great_weapon_fighting: a die floor names each weapon property once, in order",
+     "component feats.great_weapon_fighting/great_weapon_fighting: a die floor names each weapon property once, in order"
+    ]
+   },
+   "limbs_as_an_action": {
+    "findings": 4,
+    "refused_for": [
+     "component monsters.troll.troll/traits: creature_limb_severance sits beside the creature_entry_usage of its entry 'Loathsome Limbs'"
+    ]
+   },
+   "limbs_become_a_feat": {
+    "findings": 4,
+    "refused_for": [
+     "component monsters.troll.troll/traits: creature_limb_severance becomes feats.archery, which is no creature of this release"
+    ]
+   },
+   "limbs_dropped": {
+    "findings": 2,
+    "refused_for": [
+     "review unit monsters/troll.troll: expected rule monsters.troll.troll/traits requires fact family 'creature_limb_severance', which the component does not carry"
+    ]
+   },
+   "limbs_no_exhaustion": {
+    "findings": 5,
+    "refused_for": [
+     "component monsters.troll.troll/traits: exhaustion_levels_per_missing_limb 0 is below its least source-valid value 1",
+     "component monsters.troll.troll/traits: exhaustion_levels_per_missing_limb 0 is below its least source-valid value 1"
+    ]
+   },
+   "limbs_no_threshold": {
+    "findings": 5,
+    "refused_for": [
+     "component monsters.troll.troll/traits: minimum_damage_during_turn 0 is below its least source-valid value 1",
+     "component monsters.troll.troll/traits: minimum_damage_during_turn 0 is below its least source-valid value 1"
+    ]
+   },
+   "limbs_none_severed": {
+    "findings": 5,
+    "refused_for": [
+     "component monsters.troll.troll/traits: limbs_per_trigger 0 is below its least source-valid value 1",
+     "component monsters.troll.troll/traits: limbs_per_trigger 0 is below its least source-valid value 1"
+    ]
+   },
+   "limbs_of_another_entry": {
+    "findings": 4,
+    "refused_for": [
+     "component monsters.troll.troll/traits: creature_limb_severance sits beside the creature_entry_usage of its entry 'Regeneration'"
+    ]
+   },
+   "limbs_on_a_class_feature": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.barbarian.rage/rage: creature_limb_severance sits only on a creature"
+    ]
+   },
+   "limbs_twice": {
+    "findings": 2,
+    "refused_for": [
+     "component monsters.troll.troll/traits: states 2 creature_limb_severance facts; a component has at most one"
+    ]
+   },
+   "limbs_usage_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "component monsters.troll.troll/traits: creature_limb_severance sits beside the creature_entry_usage of its entry 'Loathsome Limbs'"
+    ]
+   },
+   "limbs_without_its_claims": {
+    "findings": 2,
+    "refused_for": [
+     "review unit monsters/troll.troll: expected rule monsters.troll.troll/traits requires fact family 'creature_limb_severance' read from ['f8ed53ee-0f67-55b5-9b16-3bbc47c046e5'], and the component carries no fact of that family read from there",
+     "fact ['monsters.troll.troll', 'traits', '5ccd66e242325e9f']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "option_counts_for_a_feat": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.ranger.fighting_style/druidic_warrior: fighting_style_cantrip_option.counts_as_spells_of names feats.archery, which is no class of this release"
+    ]
+   },
+   "option_dropped": {
+    "findings": 3,
+    "refused_for": [
+     "review unit classes/ranger: expected rule classes.ranger.fighting_style/druidic_warrior requires fact family 'fighting_style_cantrip_option', which the component does not carry"
+    ]
+   },
+   "option_instead_of_a_dropped_choice": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.paladin.fighting_style/blessed_warrior: fighting_style_cantrip_option.instead_of names classes.paladin.fighting_style/fighting_style, which is no other component of this record holding fighting_style_feat_choice"
+    ]
+   },
+   "option_instead_of_another_records_choice": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.paladin.fighting_style/blessed_warrior: fighting_style_cantrip_option.instead_of names classes.fighter.fighting_style/fighting_style, which is no other component of this record holding fighting_style_feat_choice"
+    ]
+   },
+   "option_instead_of_itself": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.paladin.fighting_style/blessed_warrior: fighting_style_cantrip_option.instead_of names classes.paladin.fighting_style/blessed_warrior, which is no other component of this record holding fighting_style_feat_choice"
+    ]
+   },
+   "option_instead_of_no_component": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.ranger.fighting_style/druidic_warrior: fighting_style_cantrip_option.instead_of names classes.ranger.fighting_style/no_such_choice, which is no other component of this record holding fighting_style_feat_choice"
+    ]
+   },
+   "option_list_is_a_feature": {
+    "findings": 4,
+    "refused_for": [
+     "component classes.paladin.fighting_style/blessed_warrior: fighting_style_cantrip_option.spell_list_of names classes.paladin.fighting_style, which is no class of this release"
+    ]
+   },
+   "option_no_cantrips": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.paladin.fighting_style/blessed_warrior: cantrips 0 is below its least source-valid value 1",
+     "component classes.paladin.fighting_style/blessed_warrior: cantrips 0 is below its least source-valid value 1"
+    ]
+   },
+   "option_on_a_general_rule": {
+    "findings": 6,
+    "refused_for": [
+     "component play.damage_and_healing/monster_death: fighting_style_cantrip_option sits only on a class feature"
+    ]
+   },
+   "option_without_its_claims": {
+    "findings": 2,
+    "refused_for": [
+     "review unit classes/paladin: expected rule classes.paladin.fighting_style/blessed_warrior requires fact family 'fighting_style_cantrip_option' read from ['544891f4-9ad2-5358-a5d6-09eced909816'], and the component carries no fact of that family read from there",
+     "fact ['classes.paladin.fighting_style', 'blessed_warrior', 'a00dad102c17d731']: no provenance to a 5c leaf subspan"
+    ]
+   },
+   "twf_of_a_rule_without_the_extra_attack": {
+    "findings": 4,
+    "refused_for": [
+     "component feats.two_weapon_fighting/two_weapon_fighting: extra_attack_ability_damage.of names play.damage_and_healing/monster_death, which is no component of this release holding light_extra_attack"
+    ]
+   },
+   "twf_of_no_component": {
+    "findings": 4,
+    "refused_for": [
+     "component feats.two_weapon_fighting/two_weapon_fighting: extra_attack_ability_damage.of names equipment.weapons.light/no_such_rule, which is no component of this release holding light_extra_attack"
+    ]
+   },
+   "twf_on_a_class_feature": {
+    "findings": 5,
+    "refused_for": [
+     "component classes.barbarian.rage/rage: extra_attack_ability_damage sits only on a feat"
+    ]
+   }
+  },
+  "own_gate_failures": [],
+  "own_gate_passed": true,
+  "payload_hash": "3e873eed6a2f26b17a047435c0afaaed90cd3b9030585f4f7609d3ef2977a35d",
+  "preview_reconstruction_clean": true,
+  "preview_refused_against_c25_lifted": true,
+  "projection": "e2a302e9-ace9-542f-93cb-ba29ed6a16ca",
+  "schema_37_declaration": {
+   "c25_facts": 8,
+   "every_c25_fact_admitted_under_37_and_38": true,
+   "every_new_family_fact_admitted_under_38": true,
+   "every_new_family_fact_refused_under_37": true,
+   "preview_declared_at_37_first": [
+    "components[3104].facts[0]: declares schema '5d-representation-schema-37', whose closed union has no 'creature_limb_severance' family \u2014 that arrived with 5d-representation-schema-38; refusing to read authority the declared contract cannot state",
+    "components[3142].facts[0]: declares schema '5d-representation-schema-37', whose closed union has no 'armored_armor_class_bonus' family \u2014 that arrived with 5d-representation-schema-38; refusing to read authority the declared contract cannot state"
+   ],
+   "preview_declared_at_37_violations": 15,
+   "preview_declared_at_38_violations": 0,
+   "schema_38_family_facts": 15
+  },
+  "validate_candidate_findings": []
+ },
+ "older_schemas": {
+  "accepted_proposals_declared_schema": {
+   "character-origins-feats": "5d-representation-schema-36",
+   "classes": "5d-representation-schema-37",
+   "monsters": "5d-representation-schema-33"
+  },
+  "anchored_schemas_and_their_lift_paths_to_38": {
+   "5d-representation-schema-15": [
+    "5d-lift-schema-15-to-16",
+    "5d-lift-schema-16-to-17",
+    "5d-lift-schema-17-to-18",
+    "5d-lift-schema-18-to-19",
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30",
+    "5d-lift-schema-30-to-31",
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34",
+    "5d-lift-schema-34-to-35",
+    "5d-lift-schema-35-to-36",
+    "5d-lift-schema-36-to-37",
+    "5d-lift-schema-37-to-38"
+   ],
+   "5d-representation-schema-16": [
+    "5d-lift-schema-16-to-17",
+    "5d-lift-schema-17-to-18",
+    "5d-lift-schema-18-to-19",
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30",
+    "5d-lift-schema-30-to-31",
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34",
+    "5d-lift-schema-34-to-35",
+    "5d-lift-schema-35-to-36",
+    "5d-lift-schema-36-to-37",
+    "5d-lift-schema-37-to-38"
+   ],
+   "5d-representation-schema-19": [
+    "5d-lift-schema-19-to-20",
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30",
+    "5d-lift-schema-30-to-31",
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34",
+    "5d-lift-schema-34-to-35",
+    "5d-lift-schema-35-to-36",
+    "5d-lift-schema-36-to-37",
+    "5d-lift-schema-37-to-38"
+   ],
+   "5d-representation-schema-20": [
+    "5d-lift-schema-20-to-21",
+    "5d-lift-schema-21-to-22",
+    "5d-lift-schema-22-to-23",
+    "5d-lift-schema-23-to-24",
+    "5d-lift-schema-24-to-25",
+    "5d-lift-schema-25-to-26",
+    "5d-lift-schema-26-to-27",
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30",
+    "5d-lift-schema-30-to-31",
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34",
+    "5d-lift-schema-34-to-35",
+    "5d-lift-schema-35-to-36",
+    "5d-lift-schema-36-to-37",
+    "5d-lift-schema-37-to-38"
+   ],
+   "5d-representation-schema-27": [
+    "5d-lift-schema-27-to-28",
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30",
+    "5d-lift-schema-30-to-31",
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34",
+    "5d-lift-schema-34-to-35",
+    "5d-lift-schema-35-to-36",
+    "5d-lift-schema-36-to-37",
+    "5d-lift-schema-37-to-38"
+   ],
+   "5d-representation-schema-28": [
+    "5d-lift-schema-28-to-29",
+    "5d-lift-schema-29-to-30",
+    "5d-lift-schema-30-to-31",
+    "5d-lift-schema-31-to-32",
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34",
+    "5d-lift-schema-34-to-35",
+    "5d-lift-schema-35-to-36",
+    "5d-lift-schema-36-to-37",
+    "5d-lift-schema-37-to-38"
+   ],
+   "5d-representation-schema-32": [
+    "5d-lift-schema-32-to-33",
+    "5d-lift-schema-33-to-34",
+    "5d-lift-schema-34-to-35",
+    "5d-lift-schema-35-to-36",
+    "5d-lift-schema-36-to-37",
+    "5d-lift-schema-37-to-38"
+   ],
+   "5d-representation-schema-33": [
+    "5d-lift-schema-33-to-34",
+    "5d-lift-schema-34-to-35",
+    "5d-lift-schema-35-to-36",
+    "5d-lift-schema-36-to-37",
+    "5d-lift-schema-37-to-38"
+   ],
+   "5d-representation-schema-35": [
+    "5d-lift-schema-35-to-36",
+    "5d-lift-schema-36-to-37",
+    "5d-lift-schema-37-to-38"
+   ],
+   "5d-representation-schema-36": [
+    "5d-lift-schema-36-to-37",
+    "5d-lift-schema-37-to-38"
+   ],
+   "5d-representation-schema-37": [
+    "5d-lift-schema-37-to-38"
+   ]
+  },
+  "c25_as_committed_is_legal_under_37_and_under_38": true,
+  "c25_lift_ids": [
+   "5d-lift-schema-37-to-38"
+  ],
+  "c25_lifted_representation_unchanged": true,
+  "verify_lift": {
+   "from": [
+    "5d-representation-schema-37",
+    "10d8d40c70a181687ec4c9b00d59e9b75819c6f3234f5fe3b702489810a793ac"
+   ],
+   "lift_id": "5d-lift-schema-37-to-38",
+   "to": [
+    "5d-representation-schema-38",
+    "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29"
+   ],
+   "verified_collections": [
+    "components",
+    "prose_bindings",
+    "provenance",
+    "records",
+    "references",
+    "relationships"
+   ]
+  }
+ },
+ "oracle_identity": "b9d65f1020bf12e8e188989f7bd63e806463ec59dfde6246c533ee39069b3b70",
+ "pins": {
+  ".claude-pr/m1-styles-scratch/sandbox-src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c25.json": "f0bb90a4f05dd71eda554cbcb6174cc8aeced30c239becb13bb3c16a5839d54c",
+  ".claude/review-notes/issue-15b-c9-native/scripts/common.py": "20761dc0f9e13007cbb7270dae6fad7ba6d122899aa2e30ea03e0153369d9b07",
+  ".claude/review-notes/issue-15b-c9-native/scripts/excise.py": "80a177b3787ba563156bf7994759729c91af8fe699a429ce9ec2fbe29f0162a3",
+  "docs/sources/community/dnd-5e-srd-markdown/classes.md": "2012dfa34600116f1e0d8383012e8cc597404bfad4d2e985145746bc4980e5bb",
+  "docs/sources/community/dnd-5e-srd-markdown/feats.md": "3894f4a147df40adb8b090825b4c2e3e5ee2c67851aca42305b11f2477bcfbf7",
+  "docs/sources/community/dnd-5e-srd-markdown/monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2",
+  "review-15d-m1/candidate-c25/c25.json": "3435a95732131d86d15a0b089c6818bc208d7f7dec780b9391d8bee17fca1974",
+  "review-15d-m1/native-c26/candidate/c26.json": "3480efd519e36e4dcf409250c292e361554ca80ac3c6782d6dc3347e55638181",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c25.json": "f0bb90a4f05dd71eda554cbcb6174cc8aeced30c239becb13bb3c16a5839d54c"
+ },
+ "pins_after": true,
+ "preservation": {
+  "acceptance.batches.character-origins-feats": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.batches.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.batches.monsters": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.batches.other_batches": 21,
+  "acceptance.batches.other_batches_identical_in_order": true,
+  "acceptance.records.character-origins-feats": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    172,
+    172
+   ]
+  },
+  "acceptance.records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    1028,
+    1028
+   ]
+  },
+  "acceptance.records.monsters": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    3139,
+    3139
+   ]
+  },
+  "acceptance.records.other_batches": 21,
+  "acceptance.records.other_batches_identical_in_order": true,
+  "acceptance.review_unit_records.character-origins-feats": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    33,
+    33
+   ]
+  },
+  "acceptance.review_unit_records.classes": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    36,
+    36
+   ]
+  },
+  "acceptance.review_unit_records.monsters": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows_before_after": [
+    414,
+    414
+   ]
+  },
+  "acceptance.review_unit_records.other_batches": 21,
+  "acceptance.review_unit_records.other_batches_identical_in_order": true,
+  "acceptance.schema_anchors.character-origins-feats": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.schema_anchors.classes": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.schema_anchors.monsters": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows_before_after": [
+    1,
+    1
+   ]
+  },
+  "acceptance.schema_anchors.order_is_c25s_with_the_touched_moved_last": true,
+  "acceptance.schema_anchors.other_batches": 21,
+  "acceptance.schema_anchors.other_batches_identical_in_order": true,
+  "acceptance.touched_anchors": [
+   {
+    "batch_id": "monsters",
+    "proposal_identity": "7120c62e45e3d6d45052b930ac7124c89e7b7c31729a107febb28e7e14ebe71e",
+    "schema_hash": "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29",
+    "schema_version": "5d-representation-schema-38"
+   },
+   {
+    "batch_id": "character-origins-feats",
+    "proposal_identity": "ea68ce34859c4cd3136ba3ec7230b8a5226268e708c9ee3c321cae2aff2e79da",
+    "schema_hash": "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29",
+    "schema_version": "5d-representation-schema-38"
+   },
+   {
+    "batch_id": "classes",
+    "proposal_identity": "141320dcfc174877baf2e2e733904cf641246010b462ead8f34074f8b182359c",
+    "schema_hash": "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29",
+    "schema_version": "5d-representation-schema-38"
+   }
+  ],
+  "file.acceptance_keys_differing": [
+   "batches",
+   "lifts",
+   "records",
+   "review_unit_records",
+   "schema_anchors"
+  ],
+  "file.components.already_mixed_kept_their_facts": {
+   "classes.fighter.champion.additional_fighting_style/additional_fighting_style": [
+    "mixed",
+    1,
+    2
+   ],
+   "monsters.troll.troll/traits": [
+    "mixed",
+    3,
+    4
+   ]
+  },
+  "file.components.applicability_set": {},
+  "file.components.changed": [
+   "classes.fighter.champion.additional_fighting_style/additional_fighting_style",
+   "classes.fighter.fighting_style/fighting_style",
+   "classes.paladin.fighting_style/blessed_warrior",
+   "classes.paladin.fighting_style/fighting_style",
+   "classes.ranger.fighting_style/druidic_warrior",
+   "classes.ranger.fighting_style/fighting_style",
+   "feats.archery/archery",
+   "feats.archery/category",
+   "feats.defense/category",
+   "feats.defense/defense",
+   "feats.great_weapon_fighting/category",
+   "feats.great_weapon_fighting/great_weapon_fighting",
+   "feats.two_weapon_fighting/category",
+   "feats.two_weapon_fighting/two_weapon_fighting",
+   "monsters.troll.troll/traits"
+  ],
+  "file.components.changed_are_exactly_the_candidate_components": true,
+  "file.components.count_before_after": [
+   3956,
+   3956
+  ],
+  "file.components.each_changed_only_by_its_facts_handling_and_applicability": true,
+  "file.components.facts_before_after": [
+   9752,
+   9767
+  ],
+  "file.components.handling_changes": [
+   [
+    "classes.fighter.fighting_style/fighting_style",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "classes.paladin.fighting_style/blessed_warrior",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "classes.paladin.fighting_style/fighting_style",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "classes.ranger.fighting_style/druidic_warrior",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "classes.ranger.fighting_style/fighting_style",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "feats.archery/archery",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "feats.archery/category",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "feats.defense/category",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "feats.defense/defense",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "feats.great_weapon_fighting/category",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "feats.great_weapon_fighting/great_weapon_fighting",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "feats.two_weapon_fighting/category",
+    "prose_bound",
+    "mixed"
+   ],
+   [
+    "feats.two_weapon_fighting/two_weapon_fighting",
+    "prose_bound",
+    "mixed"
+   ]
+  ],
+  "file.lift_verified_collections": [
+   "components",
+   "prose_bindings",
+   "provenance",
+   "records",
+   "references",
+   "relationships"
+  ],
+  "file.lifts_are_c25s_plus_exactly_37_to_38": true,
+  "file.obligations.changed_records": [
+   "classes.fighter.champion.additional_fighting_style",
+   "classes.fighter.fighting_style",
+   "classes.paladin.fighting_style",
+   "classes.ranger.fighting_style",
+   "feats.archery",
+   "feats.defense",
+   "feats.great_weapon_fighting",
+   "feats.two_weapon_fighting",
+   "monsters.troll.troll"
+  ],
+  "file.obligations.each_gains_exactly_its_candidate_families": true,
+  "file.obligations.gained": {
+   "classes.fighter.champion.additional_fighting_style": [
+    "fighting_style_feat_choice"
+   ],
+   "classes.fighter.fighting_style": [
+    "fighting_style_feat_choice"
+   ],
+   "classes.paladin.fighting_style": [
+    "fighting_style_cantrip_option",
+    "fighting_style_feat_choice"
+   ],
+   "classes.ranger.fighting_style": [
+    "fighting_style_cantrip_option",
+    "fighting_style_feat_choice"
+   ],
+   "feats.archery": [
+    "fighting_style_feat",
+    "weapon_attack_roll_bonus"
+   ],
+   "feats.defense": [
+    "armored_armor_class_bonus",
+    "fighting_style_feat"
+   ],
+   "feats.great_weapon_fighting": [
+    "damage_die_floor",
+    "fighting_style_feat"
+   ],
+   "feats.two_weapon_fighting": [
+    "extra_attack_ability_damage",
+    "fighting_style_feat"
+   ],
+   "monsters.troll.troll": [
+    "creature_limb_severance"
+   ]
+  },
+  "file.provenance.added": 16,
+  "file.provenance.added_is_one_contextual_claim_per_fact_and_span": true,
+  "file.provenance.count_before_after": [
+   52515,
+   52531
+  ],
+  "file.provenance.removed": 0,
+  "file.reference_resolutions.identical": true,
+  "file.representation_keys_differing": [
+   "components",
+   "provenance"
+  ],
+  "file.representation_schema": {
+   "hash": "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29",
+   "version": "5d-representation-schema-38"
+  },
+  "file.representation_schema_is_schema_38": true,
+  "file.review_units.changed": [
+   "character-origins-feats/archery",
+   "character-origins-feats/defense",
+   "character-origins-feats/great_weapon_fighting",
+   "character-origins-feats/two_weapon_fighting",
+   "classes/champion",
+   "classes/fighter",
+   "classes/paladin",
+   "classes/ranger",
+   "monsters/troll.troll"
+  ],
+  "file.review_units.changed_only_by_added_rules": true,
+  "file.review_units.rules_added": 15,
+  "file.review_units.rules_added_are_one_per_component_family_and_spans": true,
+  "file.spans.identical": true,
+  "file.top_level_keys_differing": [
+   "acceptance",
+   "obligations",
+   "representation",
+   "representation_schema",
+   "review_units"
+  ],
+  "named.c25_facts": 8,
+  "named.every_c25_fact_kept_byte_identical": true,
+  "named.every_other_fact_in_the_release_unchanged": true,
+  "named.siblings_identical": {
+   "classes.barbarian.rage/rage": true,
+   "classes.fighter/progression": true,
+   "classes.paladin/progression": true,
+   "classes.ranger/progression": true,
+   "equipment.weapons.light/light": true,
+   "monsters.parts_of_a_stat_block/limited_usage": true,
+   "monsters.troll.troll_limb/traits": true,
+   "play.damage_and_healing/monster_death": true
+  },
+  "representation.candidate_facts_before": 0,
+  "representation.candidate_facts_equal_the_candidate": true,
+  "representation.components.removed_added": [
+   15,
+   15
+  ],
+  "representation.new_family_facts_after": {
+   "armored_armor_class_bonus": 1,
+   "creature_limb_severance": 1,
+   "damage_die_floor": 1,
+   "extra_attack_ability_damage": 1,
+   "fighting_style_cantrip_option": 2,
+   "fighting_style_feat": 4,
+   "fighting_style_feat_choice": 4,
+   "weapon_attack_roll_bonus": 1
+  },
+  "representation.new_family_facts_before": 0,
+  "representation.prose_bindings.removed_added": [
+   0,
+   0
+  ],
+  "representation.provenance.removed_added": [
+   0,
+   16
+  ],
+  "representation.records.removed_added": [
+   0,
+   0
+  ],
+  "representation.references.removed_added": [
+   0,
+   0
+  ],
+  "representation.relationships.removed_added": [
+   0,
+   0
+  ],
+  "representation.reused_family_facts_before_after": {}
+ },
+ "preview_bytes": 46119421,
+ "preview_file": "srd-5-2-1-corpus-8781d4e0-a3b-c26-PREVIEW.json",
+ "preview_sha256": "0256ded80d4f3b7c429f2d2b7057b136ead7000901d58133cbffa523a0f37815",
+ "private_inputs": {
+  "accepted_proposals": {
+   "character-origins-feats": {
+    "declared_schema": "5d-representation-schema-36",
+    "file": "character-origins-feats-C24-PROPOSAL.json (the C24 packet's rendered output)",
+    "proposal_identity": "ad3f739ba6a5d36b7ebab1dd245d0e6195b41b7f724730435b5dbbd35ae128b0",
+    "rendered_sha256": "f4319619f2cf0b3f45f59ad27c9c4b5ff8ef40d0c5cf3c9d0c8dbcc812780d8a"
+   },
+   "classes": {
+    "declared_schema": "5d-representation-schema-37",
+    "file": "classes-C25-PROPOSAL.json (the C25 packet's rendered output)",
+    "proposal_identity": "abc143bbe3b5e5199008ba32d38cfdc3b9bcef1e0cd3ffd18a0e9be8de73fdb4",
+    "rendered_sha256": "2bd1ed584d677b776e2db2c8621dcfd57cb1d6e229a6761c2ae5645b183bc640"
+   },
+   "monsters": {
+    "declared_schema": "5d-representation-schema-33",
+    "file": "monsters-C21-PROPOSAL.json (the C21 packet's rendered output)",
+    "proposal_identity": "6362b43fced5015afe7724c9d2bf33faad143f5da85067706fba687957d0b1dd",
+    "rendered_sha256": "6dc16a561459b1689e9afd141af438b0e3cfacd17db92b3d1a11a2e68329bad1"
+   }
+  },
+  "leaves_sha256": "700b502bfd8091350677eb2ff8fe9263839829dc73638e0180ec2207c0f542f7",
+  "store_sha256": "9b427fff4d9ceebeff9ebe03f3d1d788cdb7ae1cb717786b48cb47c272e8c6f9"
+ },
+ "replay_control": {
+  "c25_lifted_oracle_identity": "dfce745cd26e78cd6ce1cb2a26ae2b190af44d15434ca74753f617004ec91478",
+  "everything_outside_acceptance_equals_c25_lifted": true,
+  "lifts": [
+   "5d-lift-schema-36-to-37",
+   "5d-lift-schema-37-to-38"
+  ],
+  "oracle_identity_equals_c25_lifted": true,
+  "replayed_oracle_identity": "dfce745cd26e78cd6ce1cb2a26ae2b190af44d15434ca74753f617004ec91478",
+  "representation_equals_recorded_c25": true
+ },
+ "sandbox": {
+  "differing_from_head_src": [
+   "afterworlds/ingestion/mechanical/projection.py",
+   "afterworlds/ingestion/mechanical/representation.py",
+   "afterworlds/ingestion/mechanical/schema_lift.py",
+   "afterworlds/ingestion/mechanical/validation.py"
+  ],
+  "files": 471,
+  "only_the_pinned_files_differ": true,
+  "pinned_files_match": true
+ },
+ "sandbox_unchanged_by_run": true,
+ "schema": [
+  "5d-representation-schema-38",
+  "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29"
+ ],
+ "selection": {
+  "c25": {
+   "certify": {
+    "begin_turn": "certified",
+    "close_door": "certified",
+    "contest": "missing_authority",
+    "creature_attack": "certified",
+    "creature_move": "certified",
+    "creature_save_effect": "certified",
+    "creature_species": "certified",
+    "death_saving_throw": "certified",
+    "decline_reaction": "certified",
+    "difficulty_check": "certified",
+    "end_encounter": "certified",
+    "end_turn": "certified",
+    "fixed_dc_check": "certified",
+    "initiative": "certified",
+    "join_encounter": "certified",
+    "knockout_recovery": "certified",
+    "leave_encounter": "certified",
+    "rage": "certified",
+    "ready": "certified",
+    "rest": "certified",
+    "stabilize": "certified",
+    "stable_recovery": "certified",
+    "start_encounter": "certified",
+    "tool_check": "certified",
+    "weapon_attack": "certified"
+   },
+   "equals_certified_release": true,
+   "projection": "bca371d8-c6cb-56de-a846-c5a08bf1e119"
+  },
+  "c25_is_the_only_unsuperseded_claimant": true,
+  "c25_not_superseded": true,
+  "certified_release": [
+   "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+   "5.2.1-corpus.8781d4e0-a3b",
+   "bca371d8-c6cb-56de-a846-c5a08bf1e119"
+  ],
+  "fingerprints_moved": [],
+  "governing_components": {
+   "begin_turn": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "close_door": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "contest": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_attack": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_move": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_save_effect": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "creature_species": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "death_saving_throw": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "decline_reaction": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "difficulty_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "end_turn": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "fixed_dc_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "initiative": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "join_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "knockout_recovery": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "leave_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "rage": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "ready": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "rest": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stabilize": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "stable_recovery": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "start_encounter": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "tool_check": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   },
+   "weapon_attack": {
+    "changed": [],
+    "governing_set_unchanged": true,
+    "preview_fingerprint_equals_manifest": true
+   }
+  },
+  "governing_sets_moved": [],
+  "preview": {
+   "certify": {
+    "begin_turn": "incompatible_certification",
+    "close_door": "incompatible_certification",
+    "contest": "incompatible_certification",
+    "creature_attack": "incompatible_certification",
+    "creature_move": "incompatible_certification",
+    "creature_save_effect": "incompatible_certification",
+    "creature_species": "incompatible_certification",
+    "death_saving_throw": "incompatible_certification",
+    "decline_reaction": "incompatible_certification",
+    "difficulty_check": "incompatible_certification",
+    "end_encounter": "incompatible_certification",
+    "end_turn": "incompatible_certification",
+    "fixed_dc_check": "incompatible_certification",
+    "initiative": "incompatible_certification",
+    "join_encounter": "incompatible_certification",
+    "knockout_recovery": "incompatible_certification",
+    "leave_encounter": "incompatible_certification",
+    "rage": "incompatible_certification",
+    "ready": "incompatible_certification",
+    "rest": "incompatible_certification",
+    "stabilize": "incompatible_certification",
+    "stable_recovery": "incompatible_certification",
+    "start_encounter": "incompatible_certification",
+    "tool_check": "incompatible_certification",
+    "weapon_attack": "incompatible_certification"
+   },
+   "equals_certified_release": false,
+   "projection": "e2a302e9-ace9-542f-93cb-ba29ed6a16ca"
+  },
+  "preview_not_in_committed_oracles": true,
+  "readers": {
+   "every_other_fact_on_the_touched_records_identical": true,
+   "facts_seen_before_after": [
+    20,
+    35
+   ]
+  },
+  "records_with_changed_components": [
+   "classes.fighter.champion.additional_fighting_style",
+   "classes.fighter.fighting_style",
+   "classes.paladin.fighting_style",
+   "classes.ranger.fighting_style",
+   "feats.archery",
+   "feats.defense",
+   "feats.great_weapon_fighting",
+   "feats.two_weapon_fighting",
+   "monsters.troll.troll"
+  ],
+  "selected_declares_schema_37_under_the_schema_38_build": true,
+  "selected_is_recorded_c25_byte_for_byte": true,
+  "selected_oracle_identity": "64c513fe2938d4d81082920d8be920fad0c11b181a6a8094b71780369b1c4482",
+  "selector_files_sha256": {
+   "afterworlds/ingestion/mechanical/oracle.py": "c3359fa894866c523dbf313084e83a8cb6accc3c448937d900a8458163e23a5f",
+   "afterworlds/pipeline/rpg/capability.py": "4f85d769209c7901310658b8301d3e5f1ae421ad7102fd25c5ddb0cff9bbb8c6"
+  }
+ },
+ "selector_files_unchanged_by_run": true,
+ "simulated_evidence": {
+  "accepted_at": "2026-12-20T00:00:00Z",
+  "reviewer": "SIMULATION - not an Owner approval",
+  "rule": "SIMULATION ONLY - CRD Issue 15d C26 native preview; not an Owner acceptance or authorization"
+ },
+ "sweep": {
+  "c25_left_prose_kept_whole": true,
+  "c25_loathsome_limbs_deferral_superseded": true,
+  "deferrals_named": true,
+  "no_inherited_left_prose_line_is_typed": true,
+  "no_missing_authority_left": true,
+  "no_recovered_authority": true,
+  "only_the_standing_default_ruling": true,
+  "own_left_prose_is_the_cross_references_advice_and_restated_troll_turn": true,
+  "partly_typed_lines": {
+   "classes.md": [
+    4715,
+    5578,
+    5580,
+    6362,
+    6364
+   ],
+   "monsters-A-Z.md": [
+    17246
+   ]
+  },
+  "readings_named": true,
+  "typed_lines_per_file": {
+   "classes.md": 7,
+   "feats.md": 8,
+   "monsters-A-Z.md": 1
+  }
+ },
+ "touched_batches": [
+  "monsters",
+  "character-origins-feats",
+  "classes"
+ ]
+}

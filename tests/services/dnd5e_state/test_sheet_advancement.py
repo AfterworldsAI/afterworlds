@@ -762,9 +762,10 @@ def test_every_admitted_cell_gains_a_valid_sheet(class_key: str, level: int) -> 
         before = as_orc(before)
     assert advancement.gain_refusal(index, before, class_key) is None
     # Barbarian 3's subclass and Primal Knowledge skill: the first offered.
+    # (A Fighter's unchosen style is offered too, and left pending here.)
     found = advancement.level_choices(index, before, class_key)
     picks = advancement.LevelPicks()
-    if found is not None:
+    if found is not None and found.subclasses:
         picks = advancement.LevelPicks(
             subclass=found.subclasses[0],
             primal_knowledge=proficiency_legality.grant_key(found.primal_options[0]),
