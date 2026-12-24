@@ -178,7 +178,9 @@ def test_a_changed_reaction_rule_refuses_what_answers_damage() -> None:
         Operation.CREATURE_SAVE_EFFECT,
     ):
         _refused(operation, changed, RefusalKind.INCOMPATIBLE_CERTIFICATION)
-    _certified(Operation.FIXED_DC_CHECK, changed)
+    # A check now governs it (Burst of Ingenuity, #231 M1, -20:
+    # test_m1_reactcert_certification); a death save still does not.
+    _certified(Operation.DEATH_SAVING_THROW, changed)
 
 
 # Per-subject grants removed by an override, or with no trace.

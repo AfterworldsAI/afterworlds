@@ -286,7 +286,11 @@ def test_a_reaction_is_spent_until_the_start_of_its_taker_s_next_turn() -> None:
     assert reaction_spent(doc, FIGHTER) and not reaction_spent(doc, WOLF)
     assert doc.encounter is not None
     assert doc.encounter.reactions_spent == (
-        ReactionSpent(subject=FIGHTER, ends=TurnBoundEnd(boundary="start", of=FIGHTER)),
+        ReactionSpent(
+            subject=FIGHTER,
+            ends=TurnBoundEnd(boundary="start", of=FIGHTER),
+            taken_in_turn=1,  # #231 M1: the goblin's turn, as logged
+        ),
     )
     with pytest.raises(EdgeRefused, match="already took its Reaction"):
         take_reaction(doc, FIGHTER)

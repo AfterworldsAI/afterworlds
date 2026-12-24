@@ -33,10 +33,17 @@ from __future__ import annotations
 
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
@@ -1141,16 +1148,30 @@ class SunlightFinding(_Model):
 
 class ReactionSpent(_Model):
     """A Reaction a combatant took (ADR-015b 15b-42, 15b-48): spent until the
-    start of its own next turn (``glossary.reaction`` › ``reaction``)."""
+    start of its own next turn (``glossary.reaction`` › ``reaction``).
+    ``taken_in_turn`` is the turn instance active when it was taken (#231
+    M1), ``None`` when none was or the record predates it: a reader that
+    knows a holder's per-turn Reaction (the Marilith's Reactive) tells this
+    turn's Reaction from an earlier one by it."""
 
     subject: SubjectReference
     ends: TurnBoundEnd
+    taken_in_turn: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def _until_its_next_turn(self) -> Self:
         if self.ends.boundary != "start" or self.ends.of != self.subject:
             raise ValueError("a Reaction is spent until the start of its taker's turn")
         return self
+
+    @model_serializer(mode="wrap")
+    def _legacy_form(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # A record naming no turn dumps as it was stored before the field, so
+        # a paused sequence's exact reads still match (sequence.py _read).
+        out: dict[str, Any] = handler(self)
+        if self.taken_in_turn is None:
+            out.pop("taken_in_turn", None)
+        return out
 
 
 class ReadyTrigger(_Model):

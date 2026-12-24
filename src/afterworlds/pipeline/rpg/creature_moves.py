@@ -444,9 +444,18 @@ def _can_react(
     document: TurnCoordination, ref: SubjectReference, subject: TurnSubject
 ) -> bool:
     """Whether *subject* could take an Opportunity Attack now (15b-42): its
-    Reaction unspent, not dead, at 0 Hit Points, Incapacitated or Blinded."""
+    Reaction unspent, not dead, at 0 Hit Points, Incapacitated or Blinded.
+    A spent Reaction the record can't keep (#231 M1: a Hydra's extra ones, a
+    Marilith's renewed on a later turn) still counts, so a route it might
+    provoke on is refused, not silently passed."""
     if reaction_spent(document, ref):
-        return False
+        from afterworlds.pipeline.rpg.reactions import may_still_react
+
+        if not (
+            isinstance(subject, TurnCreature)
+            and may_still_react(document, ref, subject)
+        ):
+            return False
     death = subject.stored.state.death_state
     if death is not None and death.dead:
         return False

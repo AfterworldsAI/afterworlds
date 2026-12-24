@@ -1867,6 +1867,12 @@ class OrchestratorService:
                                 input_safety_result=input_safety,
                                 planner_result=planner_result,
                             )
+                    # #231 M1: a bystander's Reaction (Burst of Ingenuity) is
+                    # read from the coordination the fall's Slow Fall reads.
+                    _fall_read = (
+                        adj_result.coordination if movement.fall.encounter else None
+                    )
+                    _fall_records = adj_result.proposals
                     fell = _with_fall(
                         adj_result,
                         movement,
@@ -1879,7 +1885,11 @@ class OrchestratorService:
                         backend=_dice_svc,
                         # CRD Issue 15d: the map as the move leaves it.
                         auras=lambda mover: _adj_svc.fall_auras(
-                            story_id, mover, _landed
+                            story_id,
+                            mover,
+                            _landed,
+                            None if _fall_read is None else _fall_read.document,
+                            _fall_records,
                         ),
                     )
                     if isinstance(fell, str):

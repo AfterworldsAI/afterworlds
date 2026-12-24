@@ -49,6 +49,36 @@ def test_the_repair_body_admits_evidence_only(client) -> None:  # type: ignore[n
         assert resp.json()["error_code"] == "validation_failed"
 
 
+def test_a_level_order_is_a_short_list_of_record_keys(client) -> None:  # type: ignore[no-untyped-def]
+    """#231 AC2: ``level_order`` is class record keys, one per level, at
+    most 20; anything else is refused before the owner is reached (which
+    then checks it against the held class levels)."""
+    sid = _story(client)
+    base = {"expected_sheet_revision": 1, "confirm": False}
+    for order in (
+        [],
+        "classes.fighter",
+        [""],
+        [1],
+        [None],
+        [{"class_record_key": "classes.fighter"}],
+        ["classes.fighter"] * 21,
+        ["x" * 201],
+    ):
+        resp = client.post(
+            f"/api/stories/{sid}/rpg/sheet/repair",
+            json={**base, "level_order": order},
+        )
+        assert resp.status_code == 422, order
+        assert resp.json()["error_code"] == "validation_failed"
+    # Well formed, it reaches the owner: here, no character to order.
+    resp = client.post(
+        f"/api/stories/{sid}/rpg/sheet/repair",
+        json={**base, "level_order": ["classes.fighter"]},
+    )
+    assert (resp.status_code, resp.json()["error_code"]) == (409, "setup_required")
+
+
 def test_other_stories_are_refused(client) -> None:  # type: ignore[no-untyped-def]
     missing = client.get(f"/api/stories/{uuid4()}/rpg/sheet")
     assert (missing.status_code, missing.json()["error_code"]) == (404, "not_found")

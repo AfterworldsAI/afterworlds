@@ -1,0 +1,890 @@
+"""A Sphinx of Wonder's Burst of Ingenuity (CRD Issue 15d, #231 M1 AC1,
+:mod:`afterworlds.pipeline.rpg.burst`).
+
+*"Trigger: The sphinx or another creature within 30 feet makes an ability
+check or a saving throw. Response: The sphinx adds 2 to the roll."*
+(``monsters-A-Z.md``:15976, 2/Day). No route offers the sphinx's Reaction,
+so a roll it can answer is refused before any die; every roll it cannot
+answer runs unchanged. Delivered through the adjudication service, with the
+sphinx found only by the story's template reader unless a case says so.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import re
+from typing import Any
+from uuid import uuid4
+
+import pytest
+
+from afterworlds.ingestion.mechanical.representation import (
+    CreatureEntryUsageFact,
+    EntrySection,
+    UsageKind,
+)
+from afterworlds.mapper.models import Token
+from afterworlds.models.dnd5e_state import (
+    CreaturePresence,
+    GrantSource,
+    SummonOrigin,
+    TurnCoordination,
+)
+from afterworlds.models.enums import RollVisibility
+from afterworlds.models.rpg import RollProposal
+from afterworlds.pipeline.rpg import burst
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.defense import facts_of
+from afterworlds.pipeline.rpg.mastery import reference
+from afterworlds.services.dnd5e_state import coordination
+from afterworlds.services.dnd5e_state.turn import TurnCharacter
+from tests.pipeline.rpg.test_creature_effects import _breath, _wyrmling
+from tests.pipeline.rpg.test_encounters import _fight, _join, _start
+from tests.pipeline.rpg.test_prose_holds import (
+    _caught,
+    _dead,
+    _mob,
+    _roster,
+    _stating,
+    _turn_edge,
+)
+from tests.pipeline.rpg.test_rage import selected_index
+from tests.pipeline.rpg.test_shared_damage import _fighter, _play, _swing
+from tests.pipeline.rpg.test_weapon_attacks import _proposal
+
+SPHINX = burst.SPHINX_OF_WONDER
+_COUNTER = f"{SPHINX}/{burst.ENTRY}"
+#: Words that would disclose the holder or its trait to the player (a
+#: refusal's detail reaches the Turn's error summary).
+_DISCLOSING = ("sphinx", "burst", "ingenuity", "wonder", "30 feet", "adds 2")
+
+CLIMB = RollProposal(
+    check_label="Athletics Check",
+    subsystem_tag="climb",
+    visibility=RollVisibility.SHOWN,
+    operation="fixed_dc_check",
+    check_identity="glossary.climbing/difficult_climb",
+)
+
+
+def _sphinx(spent: int | None = None, **kw: Any) -> Any:
+    """A Sphinx of Wonder; *spent*: Burst uses recorded spent of 2 (``None``:
+    no counters recorded, so a use may be left)."""
+    if spent is not None:
+        kw["spent"] = {_COUNTER: [spent, 2]}
+    return _mob(SPHINX, hp=24, **kw)
+
+
+def _familiar(owner: TurnCharacter, presence: CreaturePresence) -> Any:
+    """A Find Familiar Sphinx of Wonder (its special form names the same
+    record), recorded at *presence*."""
+    sphinx = _sphinx(spent=0)
+    state = sphinx.stored.state.model_copy(
+        update={
+            "summon": SummonOrigin(
+                source=GrantSource(record_key="spells.find_familiar"),
+                summoner_subject=owner.subject_id,
+            ),
+            "presence": presence,
+        }
+    )
+    return dataclasses.replace(
+        sphinx, stored=dataclasses.replace(sphinx.stored, state=state)
+    )
+
+
+def _undisclosed(refusal: AdjudicationRefusal, *holders: Any) -> None:
+    for holder in holders:
+        assert str(holder.subject_id) not in refusal.detail, refusal.detail
+    lowered = refusal.detail.lower()
+    for word in _DISCLOSING:
+        assert word not in lowered, refusal.detail
+
+
+def _held(call: Any, kind: RefusalKind, *holders: Any) -> AdjudicationRefusal:
+    refusal = _caught(call)
+    assert refusal.kind is kind, refusal
+    _undisclosed(refusal, *holders)
+    if kind is RefusalKind.UNSUPPORTED_CAPABILITY:  # this hold, no other
+        assert refusal.detail == burst._HELD, refusal  # noqa: SLF001
+    return refusal
+
+
+# ---------------------------------------------------------------------------
+# Authority: the source, the bound fact and the one record holding it
+# ---------------------------------------------------------------------------
+
+
+def test_the_source_prints_the_trigger_and_response() -> None:
+    from afterworlds.pipeline.rpg.srd_inventory import REPO_ROOT
+
+    lines = (
+        (REPO_ROOT / "docs/sources/community/dnd-5e-srd-markdown/monsters-A-Z.md")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
+    line = lines[15976 - 1]
+    assert line.startswith("**_Burst of Ingenuity (2/Day)._**")
+    assert "The sphinx or another creature within 30 feet makes an ability" in line
+    assert "The sphinx adds 2 to the roll." in line
+
+
+def test_the_bound_index_types_the_2_per_day_on_one_record_only() -> None:
+    """The key check: every record carrying a Burst of Ingenuity usage fact,
+    and every record any option points at as a Sphinx of Wonder form, is the
+    one :data:`burst.TEMPLATES` names."""
+    index = selected_index()
+    holders, facts = set(), []
+    for key in index.records:
+        for fact in facts_of(index, key):
+            if isinstance(fact, CreatureEntryUsageFact) and fact.entry == burst.ENTRY:
+                holders.add(key)
+                facts.append(fact)
+    assert holders == set(burst.TEMPLATES)
+    # The accepted C26 artifact: every record key or reference target naming
+    # a Sphinx of Wonder, Find Familiar's "Special form" (so Pact of the
+    # Chain's familiar) included, is this one record.
+    from afterworlds.pipeline.rpg.srd_inventory import REPO_ROOT
+
+    oracle = REPO_ROOT / (
+        "src/afterworlds/ingestion/mechanical/oracles/"
+        "srd-5-2-1-corpus-8781d4e0-a3b-c26.json"
+    )
+    text = oracle.read_text(encoding="utf-8")
+    pattern = r'"(?:record_key|target_record_key)": "([^"]*sphinx_of_wonder[^"]*)"'
+    pointed = set(re.findall(pattern, text))
+    assert pointed == set(burst.TEMPLATES)
+    assert re.search(
+        r'"alternative_label": "Special form: Sphinx of Wonder",[^}]*'
+        r'"target_record_key": "monsters\.sphinxes\.sphinx_of_wonder"',
+        text,
+    )
+    [fact] = facts
+    assert (fact.kind, fact.uses, fact.section) == (
+        UsageKind.PER_DAY,
+        2,
+        EntrySection.REACTION,
+    )
+
+
+# ---------------------------------------------------------------------------
+# The acting character's check, beside a sphinx the Turn never names
+# ---------------------------------------------------------------------------
+
+
+def test_a_check_beside_a_stored_sphinx_is_asked_held_or_rolled() -> None:
+    fighter, sphinx = _fighter(), _sphinx()
+    asked = _held(
+        lambda: _play(fighter, [CLIMB], stored=(sphinx,)),
+        RefusalKind.MISSING_STATE,
+        sphinx,
+    )
+    assert "auras_in_range" in asked.detail
+    _held(
+        lambda: _play(fighter, [_stating(CLIMB, sphinx)], stored=(sphinx,)),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )
+    # Stated empty: no roller is within 30 feet, so the check rolls.
+    assert _play(fighter, [_stating(CLIMB)], stored=(sphinx,)).roll.called
+
+
+@pytest.mark.parametrize(
+    ("sphinx", "rolls"),
+    [
+        (lambda: _sphinx(spent=2), True),  # both uses spent
+        (lambda: _sphinx(spent=1), False),  # one left: asked
+        (lambda: _sphinx(spent=0), False),
+        (lambda: _sphinx(), False),  # counters unrecorded: a use may be left
+        (lambda: _dead(_sphinx()), True),
+        (lambda: _sphinx(conditions=["incapacitated"]), True),  # no Reactions
+        (lambda: _sphinx(conditions=["stunned"]), True),
+        (lambda: _sphinx(conditions=["prone"]), False),  # can still react
+    ],
+    ids=[
+        "spent",
+        "one_left",
+        "none_spent",
+        "unrecorded",
+        "dead",
+        "incapacitated",
+        "stunned",
+        "prone",
+    ],
+)
+def test_a_sphinx_that_cannot_answer_lets_the_check_roll(
+    sphinx: Any, rolls: bool
+) -> None:
+    fighter, holder = _fighter(), sphinx()
+    if rolls:
+        assert _play(fighter, [CLIMB], stored=(holder,)).roll.called
+    else:
+        _held(
+            lambda: _play(fighter, [CLIMB], stored=(holder,)),
+            RefusalKind.MISSING_STATE,
+            holder,
+        )
+
+
+@pytest.mark.parametrize(
+    ("presence", "rolls"),
+    [
+        (CreaturePresence.PRESENT, False),
+        (CreaturePresence.POCKET_DIMENSION, True),  # dismissed: in no 30 feet
+        (CreaturePresence.GONE, True),
+    ],
+)
+def test_a_familiar_sphinx_answers_only_while_present(
+    presence: CreaturePresence, rolls: bool
+) -> None:
+    """Pact of the Chain / Find Familiar's special form: the same record."""
+    fighter = _fighter()
+    familiar = _familiar(fighter, presence)
+    if rolls:
+        assert _play(fighter, [CLIMB], stored=(familiar,)).roll.called
+        return
+    _held(
+        lambda: _play(fighter, [_stating(CLIMB, familiar)], stored=(familiar,)),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        familiar,
+    )
+
+
+def test_an_attack_and_its_damage_beside_a_sphinx_ask_nothing() -> None:
+    """Neither an attack roll nor damage is a check or save."""
+    fighter, sphinx = _fighter(), _sphinx()
+    victim = _mob("animals.wolf", hp=40)
+    assert _play(fighter, [_swing(victim)], victim, stored=(sphinx,)).roll.called
+
+
+def test_dropping_the_template_lets_the_check_roll_silently(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Controlled negative: without the table entry, the check a GameMaster
+    says the sphinx is beside rolls unchanged, the wrong answer this guards."""
+    fighter, sphinx = _fighter(), _sphinx()
+    stated = _stating(CLIMB, sphinx)
+    with pytest.raises(AdjudicationRefusal):
+        _play(fighter, [stated], stored=(sphinx,))
+    monkeypatch.setattr(burst, "TEMPLATES", frozenset())
+    assert _play(fighter, [stated], stored=(sphinx,)).roll.called
+
+
+def test_an_unreadable_story_creature_fails_closed_unnamed() -> None:
+    fighter = _fighter()
+
+    def broken(_story: Any, _keys: Any) -> list[Any]:
+        raise ValueError("bound under a non-current binding")
+
+    _held(
+        lambda: _play(fighter, [_stating(CLIMB)], loader=broken),
+        RefusalKind.MISSING_STATE,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Saves: the sphinx's own, and a bystander's
+# ---------------------------------------------------------------------------
+
+
+def test_the_sphinxs_own_save_is_held_whatever_the_range() -> None:
+    fighter, sphinx, dragon = _fighter(), _sphinx(spent=0), _wyrmling()
+    breath = _stating(_breath(dragon, sphinx))  # stated empty: no one near
+    _held(
+        lambda: _play(fighter, [breath], dragon, sphinx),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )
+    spent = _sphinx(spent=2)
+    assert _play(fighter, [_breath(dragon, spent)], dragon, spent).roll.called
+
+
+def test_a_forced_save_beside_a_stored_sphinx_is_asked_held_or_rolled() -> None:
+    fighter, sphinx, dragon = _fighter(), _sphinx(spent=0), _wyrmling()
+    wolf = _mob("animals.wolf", hp=40)
+    breath = _breath(dragon, wolf)
+
+    def run(proposal: RollProposal) -> Any:
+        return _play(fighter, [proposal], dragon, wolf, stored=(sphinx,))
+
+    _held(lambda: run(breath), RefusalKind.MISSING_STATE, sphinx)
+    _held(
+        lambda: run(_stating(breath, sphinx)),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )
+    assert run(_stating(breath)).roll.called
+
+
+def test_a_named_spent_sphinx_beside_a_paladin_is_no_unknown_aura_holder() -> None:
+    """One ``auras_in_range`` serves the save auras and the sphinx: a sphinx
+    that cannot answer, named beside an executed Aura of Protection, is no
+    "holds no such aura" refusal; with a use left, it holds."""
+    from afterworlds.models.enums import DiceHandling
+    from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
+    from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+    from tests.pipeline.rpg.test_adjudication_service import (
+        _STORY_ID,
+        _TURN_ID,
+        _FakeProvider,
+        _make_assembled,
+        _make_session,
+    )
+    from tests.pipeline.rpg.test_creature_attacks import _medium_wizard, _ref
+    from tests.pipeline.rpg.test_prose_holds import _low_dice
+    from tests.pipeline.rpg.test_turn_sequencing import actor_turn
+    from tests.rpg_characters import srd_character
+    from tests.services.dnd5e_state.builders import complete_character, real_index
+
+    index = real_index()
+    paladin = srd_character(
+        complete_character(index, "classes.paladin", 6), index=index
+    )
+
+    def run(sphinx: Any, named: bool = True) -> Any:
+        dragon, wizard = _wyrmling(), _medium_wizard()
+        breath = _breath(dragon, wizard)
+        assert breath.creature_save_effect is not None
+        stated = (_ref(paladin), _ref(sphinx)) if named else (_ref(paladin),)
+        breath = breath.model_copy(
+            update={
+                "creature_save_effect": breath.creature_save_effect.model_copy(
+                    update={"auras_in_range": stated}
+                )
+            }
+        )
+        dice = _low_dice()
+        RpgAdjudicationPassService(
+            adapter=D20RulesSystemAdapter(),
+            subject_loader=lambda _story, _r: dragon,
+            coordination_loader=actor_turn(dragon),
+            aura_loader=lambda _story: [paladin, wizard],
+            template_loader=lambda _story, _keys: [sphinx],
+        ).adjudicate(
+            _make_assembled(),
+            _make_session(DiceHandling.AI_ROLLS),
+            wizard,
+            dice,
+            provider=_FakeProvider([breath.model_dump(mode="json", exclude_none=True)]),
+            story_id=_STORY_ID,
+            originating_turn_id=_TURN_ID,
+        )
+        return dice
+
+    assert run(_sphinx(spent=2)).roll.called
+    refusal = _held(lambda: run(_sphinx(spent=0)), RefusalKind.UNSUPPORTED_CAPABILITY)
+    assert "holds no such aura" not in refusal.detail
+    # Residual witness: the stated list is the GameMaster's spatial fact. One
+    # naming the Paladin and not the able sphinx says it is out of range, and
+    # the save rolls (no map is read at preflight to contradict it).
+    assert run(_sphinx(spent=0), named=False).roll.called
+
+
+def test_a_multi_target_save_beside_a_sphinx_is_asked_held_or_rolled() -> None:
+    """Two wolves in one breath beside a stored sphinx: one range question
+    for the operation; named, held; stated empty, both saves roll. The
+    sphinx among the targets is its own roll: held, no range asked."""
+    fighter, sphinx, dragon = _fighter(), _sphinx(spent=0), _wyrmling()
+    wolves = (_mob("animals.wolf", hp=40), _mob("animals.wolf", hp=40))
+    breath = _breath(dragon, *wolves)
+
+    def run(proposal: RollProposal) -> Any:
+        return _play(fighter, [proposal], dragon, *wolves, stored=(sphinx,))
+
+    asked = _held(lambda: run(breath), RefusalKind.MISSING_STATE, sphinx)
+    assert asked.detail == burst._ASKED  # noqa: SLF001
+    _held(
+        lambda: run(_stating(breath, sphinx)),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )
+    d20s = [c.args[0] for c in run(_stating(breath)).roll.call_args_list]
+    assert d20s.count("1d20") == 2, d20s  # each wolf's save
+    # The sphinx caught in the same breath: its own save, whatever the range.
+    caught = _breath(dragon, wolves[0], sphinx)
+    _held(
+        lambda: _play(fighter, [caught], dragon, wolves[0], sphinx),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )
+
+
+def test_aura_coverage_alone_still_asks_the_sphinxs_range() -> None:
+    """An area effect may state a Paladin's aura per target in
+    ``aura_coverage`` with ``auras_in_range`` left out (the ally path
+    accepts that). The sphinx's range is still asked, never assumed; a
+    creature cannot be named in ``aura_coverage`` (``auras.coverage``
+    refuses it), so it is never stated there."""
+    from afterworlds.models.rpg import AuraCoverage, SubjectRef
+    from afterworlds.pipeline.rpg import auras
+
+    fighter, sphinx, dragon = _fighter(), _sphinx(spent=0), _wyrmling()
+    wolves = (_mob("animals.wolf", hp=40), _mob("animals.wolf", hp=40))
+    breath = _breath(dragon, *wolves)
+    assert breath.creature_save_effect is not None
+
+    def ref(subject: Any) -> SubjectRef:
+        kind = "character" if isinstance(subject, TurnCharacter) else "creature"
+        return SubjectRef(kind=kind, subject_id=subject.subject_id)
+
+    covered = breath.model_copy(
+        update={
+            "creature_save_effect": breath.creature_save_effect.model_copy(
+                update={
+                    "aura_coverage": (
+                        AuraCoverage(holder=ref(fighter), covers=(ref(wolves[0]),)),
+                    )
+                }
+            )
+        }
+    )
+    asked = _held(
+        lambda: _play(fighter, [covered], dragon, *wolves, stored=(sphinx,)),
+        RefusalKind.MISSING_STATE,
+        sphinx,
+    )
+    assert asked.detail == burst._ASKED  # noqa: SLF001
+    on_sphinx = breath.creature_save_effect.model_copy(
+        update={
+            "aura_coverage": (
+                AuraCoverage(holder=ref(sphinx), covers=(ref(wolves[0]),)),
+            )
+        }
+    )
+    with pytest.raises(AdjudicationRefusal) as refused:
+        auras.coverage(breath.model_copy(update={"creature_save_effect": on_sphinx}))
+    assert refused.value.kind is RefusalKind.INVALID_SELECTION
+
+
+# ---------------------------------------------------------------------------
+# Reactions in an encounter, on the document each operation reads
+# ---------------------------------------------------------------------------
+
+
+def _spent_reaction(document: TurnCoordination, subject: Any) -> TurnCoordination:
+    spent, _ = coordination.take_reaction(document, reference(subject))
+    return spent
+
+
+def test_a_spent_reaction_lets_the_save_roll_until_the_sphinx_regains_it() -> None:
+    """The sphinx took its Reaction this round: the dragon's breath, on the
+    turn document the breath reads, rolls. Unspent, the same breath holds.
+    Its own turn's start gives the Reaction back (a delivered Turn begins one
+    actor turn, so that read is shown on the document)."""
+    fighter, sphinx, dragon = _fighter(), _sphinx(spent=0), _wyrmling()
+    wolf = _mob("animals.wolf", hp=40)
+    breath = _stating(_breath(dragon, wolf), sphinx)
+    roster = _roster(fighter, dragon, sphinx, wolf, begun=fighter)
+    turn = [_turn_edge("end_turn", fighter), _turn_edge("begin_turn", dragon), breath]
+
+    spent = _spent_reaction(roster, sphinx)
+    assert _play(
+        fighter, turn, dragon, wolf, stored=(sphinx,), document=spent
+    ).roll.called
+    _held(
+        lambda: _play(fighter, turn, dragon, wolf, stored=(sphinx,), document=roster),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )
+    # Through the service: the sphinx's own turn begins earlier in the Turn,
+    # so the check after it reads the regained Reaction and is held; after
+    # another creature's turn begins instead, it is still spent and rolls.
+    climb = _stating(CLIMB, sphinx)
+    regaining = _spent_reaction(_roster(fighter, sphinx, dragon, begun=fighter), sphinx)
+    regained = [
+        _turn_edge("end_turn", fighter),
+        _turn_edge("begin_turn", sphinx),
+        climb,
+    ]
+    _held(
+        lambda: _play(fighter, regained, dragon, stored=(sphinx,), document=regaining),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )
+    still = [_turn_edge("end_turn", fighter), _turn_edge("begin_turn", dragon), climb]
+    assert _play(
+        fighter, still, dragon, wolf, stored=(sphinx,), document=spent
+    ).roll.called
+    assert not burst.answers(sphinx, spent, edges=True)
+    waiting = _spent_reaction(_roster(sphinx, fighter), sphinx)  # sphinx next
+    assert not burst.answers(sphinx, waiting, edges=True)
+    begun, _ = coordination.apply_edge(
+        waiting, "begin", reference(sphinx), begun_this_turn=False
+    )
+    assert burst.answers(sphinx, begun, edges=True)
+
+
+def test_a_down_sphinx_that_its_own_turn_can_wake_is_read_as_able() -> None:
+    """A Sphinx at 0 Hit Points under character treatment is Unconscious: a
+    check beside it rolls. When its turn begins earlier in the same Turn, its
+    death save can wake it (a natural 20), so the later check is held."""
+    fighter = _fighter()
+    down = _sphinx(spent=0, down=True, treatment="character")
+    climb = _stating(CLIMB, down)
+    assert _play(fighter, [climb], stored=(down,)).roll.called
+    roster = _roster(fighter, down, begun=fighter)
+    waking = [_turn_edge("end_turn", fighter), _turn_edge("begin_turn", down), climb]
+    _held(
+        lambda: _play(fighter, waking, down, document=roster),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        down,
+    )
+
+
+def test_the_story_sphinx_is_a_read_subject_of_the_prepared_turn() -> None:
+    """Replay: the story's sphinx is read like any subject, so its revision is
+    rechecked at commit and a resumed Turn reads it again."""
+    from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
+    from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+    from tests.pipeline.rpg.test_adjudication_service import _STORY_ID
+    from tests.pipeline.rpg.test_turn_sequencing import actor_turn
+
+    fighter, sphinx = _fighter(), _sphinx(spent=0)
+    service = RpgAdjudicationPassService(
+        adapter=D20RulesSystemAdapter(),
+        coordination_loader=actor_turn(fighter),
+        bounded_loader=lambda _story, _ref: [],
+        aura_loader=lambda _story: [],
+        template_loader=lambda _story, _keys: [sphinx],
+    )
+    turn = [_stating(CLIMB)]
+    first = service.prepare_turn(_STORY_ID, fighter, turn)
+    again = service.prepare_turn(_STORY_ID, fighter, turn)
+    key = ("creature", str(sphinx.subject_id))
+    assert first.subjects[key] is sphinx and again.subjects[key] is sphinx
+    assert f"creature:{sphinx.subject_id}" in first.reads()["subjects"]
+    assert first.reads() == again.reads()
+
+
+def test_the_services_fall_check_reads_the_story_sphinx() -> None:
+    """``fall_auras``' tail: the story reader's sphinx within 30 feet of the
+    landed mover refuses its save; a reader that cannot read fails closed."""
+    from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
+    from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+
+    fighter, sphinx = _fighter(), _sphinx(spent=0)
+    tokens = (
+        _token(f"character:{fighter.sheet_id}", (0, 0)),
+        _token(f"creature:{sphinx.subject_id}", (3, 3)),
+    )
+
+    def service(loader: Any) -> Any:
+        return RpgAdjudicationPassService(
+            adapter=D20RulesSystemAdapter(),
+            aura_loader=lambda _story: [],
+            template_loader=loader,
+        )
+
+    _held(
+        lambda: service(lambda _s, _k: [sphinx]).fall_auras(uuid4(), fighter, tokens),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )
+    service(lambda _s, _k: []).fall_auras(uuid4(), fighter, tokens)
+
+    def broken(_story: Any, _keys: Any) -> list[Any]:
+        raise ValueError("unreadable")
+
+    _held(
+        lambda: service(broken).fall_auras(uuid4(), fighter, tokens),
+        RefusalKind.MISSING_STATE,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Initiative, at both doors
+# ---------------------------------------------------------------------------
+
+
+def test_a_newcomer_sphinx_entering_combat_holds_its_initiative() -> None:
+    """A Sphinx with no instance yet (a newcomer the GameMaster names by its
+    stat block) enters with its uses recorded unspent: its own Initiative is
+    held. A newcomer wolf beside no sphinx rolls."""
+    from afterworlds.models.rpg import EncounterSelection, SubjectRef
+    from tests.pipeline.rpg.test_encounters import _newcomer
+
+    fighter = _fighter()
+
+    def start(template: str) -> RollProposal:
+        new = _newcomer(template)
+        hero = SubjectRef(kind="character", subject_id=fighter.subject_id)
+        return _start([fighter]).model_copy(
+            update={
+                "encounter": EncounterSelection(
+                    combatants=(hero, new.subject),
+                    tie_order=(hero, new.subject),
+                    newcomers=(new,),
+                )
+            }
+        )
+
+    _held(
+        lambda: _play(fighter, [start(SPHINX)], document=TurnCoordination()),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+    )
+    wolf = start("animals.wolf")
+    assert _play(fighter, [wolf], document=TurnCoordination()).roll.called
+
+
+def test_a_sphinx_entering_combat_holds_its_own_initiative() -> None:
+    fighter, sphinx = _fighter(), _sphinx(spent=0)
+    _held(
+        lambda: _play(
+            fighter, [_start([fighter, sphinx])], sphinx, document=TurnCoordination()
+        ),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )
+    spent = _sphinx(spent=2)
+    started = _play(
+        fighter, [_start([fighter, spent])], spent, document=TurnCoordination()
+    )
+    assert started.roll.call_count == 2  # the fighter's and the sphinx's
+
+
+def test_a_nonparticipating_sphinx_is_asked_about_at_combat_start() -> None:
+    """The bystander case: the sphinx is in the story, not in the fight."""
+    fighter, sphinx, wolf = _fighter(), _sphinx(spent=0), _mob("animals.wolf")
+    start = _start([fighter, wolf])
+
+    def run(proposal: RollProposal) -> Any:
+        return _play(
+            fighter, [proposal], wolf, stored=(sphinx,), document=TurnCoordination()
+        )
+
+    _held(lambda: run(start), RefusalKind.MISSING_STATE, sphinx)
+    _held(
+        lambda: run(_stating(start, sphinx)), RefusalKind.UNSUPPORTED_CAPABILITY, sphinx
+    )
+    assert run(_stating(start)).roll.called
+    # The same bystander with both uses spent asks nothing.
+    spent = _sphinx(spent=2)
+    assert _play(
+        fighter, [start], wolf, stored=(spent,), document=TurnCoordination()
+    ).roll.called
+
+
+def test_a_sphinx_joining_a_fight_holds_its_initiative() -> None:
+    fighter, wolf, sphinx = _fighter(), _mob("animals.wolf"), _sphinx(spent=0)
+    under_way = _fight((fighter, 20), (wolf, 10))  # joined at a round's start
+    join = _join([sphinx], [fighter, wolf, sphinx])
+    _held(
+        lambda: _play(fighter, [join], wolf, sphinx, document=under_way),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )
+    # A wolf joining beside a stored sphinx: its range is asked.
+    other = _mob("animals.wolf")
+    joining = _join([other], [fighter, wolf, other])
+    _held(
+        lambda: _play(
+            fighter, [joining], wolf, other, stored=(sphinx,), document=under_way
+        ),
+        RefusalKind.MISSING_STATE,
+        sphinx,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Rollers of other operations, and a fall's save
+# ---------------------------------------------------------------------------
+
+
+def test_a_contest_names_both_rollers() -> None:
+    fighter, wolf = _fighter(), _mob("animals.wolf")
+    contest = RollProposal.model_validate(
+        {
+            "check_label": "Grapple contest",
+            "subsystem_tag": "contest",
+            "visibility": "shown",
+            "operation": "contest",
+            "contest": {
+                "initiator": {
+                    "subject": {
+                        "kind": "character",
+                        "subject_id": str(fighter.subject_id),
+                    },
+                    "ability": "strength",
+                },
+                "resister": {
+                    "subject": {"kind": "creature", "subject_id": str(wolf.subject_id)},
+                    "ability": "dexterity",
+                },
+                "stakes": "the wolf breaks free",
+            },
+        }
+    )
+    assert burst.rollers(contest, fighter, {}, ()) == {
+        ("character", str(fighter.subject_id)),
+        ("creature", str(wolf.subject_id)),
+    }
+    # An attack roll names none.
+    assert burst.rollers(_proposal(wolf, fighter.items[0]), fighter, {}, ()) == set()
+
+
+def _token(ref: str, square: tuple[int, int] | None) -> Token:
+    return Token(
+        token_id=str(uuid4()), glyph="x", ref=ref, side="neutral", square=square
+    )
+
+
+@pytest.mark.parametrize(
+    ("sphinx_square", "outcome"),
+    [
+        ((6, 0), RefusalKind.UNSUPPORTED_CAPABILITY),  # 30 feet: within
+        ((7, 0), None),  # 35 feet
+        (None, RefusalKind.MISSING_STATE),  # placed only coarsely
+        ("absent", None),  # not on the mover's map
+    ],
+)
+def test_a_falls_save_reads_the_map(sphinx_square: Any, outcome: Any) -> None:
+    fighter = _fighter()
+
+    def tokens(sphinx: Any) -> list[Token]:
+        out = [_token(f"character:{fighter.sheet_id}", (0, 0))]
+        if sphinx_square != "absent":
+            out.append(_token(f"creature:{sphinx.subject_id}", sphinx_square))
+        return out
+
+    sphinx, spent = _sphinx(spent=0), _sphinx(spent=2)
+    # Spent, it is silent wherever it stands.
+    burst.fall([spent], fighter, tokens(spent))
+    if outcome is None:
+        burst.fall([sphinx], fighter, tokens(sphinx))
+        return
+    _held(lambda: burst.fall([sphinx], fighter, tokens(sphinx)), outcome, sphinx)
+
+
+def _record(**kw: Any) -> Any:
+    from afterworlds.models.rpg import ResolvedAdjudicationRecord
+
+    base: dict[str, Any] = {
+        "check_label": "r",
+        "visibility": RollVisibility.SHOWN,
+        "expression": "",
+        "raw_rolls": (),
+        "modifiers_json": "{}",
+        "total": 0,
+        "outcome": "undetermined",
+        "sheet_effects": (),
+        "source": "ai",
+        "gm_cheating_at_roll": False,
+    }
+    return ResolvedAdjudicationRecord(**(base | kw))
+
+
+def _edge(kind: str, subject: Any) -> Any:
+    from afterworlds.models.rpg import SubjectRef, TurnEdge
+
+    ref = SubjectRef(kind="creature", subject_id=subject.subject_id)
+    return _record(turn_edge=TurnEdge(kind=kind, subject=ref))  # type: ignore[arg-type]
+
+
+def test_a_falls_save_reads_the_sphinxs_reaction_from_the_turns_encounter() -> None:
+    """The fall reads the encounter's coordination the Turn read: a Reaction
+    spent there lets the save roll. Any record that could give it back first
+    (the sphinx's own turn beginning, an encounter event), with the fall's
+    order among them unrecorded, holds it again. Without an encounter
+    document, no Reaction is spent. Unspent, it holds."""
+    from afterworlds.models.rpg import EncounterEvent, SheetEffect
+
+    fighter, sphinx, dragon = _fighter(), _sphinx(spent=0), _wyrmling()
+
+    def beside(holder: Any) -> list[Token]:  # 5 feet from the landed mover
+        return [
+            _token(f"character:{fighter.sheet_id}", (0, 0)),
+            _token(f"creature:{holder.subject_id}", (1, 0)),
+        ]
+
+    tokens = beside(sphinx)
+    roster = _roster(fighter, sphinx, dragon, begun=fighter)
+    spent = _spent_reaction(roster, sphinx)
+    burst.fall([sphinx], fighter, tokens, spent)
+    burst.fall([sphinx], fighter, tokens, spent, (_edge("begin", dragon),))
+
+    def held(document: Any, *records: Any) -> None:
+        _held(
+            lambda: burst.fall([sphinx], fighter, tokens, document, records),
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            sphinx,
+        )
+
+    held(roster)  # unspent
+    held(None)  # no encounter tracked: the Reaction is never read spent
+    held(spent, _edge("begin", sphinx))  # its turn may begin before the fall
+    held(spent, _record(encounter_event=EncounterEvent(kind="end")))
+    # An untimed Stunned is settled: no turn edge of the Turn lapses it.
+    stunned = _sphinx(spent=0, conditions=["stunned"])
+    burst.fall([stunned], fighter, beside(stunned), roster)
+    burst.fall([stunned], fighter, beside(stunned), roster, (_edge("end", dragon),))
+    # A down sphinx a record of the Turn heals may wake before the fall.
+    down = _sphinx(spent=0, down=True, treatment="character")
+    # (Placed and able, either holds: the controls above are not off the map.)
+    _held(
+        lambda: burst.fall(
+            [stunned], fighter, beside(stunned), None, (_edge("begin", stunned),)
+        ),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        stunned,
+    )
+    burst.fall([down], fighter, beside(down), roster)
+    healed = SheetEffect(
+        target="hit_points",
+        operation="delta",
+        value_json="5",
+        subject_kind="creature",
+        subject_id=down.subject_id,
+    )
+    _held(
+        lambda: burst.fall(
+            [down], fighter, beside(down), roster, (_record(sheet_effects=(healed,)),)
+        ),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        down,
+    )
+
+
+def test_the_services_fall_check_passes_the_encounter_through() -> None:
+    from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
+    from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+
+    fighter, sphinx = _fighter(), _sphinx(spent=0)
+    tokens = (
+        _token(f"character:{fighter.sheet_id}", (0, 0)),
+        _token(f"creature:{sphinx.subject_id}", (1, 0)),
+    )
+    service = RpgAdjudicationPassService(
+        adapter=D20RulesSystemAdapter(),
+        aura_loader=lambda _story: [],
+        template_loader=lambda _s, _k: [sphinx],
+    )
+    roster = _roster(fighter, sphinx, begun=fighter)
+    service.fall_auras(uuid4(), fighter, tokens, _spent_reaction(roster, sphinx), ())
+    _held(
+        lambda: service.fall_auras(uuid4(), fighter, tokens, roster, ()),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )
+
+
+def test_a_resumed_sequence_past_the_check_reads_the_same_sphinx() -> None:
+    """A delivery checkpoint applied the check: the resumed Turn reads the
+    story's sphinx all the same, so its reads match the paused Turn's."""
+    from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
+    from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+    from tests.pipeline.rpg.test_adjudication_service import _STORY_ID
+    from tests.pipeline.rpg.test_turn_sequencing import actor_turn
+
+    fighter, sphinx = _fighter(), _sphinx(spent=0)
+    service = RpgAdjudicationPassService(
+        adapter=D20RulesSystemAdapter(),
+        coordination_loader=actor_turn(fighter),
+        bounded_loader=lambda _story, _ref: [],
+        aura_loader=lambda _story: [],
+        template_loader=lambda _story, _keys: [sphinx],
+    )
+    turn = [_stating(CLIMB), _stating(CLIMB)]
+    paused = service.prepare_turn(_STORY_ID, fighter, turn)
+    resumed = service.prepare_turn(_STORY_ID, fighter, turn, delivered=2)
+    assert resumed.reads() == paused.reads()
+    assert f"creature:{sphinx.subject_id}" in resumed.reads()["subjects"]

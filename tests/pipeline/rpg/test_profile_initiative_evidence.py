@@ -543,10 +543,16 @@ REVIEWED: dict[str, tuple[str, str, frozenset[str]]] = {
         frozenset({"monsters.will_o_wisp.will_o_wisp"}),
     ),
     "Burst of Ingenuity (2/Day)": (
-        "optional_unoffered",
+        "held_before_any_die",
         "a Reaction adding 2 to its own or a nearby creature's ability check, "
-        "Initiative included: optional, so a roll without it is a legal "
-        "outcome, but the GameMaster is never offered it. Open (M4 traits)",
+        "Initiative included; not executed (#231 M1 m1-burst): while it can "
+        "answer (a use left or uncounted, its Reaction available, present and "
+        "able to react) the service refuses its own start_encounter or "
+        "join_encounter Initiative before any die, and asks or refuses a "
+        "nearby roller's through auras_in_range (service._burst, burst.check; "
+        "test_burst_of_ingenuity). With both uses spent it rolls its printed "
+        "Initiative. The adapter-level run here is unchanged: the hold is the "
+        "service's. Open (row open; execution M4)",
         frozenset({"monsters.sphinxes.sphinx_of_wonder"}),
     ),
     **{
@@ -583,6 +589,7 @@ DISPOSITIONS = {
     "state_never_reached",
     "recorded_condition",
     "optional_unoffered",
+    "held_before_any_die",
     "created_placement",
 }
 

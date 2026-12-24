@@ -690,6 +690,168 @@ def _bystander_drop(case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _reaction_spent(
+    actor: TurnSubject, target: TurnSubject, when: str
+) -> TurnCoordination:
+    """*actor*'s begun encounter turn with *target*'s Reaction taken: in it
+    (``this_turn``), on an ``earlier_turn``, or in a record stored before
+    ``taken_in_turn`` (``unrecorded_turn``)."""
+    from tests.pipeline.rpg.test_m1_playability import _reaction_taken
+
+    document = _reaction_taken(actor, target)
+    assert document.encounter is not None and document.active is not None
+    if when == "earlier_turn":
+        active = document.active.model_copy(update={"instance": 2})
+        return document.model_copy(update={"active": active})
+    if when == "unrecorded_turn":
+        stored = document.model_dump(mode="json")
+        del stored["encounter"]["reactions_spent"][0]["taken_in_turn"]
+        return TurnCoordination.model_validate(stored)
+    assert when == "this_turn", when
+    return document
+
+
+def _attributed(
+    run: Callable[[], dict[str, Any]],
+    removed: Callable[[], Any],
+    label: str,
+) -> dict[str, Any]:
+    """*run*, a refusal attributed to *label* by removal: under *removed* (a
+    context taking that one contributor away) the same probe must run, or
+    the refusal is someone else's and is reported as found. For a refusal
+    whose detail names nothing, because it reaches the player."""
+    try:
+        return run()
+    except AdjudicationRefusal as refusal:
+        try:
+            with removed():
+                run()
+        except AdjudicationRefusal:
+            raise refusal from None
+        raise AdjudicationRefusal(
+            refusal.kind,
+            f"{refusal.detail} [attributed to {label} by removal: without it "
+            "the same probe runs]",
+        ) from refusal
+
+
+def _hit_reaction_seam(case: dict[str, Any]) -> dict[str, Any]:
+    """``hit_reactions.refuse`` itself, for an exclusion the attack routes
+    mask with an earlier refusal of their own (Redirect Attack's sight: both
+    routes refuse a Blinded target or an Invisible attacker first). A
+    Wizard's melee attack roll on *target*; *attacker_conditions*: its."""
+    from afterworlds.pipeline.rpg import hit_reactions
+
+    conditions = _conditions({"conditions": case.get("attacker_conditions", ())})
+    hit_reactions.refuse(
+        _creature(case["target"]),
+        _attacker(conditions=conditions),
+        ranged=bool(case.get("ranged")),
+        damage_types=(DamageType.BLUDGEONING,),
+        coordination=None,
+        subjects=(),
+        in_range=(),
+    )
+    return {"changed": False}
+
+
+def _opportunity(case: dict[str, Any]) -> dict[str, Any]:
+    """A hero leaving the reach of the creature *subject* on the hero's own
+    encounter turn (``reactions.opportunity_triggers``, the yard of
+    ``test_reactions``). *spent*: the creature's Reaction taken
+    ``this_turn``, on an ``earlier_turn`` or in an ``unrecorded_turn``
+    record; *ready*: it holds a Ready. A refusal is attributed by removal,
+    whatever its wording: from ``hit_reactions.EVERY_TURN`` (Reactive), then
+    from ``reactions.EXTRA_OPPORTUNITY`` (Reactive Heads)."""
+    from afterworlds.pipeline.rpg import hit_reactions, reactions
+    from tests.pipeline.rpg.test_m1_reactive import _fight, _triggers
+
+    creature = _creature(case["subject"])
+    document = _fight(creature, spent=case.get("spent"), ready=bool(case.get("ready")))
+
+    def run() -> dict[str, Any]:
+        triggers = _triggers(creature, document)
+        return {"offered": len({str(t.reactor.subject_id) for t in triggers})}
+
+    def without(module: Any, table: str) -> Callable[[], Any]:
+        @contextmanager
+        def removed() -> Iterator[None]:
+            with patch.object(module, table, frozenset()):
+                yield
+
+        return removed
+
+    def heads() -> dict[str, Any]:
+        return _attributed(
+            run, without(reactions, "EXTRA_OPPORTUNITY"), "Reactive Heads"
+        )
+
+    try:
+        return _attributed(run, without(hit_reactions, "EVERY_TURN"), "Reactive")
+    except AdjudicationRefusal as refusal:
+        if "[attributed to" in refusal.detail:
+            raise
+    return heads()
+
+
+def _burst(case: dict[str, Any]) -> dict[str, Any]:
+    """Burst of Ingenuity through the adjudication service, a Sphinx of
+    Wonder stored in the story and named by no proposal
+    (``test_shared_damage._play``). *route*: ``check`` (a Fighter 1's
+    Athletics climb), ``save`` (a wyrmling's Acid Breath on a wolf),
+    ``own_save`` (the breath on the sphinx itself, which the Turn names),
+    ``own_initiative`` (``start_encounter`` with the sphinx a combatant),
+    ``initiative`` (the Fighter and a wolf start combat beside it) or
+    ``attack`` (the Fighter's Greatclub on a wolf); *holder*: the stored
+    template (the Sphinx of Wonder) at 24 Hit Points, *sphinx*: its further
+    spec (*spent*, *conditions*); *stated*: as ``_shared_damage``. The
+    refusal names nothing, so it is attributed by removal from
+    ``burst.TEMPLATES``."""
+    from afterworlds.pipeline.rpg import burst
+    from tests.pipeline.rpg import test_shared_damage as shared
+    from tests.pipeline.rpg.test_burst_of_ingenuity import CLIMB
+    from tests.pipeline.rpg.test_encounters import _start
+
+    fighter = shared._fighter()
+    sphinx = _creature({"creature": case["holder"], "hp": 24, **case.get("sphinx", {})})
+    wolf = shared._mob("animals.wolf", hp=40)
+    dragon = _wyrmling()
+    route = case["route"]
+    named: tuple[Any, ...]
+    # Initiative: ``start_encounter`` with the sphinx a combatant
+    # (``own_initiative``) or the Fighter and the wolf beside it.
+    document = TurnCoordination() if route.endswith("initiative") else None
+    if route == "check":
+        proposal, named = CLIMB, ()
+    elif route == "own_initiative":
+        proposal, named = _start([fighter, sphinx]), (sphinx,)
+    elif route == "initiative":
+        proposal, named = _start([fighter, wolf]), (wolf,)
+    elif route == "attack":
+        proposal, named = shared._swing(wolf), (wolf,)
+    else:
+        victim = sphinx if route == "own_save" else wolf
+        proposal, named = _breath(dragon, victim), (dragon, victim)
+    if case.get("stated") == "named":
+        proposal = shared._stating(proposal, sphinx)
+    elif case.get("stated") == "empty":
+        proposal = shared._stating(proposal)
+    stored = () if route.startswith("own_") else (sphinx,)
+
+    def run() -> dict[str, Any]:
+        dice = shared._play(
+            fighter, [proposal], *named, stored=stored, document=document
+        )
+        return {"rolled": dice.roll.called}
+
+    @contextmanager
+    def without() -> Iterator[None]:
+        with patch.object(burst, "TEMPLATES", frozenset()):
+            yield
+
+    return _attributed(run, without, "Burst of Ingenuity")
+
+
 def _weapon_attack(case: dict[str, Any]) -> dict[str, Any]:
     """*weapon*: the wielded weapon's record (a Club by default); *ability*:
     the attack's stated ability (a Finesse weapon needs one);
@@ -725,11 +887,29 @@ def _weapon_attack(case: dict[str, Any]) -> dict[str, Any]:
                 i.item_id for i in attacker.items if i.record_key == ammo
             ),
         }
+    # *selection*: further selection facts as stated (a thrown shot's band).
+    facts |= case.get("selection", {})
+    if "attacker_conditions" in case:  # e.g. an Invisible attacker
+        conditions = _conditions({"conditions": case["attacker_conditions"]})
+        attacker = _with_state(attacker, conditions=conditions)
     faces = tuple(case.get("faces", (4,)))
     d20 = case.get("d20", 19)  # the attack roll's face
-    record = _run(
-        attacker, target, _proposal(target, weapon, **facts), _dice((d20,), faces)
-    )
+    proposal = _proposal(target, weapon, **facts)
+    if "reaction" in case:
+        # The target's Reaction recorded taken in the attacker's encounter
+        # turn (``this_turn``), an ``earlier_turn``, or a record stored before
+        # ``taken_in_turn`` (``unrecorded_turn``): the Turn's coordination.
+        record = D20RulesSystemAdapter().resolve_roll(
+            proposal,
+            attacker,
+            None,
+            _dice((d20,), faces),
+            gm_cheating=False,
+            subjects={_key(target): target},
+            coordination=_reaction_spent(attacker, target, case["reaction"]),
+        )
+    else:
+        record = _run(attacker, target, proposal, _dice((d20,), faces))
     provenance = json.loads(record.modifiers_json)
     outcome = (provenance.get("damage") or {}).get("outcome")
     return {
@@ -766,11 +946,21 @@ def _breath_on_creature(case: dict[str, Any]) -> dict[str, Any]:
 def _save_effect_on_creature(case: dict[str, Any]) -> dict[str, Any]:
     """*source*'s save-effect *entry* (one affecting each enemy in its area)
     on the creature *target*, named its enemy there, which succeeds (a
-    natural 20)."""
+    natural 20). *source_spent*: the source's usage counters (``_creature``'s
+    *spent*), e.g. its breath's Recharge, charged."""
     from afterworlds.models.rpg import CreatureSaveEffectSelection
 
-    source = _creature({"creature": case["source"], "hp": 100})
+    source = _creature(
+        {
+            "creature": case["source"],
+            "hp": 100,
+            **({"spent": case["source_spent"]} if "source_spent" in case else {}),
+        }
+    )
     target = _creature(case["target"])
+    # *cohort* false: an entry affecting every creature in its area (a
+    # line), whose selection names its targets only.
+    cohort = {"enemies_in_area": (_ref(target),)} if case.get("cohort", True) else {}
     proposal = RollProposal(
         check_label=case["entry"],
         subsystem_tag="save_effect",
@@ -780,7 +970,7 @@ def _save_effect_on_creature(case: dict[str, Any]) -> dict[str, Any]:
             source=_ref(source),
             entry=case["entry"],
             targets=(_ref(target),),
-            enemies_in_area=(_ref(target),),
+            **cohort,
         ),
     )
     record = D20RulesSystemAdapter().resolve_roll(
@@ -1122,12 +1312,24 @@ def _shared_damage(case: dict[str, Any]) -> dict[str, Any]:
     GameMaster names the holder in ``auras_in_range``), ``empty`` or absent
     (unstated). The refusal names nothing (its detail reaches the player),
     so it is attributed by removal: the same Turn without the holder's
-    ``SHARED_DAMAGE`` entry must roll, or the refusal is someone else's."""
+    ``SHARED_DAMAGE`` entry must roll, or the refusal is someone else's.
+
+    *contributor* (#231 M1, m1-reactac): the guardian holds two, Bound and
+    Protection (``hit_reactions.BYSTANDER``, an attack roll's hit on the
+    wearer), and the service finds a stored guardian only through the
+    ``SHARED_DAMAGE`` table, so removing Bound's entry silences both.
+    ``bound`` (the default) therefore probes Bound with Protection's entry
+    absent; ``protection`` probes Protection with Bound's check passed over
+    (its table kept, so the guardian is still found) and attributes by
+    removing Protection's entry; ``both`` runs them as they stand, the
+    refusal unattributed. *holder_conditions*: the holder's."""
+    from afterworlds.pipeline.rpg import hit_reactions
     from tests.pipeline.rpg import test_shared_damage as shared
 
     template = case["holder"]
+    contributor = case.get("contributor", "bound")
     fighter = shared._fighter()
-    holder = shared._mob(template, hp=60)
+    holder = shared._mob(template, hp=60, conditions=case.get("holder_conditions", ()))
     wolf = shared._mob("animals.wolf", hp=40)
     on_holder = bool(case.get("on_holder"))
     proposal: RollProposal
@@ -1153,25 +1355,41 @@ def _shared_damage(case: dict[str, Any]) -> dict[str, Any]:
         proposal = shared._stating(proposal)
     stored = () if on_holder else (holder,)
 
-    def run() -> Any:
-        return shared._play(fighter, [proposal], *named, stored=stored)
+    def play() -> dict[str, Any]:
+        dice = shared._play(fighter, [proposal], *named, stored=stored)
+        return {"rolled": dice.roll.called, "changed": False}
 
-    try:
-        dice = run()
-    except AdjudicationRefusal as refusal:
-        entry = prose_holds.SHARED_DAMAGE.pop(template)
+    if contributor == "both":
+        return play()
+    if contributor == "protection":
+        # Emptied by a bypass, no refusal is left to attribute.
+        label = getattr(hit_reactions.BYSTANDER.get(template), "entry", template)
+
+        @contextmanager
+        def unprotected() -> Iterator[None]:
+            others = {k: v for k, v in hit_reactions.BYSTANDER.items() if k != template}
+            with patch.object(hit_reactions, "BYSTANDER", others):
+                yield
+
+        with patch.object(prose_holds, "check_shared_damage", lambda *_: None):
+            return _attributed(play, unprotected, label)
+    others = {k: v for k, v in hit_reactions.BYSTANDER.items() if k != template}
+    with patch.object(hit_reactions, "BYSTANDER", others):
         try:
-            run()
-        except AdjudicationRefusal:
-            raise refusal from None
-        finally:
-            prose_holds.SHARED_DAMAGE[template] = entry
-        raise AdjudicationRefusal(
-            refusal.kind,
-            f"{refusal.detail} [attributed to {entry[0]} by removal: without "
-            "its entry the same Turn rolls]",
-        ) from refusal
-    return {"rolled": dice.roll.called, "changed": False}
+            return play()
+        except AdjudicationRefusal as refusal:
+            entry = prose_holds.SHARED_DAMAGE.pop(template)
+            try:
+                play()
+            except AdjudicationRefusal:
+                raise refusal from None
+            finally:
+                prose_holds.SHARED_DAMAGE[template] = entry
+            raise AdjudicationRefusal(
+                refusal.kind,
+                f"{refusal.detail} [attributed to {entry[0]} by removal: without "
+                "its entry the same Turn rolls]",
+            ) from refusal
 
 
 def _aura_check(case: dict[str, Any]) -> dict[str, Any]:
@@ -1204,6 +1422,9 @@ PROBES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "initiative": _initiative,
     "fall": _fall,
     "reroll": _reroll,
+    "hit_reaction_seam": _hit_reaction_seam,
+    "opportunity": _opportunity,
+    "burst": _burst,
 }
 
 
@@ -1624,7 +1845,10 @@ def test_bypassing_the_exhaustion_reduction_is_reported(
 def test_bypassing_shared_damage_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """Bound and Confer Fire Resistance (m1-playtest-bystanders): without the
     check, damage the GameMaster says a holder covers, or does not state,
-    rolls unchanged on every route (omissions)."""
+    rolls unchanged on every route (omissions). The Bound probe keeps the
+    guardian's Protection out (``_shared_damage``, m1-reactac), so the
+    attack-roll cases still measure Bound rather than the Reaction that now
+    also refuses them."""
     monkeypatch.setattr(prose_holds, "check_shared_damage", lambda *_: None)
     problems = compare("damage_side_effects")
     for i in (4, 5, 6, 7, 10, 11):
@@ -1718,6 +1942,203 @@ def test_bypassing_the_protective_magic_guard_is_reported(
             "expected refused_other, observed silent"
         )
         for p in compare("conditional_creature_defense")
+    )
+
+
+# ---------------------------------------------------------------------------
+# m1-reactac: creature Reactions and Reaction economy (#231 M1 AC1)
+# ---------------------------------------------------------------------------
+
+
+def _case_templates(case: dict[str, Any]) -> set[str]:
+    """The creature templates a case puts in the contributor's place: its
+    target, subject or holder."""
+    found = {case.get("holder")} | {
+        spec.get("creature")
+        for spec in (case.get("target"), case.get("subject"))
+        if isinstance(spec, dict)
+    }
+    return {t for t in found if isinstance(t, str)}
+
+
+def unprobed_members(row_id: str) -> list[str]:
+    """Members of a grouped row (each scan hit it holds, placed in its stat
+    block by the source alone, ``_stat_blocks``) with no applicable case
+    placing that template in the contributor's role."""
+    by_line = {key: t for t, lines in _stat_blocks().items() for key, _ in lines}
+    members = {by_line[k] for k, v in catalogue()["hits"].items() if v == row_id}
+    probed = {
+        t
+        for case in _rows()[row_id]["cases"]
+        if case["role"] == "applicable"
+        for t in _case_templates(case)
+    }
+    return sorted(members - probed)
+
+
+@pytest.mark.parametrize(
+    "row_id", sorted(k for k, r in _rows().items() if r.get("members_probed"))
+)
+def test_every_member_of_a_reaction_row_is_probed(row_id: str) -> None:
+    """A grouped Reaction row witnesses each holder, not a representative:
+    the membership comes from the source scan, so a holder no case reaches
+    is visible (the Marilith and the Hydra included, through the
+    creature_reaction_economy scan)."""
+    assert unprobed_members(row_id) == []
+
+
+def test_a_member_left_unprobed_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Negative control: drop the Rust Monster's cases and the membership
+    check names it."""
+    row = dict(_rows()["creature_attack_reaction"])
+    row["cases"] = [
+        c
+        for c in row["cases"]
+        if "monsters.rust_monster.rust_monster" not in _case_templates(c)
+    ]
+    monkeypatch.setitem(_rows(), "creature_attack_reaction", row)
+    assert unprobed_members("creature_attack_reaction") == [
+        "monsters.rust_monster.rust_monster"
+    ]
+
+
+def _expected_only(row_id: str, omitted: set[int]) -> None:
+    """Under a bypass: exactly the cases *omitted* differ, each reported as
+    an omitted contributor; every other case (inapplicables included) is
+    unchanged."""
+    problems = compare(row_id)
+    differing = {int(p.split("[", 1)[1].split("]", 1)[0]) for p in problems}
+    assert differing == omitted, problems
+    for i in omitted:
+        assert _omitted(problems, f"{row_id}[{i}] applicable"), problems
+
+
+def _indices(row_id: str, test: Callable[[dict[str, Any]], bool]) -> set[int]:
+    return {i for i, c in enumerate(_rows()[row_id]["cases"]) if test(c)}
+
+
+def test_bypassing_the_own_hit_reactions_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the targets' own Reactions unread (``hit_reactions.OWN``
+    emptied), every hit a Parry, Riposte, Whirlwind of Sand, Redirect Attack,
+    Reflexive Antennae or Deflect Missile could answer lands: each an
+    omission. The pre-die over-hold (case 1) is reported as lifted; the
+    sight masks, Protection and the inapplicables are unchanged. The
+    Marilith's Parry on the reactive row goes the same way."""
+    from afterworlds.pipeline.rpg import hit_reactions
+
+    monkeypatch.setattr(hit_reactions, "OWN", {})
+    own = _indices(
+        "creature_attack_reaction",
+        lambda c: c["role"] == "applicable"
+        and c["kind"] in ("weapon_attack", "hit_reaction_seam"),
+    )
+    problems = compare("creature_attack_reaction")
+    differing = {int(p.split("[", 1)[1].split("]", 1)[0]) for p in problems}
+    assert differing == own | {1}, problems
+    for i in own:
+        assert _omitted(problems, f"creature_attack_reaction[{i}] applicable"), problems
+    assert any(
+        p.startswith(
+            "creature_attack_reaction[1] inapplicable weapon_attack: expected "
+            "refused_naming, observed silent"
+        )
+        for p in problems
+    ), problems
+    _expected_only(
+        "reactive",
+        _indices(
+            "reactive",
+            lambda c: c["role"] == "applicable" and c["kind"] == "weapon_attack",
+        ),
+    )
+
+
+def test_bypassing_protection_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the bystander guardian unread (``hit_reactions.BYSTANDER``
+    emptied), a hit on a possible wearer rolls, named or unstated: each an
+    omission. Bound's own cases are unchanged."""
+    from afterworlds.pipeline.rpg import hit_reactions
+
+    monkeypatch.setattr(hit_reactions, "BYSTANDER", {})
+    _expected_only(
+        "creature_attack_reaction",
+        _indices(
+            "creature_attack_reaction",
+            lambda c: c["role"] == "applicable"
+            and c.get("contributor") == "protection",
+        ),
+    )
+    assert compare("damage_side_effects") == []
+
+
+def test_bypassing_reactive_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With Reactive unread (``hit_reactions.EVERY_TURN`` emptied), a
+    Marilith spent on an earlier or unrecorded turn is passed over silently,
+    its Ready's end goes unguarded, and its Parry no longer holds: every
+    applicable case an omission, the same-turn and ordinary cases
+    unchanged. creature_attack_reaction is unchanged (an unspent Marilith)."""
+    from afterworlds.pipeline.rpg import hit_reactions
+
+    monkeypatch.setattr(hit_reactions, "EVERY_TURN", frozenset())
+    _expected_only(
+        "reactive", _indices("reactive", lambda c: c["role"] == "applicable")
+    )
+    assert compare("creature_attack_reaction") == []
+
+
+def test_bypassing_reactive_heads_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With Reactive Heads unread (``reactions.EXTRA_OPPORTUNITY`` emptied), a
+    spent Hydra is passed over silently again, the omission this batch first
+    observed: each applicable case. The controls are unchanged, and so is
+    the Marilith's Reactive."""
+    from afterworlds.pipeline.rpg import reactions
+
+    monkeypatch.setattr(reactions, "EXTRA_OPPORTUNITY", frozenset())
+    _expected_only(
+        "reactive_heads",
+        _indices("reactive_heads", lambda c: c["role"] == "applicable"),
+    )
+    assert compare("reactive") == []
+
+
+def test_bypassing_split_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With ``split.before_damage`` passed over, damage that could Bloody
+    the Ochre Jelly and the pudding's Lightning land (omissions). The
+    jelly's Slashing lands on its Immunity, so it reads as the Immunity's
+    change, not as silent: still reported. The Corrosive Form mask and the
+    inapplicables stay."""
+    from afterworlds.pipeline.rpg import split
+
+    monkeypatch.setattr(split, "before_damage", lambda *_a, **_k: None)
+    problems = compare("split")
+    assert {int(p.split("[", 1)[1].split("]", 1)[0]) for p in problems} == {
+        0,
+        1,
+        8,
+    }, problems
+    assert _omitted(problems, "split[0] applicable"), problems
+    assert _omitted(problems, "split[8] applicable"), problems
+    assert any(
+        p.startswith("split[1] applicable")
+        and "expected refused_naming, observed executed" in p
+        for p in problems
+    ), problems
+
+
+def test_bypassing_burst_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the sphinx's template unread (``burst.TEMPLATES`` emptied), every
+    check and save it could change rolls, named, unstated or its own: each
+    an omission. The inapplicables roll as before."""
+    from afterworlds.pipeline.rpg import burst
+
+    monkeypatch.setattr(burst, "TEMPLATES", frozenset())
+    _expected_only(
+        "burst_of_ingenuity",
+        _indices("burst_of_ingenuity", lambda c: c["role"] == "applicable"),
     )
 
 
@@ -2071,6 +2492,11 @@ def test_bypassing_the_dying_burst_guard_is_reported(
         ("death_burst", 4),
         ("death_burst", 5),
         ("greater_magic_resistance", 2),
+        # m1-reactac: the hit-Reaction, Reactive and Split holds.
+        *(("creature_attack_reaction", i) for i in (0, 1, 9, 10, 11, 12)),
+        ("reactive", 6),
+        ("split", 0),
+        ("split", 8),
     ],
 )
 def test_a_precision_refusal_rolls_no_die(

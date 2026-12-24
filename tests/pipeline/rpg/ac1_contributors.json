@@ -104,6 +104,18 @@
    ]
   },
   {
+   "id": "creature_reaction_economy",
+   "about": "a stat block's Traits entry naming Reactions: a trait that changes how many Reactions a creature has or when it regains one changes every Reaction above (#231 M1 m1-reactac: the Marilith's Reactive and the Hydra's Reactive Heads had no source membership)",
+   "files": [
+    "monsters-A-Z.md",
+    "animals.md"
+   ],
+   "section": "Traits",
+   "patterns": [
+    "\\bReactions?\\b"
+   ]
+  },
+  {
    "id": "creature_defense_lines",
    "about": "a stat block's Resistances, Immunities or Vulnerabilities line holding anything besides a plain list of damage types and conditions (a condition, a choice, an exception). Not a phrase match: the vocabulary is the complement, so any new qualifying wording is a hit (#231 M1 m1-ac: the conditional defenses)",
    "files": [
@@ -6353,29 +6365,123 @@
    "quote": "adds 2 to its AC against that attack, possibly causing it to miss",
    "path": "attack against a creature (its Reaction)",
    "names": [
-    "Parry"
+    "Parry",
+    "Riposte",
+    "Whirlwind of Sand",
+    "Redirect Attack",
+    "Reflexive Antennae",
+    "Deflect Missile",
+    "Protection"
    ],
+   "members_probed": true,
    "cases": [
     {
      "role": "applicable",
      "kind": "weapon_attack",
-     "expect": "silent",
+     "expect": "refused_naming",
      "target": {"creature": "monsters.knight.knight", "hp": 52},
      "d20": 17,
-     "shows": "\"outcome\": \"damaged\"",
-     "note": "a Club totals 18 against the Knight's AC 18 and hits; Parry (+2) could make it miss, but the GameMaster is never asked and nothing refuses: the damage lands"
+     "shows": "the target's Parry",
+     "note": "Parry shape (AC after a melee hit): a Club totalling 18 against the Knight's AC 18 hits and Parry (+2) could make it miss: refused before any die (was silent before m1-hit: the damage landed)"
     },
     {
      "role": "inapplicable",
      "kind": "weapon_attack",
-     "expect": "silent",
+     "expect": "refused_naming",
      "target": {"creature": "monsters.knight.knight", "hp": 52},
      "d20": 19,
-     "note": "a total of 20 still hits AC 20: Parry cannot change it"
-    }
+     "shows": "the target's Parry",
+     "note": "a total of 20 still hits AC 20, so Parry cannot change it; the refusal comes before the die, which it cannot read: the recorded pre-die over-hold (finding)"
+    },
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.bandits.bandit_captain", "hp": 300}, "shows": "the target's Parry", "note": "Parry, monsters-A-Z.md:1091"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.erinyes.erinyes", "hp": 300}, "shows": "the target's Parry", "note": "Parry, :5882"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.gladiator.gladiator", "hp": 300}, "shows": "the target's Parry", "note": "Parry, :7171"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.marilith.marilith", "hp": 300}, "shows": "the target's Parry", "note": "Parry, :11165 (its Reactive: the reactive row)"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.noble.noble", "hp": 300}, "shows": "the target's Parry", "note": "Parry, :12409"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.warriors.veteran_warrior", "hp": 300}, "shows": "the target's Parry", "note": "Parry, :17976"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.pirates.pirate_captain", "hp": 300}, "shows": "the target's Riposte", "note": "Riposte, :13122 (the Parry shape)"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300}, "shows": "the target's Redirect Attack", "note": "Redirect Attack shape (another target, before the roll), :7487: an attack roll by a creature the goblin can see"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.mummies.mummy_lord", "hp": 300}, "weapon": "equipment.weapons.dagger", "ability": "dexterity", "selection": {"range": "within_normal_range", "thrown": true, "hostiles_within_5_feet": [], "target_within_5_feet": false}, "shows": "the target's Whirlwind of Sand", "note": "Whirlwind of Sand shape (AC after any hit), :12046: a thrown (ranged) Dagger still triggers it"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.rust_monster.rust_monster", "hp": 300}, "weapon": "equipment.weapons.dagger", "ability": "dexterity", "selection": {"range": "within_normal_range", "thrown": true, "hostiles_within_5_feet": [], "target_within_5_feet": false}, "shows": "the target's Reflexive Antennae", "note": "Reflexive Antennae shape (a consequence on any hit), :14484"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.stone_giant.stone_giant", "hp": 300}, "weapon": "equipment.weapons.dagger", "ability": "dexterity", "selection": {"range": "within_normal_range", "thrown": true, "hostiles_within_5_feet": [], "target_within_5_feet": false}, "shows": "the target's Deflect Missile", "note": "Deflect Missile shape (ranged B/P/S damage reduced), :16563: a thrown Dagger's Piercing"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.knight.knight", "hp": 300}, "weapon": "equipment.weapons.dagger", "ability": "dexterity", "selection": {"range": "within_normal_range", "thrown": true, "hostiles_within_5_feet": [], "target_within_5_feet": false}, "shows": "\"outcome\": \"damaged\"", "note": "a thrown Dagger is a ranged attack roll: Parry (a melee attack roll) cannot answer it"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.pirates.pirate_captain", "hp": 300}, "weapon": "equipment.weapons.dagger", "ability": "dexterity", "selection": {"range": "within_normal_range", "thrown": true, "hostiles_within_5_feet": [], "target_within_5_feet": false}, "shows": "\"outcome\": \"damaged\"", "note": "the same for Riposte"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.knight.knight", "hp": 300, "conditions": ["incapacitated"]}, "shows": "\"outcome\": \"damaged\"", "note": "Incapacitated: no Reactions"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.knight.knight", "hp": 300}, "reaction": "this_turn", "shows": "\"outcome\": \"damaged\"", "note": "its Reaction already taken in the Turn's encounter"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.stone_giant.stone_giant", "hp": 300}, "shows": "\"outcome\": \"damaged\"", "note": "a melee Club: Deflect Missile answers a ranged attack roll only"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.stone_giant.stone_giant", "hp": 300, "spent": {"monsters.stone_giant.stone_giant/Deflect Missile": [1, 1]}}, "weapon": "equipment.weapons.dagger", "ability": "dexterity", "selection": {"range": "within_normal_range", "thrown": true, "hostiles_within_5_feet": [], "target_within_5_feet": false}, "shows": "\"outcome\": \"damaged\"", "note": "its typed Recharge spent: no Deflect Missile"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.rust_monster.rust_monster", "hp": 300}, "reaction": "this_turn", "shows": "\"outcome\": \"damaged\"", "note": "Reflexive Antennae with the Reaction taken"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.mummies.mummy_lord", "hp": 300, "conditions": ["incapacitated"]}, "weapon": "equipment.weapons.dagger", "ability": "dexterity", "selection": {"range": "within_normal_range", "thrown": true, "hostiles_within_5_feet": [], "target_within_5_feet": false}, "shows": "\"outcome\": \"damaged\"", "note": "Whirlwind of Sand with the holder Incapacitated"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "refused_other", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300, "conditions": ["blinded"]}, "masked_by": "sight that depends on a sense's range", "note": "a Blinded goblin cannot see the attacker, so Redirect Attack is out; the route's own sight rule refuses first (an over-hold, not a silent roll); the next case is the underlying observation"},
+    {"role": "inapplicable", "kind": "hit_reaction_seam", "expect": "silent", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300, "conditions": ["blinded"]}, "note": "underlying observation at the seam: Blinded, Redirect Attack is ruled out"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "refused_other", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300}, "attacker_conditions": ["invisible"], "masked_by": "sight that depends on a sense's range", "note": "an Invisible attacker (the Goblin Boss has Darkvision only, :7463): masked the same way"},
+    {"role": "inapplicable", "kind": "hit_reaction_seam", "expect": "silent", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300}, "attacker_conditions": ["invisible"], "note": "underlying observation at the seam: the attacker unseen"},
+    {"role": "applicable", "kind": "hit_reaction_seam", "expect": "refused_naming", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300}, "shows": "the target's Redirect Attack", "note": "the seam's pair: a seen attacker is held"},
+    {"role": "applicable", "kind": "shared_damage", "expect": "refused_naming", "contributor": "protection", "route": "creature_attack", "holder": "monsters.shield_guardian.shield_guardian", "stated": "named", "shows": "attributed to Protection by removal", "note": "Protection shape (a bystander's Reaction), :15147: a wolf's Bite (an attack roll) on a possible amulet wearer, the GameMaster naming the stored guardian (Bound's check passed over to isolate Protection; the both-live case is below)"},
+    {"role": "applicable", "kind": "shared_damage", "expect": "refused_naming", "contributor": "protection", "route": "creature_attack", "holder": "monsters.shield_guardian.shield_guardian", "shows": "state auras_in_range", "note": "auras_in_range unstated: MISSING_STATE asks for it"},
+    {"role": "applicable", "kind": "shared_damage", "expect": "refused_naming", "contributor": "protection", "route": "weapon_attack", "holder": "monsters.shield_guardian.shield_guardian", "stated": "named", "shows": "attributed to Protection by removal", "note": "the character's own Greatclub on a possible wearer"},
+    {"role": "inapplicable", "kind": "shared_damage", "expect": "silent", "contributor": "protection", "route": "creature_attack", "holder": "monsters.shield_guardian.shield_guardian", "stated": "empty", "note": "the GameMaster's empty list: no covered wearer"},
+    {"role": "inapplicable", "kind": "shared_damage", "expect": "silent", "contributor": "protection", "route": "creature_save_effect", "holder": "monsters.shield_guardian.shield_guardian", "stated": "named", "note": "a breath (no attack roll) on a named wearer: Protection's trigger cannot occur"},
+    {"role": "inapplicable", "kind": "shared_damage", "expect": "silent", "contributor": "protection", "route": "weapon_attack", "holder": "monsters.shield_guardian.shield_guardian", "on_holder": true, "note": "an attack on the guardian itself"},
+    {"role": "inapplicable", "kind": "shared_damage", "expect": "silent", "contributor": "protection", "route": "creature_attack", "holder": "monsters.shield_guardian.shield_guardian", "stated": "named", "holder_conditions": ["incapacitated"], "note": "the named guardian Incapacitated: no Reaction"},
+    {"role": "applicable", "kind": "shared_damage", "expect": "refused_other", "contributor": "both", "route": "creature_attack", "holder": "monsters.shield_guardian.shield_guardian", "stated": "named", "masked_by": "a covering creature's trait changes this damage", "note": "both live, as play runs them: Bound's check refuses first (before the hit-Reaction seam); Protection is the case above"}
    ],
-   "finding": "Open in M1 (pre-existing omission; newly found by the creature_reactions scan, no runtime name): a creature's Reaction answering an attack aimed at it is neither offered to the GameMaster nor refused, so the delivered result is always the 'Reaction not used' branch. Shapes: (a) AC added after a hit, witnessed on the weapon_attack seam (case 0): Parry x7 (bandit, erinyes, gladiator, knight, marilith, noble, warrior), Riposte (pirate), Whirlwind of Sand (mummy); (b) not witnessed here: Redirect Attack (goblin; changes the target), Reflexive Antennae (rust monster; a consequence on hit), Protection (the Shield Guardian's amulet wearer; a bystander), Deflect Missile (giant; ranged damage). Case 0: a hit Parry could turn into a miss deals its damage, the GameMaster's source-given choice foreclosed. Not a delivered-Turn witness. Protective Magic, the same shape, is guarded (its own row). Per #231, a newly discovered contributor reopens the affected claims, and M1 needs a witnessed correct result or a precise tested refusal; until then this row stays open in M1.",
-   "owner": "#231 M1 (newly discovered contributor; reopens weapon-attack claims against these 13 holders), family: Roll alterations, bystanders and turn triggers; seam: attacks against a creature target (damage.preflight, as prose_holds.refuse_hit_reaction does for Protective Magic)"
+   "evidence": [
+    "tests/pipeline/rpg/test_m1_hit_reactions.py"
+   ],
+   "guard": "hit_reactions.refuse, called once in each attack prepare (attacks.weapon_attack, creature_attacks.creature_attack) after check_shared_damage: an untyped Reaction whose printed trigger and holder state let it answer refuses by name before any die (the target's own: OWN; a bystander guardian's: BYSTANDER, unnamed, MISSING_STATE when auras_in_range is unstated); ruled out by a ranged or melee mismatch, the damage type, a spent Recharge, a dead or Reaction-less holder, a spent Reaction (the Marilith: the reactive row), and Redirect Attack's sight (masked on routes). #231 M1 guarded refusal, row open.",
+   "finding": "Open in M1, guarded (m1-hit): the GameMaster's choice is never offered, so every hit a Reaction could answer refuses before any die. Over-hold: the refusal cannot read the die, so a hit the AC bonus could not turn is refused too (case 1). Unknown and never ruled out: 'while holding a weapon' (Parry, Riposte), Redirect Attack's ally, the metal near the Rust Monster, Protection's 5 feet (read from Bound's 60-ft naming). Protection's stored guardian is found only through prose_holds.SHARED_DAMAGE (service._shared_holders), so it depends on Bound's table. Execution needs a typed GameMaster Reaction decision on both attack selections.",
+   "owner": "#231 M1 (guarded refusal; row open; reopens weapon-attack and creature-attack claims against these 13 holders), family: Roll alterations, bystanders and turn triggers; seam: hit_reactions.refuse in both attack prepare functions"
+  },
+  "reactive": {
+   "source": "monsters-A-Z.md:11143",
+   "quote": "can take one Reaction on every turn of combat",
+   "path": "Reaction economy (creature trait): Opportunity Attacks and Parry",
+   "names": [
+    "Reactive",
+    "Parry"
+   ],
+   "members_probed": true,
+   "cases": [
+    {"role": "applicable", "kind": "opportunity", "expect": "refused_naming", "subject": {"creature": "monsters.marilith.marilith", "hp": 200}, "spent": "earlier_turn", "shows": "attributed to Reactive by removal", "note": "its Reaction taken on an earlier turn: Reactive gives it one on this turn, which the record cannot keep (15b-42), so the Opportunity Attack it would be offered refuses before any die (was silently passed over)"},
+    {"role": "applicable", "kind": "opportunity", "expect": "refused_naming", "subject": {"creature": "monsters.marilith.marilith", "hp": 200}, "spent": "unrecorded_turn", "shows": "attributed to Reactive by removal", "note": "a record stored before taken_in_turn: the turn is unknown, so the same"},
+    {"role": "applicable", "kind": "opportunity", "expect": "refused_naming", "subject": {"creature": "monsters.marilith.marilith", "hp": 200}, "ready": true, "shows": "attributed to Reactive by removal", "note": "holding a Ready that taking this Reaction would end (Reactive keeps another for its trigger)"},
+    {"role": "inapplicable", "kind": "opportunity", "expect": "silent", "subject": {"creature": "monsters.marilith.marilith", "hp": 200}, "spent": "this_turn", "shows": "\"offered\": 0", "note": "its Reaction already taken on this turn: Reactive gives no second one"},
+    {"role": "inapplicable", "kind": "opportunity", "expect": "silent", "subject": {"creature": "monsters.marilith.marilith", "hp": 200}, "shows": "\"offered\": 1", "note": "unspent: the ordinary offer"},
+    {"role": "inapplicable", "kind": "opportunity", "expect": "silent", "subject": {"creature": "monsters.goblins.goblin_warrior", "hp": 10}, "spent": "earlier_turn", "shows": "\"offered\": 0", "note": "control: an ordinary creature's spent Reaction lasts until its next turn"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.marilith.marilith", "hp": 300}, "reaction": "earlier_turn", "shows": "the target's Parry", "note": "the hit route: a Reaction from an earlier turn may be renewed, so Parry stays held"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.marilith.marilith", "hp": 300}, "reaction": "unrecorded_turn", "shows": "the target's Parry", "note": "the same for a record naming no turn"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.marilith.marilith", "hp": 300}, "reaction": "this_turn", "shows": "\"outcome\": \"damaged\"", "note": "spent in the active turn: the Club's damage lands"}
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_m1_reactive.py",
+    "tests/pipeline/orchestrator/test_m1_reactive_turn.py"
+   ],
+   "guard": "ReactionSpent.taken_in_turn records the turn a Reaction was taken; hit_reactions._can_react and reactions.opportunity_triggers read hit_reactions.EVERY_TURN: spent in the active turn rules the Marilith out; spent on an earlier or unrecorded turn, or holding a Ready, the Opportunity Attack it would be offered and its Parry refuse before any die (m1-reactive; #231 M1 guarded refusal, row open).",
+   "finding": "Open in M1, guarded: Reactive's regain is not executed (ADR-015b 15b-42 has a spent Reaction last until its taker's next turn, with no exception), so every earlier-turn Marilith Opportunity Attack and Parry refuses (over-hold). The GameMaster-creature move sibling (creature_moves._can_react) now counts such a Reaction through reactions.may_still_react, so its route refuses rather than passing it over (peer change; not probed here).",
+   "owner": "#231 M1 (guarded refusal; row open), family: Roll alterations, bystanders and turn triggers; seam: hit_reactions._can_react, reactions.opportunity_triggers; regain: Owner decision on 15b-42/48"
+  },
+  "reactive_heads": {
+   "source": "monsters-A-Z.md:9765",
+   "quote": "it gets an extra Reaction that can be used only for Opportunity Attacks",
+   "path": "Reaction economy (creature trait): Opportunity Attacks",
+   "names": [
+    "Reactive Heads"
+   ],
+   "members_probed": true,
+   "cases": [
+    {"role": "applicable", "kind": "opportunity", "expect": "refused_naming", "subject": {"creature": "monsters.hydra.hydra", "hp": 184}, "spent": "earlier_turn", "shows": "attributed to Reactive Heads by removal", "note": "a Hydra with heads beyond one has extra Reactions for Opportunity Attacks; its one Reaction recorded spent, the Opportunity Attack it would be offered refuses before any die (was silently passed over before the peer's guard)"},
+    {"role": "applicable", "kind": "opportunity", "expect": "refused_naming", "subject": {"creature": "monsters.hydra.hydra", "hp": 184}, "spent": "this_turn", "shows": "attributed to Reactive Heads by removal", "note": "the same with the Reaction taken this turn: an extra head's Reaction may still be left"},
+    {"role": "inapplicable", "kind": "opportunity", "expect": "silent", "subject": {"creature": "monsters.hydra.hydra", "hp": 184}, "shows": "\"offered\": 1", "note": "unspent, one crossing: its ordinary Reaction is offered (the yard reaches it)"},
+    {"role": "inapplicable", "kind": "opportunity", "expect": "silent", "subject": {"creature": "monsters.hydra.hydra", "hp": 184, "conditions": ["incapacitated"]}, "spent": "earlier_turn", "shows": "\"offered\": 0", "note": "Incapacitated: no Reaction of any head"}
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_m1_reactive.py",
+    "tests/pipeline/orchestrator/test_m1_reactive_turn.py"
+   ],
+   "guard": "reactions.opportunity_triggers reads reactions.EXTRA_OPPORTUNITY: a Hydra whose one Reaction is recorded spent, or holding a Ready, refuses the Opportunity Attack it would be offered before any die, and a move offering it more than one refuses (peer guard landed during this batch; #231 M1 guarded refusal, row open).",
+   "finding": "Open in M1, guarded (given source membership by the creature_reaction_economy scan): the extra Reactions are not executed, because no state records the Hydra's heads (prose_holds.MULTIPLE_HEADS holds damage only), so every spent-Hydra Opportunity Attack refuses (an over-hold for a Hydra down to one head). Before the guard, the same probe found it silently passed over.",
+   "owner": "#231 M1 (guarded refusal; row open), family: Roll alterations, bystanders and turn triggers; seam: reactions.opportunity_triggers (head count from creature state for execution; m1-reactive dependency 4)"
   },
   "protective_magic": {
    "source": "monsters-A-Z.md:10912",
@@ -6384,6 +6490,7 @@
    "names": [
     "Protective Magic"
    ],
+   "members_probed": true,
    "cases": [
     {
      "role": "applicable",
@@ -6447,18 +6554,32 @@
    "names": [
     "Split"
    ],
+   "members_probed": true,
    "cases": [
     {
      "role": "applicable",
      "kind": "weapon_attack",
-     "expect": "silent",
+     "expect": "refused_naming",
      "target": {"creature": "monsters.ochre_jelly.ochre_jelly", "hp": 27, "max_hp": 52},
-     "shows": "\"outcome\": \"damaged\"",
-     "note": "a Club takes the Ochre Jelly from 27 to Bloodied (26 or fewer of 52): Split may divide it"
-    }
+     "note": "a Club could take the Ochre Jelly from 27 to Bloodied (26 or fewer of 52): Split may divide it, refused before any die (was silent before m1-split: the damage landed)"
+    },
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_naming", "target": {"creature": "monsters.ochre_jelly.ochre_jelly", "hp": 52}, "weapon": "equipment.weapons.handaxe", "note": "Slashing at full Hit Points: 'subjected to' Slashing triggers it at any amount, its Immunity included"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.ochre_jelly.ochre_jelly", "hp": 35, "max_hp": 52}, "shows": "\"outcome\": \"damaged\"", "note": "the Club's bound (8) cannot take 35 to Bloodied (26), and it is not Lightning or Slashing"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.ochre_jelly.ochre_jelly", "hp": 27, "max_hp": 52}, "reaction": "this_turn", "shows": "\"outcome\": \"damaged\"", "note": "case 0 with its Reaction already taken"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.ochre_jelly.ochre_jelly", "hp": 9, "max_hp": 52}, "shows": "\"outcome\": \"damaged\"", "note": "under 10 Hit Points: no Split"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "executed", "target": {"creature": "monsters.ochre_jelly.ochre_jelly", "hp": 9, "max_hp": 52}, "weapon": "equipment.weapons.handaxe", "shows": "\"outcome\": \"absorbed\"", "note": "Slashing under 10 Hit Points: no Split; what changed the result is the jelly's Slashing Immunity, not Split"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.ochre_jelly.ochre_jelly", "hp": 27, "max_hp": 52, "conditions": ["incapacitated"]}, "shows": "\"outcome\": \"damaged\"", "note": "Incapacitated: no Reactions"},
+    {"role": "applicable", "kind": "weapon_attack", "expect": "refused_other", "target": {"creature": "monsters.black_pudding.black_pudding", "hp": 68}, "masked_by": "Corrosive Form answers a hit that touches it", "note": "the Black Pudding (:1936): a Club hit refuses earlier on Corrosive Form; the next case reaches Split by a route that does not touch it"},
+    {"role": "applicable", "kind": "save_effect_on_creature", "expect": "refused_naming", "source": "monsters.blue_dragons.blue_dragon_wyrmling", "entry": "Lightning Breath", "cohort": false, "source_spent": {"monsters.blue_dragons.blue_dragon_wyrmling/Lightning Breath": [0, 1]}, "target": {"creature": "monsters.black_pudding.black_pudding", "hp": 68}, "note": "the pudding subjected to Lightning (its Immunity included): refused before any die, the underlying observation the Corrosive Form mask hides"},
+    {"role": "inapplicable", "kind": "breath_on_creature", "expect": "executed", "target": {"creature": "monsters.black_pudding.black_pudding", "hp": 68}, "shows": "\"responses\": [\"immunity\"]", "note": "Acid (Immune; not Lightning or Slashing, and no damage to Bloody it): no Split; what changed the result is the Immunity"}
    ],
-   "finding": "Omission (newly found by the creature_reactions scan; no runtime name): Split, a Reaction of the Ochre Jelly and Black Pudding (monsters-A-Z.md:12494, :1936), is neither offered nor refused when damage Bloodies the creature or is Lightning or Slashing; case 0 deals the Club's damage and nothing divides. The Black Pudding's weapon hits refuse earlier on Corrosive Form, which masks it there. Not a delivered-Turn witness.",
-   "owner": "#231 M1 (proposed, newly discovered contributor), family: Damage, falls and zero-HP triggers; seam: creature damage"
+   "evidence": [
+    "tests/pipeline/rpg/test_m1_split.py",
+    "tests/ingestion/mechanical/test_split_on_published_release.py"
+   ],
+   "guard": "damage.preflight calls split.before_damage after the responses: damage the holder's Reaction could answer (alive, 10+ stored HP, Large or Medium, Reaction available; Lightning or Slashing at any amount, or a bound that could Bloody it from above half, the Turn's earlier bounds summed, less Temporary HP) refuses by name before any die (m1-split; #231 M1 guarded refusal, row open).",
+   "finding": "Open in M1, guarded (m1-split): Split is not executed (prose under C26; no GameMaster choice, size field or creation route), so damage it could answer refuses. Conservative trigger: read on the stored HP the damage finds (a superset of both readings). No resolution backstop: an addend joining an attack roll without joining its bound could Bloody silently (m1-split dependency 3).",
+   "owner": "#231 M1 (guarded refusal; row open), family: Damage, falls and zero-HP triggers; seam: damage.preflight (split.before_damage)"
   },
   "burst_of_ingenuity": {
    "source": "monsters-A-Z.md:15976",
@@ -6467,9 +6588,31 @@
    "names": [
     "Burst of Ingenuity"
    ],
-   "not_probed": "no probe places a Sphinx of Wonder beside another roller; no runtime name for it exists (src search), so a nearby character's check or save is presumed to roll without the offer",
-   "finding": "Presumed omission (newly found by the creature_reactions scan): the Sphinx of Wonder may add 2 to its own or a creature's check or save within 30 feet (2/Day); no route offers or refuses it.",
-   "owner": "#231 M1 (proposed, newly discovered contributor), family: Roll alterations, bystanders and turn triggers; seam: check and save bystander discovery"
+   "members_probed": true,
+   "cases": [
+    {"role": "applicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder","expect": "refused_naming", "route": "check", "stated": "named", "shows": "attributed to Burst of Ingenuity by removal", "note": "a Fighter's Athletics check, the GameMaster naming the stored sphinx within 30 feet: refused before any die"},
+    {"role": "applicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder","expect": "refused_naming", "route": "check", "shows": "state auras_in_range", "note": "auras_in_range unstated: asked (MISSING_STATE), never rolled"},
+    {"role": "applicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder","expect": "refused_naming", "route": "save", "stated": "named", "shows": "attributed to Burst of Ingenuity by removal", "note": "a wolf's save against a wyrmling's breath, the sphinx named: a bystander's save"},
+    {"role": "applicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder","expect": "refused_naming", "route": "own_save", "stated": "empty", "shows": "attributed to Burst of Ingenuity by removal", "note": "the sphinx's own save: refused whatever the range"},
+    {"role": "inapplicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder","expect": "silent", "route": "check", "stated": "empty", "shows": "\"rolled\": true", "note": "stated empty: no roller within 30 feet"},
+    {"role": "inapplicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder","expect": "silent", "route": "check", "stated": "named", "sphinx": {"spent": {"monsters.sphinxes.sphinx_of_wonder/Burst of Ingenuity": [2, 2]}}, "shows": "\"rolled\": true", "note": "both 2/Day uses recorded spent"},
+    {"role": "inapplicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder","expect": "silent", "route": "check", "stated": "named", "sphinx": {"conditions": ["incapacitated"]}, "shows": "\"rolled\": true", "note": "Incapacitated: no Reactions"},
+    {"role": "inapplicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder","expect": "silent", "route": "attack", "shows": "\"rolled\": true", "note": "an attack roll and its damage beside it: not a check or save, nothing asked"},
+    {"role": "inapplicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder","expect": "silent", "route": "own_save", "stated": "empty", "sphinx": {"spent": {"monsters.sphinxes.sphinx_of_wonder/Burst of Ingenuity": [2, 2]}}, "shows": "\"rolled\": true", "note": "its own save with both uses spent"},
+    {"role": "applicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder", "expect": "refused_naming", "route": "own_initiative", "shows": "attributed to Burst of Ingenuity by removal", "note": "its own Initiative as combat starts (counters unrecorded, so a use may be left): refused before any die. A fresh Sphinx of Wonder therefore cannot start a delivered encounter (the 336-profile M1 exit)"},
+    {"role": "inapplicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder", "expect": "silent", "route": "own_initiative", "sphinx": {"spent": {"monsters.sphinxes.sphinx_of_wonder/Burst of Ingenuity": [2, 2]}}, "shows": "\"rolled\": true", "note": "both uses spent: its printed Initiative rolls"},
+    {"role": "applicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder", "expect": "refused_naming", "route": "initiative", "stated": "named", "shows": "attributed to Burst of Ingenuity by removal", "note": "the Fighter and a wolf start combat, the GameMaster naming the stored sphinx within 30 feet"},
+    {"role": "inapplicable", "kind": "burst", "holder": "monsters.sphinxes.sphinx_of_wonder", "expect": "silent", "route": "initiative", "stated": "empty", "shows": "\"rolled\": true", "note": "the same start stated empty"}
+   ],
+   "evidence": [
+    "tests/pipeline/rpg/test_burst_of_ingenuity.py",
+    "tests/pipeline/orchestrator/test_burst_of_ingenuity_turn.py",
+    "tests/pipeline/rpg/test_m1_gm_contract.py",
+    "tests/pipeline/orchestrator/test_m1_gm_contract_turn.py"
+   ],
+   "guard": "service._burst -> burst.check in prepare_turn, before any die: every check, save, Initiative (start/join) and death or fall save whose roller a living, present Sphinx of Wonder with a use left and a Reaction can answer refuses (its own roll whatever the range; another's when named in auras_in_range, MISSING_STATE when unstated). The detail names nothing (m1-burst; prompt v50 marks the holder check_save_reaction, m1-contract; #231 M1 guarded refusal, row open).",
+   "finding": "Open in M1, guarded: the +2 is not executed (no controller decision route, use and Reaction spend, or ordering against other post-roll alterations). Play cost: while such a sphinx is stored anywhere in the story, every check, save and Initiative fails until the GameMaster states auras_in_range (no re-ask), and a fresh sphinx's own Initiative refuses (case 9; test_burst_of_ingenuity), so it cannot start a delivered encounter until both uses are recorded spent (the 336-profile M1 exit). The hold is service-only: adapter-seam check and save probes still roll.",
+   "owner": "#231 M1 (guarded refusal; row open), family: Roll alterations, bystanders and turn triggers; seam: service._burst (burst.check)"
   },
   "conditional_creature_defense": {
    "source": "monsters-A-Z.md:10877",
@@ -6751,6 +6894,7 @@
   "monsters-A-Z.md:9676": "-after_death_narrative",
   "monsters-A-Z.md:9678": "magic_resistance",
   "monsters-A-Z.md:9763": "multiple_heads",
+  "monsters-A-Z.md:9765": "reactive_heads",
   "monsters-A-Z.md:9844": "-after_death_narrative",
   "monsters-A-Z.md:9846": "magic_resistance",
   "monsters-A-Z.md:9930": "magic_resistance",
@@ -6932,6 +7076,7 @@
   "monsters-A-Z.md:7171": "creature_attack_reaction",
   "monsters-A-Z.md:7487": "creature_attack_reaction",
   "monsters-A-Z.md:10280": "creature_attack_reaction",
+  "monsters-A-Z.md:11143": "reactive",
   "monsters-A-Z.md:11165": "creature_attack_reaction",
   "monsters-A-Z.md:12046": "creature_attack_reaction",
   "monsters-A-Z.md:12409": "creature_attack_reaction",

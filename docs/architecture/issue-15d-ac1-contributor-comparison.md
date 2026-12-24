@@ -1526,3 +1526,85 @@ with cases, giving 410 probes.
 
 **Not run:** the full suite, coverage, mypy, the inventory check, CI and Codex
 review.
+
+## M1 creature Reactions (23 December 2026; `crd-15d/m1-creature-reactions`)
+
+Base `51525934`, uncommitted, with the peers' uncommitted engine work in the
+shared tree: `hit_reactions.py` (m1-hit), `split.py` (m1-split), the
+Marilith's Reactive (`taken_in_turn`, m1-reactive), `burst.py` (m1-burst) and
+the v50 GameMaster contract (m1-contract). Evidence:
+`review-15d-m1/m1-reactac/README.md`. This section supersedes "Newly found
+contributors" above for these rows. It closes no row and activates nothing.
+Results are focused diagnostics, not CI, full gates, Codex review or
+acceptance.
+
+### Source membership
+
+* **New scan `creature_reaction_economy`.** It reads every **Traits** entry
+  that names a Reaction. It finds exactly two: the Marilith's Reactive
+  (`monsters-A-Z.md`:11143) and the Hydra's Reactive Heads (:9765). Neither
+  had a disposition before, because no earlier scan read Reaction economy.
+  Each now has its own row (`reactive`, `reactive_heads`).
+* **Members are probed.** Rows marked `members_probed` must have an
+  applicable case for every holder the scan finds. The holder's stat block
+  is placed from the source by `_stat_blocks`, so the runtime tables are
+  never read (`test_every_member_of_a_reaction_row_is_probed`). This covers
+  `creature_attack_reaction` (13 holders), `split` (2), `protective_magic`
+  (3), `burst_of_ingenuity`, `reactive` and `reactive_heads`. The negative
+  control drops the Rust Monster's cases and the check names it.
+
+### Rows (each stays open; guarded unless noted)
+
+| Row | Cases | What the comparison now sees |
+| --- | --- | --- |
+| `creature_attack_reaction` | 34: 17 applicable, 17 inapplicable | **Guarded** (was silent). All six own shapes refuse by name before any die: Parry ×7, Riposte, Whirlwind of Sand, Redirect Attack, Reflexive Antennae and Deflect Missile, each pinned by `shows`. **Protection** (the bystander) refuses through the service, named or unstated, attributed by removal. Inapplicable: a ranged shot at Parry or Riposte, a melee hit on Deflect Missile, a spent Recharge or Reaction, an Incapacitated holder, an empty list, a breath (no attack roll), the guardian itself. **Masks kept:** Redirect Attack's sight exclusions are masked on the route by its own sight rule (`refused_other`), and their underlying observation is a seam case. With both live, Bound refuses before Protection (`refused_other`). **Over-hold:** case 1 (a total Parry cannot turn) refuses, because the refusal precedes the die |
+| `reactive` (new) | 9 | **Guarded.** A Marilith spent on an earlier or unrecorded turn, or holding a Ready, refuses its Opportunity Attack offer (attributed to Reactive by removal), and its Parry holds. Spent this turn, it is passed over and the hit lands. Unspent, it is offered. An ordinary creature's spent Reaction is passed over (control) |
+| `reactive_heads` (new) | 4 | **Guarded** (a peer guard landed during this batch, `reactions.EXTRA_OPPORTUNITY`). The first run of this probe found the omission: a Hydra whose one Reaction is recorded spent was passed over silently, although Reactive Heads gives it an extra Opportunity-Attack-only Reaction per head beyond one. It now refuses the offer before any die, attributed by removal. Silent: unspent (offered) and Incapacitated. Over-hold: no state records its heads |
+| `split` | 10 | **Guarded** (was silent). A Club that could Bloody the jelly, Slashing at full Hit Points, and Lightning on the Black Pudding all refuse by name. The pudding's weapon hit stays masked by Corrosive Form, and the Lightning save effect is its underlying observation. Inapplicable: a bound that cannot Bloody, a spent Reaction, under 10 HP, Incapacitated, and Acid on the pudding (the Immunity changes it, not Split) |
+| `burst_of_ingenuity` | 13 (was `not_probed`) | **Guarded**, through the service with the sphinx stored and unnamed. Refused, attributed by removal: a named check, an unstated check (asked), a bystander's save, the sphinx's own save, its own Initiative as combat starts, and a start beside it when named. Silent: stated empty (check and start), both uses spent (check, own save, own Initiative), Incapacitated, and an attack beside it. **A fresh Sphinx of Wonder cannot start a delivered encounter** until both uses are recorded spent, which bears on the 336-profile M1 exit |
+| `damage_side_effects` | unchanged | The Bound probe now keeps Protection's entry out, so its attack-roll cases still measure Bound (see the dependency below) |
+
+### Controlled negatives (new)
+
+Each bypass asserts that exactly the expected cases change:
+* `test_bypassing_the_own_hit_reactions_is_reported` (`OWN` emptied): every
+  own-shape applicable case becomes an omission and case 1's over-hold is
+  lifted. The Marilith's Parry cases on `reactive` follow.
+* `test_bypassing_protection_is_reported` (`BYSTANDER` emptied): Protection's
+  applicable cases become omissions. Bound's row is unchanged.
+* `test_bypassing_reactive_is_reported` (`EVERY_TURN` emptied): every
+  applicable `reactive` case becomes an omission.
+* `test_bypassing_reactive_heads_is_reported` (`EXTRA_OPPORTUNITY`
+  emptied): the spent Hydra cases become omissions again. `reactive` is
+  unchanged.
+* `test_bypassing_split_is_reported`: cases 0 and 8 become omissions. Case
+  1 lands on the jelly's Slashing Immunity and reads `executed`, which is
+  still reported.
+* `test_bypassing_burst_is_reported` (`TEMPLATES` emptied): every applicable
+  case becomes an omission.
+* `test_bypassing_shared_damage_is_reported` keeps its six omissions
+  unchanged.
+* **No die.** `test_a_precision_refusal_rolls_no_die` gains nine
+  adapter-route cases: the four non-Parry own shapes and two Parry cases,
+  the Marilith's Parry, and two Split cases.
+
+### Found and surfaced (not fixed: outside these files)
+
+1. **Hydra Reactive Heads** was silently omitted at
+   `reactions.opportunity_triggers`. A peer's guard closed that during this
+   batch, and the row records the guarded result.
+2. **Protection depends on Bound's table.** The service finds a stored
+   guardian only through `prose_holds.SHARED_DAMAGE` (`service.py`
+   `_shared_holders`). Removing or executing Bound's entry would silence
+   Protection's story-wide discovery.
+3. **Pre-die over-holds** remain: Parry and its kin, Protective Magic,
+   Reactive, Reactive Heads and Split. Executing any of them needs a typed
+   GameMaster Reaction decision route.
+4. **Burst blocks a fresh sphinx's own Initiative** in a delivered
+   encounter (`burst_of_ingenuity[9]`). This is a precise refusal, not the
+   printed result, for one of the 336 profiles.
+
+**Counts.** There are 9 scans and 361 reviewed hits (230 to rows, 131 to
+reasons). There are 110 rows, 104 with cases, giving 477 probes over 25
+probe kinds. The new probe kinds are `hit_reaction_seam`, `opportunity` and
+`burst`.

@@ -37,6 +37,27 @@ _SUBJECT_SCHEMA: dict[str, Any] = {
 _SUBJECT_LIST: dict[str, Any] = {
     "oneOf": [{"type": "array", "items": _SUBJECT_SCHEMA}, {"type": "null"}]
 }
+#: An attack's or save effect's ``auras_in_range`` (#231 M1): each scene
+#: marker has its own test, so one list never conflates them.
+_SELECTION_AURAS: dict[str, Any] = _SUBJECT_LIST | {
+    "description": (
+        "Each scene-marked holder meeting its own test for this operation ([]"
+        " if none): a save_aura character allied with a saver and in its"
+        " reach (naming applies the aura); a damage_cover creature covering"
+        " a creature this can damage (Bound: the damaged creature wears its"
+        " amulet within 60 feet of it; that naming also stands for its"
+        " Protection Reaction); a check_save_reaction creature within 30"
+        " feet of any creature making a saving throw this forces or brings,"
+        " friend or foe, seen or not. An attack roll alone asks nothing of"
+        " check_save_reaction. Also, unmarked: a combatant whose Aura of"
+        " Authority covers the attacker or a saver as its ally, and a"
+        " save_aura character whose Aura of Courage or Devotion covers a"
+        " Charmed or Frightened attacker or a target this would Charm or"
+        " Frighten. Naming states where creatures are; it never uses or"
+        " declines a trait or Reaction. [] is never wrong when no one meets a"
+        " test; a list the engine needs left null fails the Turn."
+    )
+}
 #: Character/enemy pairs within 10 feet (``models.rpg.EnemyNear``; null:
 #: not stated), CRD Issue 15d (#231 M1).
 _ENEMIES_NEAR: dict[str, Any] = {
@@ -145,7 +166,7 @@ _CREATURE_ATTACK_SCHEMA: dict[str, Any] = {
         "attacker_light": {"type": "string", "enum": _LIGHT},
         "target_light": {"type": "string", "enum": _LIGHT},
         "hostiles_within_5_feet": _SUBJECT_LIST,
-        "auras_in_range": _SUBJECT_LIST,
+        "auras_in_range": _SELECTION_AURAS,
         "target_within_5_feet": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
         "allies_within_5_feet_of_target": _SUBJECT_LIST,
         "multiattack": {"type": "boolean"},
@@ -198,7 +219,7 @@ _WEAPON_ATTACK_SCHEMA: dict[str, Any] = {
         "attacker_light": {"type": "string", "enum": _LIGHT},
         "target_light": {"type": "string", "enum": _LIGHT},
         "hostiles_within_5_feet": _SUBJECT_LIST,
-        "auras_in_range": _SUBJECT_LIST,
+        "auras_in_range": _SELECTION_AURAS,
         "target_within_5_feet": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
         "two_handed": {"type": "boolean"},
         "ammunition_item_id": {
@@ -457,7 +478,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                             "items": _SUBJECT_SCHEMA,
                                             "minItems": 1,
                                         },
-                                        "auras_in_range": _SUBJECT_LIST,
+                                        "auras_in_range": _SELECTION_AURAS,
                                         "aura_coverage": _AURA_COVERAGE,
                                         "enemies_in_area": _SUBJECT_LIST,
                                         "follows_move": {"type": "boolean"},
@@ -492,7 +513,8 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " aura covers some of two or more targets, each"
                                 " {holder, covers} with exactly the targets it"
                                 " covers; such a holder is not also named in"
-                                " auras_in_range."
+                                " auras_in_range. Only save_aura holders go in"
+                                " aura_coverage."
                             ),
                         },
                         "creature_move": {
@@ -928,12 +950,26 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " its turn begins, or that count the roller"
                                 " as an ally within the aura's range (an Aura"
                                 " of Protection reaches 10 feet, 30 feet from"
-                                " Paladin level 18). Naming a holder applies"
-                                " its aura to the subject, so name only holders"
-                                " allied with it and in reach. Also give it for"
-                                " a Charmed or Frightened roller's check or"
-                                " attack while a story character holds Aura of"
-                                " Courage or Devotion. Null when not asked."
+                                " Paladin level 18). Naming a save_aura holder"
+                                " applies its aura to the subject, so name only"
+                                " such holders allied with it and in reach."
+                                " Also give it for a Charmed or Frightened"
+                                " roller's check or attack while a story"
+                                " character holds Aura of Courage or Devotion."
+                                " While the scene marks a check_save_reaction"
+                                " creature, give it ([] if none) for every"
+                                " ability check (Initiative and first aid"
+                                " included), contest, start_encounter,"
+                                " join_encounter and dying subject's"
+                                " begin_turn, naming each such creature within"
+                                " 30 feet of any creature rolling a check or"
+                                " save in it, friend or foe, seen or not;"
+                                " while it can answer, its own roll is refused"
+                                " whatever you name. Naming states where"
+                                " creatures are; it never uses or declines a"
+                                " trait or Reaction. [] is never wrong when no"
+                                " one meets a test; a list the engine needs"
+                                " left null fails the Turn."
                             )
                         },
                         "riding": {

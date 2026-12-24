@@ -31,6 +31,7 @@ from itertools import product
 
 from afterworlds.ingestion.mechanical.representation import (
     AdvantageFact,
+    ConditionalDamage,
     ConditionEffectKind,
     ConditionKind,
     CreatureAttackFact,
@@ -63,6 +64,7 @@ from afterworlds.pipeline.rpg import (
     creature_effects,
     creature_types,
     familiars,
+    hit_reactions,
     prose_holds,
     roster,
 )
@@ -455,6 +457,34 @@ def _rider_damage_applies(prepared: PreparedCreatureAttack) -> bool:
     )
 
 
+def _most_dealt(
+    fact: CreatureAttackFact,
+    clauses: creature_clauses.HitClauses,
+    conditional: ConditionalDamage | None,
+) -> int | None:
+    """The most the hit can deal, as :func:`roll` composes it: the
+    Advantage term and an ``instead`` conditional replace their printed term
+    rather than add to it; *conditional* (``None``: it can't apply) adds or
+    replaces in either case. ``None`` when a term's bound is unknown."""
+    variants = [list(fact.hit_damage)]
+    replaced = clauses.advantage_damage
+    if replaced is not None:
+        alt = list(fact.hit_damage)
+        alt[replaced[0]] = replaced[1]
+        variants.append(alt)
+    if conditional is not None:
+        for variant in list(variants):
+            more = list(variant)
+            if conditional.mode is DamageMode.INSTEAD:
+                assert conditional.replaces_hit_damage_index is not None  # noqa: S101
+                more[conditional.replaces_hit_damage_index] = conditional.term
+            else:
+                more.append(conditional.term)
+            variants.append(more)
+    bounds = [most_damage(v) for v in variants]
+    return None if None in bounds else max(b for b in bounds if b is not None)
+
+
 def _charge_rider(rider: Rider | None) -> bool:
     """Whether *rider*'s conditional damage is stated under a charge (issue
     #211 M2c3). Its condition is then under the same predicate: every such
@@ -796,7 +826,19 @@ def prepare(
         fact.hit_effect.conditional_damage if fact.hit_effect is not None else None
     )
     dealt = [*terms, *([conditional.term] if conditional is not None else [])]
-    most = most_damage(dealt)
+    # Its conditional damage, where a fact fixed before any die (a charge, the
+    # target's size) already rules it out, can't be dealt (#231 M1).
+    reachable = conditional is not None and (
+        (
+            conditional.when.source_moved_straight_toward_target_ft_min is None
+            or bool(rider_charged)
+        )
+        and (
+            conditional.when.target_maximum_size is None
+            or _size(target) in _SIZES_UP_TO(conditional.when.target_maximum_size)
+        )
+    )
+    most = _most_dealt(fact, hit_clauses, conditional if reachable else None)
     gone = reaction_gone(coordination, target)
     from afterworlds.pipeline.rpg import fiend, retaliation
 
@@ -844,6 +886,17 @@ def prepare(
         (attacker, *subjects.values()),
         sel.auras_in_range,
     )
+    # A creature's Reaction to this attack roll, the target's or a
+    # bystander's (#231 M1): Parry, Deflect Missile, Protection and kin.
+    hit_reactions.refuse(
+        target,
+        attacker,
+        ranged=not melee,
+        damage_types=[t.damage_type for t in dealt],
+        coordination=coordination,
+        subjects=subjects.values(),
+        in_range=sel.auras_in_range,
+    )
     rider_save = _check_rider(
         fact.hit_effect, attacker, target, fact.entry, fact.hit_damage, excluded
     )
@@ -853,7 +906,7 @@ def prepare(
         )
         prose_holds.refuse_authority(target)
     _require_rage_kept(fact.hit_effect, target, where)
-    if conditional is not None:
+    if conditional is not None and reachable:
         damage_type = conditional.term.damage_type
         assert damage_type is not None
         check(damage_type)

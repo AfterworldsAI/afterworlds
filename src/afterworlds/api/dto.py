@@ -835,6 +835,17 @@ class RpgHitPointAskDTO(BaseModel):
     schema_version: Literal[1] = 1
 
 
+class RpgLevelOrderAskDTO(BaseModel):
+    """A class the sheet holds and how many of its levels the recorded level
+    order must name (a sheet recording no order)."""
+
+    model_config = {"extra": "forbid"}
+
+    class_record_key: str
+    levels: int
+    schema_version: Literal[1] = 1
+
+
 class RpgSheetRepairProposalDTO(BaseModel):
     """What a repair changes. No other field of the sheet moves."""
 
@@ -1103,6 +1114,11 @@ class RpgSheetViewDTO(BaseModel):
     current_hp: int | None
     #: Empty when the stored maximum is the one the build states.
     problems: list[RpgSheetProblemDTO]
+    #: A sheet recording no level order: each class and its level count, for
+    #: a repair request's ``level_order`` (one class: its only order). For a
+    #: multiclass sheet nothing the order decides is offered until it is
+    #: recorded. Empty otherwise.
+    level_order_ask: list[RpgLevelOrderAskDTO] = Field(default_factory=list)
     #: Empty when the recorded proficiencies and training are the ones the
     #: character's sources state. They do not block a level.
     grant_problems: list[RpgSheetProblemDTO] = Field(default_factory=list)
@@ -1205,6 +1221,11 @@ class RpgSheetRepairRequest(BaseModel):
     exchange: RpgExchangeRequestDTO | None = None
     #: A specialization or forgoing (``grant_specialize``).
     specialization: RpgSpecializationRequestDTO | None = None
+    #: The order the levels were gained (class record keys, character level
+    #: 1 first), for a sheet whose view asks for it (``level_order_ask``).
+    level_order: list[Annotated[str, Field(min_length=1, max_length=200)]] | None = (
+        Field(default=None, min_length=1, max_length=20)
+    )
     confirm: StrictBool
     schema_version: Literal[1] = 1
 

@@ -31,6 +31,7 @@ from afterworlds.api.dto import (
     RpgHitPointAskDTO,
     RpgLevelGainDTO,
     RpgLevelOfferDTO,
+    RpgLevelOrderAskDTO,
     RpgPrimalPreferenceRequest,
     RpgSheetAdvanceRequest,
     RpgSheetProblemDTO,
@@ -161,6 +162,10 @@ def _view(
         problems=[
             RpgSheetProblemDTO(code=f.code.value, path=f.path, detail=f.detail)
             for f in review.problems
+        ],
+        level_order_ask=[
+            RpgLevelOrderAskDTO(class_record_key=a.class_record_key, levels=a.levels)
+            for a in review.order_ask
         ],
         grant_problems=[
             RpgSheetProblemDTO(code=f.code.value, path=f.path, detail=f.detail)
@@ -426,6 +431,9 @@ def run_sheet_repair(
                     )
                 ),
                 specialization=specialization,
+                level_order=(
+                    None if body.level_order is None else tuple(body.level_order)
+                ),
             )
             review = rpg_sheet.review(session, story_id, now=now())
         except StateServiceError as exc:
