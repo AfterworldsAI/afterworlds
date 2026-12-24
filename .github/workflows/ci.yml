@@ -57,7 +57,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        # 12, not 8: an 8-shard process ran out of its runner's 16 GB as the
+        # published-release modules' memory accumulated (run at 1c32b8fd: 971 MB
+        # left, then the runner was lost). Every "12" in this file must agree.
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     env:
       # Same line coverage as the default tracer at a fraction of its overhead
       # on Python 3.12.
@@ -96,7 +99,7 @@ jobs:
           SRD_EVIDENCE_SHARD: ${{ matrix.shard }}
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          files=$(python scripts/ci_test_shards.py 8 ${{ matrix.shard }})
+          files=$(python scripts/ci_test_shards.py 12 ${{ matrix.shard }})
           test -n "$files"
           pytest --collect-only -q --no-cov -p no:cacheprovider \
             --deselect "$DEV_CHECK" $files \
@@ -201,7 +204,7 @@ jobs:
         shell: bash
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(ls nodes-shard-*.txt | wc -l)" -eq 8
+          test "$(ls nodes-shard-*.txt | wc -l)" -eq 12
           pytest --collect-only -q --no-cov -p no:cacheprovider \
             | grep '::' | sort > nodes-all.txt
           { cat nodes-shard-*.txt; echo "$DEV_CHECK"; } | sort > nodes-shards.txt
@@ -217,7 +220,7 @@ jobs:
         shell: bash
         env:
           SRD_EVIDENCE_FROM: ${{ github.workspace }}
-          SRD_EVIDENCE_SHARDS: 8
+          SRD_EVIDENCE_SHARDS: 12
           SRD_EVIDENCE_OUT: outcomes-gate.json
           COVERAGE_CORE: sysmon
           COVERAGE_FILE: coverage-gate.data
@@ -237,7 +240,7 @@ jobs:
         # recorded reason fails here. Linked proofs: this run's shard outcomes.
         env:
           SRD_EVIDENCE_FROM: ${{ github.workspace }}
-          SRD_EVIDENCE_SHARDS: 8
+          SRD_EVIDENCE_SHARDS: 12
         run: |
           git fetch --no-tags --depth=1 origin ${{ github.event.pull_request.base.sha }}
           python scripts/srd_inventory.py check --baseline ${{ github.event.pull_request.base.sha }}
@@ -245,7 +248,7 @@ jobs:
       - name: Coverage — all shards and the gate's check combined, configured threshold
         if: env.FULL == 'true'
         run: |
-          test "$(ls coverage-shard-*.data | wc -l)" -eq 8
+          test "$(ls coverage-shard-*.data | wc -l)" -eq 12
           coverage combine coverage-shard-*.data coverage-gate.data
           coverage report -m --fail-under=80
 

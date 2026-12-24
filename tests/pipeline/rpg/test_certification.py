@@ -5,9 +5,7 @@ certified per subject against its own binding's template."""
 from __future__ import annotations
 
 import dataclasses
-import gc
 import json
-from collections.abc import Iterator
 from functools import cache
 from typing import Any
 from uuid import UUID, uuid4
@@ -57,24 +55,6 @@ from tests.services.dnd5e_state.builders import (
     s1_entry,
     s1_index,
 )
-
-
-@pytest.fixture(scope="module", autouse=True)
-def _release_superseded_successors() -> Iterator[None]:
-    """Drop this module's cached successors (C8 to C25) once it finishes.
-
-    Each is a full release's inputs and authority index, and ``@cache`` would
-    otherwise hold all of them for the rest of the CI shard's process. A later
-    module that imports one of them recomputes it on first use.
-    """
-    yield
-    for value in list(globals().values()):
-        if getattr(value, "__module__", None) == __name__ and hasattr(
-            value, "cache_clear"
-        ):
-            value.cache_clear()
-    gc.collect()
-
 
 WOLF = "animals.wolf"
 #: The approved CRD Issue 15d C26 successor's projection (schema 38), and

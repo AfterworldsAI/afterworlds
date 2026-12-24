@@ -34,60 +34,66 @@ ROOT = Path(__file__).resolve().parents[1]
 #: Each shard now also uploads outcomes-shard-N.json with every node's setup +
 #: call + teardown seconds; ``ci_test_shards.py --weights FILE...`` sums them
 #: per file to refresh this table from a single run.
+#:
+#: Entries marked "r51" are those sums from run 51475827418 (d5d346eb), whose
+#: shards 0-6 left outcomes; "j159" are progress-line gaps in its sibling shard's
+#: job 159248516801 (ba053b8e). Several older figures were off by 2x either way.
 WEIGHTS: dict[str, float] = {
     # Its development check (8,429 s in #258's job 156430154614, re-running every linked
     # proof) now runs in the gate job over the shards' outcomes; the rest of
     # the module, estimated from that run's --durations (the nested-collection
     # test alone took 73 s).
     "tests/pipeline/rpg/test_srd_inventory.py": 200,
-    "tests/ingestion/mechanical/test_accepted_release_publication.py": 4341,
-    "tests/ingestion/mechanical/test_animals_proposal.py": 4152,
-    "tests/ingestion/mechanical/test_equipment_spell_references_candidate.py": 1906,
-    "tests/ingestion/mechanical/test_magic_items_proposal.py": 1699,
-    "tests/ingestion/mechanical/test_classes_proposal.py": 1294,
-    "tests/ingestion/mechanical/test_monsters_proposal.py": 1182,
-    "tests/ingestion/mechanical/test_committed_accepted_authority.py": 1088,
-    "tests/ingestion/mechanical/test_rage_on_published_release.py": 1045,
-    "tests/ingestion/mechanical/test_spell_descriptions_proposal.py": 1040,
-    "tests/ingestion/mechanical/test_crd22_rpg_export_on_published_release.py": 1005,
-    "tests/ingestion/mechanical/test_remote_rpg_on_published_release.py": 879,
-    "tests/ingestion/mechanical/test_final_ten_references_candidate.py": 828,
-    "tests/pipeline/rpg/test_certification.py": 966,  # job 159248516801
+    "tests/ingestion/mechanical/test_accepted_release_publication.py": 2098,  # r51
+    # Its own shard: no other file can share one without passing it.
+    "tests/ingestion/mechanical/test_animals_proposal.py": 4992,  # r51
+    "tests/ingestion/mechanical/test_equipment_spell_references_candidate.py": 1850,
+    "tests/ingestion/mechanical/test_magic_items_proposal.py": 2708,  # r51
+    "tests/ingestion/mechanical/test_classes_proposal.py": 854,  # r51
+    "tests/ingestion/mechanical/test_monsters_proposal.py": 1511,  # r51
+    "tests/ingestion/mechanical/test_committed_accepted_authority.py": 751,  # r51
+    "tests/ingestion/mechanical/test_rage_on_published_release.py": 1013,  # j159
+    "tests/ingestion/mechanical/test_spell_descriptions_proposal.py": 816,  # j159
+    "tests/ingestion/mechanical/test_crd22_rpg_export_on_published_release.py": 1121,
+    "tests/ingestion/mechanical/test_remote_rpg_on_published_release.py": 991,  # r51
+    "tests/ingestion/mechanical/test_final_ten_references_candidate.py": 664,  # r51
+    "tests/pipeline/rpg/test_certification.py": 966,  # j159
     "tests/ingestion/mechanical/test_bounded_d20_on_published_release.py": 688,
     "tests/ingestion/mechanical/test_rpg_actions_on_published_release.py": 661,
     "tests/ingestion/mechanical/test_creature_reward_on_published_release.py": 620,
-    "tests/ingestion/mechanical/test_character_origins_feats_proposal.py": 615,
-    "tests/ingestion/mechanical/test_crd21_rpg_spine.py": 614,
-    "tests/ingestion/mechanical/test_reference_alternatives_candidate.py": 599,
-    "tests/ingestion/mechanical/test_ooc_anomaly_questions.py": 584,
+    "tests/ingestion/mechanical/test_character_origins_feats_proposal.py": 646,  # r51
+    "tests/ingestion/mechanical/test_crd21_rpg_spine.py": 595,  # j159
+    "tests/ingestion/mechanical/test_reference_alternatives_candidate.py": 362,  # r51
+    "tests/ingestion/mechanical/test_ooc_anomaly_questions.py": 569,  # r51
     "tests/ingestion/mechanical/test_creature_uses_on_published_release.py": 579,
     "tests/ingestion/mechanical/test_creature_rest_on_published_release.py": 565,
     "tests/ingestion/mechanical/test_action_resolution_on_published_release.py": 557,
     "tests/ingestion/mechanical/test_sunlight_at_entry_on_published_release.py": 552,
     "tests/ingestion/mechanical/test_undead_fortitude_on_published_release.py": 548,
     "tests/ingestion/mechanical/test_combat_entry_correction_on_published_release.py": 534,  # noqa: E501
-    "tests/ingestion/corpus/test_source_lifecycle.py": 520,
+    "tests/ingestion/corpus/test_source_lifecycle.py": 295,  # r51
     "tests/ingestion/mechanical/test_combat_entry_on_published_release.py": 517,
     "tests/pipeline/rpg/test_roll_source_certification.py": 506,
-    "tests/ingestion/mechanical/test_sunlight_at_roll_sequences.py": 502,
+    "tests/ingestion/mechanical/test_sunlight_at_roll_sequences.py": 610,  # j159
     "tests/ingestion/mechanical/test_crd21_rpg_startup.py": 490,
-    "tests/ingestion/mechanical/test_action_resolution_lifecycle.py": 487,
-    "tests/ingestion/corpus/test_gate.py": 485,
+    # "r51 >=": that run's one node over 100 s, a lower bound for the file.
+    "tests/ingestion/mechanical/test_action_resolution_lifecycle.py": 562,  # r51 >=
+    "tests/ingestion/corpus/test_gate.py": 697,  # r51
     "tests/ingestion/mechanical/test_relentless_persistent_rage_on_published_release.py": 481,  # noqa: E501
     "tests/ingestion/mechanical/test_rage_election_sequence.py": 476,
-    "tests/ingestion/mechanical/test_route_choice_sequence.py": 460,
-    "tests/ingestion/mechanical/test_creature_reward_family_on_published_release.py": 449,  # noqa: E501
+    "tests/ingestion/mechanical/test_route_choice_sequence.py": 528,  # r51 >=
+    "tests/ingestion/mechanical/test_creature_reward_family_on_published_release.py": 545,  # noqa: E501
     "tests/ingestion/mechanical/test_ooc_diagnostic_billing.py": 449,
     "tests/ingestion/mechanical/test_finite_reference_routes_candidate.py": 441,
-    "tests/ingestion/mechanical/test_xp_advancement_on_published_release.py": 436,
+    "tests/ingestion/mechanical/test_xp_advancement_on_published_release.py": 529,
     "tests/ingestion/mechanical/test_srd_state_on_published_release.py": 425,
-    "tests/ingestion/mechanical/test_gameplay_toolbox_proposal.py": 407,
+    "tests/ingestion/mechanical/test_gameplay_toolbox_proposal.py": 581,  # j159
     "tests/api/test_remote_storage_cli.py": 405,
     "tests/pipeline/rpg/test_order_check_bonus.py": 404,
-    "tests/ingestion/mechanical/test_relentless_trample_on_published_release.py": 396,
+    "tests/ingestion/mechanical/test_relentless_trample_on_published_release.py": 529,
     "tests/operations/test_compaction.py": 370,
-    "tests/ingestion/mechanical/test_delivery_checkpoints.py": 313,
-    "tests/ingestion/mechanical/test_character_origins_feats_acceptance.py": 272,
+    "tests/ingestion/mechanical/test_delivery_checkpoints.py": 420,  # r51 >=
+    "tests/ingestion/mechanical/test_character_origins_feats_acceptance.py": 471,
     "tests/ingestion/corpus/test_source_release.py": 268,
     "tests/ingestion/mechanical/test_rules_glossary_completion_proposal.py": 261,
     "tests/ingestion/mechanical/test_oracle.py": 238,
@@ -134,7 +140,7 @@ WEIGHTS: dict[str, float] = {
     "tests/ingestion/mechanical/test_core_play_completion_proposal.py": 53,
     "tests/pipeline/rpg/test_rage_entry_guards.py": 52,
     "tests/services/dnd5e_state/test_trait_legality.py": 52,
-    "tests/ingestion/source/test_community_source_structure.py": 49,
+    "tests/ingestion/source/test_community_source_structure.py": 172,  # r51 >=
     "tests/pipeline/rpg/test_sheet_legality.py": 49,
     "tests/services/dnd5e_state/test_primal_knowledge_exchange.py": 49,
     "tests/services/dnd5e_state/test_base_armor_class_choice.py": 48,
@@ -153,17 +159,11 @@ WEIGHTS: dict[str, float] = {
     "tests/ingestion/test_ingestion.py": 32,
     "tests/pipeline/orchestrator/test_relentless_fall_turn.py": 32,
     "tests/persistence/test_alembic.py": 31,
-    # Run 153479689579 (shard 3), 15:53:45.97 to 16:09:01.79: its qualified
-    # provisioning subprocess alone took 873 s.
-    "tests/test_installed_remote_runtime.py": 916,
+    "tests/test_installed_remote_runtime.py": 670,  # r51
+    "tests/ingestion/mechanical/test_m1_playtest_on_published_release.py": 354,  # r51
+    "tests/ingestion/mechanical/test_armor_speed_on_published_release.py": 450,  # r51
     # Provisional, not CI-observed: local Windows runs of new modules that build
-    # the module-scoped published-release store (g1_store) themselves, like the
-    # *_on_published_release files above (about 400 to 1050 s on CI). The
-    # local/CI ratio is unmeasured; replace with CI figures once a run logs them.
-    # Cold local run, 1007 s.
-    "tests/ingestion/mechanical/test_m1_playtest_on_published_release.py": 1007,
-    # Local runs, 5 tests: 976 s (first), 638 s (latest).
-    "tests/ingestion/mechanical/test_armor_speed_on_published_release.py": 640,
+    # the module-scoped published-release store (g1_store) themselves.
     # Cold local runs, each module alone: 2 tests in 492 s, 4 tests in 476 s.
     "tests/ingestion/mechanical/test_heroic_inspiration_award_on_published_release.py": 492,  # noqa: E501
     "tests/ingestion/mechanical/test_heroic_inspiration_sheet_on_published_release.py": 476,  # noqa: E501
@@ -179,7 +179,11 @@ WEIGHTS: dict[str, float] = {
     "tests/ingestion/mechanical/test_split_on_published_release.py": 549,
     "tests/ingestion/mechanical/test_m1_mastery_choice_on_published_release.py": 538,
     "tests/ingestion/mechanical/test_fighting_style_on_published_release.py": 355,
-    "tests/ingestion/corpus/test_ledger_pipeline.py": 130,  # job 159248516801
+    "tests/ingestion/corpus/test_ledger_pipeline.py": 130,  # j159
+    # Unlisted before (counted as 5 s).
+    "tests/ingestion/mechanical/test_pending_roll_old_snapshot.py": 391,  # r51
+    "tests/ingestion/corpus/test_source_completeness.py": 158,  # r51 >=
+    "tests/ingestion/mechanical/test_accept_across_schema_succession.py": 115,
 }
 
 #: Files that run before the rest of their shard. The installed-artifact
