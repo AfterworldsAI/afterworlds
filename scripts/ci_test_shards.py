@@ -52,7 +52,7 @@ WEIGHTS: dict[str, float] = {
     "tests/ingestion/mechanical/test_crd22_rpg_export_on_published_release.py": 1005,
     "tests/ingestion/mechanical/test_remote_rpg_on_published_release.py": 879,
     "tests/ingestion/mechanical/test_final_ten_references_candidate.py": 828,
-    "tests/pipeline/rpg/test_certification.py": 697,
+    "tests/pipeline/rpg/test_certification.py": 966,  # job 159248516801
     "tests/ingestion/mechanical/test_bounded_d20_on_published_release.py": 688,
     "tests/ingestion/mechanical/test_rpg_actions_on_published_release.py": 661,
     "tests/ingestion/mechanical/test_creature_reward_on_published_release.py": 620,
@@ -170,6 +170,16 @@ WEIGHTS: dict[str, float] = {
     # 1 test (the served app over its own g1_store). #258 CI: call 487 s, setup
     # under the 47 s floor of that job's --durations=25 (cold local: 645 s).
     "tests/ingestion/mechanical/test_m1_owner_play.py": 520,
+    # Each builds its own g1_store. They were unlisted and counted as 5 s, which
+    # overloaded shard 7 (job 159248516801, 2h10m of tests before the runner was
+    # lost). Figures are from that job's progress-line gaps (the first two) and
+    # run 51475827418's outcomes (the other three).
+    "tests/ingestion/mechanical/test_standing_invisible_on_published_release.py": 528,
+    "tests/ingestion/mechanical/test_m1_reactive_sequence.py": 505,
+    "tests/ingestion/mechanical/test_split_on_published_release.py": 549,
+    "tests/ingestion/mechanical/test_m1_mastery_choice_on_published_release.py": 538,
+    "tests/ingestion/mechanical/test_fighting_style_on_published_release.py": 355,
+    "tests/ingestion/corpus/test_ledger_pipeline.py": 130,  # job 159248516801
 }
 
 #: Files that run before the rest of their shard. The installed-artifact

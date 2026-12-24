@@ -85,6 +85,11 @@ jobs:
         # The evidence plugin sits alone on PYTHONPATH, so nothing else in
         # scripts/ becomes importable; it records every node's outcome and
         # duration, stamped with this commit, run and shard.
+        # tmp_path_retention_policy=failed deletes a passed test's tmp_path at its
+        # teardown. pytest otherwise keeps every one until the session ends, and
+        # each published-release test copies a ~66 MB store into its own (several
+        # GB per shard). Failed tests keep theirs for diagnosis. ("none" only
+        # prunes earlier sessions; it deletes nothing mid-session.)
         shell: bash
         env:
           SRD_EVIDENCE_OUT: outcomes-shard-${{ matrix.shard }}.json
@@ -98,8 +103,16 @@ jobs:
             | grep '::' > nodes-shard-${{ matrix.shard }}.txt
           mkdir -p "$RUNNER_TEMP/srd-evidence"
           cp scripts/srd_evidence_plugin.py "$RUNNER_TEMP/srd-evidence/"
+          # Disk and memory every 5 minutes, so a lost runner's log shows which ran out.
+          ( while sleep 300; do
+              echo "resources $(date -u +%T): $(df -h --output=used,avail / | tail -1)" \
+                "| $(free -m | awk '/^Mem:/ {print "mem used " $3 " MB, available " $7 " MB"}')"
+            done ) &
+          monitor=$!
+          trap 'kill $monitor' EXIT
           PYTHONPATH="$RUNNER_TEMP/srd-evidence" pytest -p srd_evidence_plugin \
             --cov=src --cov-fail-under=0 --cov-report= --durations=25 \
+            -o tmp_path_retention_policy=failed \
             --deselect "$DEV_CHECK" $files
 
       - name: Require this shard's coverage data and outcomes
