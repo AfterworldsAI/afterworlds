@@ -114,7 +114,25 @@ def _unsupported(detail: str) -> AdjudicationRefusal:
     return AdjudicationRefusal(RefusalKind.UNSUPPORTED_CAPABILITY, detail)
 
 
+def _settled(subject: TurnSubject) -> TurnSubject:
+    """*subject* with only the conditions it actually has: those an earlier
+    operation of the Turn only might apply (the preflight's projection,
+    ``subject.speculative``) neither rule a Reaction out nor hide an
+    attacker, as ``split._reacts`` reads them."""
+    state = subject.stored.state
+    if not subject.speculative or state.conditions is None:
+        return subject
+    kept = tuple(
+        c for c in state.conditions if c.instance_id not in subject.speculative
+    )
+    settled = state.model_copy(update={"conditions": kept})
+    return replace(
+        subject, stored=replace(subject.stored, state=settled)  # type: ignore[arg-type]
+    )
+
+
 def _has(subject: TurnSubject, condition: ConditionKind) -> bool:
+    subject = _settled(subject)
     if subject.index is None or subject.stored.state.conditions is None:
         return False
     return any(e.condition is condition for e in effective(subject, subject.index))
@@ -153,19 +171,7 @@ def _can_react(
         ref = SubjectReference(kind="creature", subject_id=holder.subject_id)
         if reaction_spent_this_turn(coordination, ref):
             return False
-    # Only conditions it actually has: one an earlier operation of the Turn
-    # only might apply (the preflight's projection) leaves its Reaction
-    # possible, as ``split._reacts`` reads it.
-    state = holder.stored.state
-    if holder.speculative and state.conditions is not None:
-        kept = tuple(
-            c for c in state.conditions if c.instance_id not in holder.speculative
-        )
-        settled = state.model_copy(update={"conditions": kept})
-        holder = replace(
-            holder, stored=replace(holder.stored, state=settled)  # type: ignore[arg-type]
-        )
-    return cannot_act(holder, ActionCost.REACTION) is None
+    return cannot_act(_settled(holder), ActionCost.REACTION) is None
 
 
 def _triggers(

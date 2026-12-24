@@ -2713,8 +2713,15 @@ class RpgAdjudicationPassService:
         subjects = self._load_subjects(story_id, sheet, proposals)
         coordination = self._load_coordination(story_id, proposals)
         discovery = None
-        scans = any(p.operation in _EDGE_OPERATIONS for p in proposals) or any(
-            self._aura_savers(p, sheet, subjects) for p in proposals
+        scans = (
+            any(p.operation in _EDGE_OPERATIONS for p in proposals)
+            or any(self._aura_savers(p, sheet, subjects) for p in proposals)
+            # #231 M1: :meth:`_burst` scans the story for every roller; a
+            # sphinx's absence is as material as an aura holder's.
+            or (
+                self._template_loader is not None
+                and any(burst.may_roll(p) for p in proposals)
+            )
         )
         if scans and self._discovery_reader is not None:
             # Taken before the scans: a change after it fails the commit.
@@ -4363,18 +4370,25 @@ class RpgAdjudicationPassService:
         tokens: Iterable[Token],
         document: TurnCoordination | None = None,
         records: Sequence[ResolvedAdjudicationRecord] = (),
-    ) -> None:
+    ) -> tuple[UUID, frozenset[tuple[str, str, int]]] | None:
         """Refuse a fall's Relentless Rage save an aura could change, from
         the map as the move leaves it (:func:`.bystanders.fall_auras`), or a
         Sphinx of Wonder's Burst of Ingenuity (:func:`.burst.fall`), whose
         Reaction is read from the encounter's *document* beside the Turn's
-        other *records*."""
+        other *records*. Returns the story snapshot taken before these scans
+        (``None``: no reader wired), for the Turn's commit to recheck: a
+        holder's absence is what lets the save roll."""
+        snapshot = (
+            (story_id, self._discovery_reader(story_id))
+            if self._discovery_reader is not None
+            else None
+        )
         tokens = list(tokens)
         bystanders.fall_auras(self._aura_holders(story_id), mover, tokens)
         if self._template_loader is None:
             # shortcut: unwired (test rigs) no holder is read; production
             # wires the story reader (pipeline_wiring).
-            return
+            return snapshot
         try:
             found = self._template_loader(story_id, burst.TEMPLATES)
         except Exception as exc:  # noqa: BLE001 - fail closed, unnamed
@@ -4384,6 +4398,7 @@ class RpgAdjudicationPassService:
                 "changes this fall's save is unknown",
             ) from exc
         burst.fall(found, mover, tokens, document, records)
+        return snapshot
 
     def _aura_savers(
         self,

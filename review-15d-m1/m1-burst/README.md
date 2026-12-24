@@ -273,6 +273,72 @@ detail can reach the player's error summary.
   `answers` returned `True` for a house-ruled sphinx. The reactcert pin
   above is direct evidence of that old behaviour.
 
+## #261 P2: the discovery snapshot behind Burst's story scan (fixed)
+
+* **Defect.** `prepare_turn` took the story snapshot only when the Turn had
+  turn edges or forced saves (`_aura_savers`). `_burst` also scans the story
+  for every check, contest and Initiative roller, and finding no sphinx is
+  what lets those rolls play. A sphinx added between that read and the
+  commit therefore went undetected.
+* **Fix (`service.py`).** The snapshot is also taken, before any scan and
+  even if no holder is found, when a story reader is wired and a proposal
+  `burst.may_roll`.
+  * `may_roll` is the operation and contest half of `burst.rollers`: the
+    sheet checks, `stabilize`, a contest, `start_encounter` and
+    `join_encounter`. It reads no subject, so it adds no
+    `encounters.prepare_start` call, no early refusal on entry subjects
+    not yet loaded, and no dice.
+  * Forced saves stay with `_aura_savers`, so other scans are unchanged.
+    An attack with no forced save still takes no snapshot.
+* **Fall sibling: same regression, fixed.** `fall_auras` scans the story
+  (Paladin auras, and Burst) at fall time, after `prepare_turn`.
+  * `fall_auras` now takes the snapshot before those scans and returns it.
+  * The orchestrator's `_with_fall` call keeps it, and sets it as the
+    Turn's `discovery` when `prepare_turn` took none, so the commit
+    rechecks it.
+  * Test stubs returning `None` are unaffected.
+* **Paused fall (fixed, round 5).** A fall paused on the Relentless Rage
+  question used to store `SequenceStart` reads with `discovery: None`, so
+  the resume never rechecked the scan.
+  * `_with_fall`'s caller now marks the paused sequence's reads with the
+    fall's discovery when it has one. `ActionResolutionService.start`
+    stores it as the story stands after the announce Turn
+    (`sequence._reads_now`).
+  * On answer and on resume, `sequence._prepared` reads the story's
+    current revisions for a fall whose stored reads carry discovery. The
+    existing reads comparison then refuses a change before any die, and
+    the delivery commit rechecks the same snapshot.
+  * Sequences stored with no discovery (legacy, or a fall with no story
+    reader) are read as before. The post-move coordination read is
+    unchanged.
+* **Evidence.** New `tests/pipeline/orchestrator/test_burst_discovery_turn.py`:
+  **9 passed** (focused).
+  * **Paused fall, three cases.** Unchanged: the answer rolls `1d20` once
+    and the resume is DELIVERED (HP 22). Sphinx added before the answer:
+    `ActionSequenceStateConflictError`, no `1d20`, HP unchanged. Sphinx
+    added after the answer: resume `PIPELINE_ERROR`, HP unchanged.
+    Negative control: with both round 5 edits disabled, both stale cases
+    fail (the answer succeeds and the resume is DELIVERED). The edits are
+    restored. Fall, sequence and Burst regression: **159 passed**.
+  * **Concurrent addition, check.** A delivered Climb with no sphinx: a
+    sphinx added by another writer after the read and before the commit
+    gives `PIPELINE_ERROR` ("changed during the turn"); the control is
+    delivered.
+  * **Concurrent addition, fall.** Same for the raging fall Turn (creature
+    added after the fall's scan); the control is delivered.
+  * **Service predicate.** The check and `start_encounter` take a
+    snapshot, with no sphinx in the story. An attack and an unwired
+    service take none.
+  * **`fall_auras`** returns its snapshot, or `None` when unwired.
+  * **Negative control.** With both fixes temporarily reverted, both
+    added-creature Turns were DELIVERED; the fixes are restored and no
+    marker remains.
+  * **Regression.** The Burst, override, fall-Turn, sequence-engine, aura,
+    holds, encounters, shared-damage and AC1 comparison files, plus
+    `test_m1_contributor_turns`: **664 passed**. Initiative evidence and
+    reactcert: **696 passed**.
+  * ruff and mypy are clean on the changed files.
+
 ## Required integration changes (not made here)
 
 1. **AC1 catalogue** (`tests/pipeline/rpg/ac1_contributors.json`, row
@@ -347,14 +413,15 @@ detail can reach the player's error summary.
     the coordination. A change to it before the answer, such as the
     sphinx's turn beginning, refuses the answer before the save's die
     (tested).
-  * **Not rechecked (residual):** those reads are built with no subjects.
-    The sphinx's own revision (uses, presence, death) and its map position
-    are not compared on resume, and outside an encounter nothing is.
-  * This is the same shape as the existing Paladin fall-aura check. While
-    the sequence waits, no other Turn should move the sphinx or spend a use
-    of it. That is not code-enforced here. Closing it would mean adding
-    the story holders to the fall's reads, which would change
-    `_with_fall`'s sequence reads; it is left for integration to decide.
+  * **Rechecked (round 5):** when the fall scanned the story, its
+    discovery is carried in the reads. A creature or character added, or
+    one whose revision moved (uses, death), refuses the answer before the
+    die and fails the delivery (see #261 above).
+  * **Not rechecked (residual):** map positions are not in the discovery
+    snapshot, so a sphinx moved into range while the sequence waits is
+    not detected. The Paladin fall-aura check has the same shape. Closing
+    it would mean adding the map to the fall's reads; that is left for
+    integration to decide.
 * **False-negative review.**
   * **Rollers.** `saving_throw` and `death_saving_throw` are never named
     alone; their causing operations cover them (forced saves,

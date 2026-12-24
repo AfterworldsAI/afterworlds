@@ -185,10 +185,54 @@ gives **57 passed**. Siblings `test_shared_damage`, `test_m1_playability`,
     it is left for review.
 * **Redirect Attack's sight** (Blinded holder, Invisible attacker): both
   routes' own sight rule reads the projected view and refuses first. The
-  result is an over-hold, never a silent roll.
+  result is an over-hold, never a silent roll. This is now made consistent;
+  see the PR #261 follow-up below.
 * **Split:** already safe (`split._reacts` strips projected instances).
 * **Spent Reaction:** read from each operation's coordination document,
   not from conditions, so it is unaffected.
+
+### PR #261 (58fbf96a) P2: Redirect's sight read on projected conditions
+
+**Claim.** In `hit_reactions.refuse`, `_has(target, BLINDED)` and
+`_has(attacker, INVISIBLE)` read the projected view. So Blinding Spittle
+followed by an attack on the Goblin Boss could silence Redirect Attack.
+
+**Reachability: not reachable as a silent roll.**
+1. **The weapon route's sight rule refuses first.** `attacks._conditions`
+   is also used by `creature_attacks`. It reads `effective()`, which
+   includes projected instances, and refuses with "sight that depends on a
+   sense's range" before Redirect is reached and before any die.
+2. **The Mouther's own sequence is refused by the action economy.** The
+   sequence is Blinding Spittle (:7002) then Bite at the Goblin Boss in one
+   Turn. The Mouther has no Multiattack, so these are two Actions. The
+   delivered Turn refuses with INVALID_SELECTION "glossary.action/action
+   was already used this turn" before any die. This is the strongest
+   ordinary sequence: a Turn begins at most one actor turn, so another
+   attacker cannot follow in it.
+
+**Change (consistency, no semantics change).** A new shared helper,
+`hit_reactions._settled`, removes the subject's `speculative` instances.
+Both `_can_react` (Reaction capability) and `_has` (visibility) now read
+through it. Established cases are unchanged:
+* a recorded Blinded goblin, or a recorded Invisible attacker, is still
+  silent;
+* a recorded Incapacitated holder is still silent.
+
+**Tests** (new file `tests/pipeline/rpg/test_m1_redirect_sight.py`; no
+pinned file edited):
+* Trigger: `test_a_projected_sight_condition_keeps_redirect_attack_held`
+  (Blinded and Invisible, built with `with_possible`) and
+  `test_a_recorded_sight_condition_still_rules_redirect_attack_out`.
+* Underlying negative:
+  `test_the_routes_sight_rule_refuses_the_projected_view_first`. This is
+  the mask, shown before any die.
+* Sequence: `test_spittle_then_bite_at_the_goblin_boss_rolls_no_die`. The
+  dice are never called, and the refusal is pinned to the action-economy
+  detail.
+
+Focused diagnostics: the new file plus `test_m1_hit_reactions.py` give
+**64 passed**. The same six sibling files as above give **309 passed**.
+Black, Ruff and mypy are clean on `hit_reactions.py`.
 
 ## Failures and required changes (integration-owned files, not edited)
 
@@ -267,6 +311,7 @@ Antennae, Protection and Deflect Missile.
 
 * New: `src/afterworlds/pipeline/rpg/hit_reactions.py`,
   `tests/pipeline/rpg/test_m1_hit_reactions.py`,
+  `tests/pipeline/rpg/test_m1_redirect_sight.py`,
   `review-15d-m1/m1-hit/README.md`, `review-15d-m1/m1-hit/probe_bound_bypass.py`.
 * Edited: `src/afterworlds/pipeline/rpg/attacks.py` and `creature_attacks.py`
   (one import and one call each, +12 lines).

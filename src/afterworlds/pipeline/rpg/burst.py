@@ -116,6 +116,16 @@ def holds(subject: TurnSubject) -> bool:
     )
 
 
+def may_roll(proposal: RollProposal) -> bool:
+    """Whether *proposal* itself makes an ability check or rolls Initiative
+    (:func:`rollers`' operation and contest cases), judged before any subject
+    is read: an entry counts whoever its creating effect places. The saves
+    an operation forces are the service's ``_aura_savers``."""
+    return proposal.operation in _SHEET_CHECKS | _ENTRY_OPS or (
+        proposal.contest is not None
+    )
+
+
 def rollers(
     proposal: RollProposal,
     sheet: TurnCharacter,
