@@ -75,7 +75,7 @@ from afterworlds.models.rpg import (
     WriterAdjudicationView,
 )
 from afterworlds.pipeline.rpg import dice as dice_engine
-from afterworlds.pipeline.rpg import reactions, rerolls
+from afterworlds.pipeline.rpg import reaction_choices, reactions, rerolls
 from afterworlds.pipeline.rpg.capability import ADAPTER_VERSION, AdjudicationRefusal
 from afterworlds.pipeline.rpg.models import (
     ActionAdjustmentIneligibleError,
@@ -99,6 +99,7 @@ from afterworlds.pipeline.rpg.models import (
     SequenceNotReadyForNarrationError,
 )
 from afterworlds.pipeline.rpg.steps import (
+    INAPPLICABLE,
     AcceptedDecision,
     AcceptedRoll,
     CompletedSequence,
@@ -2165,6 +2166,7 @@ def _check_contests(
                 payload.instruction_snapshot.contest.contest_id, []
             ).append(event)
     carried = _carriers(events)
+    at = {e.step_id: i for i, e in enumerate(events)}
     for contest_id, pair in pairs.items():
         if len(pair) != 2:
             raise ActionSequenceIntegrityError(f"contest {contest_id} is incomplete")
@@ -2173,17 +2175,21 @@ def _check_contests(
         assert isinstance(second, RollEventPayload)
         link = first.instruction_snapshot.contest
         assert link is not None
+        # Each total as it stood when compared: after its rerolls, with the
+        # Reactions that answered it (steps.SequenceDice._reactions).
         recomputed = compare(
             contest_id,
             (
                 first.instruction_snapshot.roller,
                 pair[0].step_id,
-                _final(pair[0], events),
+                _final(pair[0], events)
+                + _answered_bonus(events, at[pair[0].step_id], records),
             ),
             (
                 second.instruction_snapshot.roller,
                 pair[1].step_id,
-                _final(pair[1], events),
+                _final(pair[1], events)
+                + _answered_bonus(events, at[pair[1].step_id], records),
             ),
             link.certificate,
         )
@@ -2210,11 +2216,13 @@ def _carriers(
     events: tuple[ActionResolutionEvent, ...],
 ) -> dict[UUID, ContestResolution]:
     """Each contest's one carried resolution, checked to ride on the step
-    that completed it (ADR-015b Group 17; Group 3 post-roll amendment): the
-    second participant's die, or the last of the rerolls and post-roll
-    questions that follow that die at once, a question only when it kept the
-    die. It names that die as its second participant. An orphan, moved,
-    duplicated or mislinked copy is an integrity failure, never patched."""
+    that completed it (ADR-015b Group 17; Group 3 post-roll amendment; #231
+    M1): the second participant's die, or the last of the rerolls and
+    post-roll questions that follow that die at once, a question only when
+    it kept the die, or else the last Reaction answer on that die
+    (:func:`_settled`). It names that die as its second participant. An
+    orphan, moved, duplicated or mislinked copy is an integrity failure,
+    never patched."""
     completing: dict[UUID, tuple[int, UUID]] = {}
     for at, event in enumerate(events):
         payload = event.payload
@@ -2223,21 +2231,11 @@ def _carriers(
         link = payload.instruction_snapshot.contest
         if link is None or link.counterpart_instruction is not None:
             continue  # not a contest's second participant
-        end = at
-        for later in range(at + 1, len(events)):
-            after = events[later].payload
-            again = isinstance(after, RollEventPayload) and (
-                after.instruction_snapshot.reroll is not None
-                and after.instruction_snapshot.reroll.rerolls_step_id == event.step_id
-            )
-            refs = (
-                set(after.decision_snapshot.source_rule_refs)
-                if isinstance(after, MechanicalDecisionEventPayload)
-                else set()
-            )
-            if not (again or (refs and refs <= _POST_ROLL_REFS)):
-                break
-            end = later
+        end, answers = _settled(events, at)
+        if answers:
+            # Asked only once its rerolls settled: the last answer completes.
+            completing[link.contest_id] = (answers[-1], event.step_id)
+            continue
         last = events[end].payload
         if (
             isinstance(last, MechanicalDecisionEventPayload)
@@ -2260,6 +2258,92 @@ def _carriers(
             )
         carried[resolution.contest_id] = resolution
     return carried
+
+
+def _reaction_answer(payload: object) -> tuple[str, bool] | None:
+    """``(holder id, taken)`` when *payload* answers a post-roll Reaction
+    (#231 M1, ``steps.SequenceDice.react``): one holder's take, the decline
+    and, where the trigger is "while holding a weapon", the inapplicable
+    answer. Any other decision is not one."""
+    if not isinstance(payload, MechanicalDecisionEventPayload):
+        return None
+    ids = {o.option_id for o in payload.decision_snapshot.options}
+    takes = [i for i in ids if i.startswith("take:")]
+    rest = ids - set(takes)
+    if (
+        len(takes) != 1
+        or reaction_choices.DECLINE not in rest
+        or not rest <= {reaction_choices.DECLINE, INAPPLICABLE}
+    ):
+        return None
+    take = takes[0]
+    return take.removeprefix("take:"), payload.accepted_decision_option_id == take
+
+
+def _settled(
+    events: tuple[ActionResolutionEvent, ...], at: int
+) -> tuple[int, list[int]]:
+    """Where the die at *at* settles, as ``steps.SequenceDice.roll_described``
+    takes it: the last of its rerolls and post-roll questions that follow it
+    at once, then the Reaction answers on the die as it then stands (asked
+    only after the rerolls). Returns that last reroll step's index and the
+    answers' indexes."""
+    step_id = events[at].step_id
+    end, answers = at, list[int]()
+    for later in range(at + 1, len(events)):
+        after = events[later].payload
+        if not answers:
+            again = isinstance(after, RollEventPayload) and (
+                after.instruction_snapshot.reroll is not None
+                and after.instruction_snapshot.reroll.rerolls_step_id == step_id
+            )
+            refs = (
+                set(after.decision_snapshot.source_rule_refs)
+                if isinstance(after, MechanicalDecisionEventPayload)
+                else set()
+            )
+            if again or (refs and refs <= _POST_ROLL_REFS):
+                end = later
+                continue
+        if _reaction_answer(after) is None:
+            break
+        answers.append(later)
+    return end, answers
+
+
+def _answered_bonus(
+    events: tuple[ActionResolutionEvent, ...],
+    at: int,
+    records: tuple[ResolvedAdjudicationRecord, ...],
+) -> int:
+    """The roll bonus the Reactions taken on the contest die at *at* added
+    (#231 M1). The takes are the accepted answers on that die
+    (:func:`_settled`); the amounts are those its operation's record states
+    for exactly those holders on that die. Answers and record disagreeing
+    (a take unrecorded, a recorded take never answered, one not a roll
+    bonus) is an integrity failure, never patched."""
+    payload = events[at].payload
+    assert isinstance(payload, RollEventPayload)  # noqa: S101 - a contest die
+    snapshot = payload.instruction_snapshot
+    _, answers = _settled(events, at)
+    found = (_reaction_answer(events[i].payload) for i in answers)
+    taken = sorted(a[0] for a in found if a is not None and a[1])
+    op = snapshot.operation_index
+    stated: list[dict[str, Any]] = []
+    if op < len(records):
+        provenance = json.loads(records[op].modifiers_json or "{}")
+        stated = [
+            t
+            for t in provenance.get("reactions", ())
+            if int(t["die"]) == snapshot.die_index
+        ]
+    if sorted(str(t["holder"]["id"]) for t in stated) != taken or any(
+        t.get("response", "roll_bonus") != "roll_bonus" for t in stated
+    ):
+        raise ActionSequenceIntegrityError(
+            "the Reactions taken on a contest's die are not those its record states"
+        )
+    return sum(int(t["added"]) for t in stated)
 
 
 def _with_spent(
