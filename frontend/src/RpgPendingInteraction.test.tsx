@@ -863,6 +863,180 @@ describe("StoryView inline dice refusals (CRD Issue 19b)", () => {
   });
 });
 
+// #231 M1: Reaction choices. The backend's decision view is the whole
+// contract: prompt (faces and label only) and option ids/labels. A GameMaster
+// question is never served; its sequence reads as ready_for_narration.
+
+const FAMILIAR = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+const BURST_PROMPT =
+  "Athletics check: the d20 shows 9. Pip can use its Reaction (Burst of" +
+  " Ingenuity) (1 of its daily uses left) to add 2 to the roll.";
+
+/** Exactly what steps._reactions + decision_view serve for a familiar. */
+function burstDecision(): PendingInteraction {
+  return {
+    schema_version: 1,
+    sequence_id: SEQUENCE,
+    interaction_phase: "pending_mechanical_decision",
+    pending_roll: null,
+    pending_decision: {
+      schema_version: 1,
+      decision_request_id: DECISION,
+      sequence_id: SEQUENCE,
+      decision_revision: 1,
+      interaction_phase: "pending_mechanical_decision",
+      prompt: BURST_PROMPT,
+      options: [
+        {
+          schema_version: 1,
+          option_id: `take:${FAMILIAR}`,
+          player_visible_label: "Use Burst of Ingenuity (+2)",
+        },
+        {
+          schema_version: 1,
+          option_id: "decline",
+          player_visible_label: "Keep the roll as it is",
+        },
+      ],
+    },
+  };
+}
+
+describe("StoryView Reaction choices (#231 M1)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.resetAllMocks();
+    mocks.getStory.mockResolvedValue(story);
+    mocks.getLatestTranscript.mockResolvedValue([]);
+    mocks.getVisibleState.mockResolvedValue(null);
+  });
+
+  it.each([
+    ["Use Burst of Ingenuity (+2)", `take:${FAMILIAR}`],
+    ["Keep the roll as it is", "decline"],
+  ])(
+    "offers the familiar's Burst after the die; %s submits %s and narrates once",
+    async (label, optionId) => {
+      mocks.getPendingInteraction
+        .mockResolvedValueOnce(pendingRoll()) // load
+        .mockResolvedValueOnce(null); // after the narration
+      mocks.submitRoll.mockResolvedValue(burstDecision());
+      mocks.submitDecision.mockResolvedValue(ready());
+      mocks.resumeSequence.mockResolvedValue(turn("delivered"));
+      render(<StoryView storyId={story.story_id} />);
+
+      fireEvent.change(await screen.findByLabelText(/faces rolled/), {
+        target: { value: "9" },
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Submit physical roll" }),
+      );
+
+      const region = await screen.findByRole("region", {
+        name: "Pending action",
+      });
+      await within(region).findByText(BURST_PROMPT);
+      // Exactly the two offered answers; no DC, total or target is shown.
+      expect(within(region).getAllByRole("button")).toHaveLength(2);
+      expect(region.textContent).not.toMatch(/\bDC\b|total/i);
+      expect(mocks.resumeSequence).not.toHaveBeenCalled(); // waits for them
+
+      const answer = within(region).getByRole("button", { name: label });
+      await waitFor(() => expect(answer).toBeEnabled());
+      fireEvent.click(answer);
+      await waitFor(() =>
+        expect(mocks.resumeSequence).toHaveBeenCalledTimes(1),
+      );
+      expect(mocks.submitDecision).toHaveBeenCalledTimes(1);
+      expect(mocks.submitDecision).toHaveBeenCalledWith(story.story_id, {
+        decision_request_id: DECISION,
+        expected_decision_revision: 1,
+        option_id: optionId,
+        schema_version: 1,
+      });
+    },
+  );
+
+  it("shows the same Burst question after a reload, asking nothing by itself", async () => {
+    mocks.getPendingInteraction.mockResolvedValue(burstDecision());
+    render(<StoryView storyId={story.story_id} />);
+
+    await screen.findByText(BURST_PROMPT);
+    expect(
+      screen.getByRole("button", { name: "Use Burst of Ingenuity (+2)" }),
+    ).toBeEnabled();
+    expect(mocks.submitDecision).not.toHaveBeenCalled();
+    expect(mocks.resumeSequence).not.toHaveBeenCalled();
+  });
+
+  it("refuses an answer given elsewhere inline, drops the stale question and resubmits nothing", async () => {
+    // Decision revisions are always 1 (steps.build_decision): the reachable
+    // stale case is a question already answered in another tab.
+    mocks.getPendingInteraction
+      .mockResolvedValueOnce(burstDecision()) // load
+      .mockResolvedValueOnce(ready()); // after the refusal
+    mocks.submitDecision.mockRejectedValue(
+      new ApiRequestError(422, {
+        error_code: "mechanical_decision_invalid",
+        message:
+          "That is not an option of this story's pending decision." +
+          " Refetch the pending interaction.",
+        detail: null,
+        schema_version: 1,
+      }),
+    );
+    render(<StoryView storyId={story.story_id} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Use Burst of Ingenuity (+2)",
+      }),
+    );
+    await screen.findByText(/not an option of this story's pending decision/);
+    const narrate = await screen.findByRole("button", {
+      name: "Narrate the resolved action",
+    });
+    await waitFor(() => expect(narrate).toBeEnabled());
+    expect(screen.queryByText(BURST_PROMPT)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Use Burst of Ingenuity (+2)" }),
+    ).toBeNull();
+    expect(mocks.submitDecision).toHaveBeenCalledTimes(1);
+    expect(mocks.resumeSequence).not.toHaveBeenCalled(); // re-read, not resume
+  });
+
+  it("resumes at once when the GameMaster answers after the die, then shows the next die; no empty decision", async () => {
+    const next = pendingRoll(1);
+    next.pending_roll!.pending_roll_request_id =
+      "44444444-4444-4444-4444-444444444445";
+    next.pending_roll!.display_label = "Shortsword damage";
+    next.pending_roll!.display_expression = "1d6 + 3";
+    mocks.getPendingInteraction
+      .mockResolvedValueOnce(pendingRoll()) // load
+      .mockResolvedValueOnce(next); // after the checkpoint narration
+    // The GameMaster's question pending: served as ready, no decision.
+    mocks.submitRoll.mockResolvedValue(ready());
+    mocks.resumeSequence.mockResolvedValue(turn("delivered"));
+    render(<StoryView storyId={story.story_id} />);
+
+    fireEvent.change(await screen.findByLabelText(/faces rolled/), {
+      target: { value: "14" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Submit physical roll" }),
+    );
+
+    await screen.findByText("Roll needed: Shortsword damage (1d6 + 3)");
+    expect(mocks.resumeSequence).toHaveBeenCalledTimes(1);
+    expect(mocks.resumeSequence).toHaveBeenCalledWith(story.story_id, SEQUENCE);
+    expect(mocks.submitDecision).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("button", { name: "Narrate the resolved action" }),
+    ).toBeNull();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
 describe("StoryView uncertain narration (CRD Issue 19b)", () => {
   beforeEach(() => {
     localStorage.clear();

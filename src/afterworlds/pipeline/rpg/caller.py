@@ -9,7 +9,11 @@ embed a trust-relevant number in a proposal.
 
 from __future__ import annotations
 
-from typing import Any
+import json
+from collections.abc import Mapping, Sequence
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError
 
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
@@ -48,7 +52,9 @@ _SELECTION_AURAS: dict[str, Any] = _SUBJECT_LIST | {
         " amulet within 60 feet of it; that naming also stands for its"
         " Protection Reaction); a check_save_reaction creature within 30"
         " feet of any creature making a saving throw this forces or brings,"
-        " friend or foe, seen or not. An attack roll alone asks nothing of"
+        " friend or foe, seen or not (on a creature_save_effect with two or"
+        " more targets, name it in reaction_coverage instead). An attack roll"
+        " alone asks nothing of"
         " check_save_reaction. Also, unmarked: a combatant whose Aura of"
         " Authority covers the attacker or a saver as its ally, and a"
         " save_aura character whose Aura of Courage or Devotion covers a"
@@ -94,6 +100,29 @@ _AURA_COVERAGE: dict[str, Any] = {
                     },
                 },
                 "required": ["holder", "covers"],
+                "additionalProperties": False,
+            },
+        },
+        {"type": "null"},
+    ]
+}
+#: Per-roller range of a ``check_save_reaction`` holder
+#: (``models.rpg.ReactionCoverage``; null: not stated), CRD Issue 15d (#231 M1).
+_REACTION_COVERAGE: dict[str, Any] = {
+    "oneOf": [
+        {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "holder": _SUBJECT_SCHEMA,
+                    "rollers": {
+                        "type": "array",
+                        "items": _SUBJECT_SCHEMA,
+                        "minItems": 1,
+                    },
+                },
+                "required": ["holder", "rollers"],
                 "additionalProperties": False,
             },
         },
@@ -480,6 +509,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                         },
                                         "auras_in_range": _SELECTION_AURAS,
                                         "aura_coverage": _AURA_COVERAGE,
+                                        "reaction_coverage": _REACTION_COVERAGE,
                                         "enemies_in_area": _SUBJECT_LIST,
                                         "follows_move": {"type": "boolean"},
                                         "targets_within_5_feet": _SUBJECT_LIST,
@@ -515,6 +545,15 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " covers; such a holder is not also named in"
                                 " auras_in_range. Only save_aura holders go in"
                                 " aura_coverage."
+                                " reaction_coverage: with two or more targets,"
+                                " for each check_save_reaction holder (a target"
+                                " or not) within 30 feet of another target,"
+                                " {holder, rollers} with exactly the other targets"
+                                " within 30 feet of it, friend or foe; its own"
+                                " save is never listed. Such a holder is not"
+                                " also named in auras_in_range; one within 30"
+                                " feet of no other target is left out of both."
+                                " Range only: it never uses or declines."
                             ),
                         },
                         "creature_move": {
@@ -964,8 +1003,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " begin_turn, naming each such creature within"
                                 " 30 feet of any creature rolling a check or"
                                 " save in it, friend or foe, seen or not;"
-                                " while it can answer, its own roll is refused"
-                                " whatever you name. Naming states where"
+                                " while it can answer, the engine asks you"
+                                " after the die (decide_reaction) or, where it"
+                                " cannot yet, refuses its own roll whatever"
+                                " you name. Naming states where"
                                 " creatures are; it never uses or declines a"
                                 " trait or Reaction. [] is never wrong when no"
                                 " one meets a test; a list the engine needs"
@@ -1364,9 +1405,188 @@ def determine_reduction_tool_spec(timings: list[str]) -> dict[str, Any]:
     }
 
 
+DECIDE_REACTION_TOOL_NAME = "decide_reaction"
+#: The GameMaster's post-roll Reaction decision for a creature it controls
+#: (#231 M1, ADR-015b 15b-44): asked in the same adjudication after the die;
+#: how often per Turn is the engine's bound. Static, so repeated asks share
+#: one cacheable definition; the answer is checked against its questions by
+#: ``parse_reaction_decisions``.
+DECIDE_REACTION_TOOL_SPEC: dict[str, Any] = {
+    "name": DECIDE_REACTION_TOOL_NAME,
+    "description": (
+        "Decide, for each question in the [Reaction decision] block, whether"
+        " the creature you control uses the Reaction its stat block names"
+        " against the roll just made. take: it uses it; decline: it could"
+        " but does not; inapplicable (only on a question with a weapon test):"
+        " the story does not establish that it holds any weapon right now."
+        " The engine applies the printed amount and spends the Reaction;"
+        " state no number or outcome. Call this tool exactly once."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "decisions": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "question": {"type": "integer", "minimum": 0},
+                        "decision": {
+                            "type": "string",
+                            "enum": ["take", "decline", "inapplicable"],
+                        },
+                        "weapon": {
+                            "oneOf": [
+                                {"type": "string", "minLength": 1, "maxLength": 80},
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "On a question with a weapon test (weapons is"
+                                " a list, possibly empty): required for take"
+                                " and decline, the weapon the story has in the"
+                                " creature's hand at this moment, any weapon,"
+                                " listed or not (the list is only a hint);"
+                                " never one it merely owns or might hold. Null"
+                                " for inapplicable and on a question whose"
+                                " weapons is null."
+                            ),
+                        },
+                        "basis": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 400,
+                            "description": (
+                                "What established in the story you relied on."
+                                " Never shown to the Sojourner."
+                            ),
+                        },
+                    },
+                    "required": ["question", "decision", "weapon", "basis"],
+                    "additionalProperties": False,
+                },
+                "description": "Exactly one decision per question asked.",
+            }
+        },
+        "required": ["decisions"],
+        "additionalProperties": False,
+    },
+}
+
+
+class ReactionQuestion(BaseModel):
+    """One Reaction the engine can resolve for a GameMaster-controlled holder
+    after a die. *response* and *amount* come from the engine's reaction
+    authority, never from the model; *roll* is the engine's own facts about
+    the triggering roll. The builder asks only for holders the GameMaster
+    controls; a Sojourner's holder never becomes a question.
+
+    *weapons* is ``None`` when the trigger has no weapon test (Burst of
+    Ingenuity); otherwise (Parry, "while holding a weapon") a list, possibly
+    empty, of weapon names known for the holder, a hint only: the trigger is
+    any weapon held. *held* is the engine's authoritative record of the
+    weapons in the holder's hands when it has one (``[]``: none held), else
+    ``None``, when the GameMaster's attested fact decides."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    question: int = Field(ge=0)
+    holder: dict[str, str]
+    reaction: str = Field(min_length=1)
+    response: Literal["ac_bonus", "roll_bonus"]
+    amount: int
+    roll: dict[str, Any]
+    weapons: list[str] | None = None
+    held: list[str] | None = None
+
+
+class ReactionDecision(BaseModel):
+    """The GameMaster's validated answer to one ``ReactionQuestion``."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    question: StrictInt = Field(ge=0)  # bool is an int: not a question number
+    decision: Literal["take", "decline", "inapplicable"]
+    weapon: str | None = Field(min_length=1, max_length=80)
+    basis: str = Field(min_length=1, max_length=400)
+
+
+def reaction_question_block(questions: Sequence[ReactionQuestion]) -> str:
+    """The ``[Reaction decision]`` block appended to the pass's own request."""
+    asked = [q.model_dump(mode="json") for q in questions]
+    return (
+        "[Reaction decision] A roll this Turn has just been made, and a creature"
+        " you control can answer it with the Reaction named with each question"
+        " (the engine has checked its range, trigger, Reaction and uses):\n"
+        f"{json.dumps(asked, sort_keys=True)}\n"
+        "Decide each now, as that creature would, from what the story has"
+        " established. Where weapons is a list (possibly empty), the trigger"
+        " needs the creature to be holding a weapon, any weapon: name the one"
+        " in its hand now, listed or not (the list is only a hint; where held"
+        " is given, it is the engine's record of what is in its hands), or"
+        " answer inapplicable when the story does not establish that it holds"
+        " any (disarmed, dropped, sheathed, or never shown drawn); never"
+        " assume or invent one. The engine adds the amount and spends the"
+        " Reaction on take. Do not ask the Sojourner."
+    )
+
+
+def parse_reaction_decisions(
+    tool_input: Mapping[str, Any], questions: Sequence[ReactionQuestion]
+) -> dict[int, ReactionDecision]:
+    """The decisions in *tool_input*, exactly one per question in
+    *questions*. Raises ``ValueError`` (naming no GameMaster text) for an
+    answer code cannot take as given: nothing is defaulted."""
+    by_id = {q.question: q for q in questions}
+    if len(by_id) != len(questions):
+        raise ValueError("questions repeat a number")
+    raw = tool_input.get("decisions")
+    if not isinstance(raw, list):
+        raise ValueError("decisions is not a list")
+    out: dict[int, ReactionDecision] = {}
+    for item in raw:
+        try:
+            decision = ReactionDecision.model_validate(item)
+        except ValidationError as exc:
+            raise ValueError(
+                f"a decision failed validation ({exc.error_count()} errors)"
+            ) from None
+        asked = by_id.get(decision.question)
+        if asked is None or decision.question in out:
+            raise ValueError(f"question {decision.question} unasked or repeated")
+        if asked.weapons is None:
+            if decision.decision == "inapplicable" or decision.weapon is not None:
+                raise ValueError(
+                    f"question {decision.question} has no held-weapon trigger"
+                )
+        elif decision.decision == "inapplicable":
+            if decision.weapon is not None or asked.held:
+                raise ValueError(
+                    f"question {decision.question}: inapplicable names a weapon"
+                    " or contradicts the held record"
+                )
+        elif decision.weapon is None or not decision.weapon.strip():
+            raise ValueError(f"question {decision.question} names no held weapon")
+        elif asked.held is not None and decision.weapon.strip().casefold() not in {
+            w.casefold() for w in asked.held
+        }:
+            raise ValueError(
+                f"question {decision.question} names a weapon the held record lacks"
+            )
+        out[decision.question] = decision
+    if out.keys() != by_id.keys():
+        raise ValueError("a question was left unanswered")
+    return out
+
+
 __all__ = [
     "PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME",
     "PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC",
+    "DECIDE_REACTION_TOOL_NAME",
+    "DECIDE_REACTION_TOOL_SPEC",
+    "ReactionDecision",
+    "ReactionQuestion",
+    "parse_reaction_decisions",
+    "reaction_question_block",
     "DETERMINE_REDUCTION_TOOL_NAME",
     "DETERMINE_SUNLIGHT_TOOL_NAME",
     "DETERMINE_SUNLIGHT_TOOL_SPEC",

@@ -1,0 +1,11 @@
+{
+ "governing": {
+  "creature_attack": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]],
+  "creature_save_effect": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]],
+  "difficulty_check": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]],
+  "fixed_dc_check": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]],
+  "tool_check": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]],
+  "weapon_attack": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]]
+ },
+ "exclusions_move": true
+}

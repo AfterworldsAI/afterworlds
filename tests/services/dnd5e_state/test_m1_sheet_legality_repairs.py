@@ -1,6 +1,6 @@
 """CRD Issue 15d (#231) M1 AC2: repairs that needed a second request, and a
 Fighting Style feat taken through an Ability Score Improvement, on the
-selected C26.
+selected C27.
 
 * **Identical faulty entries** (``m1-choice-repair`` R3). Two identical
   faulty class cantrips shared one repair key, so the sheet offered two
@@ -464,7 +464,7 @@ def test_the_prerequisite_reader_is_the_reviewed_route_list() -> None:
     reference resolution (the runtime index carries none). They agree:
     each style feat's ``alternatives-*-category`` destinations are exactly the
     class-level style features (Champion's is a Fighter subclass feature)."""
-    path = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c26.json"
+    path = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c27.json"
     oracle = json.loads(path.read_text(encoding="utf-8"))
     index = selected_index()
     features = {f.record for f in fs._features(index)}

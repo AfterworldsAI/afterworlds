@@ -1483,6 +1483,101 @@ others into its route. A party member it did not know of stops it where it runs 
 hidden creature stops the Sojourner's own move. The GameMaster's own view of the map stays complete,
 since adjudicating perception is the GameMaster's (issue #211 M2b3c1).
 
+**Decision (15b-52): post-roll Reaction choices (#231 M1; proposed amendment, 2026-12-24; Codex
+approved the engineering under 15b-27, 15b-28 and 15b-50; awaiting Owner acceptance).** A creature's
+Reaction that answers a roll once it shows comes in two kinds. Burst of Ingenuity adds to an ability
+check or saving throw. Parry adds to AC against a melee attack roll that hits. Either one is a
+result-triggered decision (15b-35), taken or declined after the roller's own rerolls settle and before
+anything uses the die. Code owns the trigger, the amount, the one Reaction per holder, the spend and
+the recomputed outcome. The response's parameters come only from the holder's own bound, certified
+typed fact; where the release states none, the roll keeps its precise pre-die refusal.
+
+- **Who chooses (15b-39 applied).** The Sojourner chooses for a familiar their character controls.
+  They are asked on a shown roll with the faces and the roll's label only, never a total, a DC or an
+  AC. A hidden roll never asks: the use is kept, the standing default for hidden limited resources.
+  Anyone else's Reaction is the GameMaster's choice and is never offered to the Sojourner.
+- **The GameMaster's question.** It is one typed question (`decide_reaction`): the holder, the
+  Reaction, its kind and amount, and the roll's engine facts. For a Reaction triggered "while holding
+  a weapon", the same question carries the attestation (`weapons`, `[]` where code has no hint; there
+  is no separate held-weapon field). The listed names are hints only: any weapon held qualifies. A
+  `take` or a `decline` must name the weapon the holder is holding. Where no weapon is established in
+  hand at that moment, the answer is `inapplicable`. It is recorded as its own answer and replayed as
+  itself, never as a decline. The GameMaster never states a number or an outcome.
+- **Range for Burst of Ingenuity.** Range is the GameMaster's stated spatial fact, never measured by
+  code. One `auras_in_range` naming cannot say which of several rollers is near. A creature's save
+  effect therefore states range per saver in `reaction_coverage`: each holder with exactly the other
+  targets within its range. One eligible holder with exact coverage is asked on each covered save in
+  turn, its own included, until its first take spends its Reaction. A malformed coverage, an
+  unresolved range, or more than one holder that could answer refuses before any die.
+- **When it is asked (amends 15b-44).** Where the question comes before any pause for the Sojourner,
+  it is asked in the same adjudication on the pass's own request (its stable prefix, one more block,
+  a forced tool), as before. Every question uses one key set, whichever rule built it: subjects
+  as `{kind, subject_id}`, as everywhere in the adjudication contract, and the roll's target
+  (DC or AC) as `against`. Where it comes after one (their own die, a reroll's say, their
+  familiar's choice), the deterministic advancement that reaches it calls no provider (15b-20,
+  15b-27, 15b-28). It commits what resolved so far, holds the question privately on the sequence
+  (never in the Sojourner's pending-decision columns) and reports the sequence ready for narration.
+  The Turn that delivers it asks the GameMaster on that Turn's access path and stable prefix, and
+  settles the question's usage with that Turn. The answer is then taken by a deterministic advance,
+  validated against the stored question (sequence, decision, revision, offered option) under
+  compare-and-set, and recorded as a decision event with the GameMaster as chooser. Nothing else may
+  be submitted while the question waits. The GameMaster's answer is never one of the Sojourner's
+  steps: the step number they are shown counts only their own dice and choices, so it tells
+  nothing of a question they never saw (a decline included). The event stays on the private audit.
+- **What that Turn delivers.** If the sequence is then complete, it is the final delivery. If the
+  answer leads to another pause for the Sojourner, that Turn is a delivery checkpoint (15b-50) for
+  that pause, with no move of its own: it narrates what resolved and what they are asked next. No
+  second Sojourner action and no extra empty Turn is needed to reach it. One caveat: when
+  nothing completed before the next pause (a declined Parry before the attacker's damage die), that
+  checkpoint narrates the pause alone.
+- **Retry.** The answer commits before narration. A blocked, failed or dropped delivery after it
+  rolls back only that Turn: the retry narrates on the recorded answer, asking nothing again and
+  drawing no die. A failure before it (a provider refusal or failure, a malformed answer, stale
+  state) commits nothing, and the retry asks again. A Turn that is not delivered is not settled,
+  so the Sojourner is never charged for it. Every failure after an ask still reports the ask's
+  usage on its result. The exception is a provider refusal of a later ask: the refusal rule says
+  the refusing pass leaves no result, so earlier asks' usage is not reported there. That Turn has
+  failed and is not billable, so this is accepted as a known M1 limitation, with no change to the
+  refusal or settlement policy.
+- **Audit.** The roll event is immutable. It keeps the die, its base AC or DC, and its outcome as
+  rolled. Every answer is on its record's provenance (`reaction_decisions`), and every take is on
+  `reactions` (`added`, `response`, `chooser`, `die`). The audit row then depends on the path.
+  - *A direct record.* This is a GameMaster's answer in the same adjudication, with no sequence. The
+    orchestrator writes the row from the record. Its DC is the base AC. The take is applied through
+    `reactions[].added` in the provenance, and the record's total and outcome are the answered result.
+  - *A sequence's ledger-derived row.* The row states the take itself. A roll bonus is a `reaction`
+    modifier of the total. An AC bonus makes the row's DC the effective, raised AC that the outcome
+    is judged against. The row's total is therefore its face plus its own modifiers.
+  - In both cases a natural outcome is unchanged. A die rerolled before the Reaction (the reroll
+    settles first) stands as its last reroll, so the take is stated once, on that row. The replaced
+    die's row keeps its face, total and outcome as rolled.
+- **Per-turn Reaction allowance (amends 15b-42, 15b-43 and 15b-48).** A holder whose certified
+  template types an allowance of one Reaction on every turn of combat (C27
+  `creature_reaction_allowance`; a Marilith, never read from a name) renews its Reaction at the start
+  of each later turn of combat. The take replaces its spent record, and a second take in the same
+  turn is refused. A record naming no turn renews nothing. Its Ready lasts until it fires or the
+  start of its holder's next turn. A different Reaction taken in a turn keeps the Ready, logged as a
+  `ready` event after the `reaction` event. The Ready cannot fire in that turn, whose Reaction is
+  spent, and may fire on a later turn before it expires. Firing it spends that turn's Reaction and
+  ends it. `reactions_spent` holds at most one record per combatant; a Ready and a spent Reaction
+  coexist only on a record marked as having kept the Ready (`ReactionSpent.every_turn`, omitted when
+  false). The GameMaster answers such a holder's Parry like any other: one question per attack and
+  turn. A Sojourner's move runs under no operation certificate (a pre-existing #211 gap). So a
+  renewed Reaction or a kept Ready offered on that move certifies the Reaction rule as
+  `decline_reaction` pins it, and refuses otherwise.
+- **Still held, before any die.** A GameMaster's question in a Turn whose move triggered Opportunity
+  Attacks is held, Parry's included: its pause checkpoints the move, and no question may come
+  between. So is a Parry wherever no decision can be asked (no action-resolution sequence). So is a
+  Parry on an attack that follows a turn's start that came after an earlier attack of the same
+  delivery. The holder's Reaction may be renewed there, and the delivery answers each holder once,
+  so a later Parry would otherwise be skipped unasked. Contests and Initiative are held too, because
+  their totals do not yet read a bonus. Two holders answering one roll are held, because no
+  ordering is built for them yet. A ranged attack, a thrown weapon's included, is not held: it does
+  not trigger Parry, so it rolls as an ordinary attack.
+- **Replay across several questions.** A run may restart after each GameMaster answer. Each
+  restart folds only the steps not yet accepted. So every accepted die and answer is served exactly
+  once, and the question numbering does not drift.
+
 **Parity.** Given the same inputs and dice seeds, play with the map view open and closed produces
 identical revisions, ledger events and outcomes. Opening the view reads the player view only.
 

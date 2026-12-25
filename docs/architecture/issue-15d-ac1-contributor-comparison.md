@@ -1608,3 +1608,50 @@ Each bypass asserts that exactly the expected cases change:
 reasons). There are 110 rows, 104 with cases, giving 477 probes over 25
 probe kinds. The new probe kinds are `hit_reaction_seam`, `opportunity` and
 `burst`.
+
+## C27 Reaction choices (24 December 2026; `crd-15d/m1-reaction-choices`)
+
+Base `08ffd5e7` (#261 merged), uncommitted, with the peers' uncommitted
+Reaction-choice seam in the shared tree. Binding: C27 (schema 39, projection
+`25e1654b-2db5-5d8a-b340-f0a060407f29`), adapter `15b-d20-29`, manifest
+`15b-manifest-21`. C27 was approved by Codex under the Owner's standing
+delegation; it is not a personal Owner approval. Evidence:
+`review-15d-m1/m1-choice-ac1/README.md`. This section supersedes the rows
+above for `creature_attack_reaction`, `reactive` and `burst_of_ingenuity`.
+It closes no row and activates nothing.
+
+**Status: focused diagnostics only.** On the recorded, selected C27 every
+case of the four Reaction rows matched, and the AC1 file passed. These are
+not CI, full gates, Codex review or acceptance; see the README for details.
+
+### What the comparison expects on C27
+
+| Row | Executes (take, decline, or a pause for the player) | Retained holds (refused before any die) |
+| --- | --- | --- |
+| `creature_attack_reaction` | Parry ×7: the GameMaster is asked after the d20 and before any damage die, only where the bonus can turn the hit. Covered answers: take (a miss), decline and inapplicable (no weapon held). Each case's face comes from the source AC and bonus. Each `shows` pins the source-printed bonus and the raised AC. Nothing is asked for a hit the bonus cannot turn (case 1; the C26 pre-die over-hold is lifted), a natural 20 (34), or a miss (35) | Riposte, Whirlwind of Sand, Redirect Attack, Reflexive Antennae, Deflect Missile and Protection |
+| `reactive` | A Reaction spent on an earlier turn is renewed by C27's typed allowance. Its Opportunity Attack is offered (an offer to a spent creature is recorded as a change, since the general rule offers none). Its Parry is asked. With a Ready held, the Opportunity Attack is offered and a take keeps the Ready (`coordination.react`) | A record naming no turn |
+| `burst_of_ingenuity` | With production wiring (sequences on) and a scripted `decide_reaction`, the GameMaster takes or declines on a check, on a bystander's save and on the sphinx's own save. The Sojourner's familiar in the sphinx's form pauses the Turn for the player (case 13) | Initiative (start and join; its total reads no bonus yet), an unstated range, unrecorded uses and sequences off. In the runtime, but not probed here: contests, death and fall saves, and two holders on one roll |
+
+**Initiative Burst is guarded, not playable.** A Sphinx of Wonder with a use
+left still cannot start a delivered encounter. This bears on the 336-profile
+M1 exit.
+
+### Detection independent of the runtime
+
+Membership and expectations come from the source scan and the catalogue,
+never from `hit_reactions.OWN`, `burst.TEMPLATES`, `EVERY_TURN` or the C27
+facts. The bypass tests cover each layer:
+
+* **The name tables.** Emptying `OWN` makes every own-shape case an
+  omission, the executed Parry cases included.
+* **The typed responses.** `test_untyping_the_reaction_responses_restores_the_holds`
+  makes `reaction_choices.executable` return nothing. Every expected take,
+  decline or pause is then reported as refused. The pre-die Parry over-hold
+  also returns, and is reported for cases 1, 34 and 35.
+* **Reactive.** `test_untyping_reactive_restores_the_holds` removes the typed
+  allowance alone. The two renewals and the kept Ready are then reported as
+  refused.
+  `test_bypassing_reactive_is_reported` removes both the allowance and the
+  name, and every applicable case becomes an omission.
+
+The precision no-die list now holds only the retained holds.

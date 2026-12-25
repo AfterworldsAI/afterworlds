@@ -153,6 +153,8 @@ __all__ = [
     "SCHEMA_37_VERSION",
     "SCHEMA_38_HASH",
     "SCHEMA_38_VERSION",
+    "SCHEMA_39_HASH",
+    "SCHEMA_39_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -242,6 +244,8 @@ SCHEMA_37_VERSION = "5d-representation-schema-37"
 SCHEMA_37_HASH = "10d8d40c70a181687ec4c9b00d59e9b75819c6f3234f5fe3b702489810a793ac"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_38_VERSION = "5d-representation-schema-38"
 SCHEMA_38_HASH = "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_39_VERSION = "5d-representation-schema-39"
+SCHEMA_39_HASH = "439ea11180c3d63339a87cb67236e763e1d623749315a20883a1aa5854e70171"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1317,6 +1321,26 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "element rather than asserting. A schema-37 declaration carrying "
             "a new family is refused by the introduction manifest, never "
             "flattened. The policy contract does not move with it."
+        ),
+    ),
+    (SCHEMA_38_VERSION, SCHEMA_38_HASH): SchemaLift(
+        lift_id="5d-lift-schema-38-to-39",
+        from_version=SCHEMA_38_VERSION,
+        from_hash=SCHEMA_38_HASH,
+        to_version=SCHEMA_39_VERSION,
+        to_hash=SCHEMA_39_HASH,
+        rationale=(
+            "Schema 39 admits three families (CRD Issue 15d C27): "
+            "creature_hit_armor_class_reaction, creature_roll_bonus_reaction "
+            "and creature_reaction_allowance. It adds no vocabulary member, no "
+            "value object, no field to any accepted family and no component "
+            "key. No accepted component states a fact of a new family, so "
+            "every accepted payload -- and its fact key and provenance "
+            "coordinate -- is byte-identical under both contracts, which "
+            "verify_lift proves element by element rather than asserting. A "
+            "schema-38 declaration carrying a new family is refused by the "
+            "introduction manifest, never flattened. The policy contract does "
+            "not move with it."
         ),
     ),
 }

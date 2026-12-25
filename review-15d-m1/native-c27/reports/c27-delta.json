@@ -1,0 +1,285 @@
+{
+ "accepted_siblings_unchanged": [
+  "classes.barbarian.rage/rage",
+  "glossary.reaction/reaction",
+  "monsters.hydra.hydra/traits",
+  "monsters.parts_of_a_stat_block/limited_usage",
+  "play.damage_and_healing/monster_death"
+ ],
+ "claimed_spans": {
+  "monsters.bandits.bandit_captain/reactions:creature_hit_armor_class_reaction": [
+   "494d8b3d-24ca-523c-9534-2d6ce50e519d"
+  ],
+  "monsters.erinyes.erinyes/reactions:creature_hit_armor_class_reaction": [
+   "dc001d9e-44c7-553f-97a2-3e7d5a738261"
+  ],
+  "monsters.gladiator.gladiator/reactions:creature_hit_armor_class_reaction": [
+   "5c8692b7-0fd3-54b8-b93f-1beab3cbc4fd"
+  ],
+  "monsters.knight.knight/reactions:creature_hit_armor_class_reaction": [
+   "7c361dbe-a320-5827-b843-25bb58c8dcea"
+  ],
+  "monsters.marilith.marilith/reactions:creature_hit_armor_class_reaction": [
+   "54d82e53-e147-5f7c-948f-c7c0a9669543"
+  ],
+  "monsters.marilith.marilith/traits:creature_reaction_allowance": [
+   "0b137415-175b-5ec1-89c0-2556019ffd44"
+  ],
+  "monsters.noble.noble/reactions:creature_hit_armor_class_reaction": [
+   "27304793-013b-5d6d-ba1e-364817679b47"
+  ],
+  "monsters.sphinxes.sphinx_of_wonder/reactions:creature_roll_bonus_reaction": [
+   "11262f35-69cd-56c5-a571-f7c12dfbc031"
+  ],
+  "monsters.warriors.veteran_warrior/reactions:creature_hit_armor_class_reaction": [
+   "a52de921-d462-5f65-a58d-9341f3d88c1d"
+  ]
+ },
+ "claims_added": 9,
+ "collections_identical": [
+  "records",
+  "prose_bindings",
+  "relationships",
+  "references",
+  "spans",
+  "reference_resolutions",
+  "release_binding",
+  "acceptance.reference_resolution_records"
+ ],
+ "components_before_after": [
+  3956,
+  3956
+ ],
+ "components_changed": [
+  "monsters.bandits.bandit_captain/reactions",
+  "monsters.erinyes.erinyes/reactions",
+  "monsters.gladiator.gladiator/reactions",
+  "monsters.knight.knight/reactions",
+  "monsters.marilith.marilith/reactions",
+  "monsters.marilith.marilith/traits",
+  "monsters.noble.noble/reactions",
+  "monsters.sphinxes.sphinx_of_wonder/reactions",
+  "monsters.warriors.veteran_warrior/reactions"
+ ],
+ "every_other_fact_unchanged": true,
+ "expected_rules_added": 9,
+ "facts_added_equal_the_printed_entries": {
+  "monsters.bandits.bandit_captain/reactions": [
+   {
+    "armor_class_bonus": 2,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   }
+  ],
+  "monsters.erinyes.erinyes/reactions": [
+   {
+    "armor_class_bonus": 4,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   }
+  ],
+  "monsters.gladiator.gladiator/reactions": [
+   {
+    "armor_class_bonus": 3,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   }
+  ],
+  "monsters.knight.knight/reactions": [
+   {
+    "armor_class_bonus": 2,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   }
+  ],
+  "monsters.marilith.marilith/reactions": [
+   {
+    "armor_class_bonus": 5,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   }
+  ],
+  "monsters.marilith.marilith/traits": [
+   {
+    "entry": "Reactive",
+    "family": "creature_reaction_allowance",
+    "reactions_per_turn": 1,
+    "section": "trait"
+   }
+  ],
+  "monsters.noble.noble/reactions": [
+   {
+    "armor_class_bonus": 2,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   }
+  ],
+  "monsters.sphinxes.sphinx_of_wonder/reactions": [
+   {
+    "also_others_within_ft": 30,
+    "bonus": 2,
+    "entry": "Burst of Ingenuity",
+    "family": "creature_roll_bonus_reaction",
+    "rolls": [
+     "ability_check",
+     "saving_throw"
+    ],
+    "section": "reaction"
+   }
+  ],
+  "monsters.warriors.veteran_warrior/reactions": [
+   {
+    "armor_class_bonus": 2,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   }
+  ]
+ },
+ "facts_added_to_mixed": [
+  "monsters.marilith.marilith/traits",
+  "monsters.sphinxes.sphinx_of_wonder/reactions"
+ ],
+ "handling_changes": {
+  "monsters.bandits.bandit_captain/reactions": [
+   "prose_bound",
+   "mixed"
+  ],
+  "monsters.erinyes.erinyes/reactions": [
+   "prose_bound",
+   "mixed"
+  ],
+  "monsters.gladiator.gladiator/reactions": [
+   "prose_bound",
+   "mixed"
+  ],
+  "monsters.knight.knight/reactions": [
+   "prose_bound",
+   "mixed"
+  ],
+  "monsters.marilith.marilith/reactions": [
+   "prose_bound",
+   "mixed"
+  ],
+  "monsters.noble.noble/reactions": [
+   "prose_bound",
+   "mixed"
+  ],
+  "monsters.warriors.veteran_warrior/reactions": [
+   "prose_bound",
+   "mixed"
+  ]
+ },
+ "label": "independent delta check; standard library only; review material",
+ "lift_added": "5d-lift-schema-38-to-39",
+ "marilith_magic_resistance_unchanged": true,
+ "new_family_facts_after": {
+  "creature_hit_armor_class_reaction": 7,
+  "creature_reaction_allowance": 1,
+  "creature_roll_bonus_reaction": 1
+ },
+ "obligations_changed": [
+  "monsters.bandits.bandit_captain",
+  "monsters.erinyes.erinyes",
+  "monsters.gladiator.gladiator",
+  "monsters.knight.knight",
+  "monsters.marilith.marilith",
+  "monsters.noble.noble",
+  "monsters.sphinxes.sphinx_of_wonder",
+  "monsters.warriors.veteran_warrior"
+ ],
+ "other_batches_identical_in_order": 23,
+ "preview_sha256": "e68703b42d60ffa6941b5d65743b8d025cf3f90750b921a5ca37cd6dbba907f1",
+ "provenance_before_after": [
+  52531,
+  52540
+ ],
+ "provenance_removed": 0,
+ "recorded_c26_sha256": "66910f563dbc423b900bdddcb0f24eb53d38daca5bb94d9b7f8d59ed61829440",
+ "result": "all checks passed",
+ "review_units_changed": [
+  "monsters/bandits.bandit_captain",
+  "monsters/erinyes.erinyes",
+  "monsters/gladiator.gladiator",
+  "monsters/knight.knight",
+  "monsters/marilith.marilith",
+  "monsters/noble.noble",
+  "monsters/sphinxes.sphinx_of_wonder",
+  "monsters/warriors.veteran_warrior"
+ ],
+ "schema": [
+  {
+   "hash": "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29",
+   "version": "5d-representation-schema-38"
+  },
+  {
+   "hash": "439ea11180c3d63339a87cb67236e763e1d623749315a20883a1aa5854e70171",
+   "version": "5d-representation-schema-39"
+  }
+ ],
+ "simulated_evidence_only_on": [
+  "monsters"
+ ],
+ "sources_sha256": {
+  "monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2"
+ },
+ "sphinx_uses_stay_the_accepted_2_per_day": true,
+ "top_level_keys_differing": [
+  "acceptance",
+  "obligations",
+  "representation",
+  "representation_schema",
+  "review_units"
+ ],
+ "touched_batch_rows": {
+  "batches.monsters": {
+   "fields_differing": [
+    "proposal_identity",
+    "rule"
+   ],
+   "rows": 1
+  },
+  "records.monsters": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 3139
+  },
+  "review_unit_records.monsters": {
+   "fields_differing": [
+    "accepted_at",
+    "reviewer"
+   ],
+   "rows": 414
+  },
+  "schema_anchors.monsters": {
+   "fields_differing": [
+    "proposal_identity",
+    "schema_hash",
+    "schema_version"
+   ],
+   "rows": 1
+  }
+ }
+}

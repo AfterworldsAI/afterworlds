@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import UUID
@@ -62,8 +63,9 @@ from afterworlds.models.rpg import (
     SubjectRef,
     WriterAdjudicationView,
 )
-from afterworlds.pipeline.rpg import ids, rerolls
+from afterworlds.pipeline.rpg import ids, reaction_choices, rerolls
 from afterworlds.pipeline.rpg.dice import (
+    DecisionOption,
     DecisionRequest,
     DiceService,
     RollRequest,
@@ -73,11 +75,45 @@ from afterworlds.pipeline.rpg.dice import (
 )
 from afterworlds.pipeline.rpg.models import (
     ActionSequenceIntegrityError,
+    GameMasterDecisionRequired,
     PlayerInputRequired,
+    PreflightGapError,
 )
+from afterworlds.pipeline.rpg.reaction_choices import Responder, Taken
 from afterworlds.pipeline.rpg.rerolls import Holder
 
+#: The GameMaster's answer that a Reaction triggered "while holding a
+#: weapon" has no weapon established in hand (#231 M1): no trigger, nothing
+#: spent, recorded as itself (never a decline).
+INAPPLICABLE = "inapplicable"
+
+#: Whether the Turn being checked can ask a post-roll decision (an
+#: action-resolution sequence can persist one). Set by the preflight around
+#: each operation's checks; a Reaction plan bound where it is False would
+#: fail after its die, so the hold stays before it.
+_DECIDING: ContextVar[bool] = ContextVar("post_roll_decisions", default=True)
+
+
+@contextmanager
+def deciding(possible: bool) -> Iterator[None]:
+    """Check operations knowing whether post-roll decisions can be asked."""
+    token = _DECIDING.set(possible)
+    try:
+        yield
+    finally:
+        _DECIDING.reset(token)
+
+
+def can_decide() -> bool:
+    """Whether a Reaction found while checking may be asked after its die
+    (:func:`deciding`); otherwise it keeps its pre-die hold."""
+    return _DECIDING.get()
+
+
 __all__ = [
+    "INAPPLICABLE",
+    "can_decide",
+    "deciding",
     "AcceptedDecision",
     "AcceptedRoll",
     "NewStep",
@@ -192,9 +228,11 @@ def build_decision(
     sequence_id: UUID,
     operation: int,
     index: int,
+    gamemaster: bool = False,
 ) -> MechanicalDecisionSnapshot:
     base = f"{operation}:{index}"
     return MechanicalDecisionSnapshot(
+        chooser="gamemaster" if gamemaster else "sojourner",
         decision_id=ids.derived(sequence_id, f"decision:{base}"),
         decision_revision=1,
         prompt=described.prompt,
@@ -280,6 +318,9 @@ class SequenceDice:
     accept: AcceptedRoll | AcceptedDecision | None = None
     revisions: dict[str, int] = field(default_factory=dict)
     new_steps: list[NewStep] = field(default_factory=list)
+    #: How many of ``new_steps`` are already in ``rolls``/``decisions`` (a
+    #: :meth:`restarted` run serves them as accepted): each is folded once.
+    _folded: int = 0
     #: Who may reroll a die once it shows (CRD Issue 15d; ADR-015b Group 3
     #: post-roll amendment), bound per operation from the state it resolves
     #: against (:func:`.rerolls.bind`). ``None`` until bound: a character's
@@ -290,6 +331,23 @@ class SequenceDice:
     spent_effects: dict[int, list[SheetEffect]] = field(default_factory=dict)
     #: Each reroll taken, by operation: the record's provenance carries them.
     rerolled: dict[int, list[dict[str, object]]] = field(default_factory=dict)
+    #: The operation's post-roll Reaction responders (#231 M1), bound before
+    #: its dice (:func:`.reaction_choices` contract); none by default.
+    responders: tuple[Responder, ...] = ()
+    #: Each Reaction taken, by operation: its record carries the spend.
+    taken: dict[int, list[Taken]] = field(default_factory=dict)
+    #: Whether the GameMaster can be asked here (the adjudication pass, which
+    #: holds the provider). Elsewhere a GameMaster's question is a preflight
+    #: gap: advancement calls no provider (ADR-015b 15b-20).
+    gamemaster: bool = False
+    #: Every answer to a Reaction question, by operation (take, decline,
+    #: inapplicable): its record's provenance carries them.
+    answers: dict[int, list[dict[str, object]]] = field(default_factory=dict)
+    #: Holders whose Reaction this run took, across operations: one each.
+    _reacted: set[tuple[str, str]] = field(default_factory=set)
+    #: The die served last in the operation, as it stands, and whether it is
+    #: hidden: the one a Reaction answers (:meth:`react`).
+    _last: tuple[RollInstructionSnapshot, DiceResult, bool] | None = None
     _operation: int = -1
     _hidden: bool = False
     _die: int = 0
@@ -321,6 +379,7 @@ class SequenceDice:
         self._die = self._decision = self._cursor = 0
         self._served = {}
         self._spent = set()
+        self._last = None
         with ids.scoped(ids.derived(self.sequence_id, f"operation:{index}")):
             yield
 
@@ -351,6 +410,7 @@ class SequenceDice:
             )
         result, last = self._draw(expression, request, snapshot)
         result, last = self._post_roll(request, snapshot, result, last, hidden)
+        result, last = self._reactions(request, snapshot, result, last, hidden)
         if last is not None:
             # The die's final step was taken in this run: a contest it
             # completes is resolved on the result as it now stands, and the
@@ -543,21 +603,272 @@ class SequenceDice:
             last,
         )
 
+    def _reactions(
+        self,
+        request: RollRequest,
+        snapshot: RollInstructionSnapshot,
+        result: DiceResult,
+        last: int | None,
+        hidden: bool,
+    ) -> tuple[DiceResult, int | None]:
+        """Each bound responder that can answer this die, once the roller's
+        rerolls settled (#231 M1, :mod:`.reaction_choices`): its chooser takes
+        or declines. A take adds its amount to the total (never the die) and
+        is kept for the record (:meth:`claim_reactions`). The Sojourner is
+        asked on a shown roll only; a hidden one keeps the use (standing
+        default, as hidden Initiative never asks). The GameMaster is asked
+        in the same adjudication (:meth:`decide_gm`)."""
+        if snapshot.contest is not None:
+            return result, last  # a contest total reads no bonus: held earlier
+        faces = tuple(result.raw_rolls) or (result.chosen,)
+        self._last = (snapshot, result, hidden)
+        for responder in self.responders:
+            if not responder.answers(snapshot.purpose, request.roller):
+                continue
+            take = reaction_choices.option_id(responder)
+            response = responder.response
+            source = (response.source_ref,)
+            total = _total(snapshot, result)
+            before = len(self.new_steps)
+            taken = self.react(
+                responder,
+                gamemaster=DecisionRequest(
+                    decider=("gamemaster", ""),
+                    prompt=reaction_choices.gamemaster_prompt(
+                        responder,
+                        snapshot.display_label,
+                        request.roller,
+                        faces,
+                        total,
+                        snapshot.dc,
+                    ),
+                    options=(
+                        DecisionOption(take, f"Take {response.entry}", ()),
+                        DecisionOption(reaction_choices.DECLINE, "Decline", ()),
+                    ),
+                    source_refs=source,
+                    question=reaction_choices.question(
+                        responder,
+                        snapshot.display_label,
+                        request.roller,
+                        faces,
+                        total,
+                        snapshot.dc,
+                    ),
+                ),
+                player=DecisionRequest(
+                    decider=responder.chooser or ("gamemaster", ""),
+                    prompt=reaction_choices.player_prompt(
+                        responder, snapshot.display_label, faces
+                    ),
+                    options=(
+                        DecisionOption(
+                            take,
+                            f"Use {response.entry} (+{response.amount})",
+                            responder.spend,
+                        ),
+                        DecisionOption(
+                            reaction_choices.DECLINE, "Keep the roll as it is", ()
+                        ),
+                    ),
+                    source_refs=source,
+                ),
+            )
+            if len(self.new_steps) > before:
+                last = before
+            if taken:
+                result = result.model_copy(
+                    update={"bonus": result.bonus + response.amount}
+                )
+                self._last = (snapshot, result, hidden)
+        return result, last
+
+    def react(
+        self,
+        responder: Responder,
+        *,
+        gamemaster: DecisionRequest,
+        player: DecisionRequest,
+        die: int | None = None,
+    ) -> bool:
+        """Whether *responder* takes its Reaction on the die that stands now
+        (#231 M1): the shared ask-and-record path of every post-roll
+        Reaction (Burst of Ingenuity here, Parry from
+        :func:`.hit_reactions.parried`). The caller applies what a take does
+        (a roll bonus, an AC bonus); this records it.
+
+        * A holder that already reacted in this run is not asked again.
+        * The GameMaster's choice (``chooser is None``) is asked with
+          *gamemaster*, given its typed question (``caller.ReactionQuestion``
+          less its number) when the caller has none. A Reaction triggered
+          "while holding a weapon" is attested on that question: the
+          GameMaster may answer :data:`INAPPLICABLE`, recorded as itself.
+        * The Sojourner's (their familiar's) is asked with *player* on a shown
+          roll; a hidden one keeps the use, unasked.
+
+        A take is kept for the record (:meth:`claim_reactions`); every answer
+        is on its provenance (``reaction_decisions``). *die*: the die it
+        answers, by default the one served last."""
+        if responder.holder in self._reacted:
+            return False
+        if self._last is None:
+            raise ActionSequenceIntegrityError("a Reaction was asked before any die")
+        snapshot, result, hidden = self._last
+        index = snapshot.die_index if die is None else die
+        take = reaction_choices.option_id(responder)
+        weapons = _held_weapon(responder)
+        if responder.chooser is None:
+            described = gamemaster
+            if weapons is not None and INAPPLICABLE not in {
+                o.option_id for o in described.options
+            }:
+                described = replace(
+                    described,
+                    options=(
+                        *described.options,
+                        DecisionOption(
+                            INAPPLICABLE, "Not established as holding a weapon", ()
+                        ),
+                    ),
+                )
+            described = replace(
+                described,
+                question=_canonical(
+                    _question(responder, snapshot, result, weapons)
+                    if described.question is None
+                    else described.question
+                ),
+            )
+            option = self.decide_gm(described)
+            allowed = {o.option_id for o in described.options}
+        elif hidden:
+            option = reaction_choices.DECLINE
+            allowed = {option}
+        else:
+            option = self.decide(player)
+            allowed = {o.option_id for o in player.options}
+        if option not in allowed:
+            raise ActionSequenceIntegrityError(
+                f"{option!r} is not an answer this Reaction offered"
+            )
+        decision = (
+            "take"
+            if option == take
+            else "inapplicable" if option == INAPPLICABLE else "decline"
+        )
+        self.answers.setdefault(snapshot.operation_index, []).append(
+            {
+                "holder": {"kind": responder.holder[0], "id": responder.holder[1]},
+                "entry": responder.response.entry,
+                "source": responder.response.source_ref,
+                "die": index,
+                "decision": decision,
+                "chooser": "gamemaster" if responder.chooser is None else "player",
+                "asked": not (hidden and responder.chooser is not None),
+            }
+        )
+        if decision != "take":
+            return False
+        self._reacted.add(responder.holder)
+        self.taken.setdefault(snapshot.operation_index, []).append(
+            Taken(responder, index, responder.response.amount)
+        )
+        return True
+
+    def claim_reactions(self, record: Any, operation: int) -> Any:
+        """*record* (a ``ResolvedAdjudicationRecord``) carrying *operation*'s
+        takes: each holder's Reaction (``reactions_taken``), its use spent
+        (sheet effects) and the bonus on the provenance (``reactions``)."""
+        taken = self.taken.pop(operation, [])
+        answers = self.answers.pop(operation, [])
+        if not taken and not answers:
+            return record
+        provenance = json.loads(record.modifiers_json or "{}")
+        if answers:
+            provenance["reaction_decisions"] = answers
+        if not taken:
+            return record.model_copy(
+                update={"modifiers_json": json.dumps(provenance, sort_keys=True)}
+            )
+        provenance["reactions"] = [
+            {
+                "holder": {"kind": t.responder.holder[0], "id": t.responder.holder[1]},
+                "entry": t.responder.response.entry,
+                "source": t.responder.response.source_ref,
+                "die": t.die,
+                "added": t.amount,
+                "response": _kind(t.responder),
+                "chooser": "gamemaster" if t.responder.chooser is None else "player",
+            }
+            for t in taken
+        ]
+        return record.model_copy(
+            update={
+                "sheet_effects": (
+                    *record.sheet_effects,
+                    *(e for t in taken for e in t.responder.spend),
+                ),
+                "reactions_taken": (
+                    *record.reactions_taken,
+                    *(
+                        SubjectRef(
+                            kind=t.responder.holder[0],  # type: ignore[arg-type]
+                            subject_id=UUID(t.responder.holder[1]),
+                        )
+                        for t in taken
+                    ),
+                ),
+                "modifiers_json": json.dumps(provenance, sort_keys=True),
+            }
+        )
+
+    def restarted(self, answer: AcceptedDecision) -> SequenceDice:
+        """This run's dice resolved again with the GameMaster's *answer*: every
+        step it took is served as accepted (snapshots checked, nothing drawn
+        twice) and kept as this run's, and *answer* is taken where it was
+        asked (15b-44)."""
+        rolls = {op: list(v) for op, v in self.rolls.items()}
+        decisions = {op: list(v) for op, v in self.decisions.items()}
+        # Only the steps taken since the last restart: earlier ones are
+        # already accepted here (a second GameMaster ask in one run).
+        for step in self.new_steps[self._folded :]:
+            if step.roll is not None:
+                rolls.setdefault(step.roll.snapshot.operation_index, []).append(
+                    step.roll
+                )
+            else:
+                assert step.decision is not None  # noqa: S101 - one or the other
+                decisions.setdefault(step.decision.operation, []).append(step.decision)
+        return SequenceDice(
+            backend=self.backend,
+            sequence_id=self.sequence_id,
+            actor=self.actor,
+            player_rolls=self.player_rolls,
+            rolls=rolls,
+            decisions=decisions,
+            accept=answer,
+            revisions=dict(self.revisions),
+            new_steps=list(self.new_steps),
+            _folded=len(self.new_steps),
+            gamemaster=self.gamemaster,
+        )
+
     def unclaimed(self, paused: bool = False) -> None:
-        """Fail a run whose Heroic Inspiration expenditure or reroll no record
-        took (:func:`.rerolls.claim`): a reroll is never free or unrecorded by
-        omission. When the run *paused*, the paused operation has no record
-        yet; both are taken again when it completes."""
+        """Fail a run whose Heroic Inspiration expenditure, reroll or Reaction
+        no record took (:func:`.rerolls.claim`, :meth:`claim_reactions`): a
+        reroll or a Reaction is never free or unrecorded by omission. When the
+        run *paused*, the paused operation has no record yet; each is taken
+        again when it completes."""
         open_op = self._operation if paused else None
         if any(
             v
-            for taken in (self.spent_effects, self.rerolled)
+            for taken in (self.spent_effects, self.rerolled, self.taken, self.answers)
             for op, v in taken.items()
             if op != open_op
         ):
             raise ActionSequenceIntegrityError(
-                "a reroll or Heroic Inspiration expenditure was taken by an "
-                "operation whose record does not carry it"
+                "a reroll, Heroic Inspiration expenditure or Reaction was taken by "
+                "an operation whose record does not carry it"
             )
 
     def _attach(self, index: int, resolution: ContestResolution) -> None:
@@ -629,7 +940,11 @@ class SequenceDice:
         resolution is over, in a scope opened again for it."""
         taken = [
             *self.decisions.get(op, ()),
-            *(s.decision for s in self.new_steps if s.decision is not None),
+            *(
+                s.decision
+                for s in self.new_steps[self._folded :]
+                if s.decision is not None
+            ),
         ]
         self._decision = sum(
             1
@@ -668,6 +983,52 @@ class SequenceDice:
             self._record(NewStep(decision=accept))
             return accept.option_id
         raise PlayerInputRequired(decision=(snapshot, op, index))
+
+    def decide_gm(self, described: DecisionRequest) -> str:
+        """The GameMaster's choice (ADR-015b 15b-39, 15b-44): replayed or
+        accepted exactly as :meth:`decide`'s, numbered among the operation's
+        questions; otherwise asked of the GameMaster in the same adjudication
+        (:class:`.GameMasterDecisionRequired`), never offered to the
+        Sojourner. Where no GameMaster can be asked (advancement), reaching
+        one is a defect the preflight missed, before anything commits."""
+        op, index = self._operation, self._decision
+        self._decision += 1
+        snapshot = build_decision(
+            described,
+            sequence_id=self.sequence_id,
+            operation=op,
+            index=index,
+            gamemaster=True,
+        )
+        done = self.decisions.get(op, [])
+        if index < len(done):
+            if done[index].snapshot != snapshot:
+                raise ActionSequenceIntegrityError(
+                    "an accepted decision is not reproduced by the current state"
+                )
+            return done[index].option_id
+        accept = self.accept
+        if isinstance(accept, AcceptedDecision) and (
+            accept.operation,
+            accept.index,
+        ) == (
+            op,
+            index,
+        ):
+            if accept.snapshot != snapshot:
+                raise ActionSequenceIntegrityError(
+                    "the GameMaster's answer is not to the question now asked"
+                )
+            self._record(NewStep(decision=accept))
+            return accept.option_id
+        if not self.gamemaster:
+            raise PreflightGapError(
+                "a GameMaster's Reaction choice was reached where the GameMaster "
+                "cannot be asked, which the preflight missed"
+            )
+        need = GameMasterDecisionRequired(decision=(snapshot, op, index))
+        need.question = described.question
+        raise need
 
     def player_owned(self, request: RollRequest) -> bool:
         """The die is the acting character's own and the story's dice are
@@ -936,12 +1297,87 @@ def raw_values_required(snapshot: RollInstructionSnapshot) -> bool:
 
 
 def _total(snapshot: RollInstructionSnapshot, result: DiceResult) -> int:
-    """A die's authoritative total: its kept dice and every modifier."""
+    """A die's authoritative total: its kept dice, every modifier and any
+    post-roll Reaction's bonus."""
     return (
         result.chosen
         + modifier_total(snapshot, visible=True)
         + modifier_total(snapshot, visible=False)
+        + result.bonus
     )
+
+
+def _kind(responder: Responder) -> str:
+    """``ac_bonus`` (Parry) or ``roll_bonus`` (Burst of Ingenuity)."""
+    return str(responder.response.kind)
+
+
+def _held_weapon(responder: Responder) -> list[str] | None:
+    """The question's ``weapons``: ``[]`` for a Reaction triggered "while
+    holding a weapon" (Parry), which the GameMaster attests with no hint
+    from code (no held-item state for a creature), ``None`` otherwise."""
+    return [] if responder.response.requires_holding_weapon else None
+
+
+def _ref(subject: Any) -> Any:
+    """A subject as the adjudication contract names one everywhere:
+    ``{kind, subject_id}``."""
+    if isinstance(subject, dict) and "id" in subject and "subject_id" not in subject:
+        return {"kind": subject.get("kind"), "subject_id": subject["id"]}
+    return subject
+
+
+def _canonical(question: dict[str, Any]) -> dict[str, Any]:
+    """One key set for every GameMaster Reaction question, whichever
+    producer built it (Burst's :func:`.reaction_choices.question`, Parry's
+    :func:`.hit_reactions.parried`, :func:`_question`): subjects as
+    ``{kind, subject_id}``, the roll's target as ``against`` (prompt
+    contract v51, ``rpg_adjudication.md``)."""
+    roll = dict(question.get("roll") or {})
+    if "dc" in roll and "against" not in roll:
+        roll["against"] = roll.pop("dc")
+    if "roller" in roll:
+        roll["roller"] = _ref(roll["roller"])
+    return {**question, "holder": _ref(question.get("holder")), "roll": roll}
+
+
+def _question(
+    responder: Responder,
+    snapshot: RollInstructionSnapshot,
+    result: DiceResult,
+    weapons: list[str] | None,
+) -> dict[str, object]:
+    """The GameMaster's typed question about the die *snapshot* describes
+    (``caller.ReactionQuestion`` less its number). Engine facts only: the
+    GameMaster decides take, decline or (held weapon) inapplicable."""
+    faces = tuple(result.raw_rolls) or (result.chosen,)
+    total = _total(snapshot, result)
+    roller = (snapshot.roller.kind, str(snapshot.roller.subject_id))
+    kind = _kind(responder)
+    if kind != "ac_bonus":
+        return {
+            **reaction_choices.question(
+                responder, snapshot.display_label, roller, faces, total, snapshot.dc
+            ),
+            "weapons": weapons,
+        }
+    amount = responder.response.amount
+    return {
+        "holder": {"kind": responder.holder[0], "id": responder.holder[1]},
+        "reaction": responder.response.entry,
+        "response": "ac_bonus",
+        "amount": amount,
+        "roll": {
+            "kind": "attack",
+            "label": snapshot.display_label,
+            "roller": {"kind": roller[0], "id": roller[1]},
+            "d20": list(faces),
+            "total": total,
+            "against": snapshot.dc,
+            "against_if_taken": None if snapshot.dc is None else snapshot.dc + amount,
+        },
+        "weapons": weapons,
+    }
 
 
 def player_expression(snapshot: RollInstructionSnapshot) -> str:

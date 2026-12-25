@@ -13,13 +13,15 @@ States:
   (ADR-015b 15b-17 public projection: the player's own dice and visible
   modifiers; for a shown roll, the outcome against the public target).
 * ``INTENDED_HIDDEN``: the authoritative record reconciles, but only with
-  concealed context of the same roll (a hidden modifier). No hidden value,
+  concealed context of the same roll (a hidden modifier, or a Reaction the
+  GameMaster took or one raising the target's AC). No hidden value,
   label, count or total leaves the reader.
 * ``CONFIRMED_INCONSISTENCY``: complete, well-formed, uniquely linked and
   delivered evidence disagrees with itself (arithmetic, rule outcome, or
   the audit row against its ledger event).
 * ``UNVERIFIED``: anything the reader cannot prove: a record with no ledger
-  (sequence-less) or a contest (one shared code), a missing, ambiguous,
+  (sequence-less), a contest, a reroll, or a die a Reaction answered whose
+  record does not prove its final result (one shared code), a missing, ambiguous,
   provisional or corrupt record. Never intent, never inconsistency, and no
   facts.
 
@@ -37,6 +39,7 @@ aggregate-only self-report (total and outcome only; the dice are unknown).
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
@@ -53,6 +56,8 @@ from afterworlds.models.enums import (
 from afterworlds.models.rpg import (
     ActionResolutionEvent,
     DerivedRollTermResult,
+    MechanicalDecisionEventPayload,
+    ResolvedAdjudicationRecord,
     RollEventPayload,
     RollInstructionSnapshot,
 )
@@ -101,7 +106,9 @@ class PublicRollFacts(BaseModel):
     """The allowlisted public facts. ``player_dice`` and ``total`` are the
     Sojourner's own roll only (their submitted dice; dice plus visible
     modifiers). ``dc`` is the public target, never an attack's (a target's
-    Armor Class is not public). ``outcome`` is the delivered outcome."""
+    Armor Class is not public). ``outcome`` is the delivered outcome.
+    ``added``: what the Sojourner's own post-roll Reaction added, already in
+    ``total``."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -109,6 +116,7 @@ class PublicRollFacts(BaseModel):
     player_dice: tuple[int, ...] | None = None
     total: int | None = None
     dc: int | None = None
+    added: int = 0
 
 
 class RollEvidence(BaseModel):
@@ -245,7 +253,114 @@ def _judge_ledger_row(session: Session, story_id: UUID, row: Any) -> _Judgment:
         # shortcut: a rerolled roll's outcome is its composed pool, read
         # across its reroll events; neither row alone is it. Not proved here.
         return _unverified(EvidenceBasis.UNPROVABLE_SHAPE)
-    return _prove(row.visibility, payload, snapshot)
+    reaction = _reaction(event, delivered)
+    # The row is production's projection (proved above): it reads every take
+    # on this die (``sequence._as_answered``). One the take lookup missed
+    # still makes the die's own result not final.
+    final = (row.total, row.outcome)
+    if isinstance(reaction, _Reaction):
+        reaction = replace(reaction, delivered=final)
+    elif final != (payload.total, payload.outcome):
+        reaction = _UNPROVEN
+    return _prove(row.visibility, payload, snapshot, reaction)
+
+
+@dataclass(frozen=True)
+class _Reaction:
+    """The Reactions taken on one die (#231 M1), as its operation's delivered
+    record carries them (``steps.SequenceDice.claim_reactions``)."""
+
+    added: int
+    #: ``roll_bonus``: added to the total (Burst); ``ac_bonus``: added to the
+    #: target the total is compared with (Parry).
+    kind: str
+    #: Some take was the GameMaster's: never explained (the holder may be
+    #: unperceived), only shown intended where the record proves it.
+    gamemaster: bool
+    record: ResolvedAdjudicationRecord
+    #: The delivered audit row's ``(total, outcome)``.
+    delivered: tuple[int, str] | None = None
+
+
+#: A take answered the die, but its record does not prove the final result.
+_UNPROVEN: Literal["unproven"] = "unproven"
+
+
+def _reaction(
+    event: ActionResolutionEvent, delivered: tuple[ActionResolutionEvent, ...]
+) -> _Reaction | Literal["unproven"] | None:
+    """The Reactions a delivered take applied to *event*'s die; ``None`` when
+    none was taken (a decline, or no question: the die's outcome is final).
+
+    A take is asked once the die stands, before anything uses it and inside
+    its operation (:mod:`.reaction_choices`), so its decision follows the die
+    before the sequence's next roll, and a delivery checkpoint, which
+    applies whole operations, never splits the two. Its amount is read from
+    the operation's record on the ledger, never from the Rules Package now
+    (the OOC handler never re-adjudicates)."""
+    from afterworlds.pipeline.rpg.reaction_choices import DECLINE
+
+    takes = []
+    for later in (e for e in delivered if e.event_order > event.event_order):
+        payload = later.payload
+        if isinstance(payload, RollEventPayload):
+            break
+        if (
+            isinstance(payload, MechanicalDecisionEventPayload)
+            # reaction_choices.option_id: "take:<holder id>", beside DECLINE.
+            and payload.accepted_decision_option_id.startswith("take:")
+            and DECLINE in {o.option_id for o in payload.decision_snapshot.options}
+        ):
+            takes.append(payload.decision_snapshot.chooser)
+    if not takes:
+        return None
+    snapshot = event.payload.instruction_snapshot  # type: ignore[union-attr]
+    records = [r for e in delivered for r in _records(e, snapshot.operation_index)]
+    if len(records) != 1:
+        return _UNPROVEN
+    (record,) = records
+    try:
+        provenance = json.loads(record.modifiers_json or "{}")
+        entries = [
+            r
+            for r in (provenance.get("reactions") or [])
+            if r["die"] == snapshot.die_index
+        ]
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return _UNPROVEN
+    kinds = {r.get("response") for r in entries}
+    amounts = [r.get("added") for r in entries]
+    choosers = sorted(r.get("chooser") for r in entries)
+    if (
+        len(entries) != len(takes)
+        or len(kinds) != 1
+        or not kinds <= {"roll_bonus", "ac_bonus"}
+        or not all(type(a) is int and a >= 1 for a in amounts)
+        # Each take's chooser on the ledger is the one its record names.
+        or choosers
+        != sorted("gamemaster" if c == "gamemaster" else "player" for c in takes)
+    ):
+        return _UNPROVEN
+    return _Reaction(
+        added=sum(amounts),
+        kind=kinds.pop(),
+        gamemaster="gamemaster" in choosers,
+        record=record,
+    )
+
+
+def _records(event: ActionResolutionEvent, operation: int) -> list[Any]:
+    """The records of *operation* *event* carries (``sequence._write_steps``:
+    each operation's record rides on the step that completed it)."""
+    try:
+        carried = json.loads(event.mechanical_provenance).get("records") or []
+        return [
+            ResolvedAdjudicationRecord.model_validate(r["record"])
+            for r in carried
+            if r["operation_index"] == operation
+        ]
+    except (ValueError, TypeError, KeyError, AttributeError, ValidationError) as exc:
+        raise _Corrupt from exc
 
 
 def _rerolled(session: Session, story_id: UUID, event: ActionResolutionEvent) -> bool:
@@ -373,7 +488,10 @@ def _row_matches_event(
 
 
 def _prove(
-    visibility: str, payload: RollEventPayload, snapshot: RollInstructionSnapshot
+    visibility: str,
+    payload: RollEventPayload,
+    snapshot: RollInstructionSnapshot,
+    reaction: _Reaction | Literal["unproven"] | None = None,
 ) -> _Judgment:
     visible = dice.modifier_total(snapshot, visible=True)
     hidden = dice.modifier_total(snapshot, visible=False)
@@ -412,6 +530,14 @@ def _prove(
         if player and values is not None
         else None
     )
+    # The die's own arithmetic and outcome are proved above, take or not: a
+    # Reaction never excuses them.
+    if reaction == _UNPROVEN:
+        return _unverified(EvidenceBasis.UNPROVABLE_SHAPE)
+    if isinstance(reaction, _Reaction):
+        return _after_reaction(
+            reaction, snapshot, payload, face, values, player_dice, public_sum
+        )
     if player and public_sum != payload.total:
         # The Sojourner's own dice and visible modifiers do not make the
         # delivered total: a hidden modifier does. ``total`` is what they saw
@@ -431,6 +557,73 @@ def _prove(
             player_dice=player_dice,
             total=payload.total if player else None,
             dc=None if snapshot.purpose is RollPurpose.ATTACK else snapshot.dc,
+        ),
+    )
+
+
+def _after_reaction(
+    reaction: _Reaction,
+    snapshot: RollInstructionSnapshot,
+    payload: RollEventPayload,
+    face: int | None,
+    values: list[tuple[UUID, tuple[int, ...]]] | None,
+    player_dice: tuple[int, ...] | None,
+    public_sum: int,
+) -> _Judgment:
+    """The delivered result of a die Reactions answered, proved only where
+    its record is this die's (same faces) and gives exactly what the proved
+    die and the takes' amount make; anything else proves nothing, and is
+    never an inconsistency (the record is not this row's projection)."""
+    from afterworlds.pipeline.rpg.reaction_choices import ROLL_PURPOSES
+
+    record = reaction.record
+    if reaction.kind == "roll_bonus" and snapshot.purpose in ROLL_PURPOSES:
+        total = payload.total + reaction.added
+        outcome = dice.outcome(snapshot, total, face)
+    elif (
+        reaction.kind == "ac_bonus"
+        and snapshot.purpose is RollPurpose.ATTACK
+        and snapshot.dc is not None
+    ):
+        # The target's AC rises against this attack; its total stands.
+        total = payload.total
+        raised = snapshot.model_copy(update={"dc": snapshot.dc + reaction.added})
+        outcome = dice.outcome(raised, total, face)
+    else:
+        return _unverified(EvidenceBasis.UNPROVABLE_SHAPE)
+    own = None if values is None else tuple(v for _, vs in values for v in vs)
+    if (
+        own is None
+        or tuple(record.raw_rolls) != own
+        or (record.total, record.outcome) != (total, outcome)
+        or reaction.delivered != (total, outcome)
+    ):
+        return _unverified(EvidenceBasis.UNPROVABLE_SHAPE)
+    player = player_dice is not None  # raw values are complete (own above)
+    shown_bonus = reaction.kind == "roll_bonus" and not reaction.gamemaster
+    seen = public_sum + (reaction.added if shown_bonus else 0)
+    if not shown_bonus or (player and seen != total):
+        # A GameMaster's take (its holder may be unperceived), a raised AC
+        # (never public), or a hidden modifier: intended, never explained.
+        return (
+            RollEvidenceState.INTENDED_HIDDEN,
+            EvidenceBasis.CONCEALED_CONTEXT,
+            PublicRollFacts(
+                outcome=outcome,
+                player_dice=player_dice,
+                total=seen if player else None,
+            ),
+        )
+    # The Sojourner's own take: they chose it, shown the amount it adds.
+    return (
+        RollEvidenceState.PUBLIC,
+        _public_basis(snapshot, total, face),
+        PublicRollFacts(
+            outcome=outcome,
+            player_dice=player_dice,
+            total=total if player else None,
+            dc=snapshot.dc,
+            added=reaction.added,
         ),
     )
 

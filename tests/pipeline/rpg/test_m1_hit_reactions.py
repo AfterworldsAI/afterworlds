@@ -8,7 +8,18 @@ an inapplicable case that rolls: a ranged attack against Parry or Riposte, a
 melee attack against Deflect Missile, a spent Reaction, an Incapacitated
 holder, a spent Recharge, an unseen attacker, an uncovered bystander. The
 Marilith's Reactive keeps its Parry held after a Reaction spent on an earlier
-(or unrecorded) turn; one spent in the active turn rules it out.
+(or unrecorded) turn; one spent in the active turn rules it out. With C27
+recorded, Parry's hold is read where no question can follow the die
+(``no_question``).
+
+Where recorded C27 types the holder's Parry (``CreatureHitArmorClassReactionFact``
+on its own bound template, read by the real
+:func:`.reaction_choices.executable`), all seven are one post-hit
+GameMaster question on both routes (the last section), carrying the weapon
+test: take is a miss with nothing but the d20 drawn; decline or inapplicable
+(no weapon held) is the hit as rolled. A natural 20, a hit beyond the raised
+AC, a miss and a ranged attack ask nothing. One witness runs the real
+:class:`.steps.SequenceDice` pause, resume and ``claim_reactions``.
 """
 
 from __future__ import annotations
@@ -28,7 +39,7 @@ from afterworlds.models.dnd5e_state import (
     UsageCounter,
 )
 from afterworlds.models.enums import RollVisibility
-from afterworlds.pipeline.rpg import hit_reactions, prose_holds
+from afterworlds.pipeline.rpg import hit_reactions, prose_holds, reaction_choices
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
@@ -189,9 +200,21 @@ def test_the_holders_exist_and_deflect_missiles_recharge_is_typed() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture
+def no_question() -> Any:
+    """Checked where no post-roll question can be asked
+    (:func:`.steps.deciding` False): with C27 recorded, the only place the
+    typed Parry keeps the pre-die hold these tests read (the others hold
+    everywhere)."""
+    from afterworlds.pipeline.rpg import steps
+
+    with steps.deciding(False):
+        yield
+
+
 @pytest.mark.parametrize("template", sorted(hit_reactions.OWN))
 def test_a_melee_hit_on_a_holder_refuses_by_name_before_any_die(
-    template: str,
+    no_question: Any, template: str
 ) -> None:
     """Melee (a Club): every holder but the stone giant can answer."""
     foe = _foe(template)
@@ -244,7 +267,7 @@ def test_no_reaction_left_lets_the_hit_land() -> None:
 
 @pytest.mark.parametrize("when", ["this_turn", "earlier_turn", "unrecorded_turn"])
 def test_the_mariliths_reactive_keeps_its_parry_after_an_earlier_reaction(
-    when: str,
+    no_question: Any, when: str
 ) -> None:
     """Reactive: "one Reaction on every turn of combat" (:11143). Spent in
     the active turn, the Parry is ruled out and the Club rolls, as for the
@@ -338,7 +361,9 @@ def test_deflect_missile_is_held_until_its_recharge_is_spent(
         _rolls(_run(_attacker(DAGGER), giant, _thrown(giant), _dice((19,), (3,))))
 
 
-def test_a_reach_weapon_from_10_feet_is_still_a_melee_attack_roll() -> None:
+def test_a_reach_weapon_from_10_feet_is_still_a_melee_attack_roll(
+    no_question: Any,
+) -> None:
     """A Whip (Reach) from beyond 5 feet is a melee attack roll: Parry
     answers it as it does a Club."""
     whip = dataclasses.replace(item("equipment.weapons.whip"), equipped=True)
@@ -365,7 +390,7 @@ def test_deflect_missile_reads_the_damage_type() -> None:
             hit_reactions.refuse(giant, wizard, ranged=True, damage_types=types, **call)
 
 
-def test_a_dead_holder_answers_nothing() -> None:
+def test_a_dead_holder_answers_nothing(no_question: Any) -> None:
     """At the seam (an attack on a dead creature is otherwise refused)."""
     knight = _foe(KNIGHT)
     death = knight.stored.state.death_state
@@ -409,7 +434,7 @@ def _scout_attack(target: TurnSubject, entry: str) -> Any:
     ],
 )
 def test_a_creatures_attack_on_a_holder_is_held_or_checked(
-    template: str, entry: str, held: str | None
+    no_question: Any, template: str, entry: str, held: str | None
 ) -> None:
     foe = _foe(template)
     scout, attack = _scout_attack(foe, entry)
@@ -731,3 +756,580 @@ def test_a_hidden_turns_refusal_withholds_the_reaction() -> None:
     assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
     assert "Parry" not in caught.value.detail
     assert "Parry" in str(caught.value.__cause__)
+
+
+# ---------------------------------------------------------------------------
+# Parry, take, decline or inapplicable (#231 M1, :func:`.hit_reactions.parried`)
+#
+# Executes only where the holder's typed response does: recorded C27's
+# ``CreatureHitArmorClassReactionFact`` on its own bound template, its bonus
+# checked against the source line; no table, no injected stand-in. Only the
+# negative cases edit that real fact (:func:`_retyped`). The GameMaster's one
+# post-hit question carries the weapon test.
+# ---------------------------------------------------------------------------
+
+
+def _printed_parry(template: str) -> int:
+    """The AC Parry adds, read from its own source line."""
+    text = _MONSTERS.splitlines()[hit_reactions.OWN[template].line - 1]
+    found = re.fullmatch(
+        r"\*\*_Parry\._\*\* _Trigger:_ The \w+ is hit by a melee attack roll while "
+        r"holding a weapon\. _Response:_ The \w+ adds (\d) to its AC against that "
+        r"attack, possibly causing it to miss\.",
+        text,
+    )
+    assert found is not None, text
+    return int(found.group(1))
+
+
+#: :1091 +2, :5882 +4, :7171 +3, :10280 +2, :11165 +5, :12409 +2, :17976 +2.
+PRINTED = {t: _printed_parry(t) for t in PARRY}
+
+
+def _retyped(holder: TurnCreature, family: type, edit: Any) -> TurnCreature:
+    """*holder* with each of its own template's recorded *family* facts
+    replaced by ``edit(fact)``, or dropped where that is ``None``: the
+    negative cases (a fact C27 does not record), never a normal path."""
+    index = holder.index
+    assert index is not None
+    key = holder.stored.state.template_record_key
+    record = index.record(key)
+    found = False
+
+    def kept(c: Any) -> Any:
+        nonlocal found
+        facts = []
+        for e in c.facts:
+            if isinstance(e.fact, family):
+                found = True
+                changed = edit(e.fact)
+                if changed is not None:
+                    facts.append(dataclasses.replace(e, fact=changed))
+            else:
+                facts.append(e)
+        return dataclasses.replace(c, facts=tuple(facts))
+
+    components = tuple(kept(c) for c in record.components)
+    assert found, (key, family)
+    records = {**index.records, key: dataclasses.replace(record, components=components)}
+    return dataclasses.replace(
+        holder, index=dataclasses.replace(index, records=records)
+    )
+
+
+def _parrying(template: str, *, holding: bool = True, **update: Any) -> TurnCreature:
+    """*template* as recorded C27 binds it (its real typed Parry); with
+    *holding* False, that fact without the weapon test (a negative case)."""
+    from afterworlds.ingestion.mechanical.representation import (
+        CreatureHitArmorClassReactionFact as Parry,
+    )
+
+    foe = _foe(template, **update)
+    if holding:
+        return foe
+    return _retyped(
+        foe, Parry, lambda f: dataclasses.replace(f, requires_holding_weapon=False)
+    )
+
+
+def test_recorded_c27_types_each_printed_parry() -> None:
+    """The seven typed Parry facts read through the real accessor: melee, the
+    weapon test, and the bonus printed on the holder's own source line."""
+    from afterworlds.ingestion.mechanical.representation import RangeClass
+
+    for template in PARRY:
+        response = reaction_choices.executable(_foe(template), "ac_bonus")
+        assert response is not None, template
+        assert (response.entry, response.amount) == ("Parry", PRINTED[template])
+        assert response.range_class is RangeClass.MELEE
+        assert response.requires_holding_weapon is True
+
+
+_TAKE, _DECLINE, _INAPPLICABLE = "take", "decline", "inapplicable"
+
+
+class _Asking:
+    """Scripted dice with ``SequenceDice.react``'s signature: it records the
+    GameMaster's question and answers *answer* (whether it is offered and
+    how it is recorded are ``react``'s, tested with it, not here)."""
+
+    def __init__(self, attack: tuple[int, ...], damage: tuple[int, ...], answer: str):
+        self._dice = _dice(attack, damage)
+        self.calls: list[str] = self._dice.calls
+        self.answer = answer
+        self.asked: list[tuple[Any, Any]] = []
+
+    def roll(self, expression: str) -> Any:
+        return self._dice.roll(expression)
+
+    def react(
+        self, responder: Any, *, gamemaster: Any, player: Any, die: int | None = None
+    ) -> bool:
+        assert self.answer in {o.option_id.split(":")[0] for o in gamemaster.options}
+        self.asked.append((responder, gamemaster))
+        return self.answer == _TAKE
+
+
+def _knight_ac(template: str = KNIGHT) -> int:
+    """The AC an attack on *template* rolls against (a declined Parry)."""
+    foe = _parrying(template)
+    record = _run(_attacker(CLUB), foe, _proposal(foe, CLUB), _dice((2,), (3,)))
+    return int(record.dc)
+
+
+# The Wizard's Club: Str 8 (-1) + PB 2 = +1 to hit, 1d4 - 1 damage.
+_CLUB_BONUS = 1
+
+
+@pytest.mark.parametrize("template", PARRY)
+@pytest.mark.parametrize("answer", [_TAKE, _DECLINE, _INAPPLICABLE])
+def test_parry_after_a_melee_hit_is_one_typed_gamemaster_question(
+    template: str, answer: str
+) -> None:
+    """Each of the seven: a hit by exactly the AC (the bonus can change it)
+    asks the GameMaster one typed question, after the d20 and before any
+    damage die, carrying the weapon test (the holder's attack entries as
+    hints, no in-hand record). A take is a miss: only the d20 drawn, no
+    damage or other effect. A decline, or inapplicable (no weapon held), is
+    the hit as rolled."""
+    ac = _knight_ac(template)
+    face = ac - _CLUB_BONUS
+    assert 2 <= face <= 19, (template, ac)  # neither natural face
+    foe = _parrying(template)
+    attacker = _attacker(CLUB)
+    dice = _Asking((face,), (3,), answer)
+    record = _run(attacker, foe, _proposal(foe, CLUB), dice)
+    [(responder, described)] = dice.asked
+    assert responder.chooser is None  # the GameMaster's, never the Sojourner's
+    assert responder.response.amount == PRINTED[template]
+    assert described.decider == ("gamemaster", "")
+    assert [o.option_id for o in described.options] == [
+        reaction_choices.option_id(responder),
+        _DECLINE,
+        _INAPPLICABLE,
+    ]
+    question = described.question
+    assert question["holder"] == {"kind": "creature", "id": str(foe.subject_id)}
+    assert (question["reaction"], question["response"]) == ("Parry", "ac_bonus")
+    assert question["amount"] == PRINTED[template]
+    assert question["held"] is None
+    assert question["weapons"] == hit_reactions.weapon_hints(foe)
+    assert question["weapons"]  # every Parry holder prints a weapon attack
+    assert question["roll"]["roller"] == {
+        "kind": "character",
+        "id": str(attacker.subject_id),
+    }
+    assert (question["roll"]["total"], question["roll"]["against"]) == (ac, ac)
+    assert question["roll"]["against_if_taken"] == ac + PRINTED[template]
+    if answer == _TAKE:
+        assert dice.calls == ["1d20"]
+        assert record.outcome == "failure"
+        assert record.sheet_effects == ()
+        assert json.loads(record.modifiers_json)["damage"] is None
+    else:
+        assert dice.calls == ["1d20", "1d4"]
+        assert record.outcome == "success"
+        assert json.loads(record.modifiers_json)["damage"]["taken"] == 2
+
+
+def test_a_natural_20_or_a_hit_beyond_the_raised_ac_asks_nothing() -> None:
+    """A natural 20 hits regardless of AC (and is a Critical Hit); a total
+    at or above AC + 2 hits the raised AC too. Neither offers a pointless
+    choice, so the Reaction is not spent."""
+    ac = _knight_ac()
+    knight = _parrying(KNIGHT)
+    for face, outcome in ((20, "critical_success"), (ac + 2 - _CLUB_BONUS, "success")):
+        assert face <= 20
+        dice = _Asking((face,), (3,), _TAKE)
+        record = _run(_attacker(CLUB), knight, _proposal(knight, CLUB), dice)
+        assert dice.asked == []
+        assert record.outcome == outcome
+        assert json.loads(record.modifiers_json)["damage"]["taken"] > 0
+
+
+def test_a_miss_or_a_ranged_attack_asks_nothing() -> None:
+    """Inapplicable: a miss needs no Parry, and a thrown Dagger is a ranged
+    attack roll, which cannot trigger it."""
+    knight = _parrying(KNIGHT)
+    missed = _Asking((2,), (3,), _TAKE)
+    assert _run(_attacker(CLUB), knight, _proposal(knight, CLUB), missed).outcome == (
+        "failure"
+    )
+    thrown = _Asking((19,), (3,), _TAKE)
+    _rolls(_run(_attacker(DAGGER), knight, _thrown(knight), thrown))
+    assert missed.asked == thrown.asked == []
+
+
+def test_no_pre_roll_weapon_fact_and_the_other_reactions_stay_held() -> None:
+    """The weapon test is only on the post-hit question: before any die,
+    nothing asks whether the Knight holds a weapon, and the selection has no
+    such field. Riposte (same trigger, :13122, but a counterattack on a
+    miss) has no typed response and keeps its hold."""
+    from afterworlds.models.rpg import CreatureAttackSelection, WeaponAttackSelection
+
+    for model in (WeaponAttackSelection, CreatureAttackSelection):
+        assert "target_holds_weapon" not in model.model_fields
+    knight = _parrying(KNIGHT)
+    D20RulesSystemAdapter().require_supported(
+        _proposal(knight, CLUB),
+        _attacker(CLUB),
+        {("creature", str(knight.subject_id)): knight},
+    )
+    pirate = _foe(PIRATE_CAPTAIN)
+    refusal = _refused(
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        _attacker(CLUB),
+        pirate,
+        _proposal(pirate, CLUB),
+    )
+    _named(refusal, "Riposte")
+
+
+def test_a_spent_reaction_lets_the_hit_land_unasked() -> None:
+    attacker, knight = _attacker(CLUB), _parrying(KNIGHT)
+    dice = _Asking((_knight_ac() - _CLUB_BONUS,), (3,), _TAKE)
+    record = D20RulesSystemAdapter().resolve_roll(
+        _proposal(knight, CLUB),
+        attacker,
+        None,
+        dice,
+        gm_cheating=False,
+        subjects={("creature", str(knight.subject_id)): knight},
+        coordination=_reaction_taken(attacker, knight),
+    )
+    assert dice.asked == []
+    assert json.loads(record.modifiers_json)["damage"]["taken"] > 0
+
+
+def test_dice_that_cannot_ask_refuse_before_any_damage() -> None:
+    """A dice source with no decision path (a direct adapter call) cannot
+    put the choice: the attack refuses after its d20, with no damage die."""
+    knight = _parrying(KNIGHT)
+    dice = _dice((_knight_ac() - _CLUB_BONUS,), (3,))
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _run(_attacker(CLUB), knight, _proposal(knight, CLUB), dice)
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    assert dice.calls == ["1d20"]
+
+
+def test_where_no_question_can_follow_the_die_parry_holds_before_it() -> None:
+    """Checked where no post-roll decision can be asked
+    (:func:`.steps.deciding` False: no sequence wired), every Parry keeps
+    its pre-die hold on both routes, by name, with no die drawn."""
+    from afterworlds.pipeline.rpg import steps
+
+    knight = _parrying(KNIGHT)
+    with steps.deciding(False):
+        refusal = _refused(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            _attacker(CLUB),
+            knight,
+            _proposal(knight, CLUB),
+        )
+        _named(refusal, "Parry")
+        scout, attack = _scout_attack(knight, "Shortsword")
+        subjects = {("creature", str(c.subject_id)): c for c in (scout, knight)}
+        dice = _dice((19,), (3,))
+        with pytest.raises(AdjudicationRefusal) as caught:
+            D20RulesSystemAdapter().resolve_roll(
+                attack, _attacker(), None, dice, gm_cheating=False, subjects=subjects
+            )
+        _named(caught.value, "Parry")
+        assert dice.calls == []
+
+
+def test_a_parried_greatsword_grazes_as_any_miss() -> None:
+    """The take runs the attack's ordinary miss branch: Graze ("If your
+    attack roll misses", a reading of "possibly causing it to miss") deals
+    its flat modifier, and no damage die is drawn."""
+    from tests.pipeline.rpg.test_masteries import GREATSWORD
+
+    knight = _parrying(KNIGHT)
+    fighter = _mastery_fighter("greatsword", items=(GREATSWORD,))
+    attack = _proposal(knight, GREATSWORD, mastery=True)
+    probe = _run(fighter, knight, attack, _dice((2,)))
+    bonus = int(probe.total) - 2
+    dice = _Asking((int(probe.dc) - bonus,), (4, 4), _TAKE)
+    record = _run(fighter, knight, attack, dice)
+    [d20] = dice.calls  # only the attack's d20 (whatever its Advantage state)
+    assert len(dice.asked) == 1 and "d20" in d20
+    mastery = json.loads(record.modifiers_json)["mastery"]
+    assert record.outcome == "failure" and mastery["result"] == "damaged"
+    strength = json.loads(record.modifiers_json)["breakdown"]["strength_modifier"]
+    assert mastery["damage"]["taken"] == max(0, strength)
+
+
+def _marilith_document(attacker: Any, marilith: TurnCreature, when: str) -> Any:
+    """The Turn's coordination with the Marilith's Reaction *when*: unspent,
+    spent this turn, spent on an earlier turn, or in a record naming no
+    turn (stored before ``taken_in_turn``)."""
+    if when == "unspent":
+        return None
+    document = _reaction_taken(attacker, marilith)
+    assert document.encounter is not None and document.active is not None
+    if when == "this_turn":
+        return document
+    document = document.model_copy(
+        update={"active": document.active.model_copy(update={"instance": 2})}
+    )
+    if when == "earlier_turn":
+        return document
+    [spent] = document.encounter.reactions_spent
+    legacy = spent.model_dump(mode="json")
+    del legacy["taken_in_turn"]
+    return document.model_validate(
+        {
+            **document.model_dump(mode="json"),
+            "encounter": {
+                **document.encounter.model_dump(mode="json"),
+                "reactions_spent": [legacy],
+            },
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("when", "allowance", "expected"),
+    [
+        ("unspent", False, "asked"),
+        ("this_turn", True, "lands"),
+        ("earlier_turn", True, "asked"),
+        ("earlier_turn", False, "held"),
+        ("unrecorded_turn", True, "held"),
+    ],
+)
+def test_the_mariliths_parry_by_where_its_reaction_stands(
+    when: str, allowance: bool, expected: str
+) -> None:
+    """Unspent, the Marilith parries as the others. Spent this turn, the hit
+    lands unasked. Spent on an earlier turn, Reactive's recorded typed
+    allowance (C27 ``CreatureReactionAllowanceFact``) renews it and it is
+    asked; without the allowance (the fact removed: Reactive by name only),
+    or from a record naming no turn, the hold stands before any die."""
+    attacker = _attacker(CLUB)
+    marilith = _parrying(MARILITH) if allowance else _name_only(MARILITH)
+    document = _marilith_document(attacker, marilith, when)
+    dice = _Asking((_knight_ac(MARILITH) - _CLUB_BONUS,), (3,), _TAKE)
+
+    def resolve() -> Any:
+        return D20RulesSystemAdapter().resolve_roll(
+            _proposal(marilith, CLUB),
+            attacker,
+            None,
+            dice,
+            gm_cheating=False,
+            subjects={("creature", str(marilith.subject_id)): marilith},
+            coordination=document,
+        )
+
+    if expected == "held":
+        with pytest.raises(AdjudicationRefusal) as caught:
+            resolve()
+        _named(caught.value, "Parry")
+        assert dice.calls == []
+        return
+    record = resolve()
+    if expected == "asked":
+        assert len(dice.asked) == 1 and record.outcome == "failure"
+    else:
+        assert dice.asked == [] and record.outcome == "success"
+
+
+def _name_only(template: str) -> TurnCreature:
+    """*template* without its recorded ``CreatureReactionAllowanceFact``:
+    Reactive known by name only, the legacy unknown (a negative case)."""
+    from afterworlds.ingestion.mechanical.representation import (
+        CreatureReactionAllowanceFact,
+    )
+
+    return _retyped(_foe(template), CreatureReactionAllowanceFact, lambda f: None)
+
+
+def test_a_ready_holder_parries_unless_reactive_is_known_by_name_only() -> None:
+    """A Knight holding a Ready parries (its one Reaction; the take ends the
+    Ready). A Marilith whose per-turn allowance is typed parries too: a
+    different Reaction keeps its Ready (renew51, 15b-43 as read). Reactive
+    known only by name keeps the hold: whether the Ready survives is
+    unknown."""
+    from afterworlds.models.dnd5e_state import (
+        ReadiedAction,
+        ReadyResponse,
+        ReadyTrigger,
+        SubjectReference,
+    )
+    from afterworlds.pipeline.rpg import reactions
+
+    assert reactions.per_turn_holder(_foe(MARILITH))
+    assert not reactions.per_turn_holder(_name_only(MARILITH))
+    assert not reactions.per_turn_holder(_foe(KNIGHT))
+    attacker = _attacker(CLUB)
+    for foe, held in (
+        (_parrying(KNIGHT), False),
+        (_parrying(MARILITH), False),
+        (_name_only(MARILITH), True),
+    ):
+        template = foe.stored.state.template_record_key
+        document = _reaction_taken(attacker, foe)
+        assert document.encounter is not None
+        ready = ReadiedAction(
+            reactor=SubjectReference(kind="creature", subject_id=foe.subject_id),
+            trigger=ReadyTrigger(squares=("C4",)),
+            response=ReadyResponse(kind="attack", entry="Longsword"),
+        )
+        document = document.model_copy(
+            update={
+                "encounter": document.encounter.model_copy(
+                    update={"reactions_spent": (), "readied": (ready,)}
+                )
+            }
+        )
+        dice = _Asking((_knight_ac(template) - _CLUB_BONUS,), (3,), _TAKE)
+        if held:
+            with pytest.raises(AdjudicationRefusal) as caught:
+                _resolve_on(attacker, foe, dice, document)
+            _named(caught.value, "Parry")
+        else:
+            record = _resolve_on(attacker, foe, dice, document)
+            assert record.outcome == "failure" and len(dice.asked) == 1
+
+
+def _resolve_on(attacker: Any, foe: TurnCreature, dice: Any, document: Any) -> Any:
+    return D20RulesSystemAdapter().resolve_roll(
+        _proposal(foe, CLUB),
+        attacker,
+        None,
+        dice,
+        gm_cheating=False,
+        subjects={("creature", str(foe.subject_id)): foe},
+        coordination=document,
+    )
+
+
+def test_a_typed_parry_without_the_weapon_test_offers_no_inapplicable() -> None:
+    """The weapon test follows the typed trigger (``requires_holding_weapon``),
+    not the name: without it, no hints and no inapplicable answer."""
+    knight = _parrying(KNIGHT, holding=False)
+    dice = _Asking((_knight_ac() - _CLUB_BONUS,), (3,), _DECLINE)
+    assert _run(_attacker(CLUB), knight, _proposal(knight, CLUB), dice).outcome == (
+        "success"
+    )
+    [(_, described)] = dice.asked
+    assert described.question["weapons"] is None
+    assert [o.option_id for o in described.options][1:] == [_DECLINE]
+
+
+@pytest.mark.parametrize("answer", [_TAKE, _DECLINE, _INAPPLICABLE])
+def test_a_creatures_melee_hit_on_the_knight_is_parried_or_lands(answer: str) -> None:
+    """The creature route: the Scout's Shortsword hit asks the GameMaster
+    after its d20; a take is a miss with no damage die or hit effect, a
+    decline deals the hit. Its Longbow (ranged) asks nothing."""
+    knight = _parrying(KNIGHT)
+    scout, attack = _scout_attack(knight, "Shortsword")
+    subjects = {("creature", str(c.subject_id)): c for c in (scout, knight)}
+
+    def resolve(proposal: Any, dice: Any) -> Any:
+        return D20RulesSystemAdapter().resolve_roll(
+            proposal, _attacker(), None, dice, gm_cheating=False, subjects=subjects
+        )
+
+    probe = resolve(attack, _dice((2,), (3,)))
+    bonus = int(probe.total) - 2
+    dice = _Asking((int(probe.dc) - bonus,), (3,), answer)
+    record = resolve(attack, dice)
+    assert len(dice.asked) == 1 and dice.asked[0][0].chooser is None
+    roll = dice.asked[0][1].question["roll"]
+    assert roll["roller"] == {"kind": "creature", "id": str(scout.subject_id)}
+    if answer == _TAKE:
+        assert (dice.calls, record.outcome, record.sheet_effects) == (
+            ["1d20"],
+            "failure",
+            (),
+        )
+    else:
+        assert dice.calls[0] == "1d20" and len(dice.calls) > 1
+        assert record.outcome == "success" and record.sheet_effects
+    longbow = _bite(
+        scout,
+        knight,
+        entry="Longbow",
+        range="within_normal_range",
+        hostiles_within_5_feet=(),
+    )
+    ranged = _Asking((19,), (3,), _TAKE)
+    resolve(longbow, ranged)
+    assert ranged.asked == []
+
+
+class _Faces:
+    """A backend drawing *faces* in order (a d20, then any damage die)."""
+
+    def __init__(self, *faces: int) -> None:
+        self.faces, self.calls = list(faces), 0
+
+    def roll(self, expression: str) -> Any:
+        from afterworlds.models.rpg import DiceResult
+
+        self.calls += 1
+        face = self.faces.pop(0)
+        return DiceResult(expression=expression, raw_rolls=(face,), chosen=face)
+
+
+@pytest.mark.parametrize(
+    ("answer", "outcome"),
+    [(_TAKE, "failure"), (_DECLINE, "success"), (_INAPPLICABLE, "success")],
+)
+def test_the_real_sequence_dice_asks_after_the_hit_and_records_the_answer(
+    answer: str, outcome: str
+) -> None:
+    """Witness on the shared seam (:meth:`.steps.SequenceDice.react`): the
+    Club's hit on the Knight pauses for the GameMaster with this module's
+    question, after the d20 and before any damage die; resumed with the
+    answer, the d20 is served from the ledger (never drawn twice). A take is
+    the miss with ``reactions_taken`` and a ``take`` decision; a decline or
+    inapplicable is the hit, recorded as itself, with no Reaction spent."""
+    from uuid import uuid4
+
+    from afterworlds.pipeline.rpg.models import GameMasterDecisionRequired
+    from afterworlds.pipeline.rpg.steps import AcceptedDecision, SequenceDice
+
+    knight, attacker = _parrying(KNIGHT), _attacker(CLUB)
+    first = SequenceDice(
+        backend=_Faces(_knight_ac() - _CLUB_BONUS, 3),  # type: ignore[arg-type]
+        sequence_id=uuid4(),
+        actor=("character", str(attacker.subject_id)),
+        player_rolls=False,
+        gamemaster=True,
+    )
+    first.holders = {}
+
+    def resolve(dice: SequenceDice) -> Any:
+        with dice.operation(0, False):
+            return _run(attacker, knight, _proposal(knight, CLUB), dice)
+
+    with pytest.raises(GameMasterDecisionRequired) as needed:
+        resolve(first)
+    assert first.backend.calls == 1  # type: ignore[attr-defined] - the d20 only
+    snapshot, op, index = needed.value.decision
+    question = needed.value.question
+    assert question is not None and question["reaction"] == "Parry"
+    assert question["weapons"] == hit_reactions.weapon_hints(knight)
+    assert question["held"] is None
+    option = f"take:{knight.subject_id}" if answer == _TAKE else answer
+    assert option in {o.option_id for o in snapshot.options}
+    again = first.restarted(AcceptedDecision(snapshot, option, op, index))
+    again.holders = {}
+    record = again.claim_reactions(resolve(again), 0)
+    drawn = first.backend.calls  # type: ignore[attr-defined] - restarted shares it
+    provenance = json.loads(record.modifiers_json)
+    [decided] = provenance["reaction_decisions"]
+    assert decided["decision"] == answer and decided["chooser"] == "gamemaster"
+    assert record.outcome == outcome
+    if answer == _TAKE:
+        assert drawn == 1 and provenance["damage"] is None
+        assert [r.subject_id for r in record.reactions_taken] == [knight.subject_id]
+        [taken] = provenance["reactions"]
+        assert (taken["response"], taken["added"]) == ("ac_bonus", PRINTED[KNIGHT])
+    else:
+        assert drawn == 2 and provenance["damage"]["taken"] == 2
+        assert record.reactions_taken == () and "reactions" not in provenance
+    again.unclaimed()

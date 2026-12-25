@@ -1,0 +1,264 @@
+{
+ "award_rules": {
+  "c26": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da",
+  "c27": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da",
+  "pin": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da"
+ },
+ "c26_oracle_identity": "b9d65f1020bf12e8e188989f7bd63e806463ec59dfde6246c533ee39069b3b70",
+ "c26_oracle_sha256": "66910f563dbc423b900bdddcb0f24eb53d38daca5bb94d9b7f8d59ed61829440",
+ "c26_projection_under_schema_39": "e2a302e9-ace9-542f-93cb-ba29ed6a16ca",
+ "c27_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c27.json",
+ "c27_oracle_identity": "aff0d9f988f4789263ffae7fa2c6e3f8360455087bc9f3ba30dc16dc500cab7f",
+ "c27_oracle_sha256": "919da727a285b704fd216b4f9b7795d7364a26fb6f370e1c7ab3ca89628f392b",
+ "c27_projection": "25e1654b-2db5-5d8a-b340-f0a060407f29",
+ "certified_release_on_selection": [
+  "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+  "5.2.1-corpus.8781d4e0-a3b",
+  "25e1654b-2db5-5d8a-b340-f0a060407f29"
+ ],
+ "components_changed": [
+  "monsters.bandits.bandit_captain/reactions",
+  "monsters.erinyes.erinyes/reactions",
+  "monsters.gladiator.gladiator/reactions",
+  "monsters.knight.knight/reactions",
+  "monsters.marilith.marilith/reactions",
+  "monsters.marilith.marilith/traits",
+  "monsters.noble.noble/reactions",
+  "monsters.sphinxes.sphinx_of_wonder/reactions",
+  "monsters.warriors.veteran_warrior/reactions"
+ ],
+ "fall_rules": {
+  "fall": {
+   "c26": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355",
+   "c27": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355",
+   "pin": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355"
+  },
+  "fall_damage": {
+   "c26": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1",
+   "c27": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1",
+   "pin": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1"
+  },
+  "slow_fall_reaction": {
+   "c26": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b",
+   "c27": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b",
+   "pin": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b"
+  }
+ },
+ "family_carriers": {
+  "creature_hit_armor_class_reaction": [
+   "monsters.bandits.bandit_captain/reactions",
+   "monsters.erinyes.erinyes/reactions",
+   "monsters.gladiator.gladiator/reactions",
+   "monsters.knight.knight/reactions",
+   "monsters.marilith.marilith/reactions",
+   "monsters.noble.noble/reactions",
+   "monsters.warriors.veteran_warrior/reactions"
+  ],
+  "creature_reaction_allowance": [
+   "monsters.marilith.marilith/traits"
+  ],
+  "creature_roll_bonus_reaction": [
+   "monsters.sphinxes.sphinx_of_wonder/reactions"
+  ]
+ },
+ "fingerprints_moved": [],
+ "operations": {
+  "begin_turn": {
+   "c26": "4e35f368ae781fc55fc12a1309c06652c181c5cc0615188fdd9a782b5bf8eaa4",
+   "c27": "4e35f368ae781fc55fc12a1309c06652c181c5cc0615188fdd9a782b5bf8eaa4",
+   "changed": [],
+   "pin": "4e35f368ae781fc55fc12a1309c06652c181c5cc0615188fdd9a782b5bf8eaa4"
+  },
+  "close_door": {
+   "c26": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",
+   "c27": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",
+   "changed": [],
+   "pin": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf"
+  },
+  "contest": {
+   "c26": "eff11c52b9c9bc32274a3a7e5d0cff1c73068fef2f97a5b489780e8f5d963551",
+   "c27": "eff11c52b9c9bc32274a3a7e5d0cff1c73068fef2f97a5b489780e8f5d963551",
+   "changed": [],
+   "pin": "eff11c52b9c9bc32274a3a7e5d0cff1c73068fef2f97a5b489780e8f5d963551"
+  },
+  "creature_attack": {
+   "c26": "c4af5e094071161bfcc52c315e9705f106caa41e35f6977df1251e26657454a5",
+   "c27": "c4af5e094071161bfcc52c315e9705f106caa41e35f6977df1251e26657454a5",
+   "changed": [],
+   "pin": "c4af5e094071161bfcc52c315e9705f106caa41e35f6977df1251e26657454a5"
+  },
+  "creature_move": {
+   "c26": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",
+   "c27": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",
+   "changed": [],
+   "pin": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579"
+  },
+  "creature_save_effect": {
+   "c26": "611b48c78c36f5519b847803f7a1deeec7f3e566a4855c2441dcbd73768c4999",
+   "c27": "611b48c78c36f5519b847803f7a1deeec7f3e566a4855c2441dcbd73768c4999",
+   "changed": [],
+   "pin": "611b48c78c36f5519b847803f7a1deeec7f3e566a4855c2441dcbd73768c4999"
+  },
+  "creature_species": {
+   "c26": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",
+   "c27": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",
+   "changed": [],
+   "pin": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1"
+  },
+  "death_saving_throw": {
+   "c26": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",
+   "c27": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",
+   "changed": [],
+   "pin": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210"
+  },
+  "decline_reaction": {
+   "c26": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",
+   "c27": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",
+   "changed": [],
+   "pin": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601"
+  },
+  "difficulty_check": {
+   "c26": "370189899ebe438126acf39b0ede7f582cc156c93b6e41c5e3377d7d0a02e513",
+   "c27": "370189899ebe438126acf39b0ede7f582cc156c93b6e41c5e3377d7d0a02e513",
+   "changed": [],
+   "pin": "370189899ebe438126acf39b0ede7f582cc156c93b6e41c5e3377d7d0a02e513"
+  },
+  "end_encounter": {
+   "c26": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "c27": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "changed": [],
+   "pin": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2"
+  },
+  "end_turn": {
+   "c26": "a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f",
+   "c27": "a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f",
+   "changed": [],
+   "pin": "a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f"
+  },
+  "fixed_dc_check": {
+   "c26": "aee3e0fadac1002f998e5e101164df859d4715a1605d56c8aac612b9e81c2e74",
+   "c27": "aee3e0fadac1002f998e5e101164df859d4715a1605d56c8aac612b9e81c2e74",
+   "changed": [],
+   "pin": "aee3e0fadac1002f998e5e101164df859d4715a1605d56c8aac612b9e81c2e74"
+  },
+  "initiative": {
+   "c26": "35a4a433f0188e61cf1b7d4f8b8a15644ee4053f06a828f8b5ae476f4fcb9c60",
+   "c27": "35a4a433f0188e61cf1b7d4f8b8a15644ee4053f06a828f8b5ae476f4fcb9c60",
+   "changed": [],
+   "pin": "35a4a433f0188e61cf1b7d4f8b8a15644ee4053f06a828f8b5ae476f4fcb9c60"
+  },
+  "join_encounter": {
+   "c26": "0695640df09de896cab1947763494c89fc315b7b1991ab60efe4bbc69d9996c2",
+   "c27": "0695640df09de896cab1947763494c89fc315b7b1991ab60efe4bbc69d9996c2",
+   "changed": [],
+   "pin": "0695640df09de896cab1947763494c89fc315b7b1991ab60efe4bbc69d9996c2"
+  },
+  "knockout_recovery": {
+   "c26": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "c27": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "changed": [],
+   "pin": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68"
+  },
+  "leave_encounter": {
+   "c26": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "c27": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "changed": [],
+   "pin": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2"
+  },
+  "rage": {
+   "c26": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",
+   "c27": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",
+   "changed": [],
+   "pin": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034"
+  },
+  "ready": {
+   "c26": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",
+   "c27": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",
+   "changed": [],
+   "pin": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2"
+  },
+  "rest": {
+   "c26": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",
+   "c27": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",
+   "changed": [],
+   "pin": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1"
+  },
+  "stabilize": {
+   "c26": "2ceba044d6fafb10e59a940352f48117adf04f1dd399aa90f233d43b2faae36c",
+   "c27": "2ceba044d6fafb10e59a940352f48117adf04f1dd399aa90f233d43b2faae36c",
+   "changed": [],
+   "pin": "2ceba044d6fafb10e59a940352f48117adf04f1dd399aa90f233d43b2faae36c"
+  },
+  "stable_recovery": {
+   "c26": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "c27": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "changed": [],
+   "pin": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68"
+  },
+  "start_encounter": {
+   "c26": "0695640df09de896cab1947763494c89fc315b7b1991ab60efe4bbc69d9996c2",
+   "c27": "0695640df09de896cab1947763494c89fc315b7b1991ab60efe4bbc69d9996c2",
+   "changed": [],
+   "pin": "0695640df09de896cab1947763494c89fc315b7b1991ab60efe4bbc69d9996c2"
+  },
+  "tool_check": {
+   "c26": "9096ba8eae2a32cec394b0282e35299b4bcf23b078ee5e1edf1ccb0c0a7d0f56",
+   "c27": "9096ba8eae2a32cec394b0282e35299b4bcf23b078ee5e1edf1ccb0c0a7d0f56",
+   "changed": [],
+   "pin": "9096ba8eae2a32cec394b0282e35299b4bcf23b078ee5e1edf1ccb0c0a7d0f56"
+  },
+  "weapon_attack": {
+   "c26": "2ac5f84e1ddc6427137647ae129f1826a3ee9a39122fe07b2ae8dfc5aaa13107",
+   "c27": "2ac5f84e1ddc6427137647ae129f1826a3ee9a39122fe07b2ae8dfc5aaa13107",
+   "changed": [],
+   "pin": "2ac5f84e1ddc6427137647ae129f1826a3ee9a39122fe07b2ae8dfc5aaa13107"
+  }
+ },
+ "pins_differing_on_c27": [],
+ "record_templates_digest_moved": {
+  "monsters.bandits.bandit_captain": {
+   "c26": "c31c374ba1a3ff8e0e5e22a2c76e1ce21c6ad7b16b1fc1b916e5a33e7eaf5bcc",
+   "c26_digest_stored_in": [],
+   "c27": "adf03e8cb9cf79c27add1aee765d31072b92292b0689f90fb0a44a8a18beac6e"
+  },
+  "monsters.erinyes.erinyes": {
+   "c26": "4fc425ecb76257799a4c33fa99edb4e6350dc95e28e36d2739e1993a1286b659",
+   "c26_digest_stored_in": [],
+   "c27": "e88cfa9d27ef58b9d860386f19455754fb1d58dce408298b6754112307cd7972"
+  },
+  "monsters.gladiator.gladiator": {
+   "c26": "d57d4150ff193f3f5db4a2f0b39e7a91f0475b3115f75eead3eda6726e44ce8a",
+   "c26_digest_stored_in": [],
+   "c27": "50c115e39631e521c69518d45040ec184667b5ba2a36624fd0e69e8857cd0320"
+  },
+  "monsters.knight.knight": {
+   "c26": "4971b0cc20f453ce97eefd11250247c3c66cb1643753a81512ec5553b63940d5",
+   "c26_digest_stored_in": [],
+   "c27": "50bda909f5b39b34285b003e916e45eb3630ced05a3da488b651490c7875ab76"
+  },
+  "monsters.marilith.marilith": {
+   "c26": "470a0f7aa430bc7b4f0a1f8a84cb061e85c06019d986e770582cbc6fb1cb61ca",
+   "c26_digest_stored_in": [],
+   "c27": "5e955abb952728071b560d71b1c80a1d13586742f4576a475c44e30ee820da4f"
+  },
+  "monsters.noble.noble": {
+   "c26": "bd3e0c4470158cd68acf81c765f8ce1df9532692df4bb1f0e2b81c6c78cde095",
+   "c26_digest_stored_in": [],
+   "c27": "e3571763b20d1a2f725271c34db25cba7f29ad532ba8c5d83afe7fa273aea244"
+  },
+  "monsters.sphinxes.sphinx_of_wonder": {
+   "c26": "a0b776dc18ff1019fc224475dab73fa015e83c3ee47adc14feb512b7cbd87e4f",
+   "c26_digest_stored_in": [],
+   "c27": "629a0bd350b93940028501575a0b23f96918e843b377b7ba211e5b4b320f796d"
+  },
+  "monsters.warriors.veteran_warrior": {
+   "c26": "6ee1649b2e1578e0026006c927ccdf3d4888866dad745858f5c21abc037fe741",
+   "c26_digest_stored_in": [],
+   "c27": "685ca8dd7202d361aaa87c643683be1c0149754e7887ac9ff5f3871156fbb6eb"
+  }
+ },
+ "versions": {
+  "adapter": "15b-d20-29",
+  "manifest": "15b-manifest-21"
+ }
+}

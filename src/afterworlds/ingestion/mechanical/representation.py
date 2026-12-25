@@ -3679,6 +3679,12 @@ class FactFamily(StrEnum):
     FIGHTING_STYLE_CANTRIP_OPTION = "fighting_style_cantrip_option"
     #: Schema 38. A creature's limb severed at a turn's end, and what follows.
     CREATURE_LIMB_SEVERANCE = "creature_limb_severance"
+    #: Schema 39, CRD Issue 15d C27. A Reaction adding to AC against a hit.
+    CREATURE_HIT_ARMOR_CLASS_REACTION = "creature_hit_armor_class_reaction"
+    #: Schema 39. A Reaction adding to a check or save once it is made.
+    CREATURE_ROLL_BONUS_REACTION = "creature_roll_bonus_reaction"
+    #: Schema 39. A creature's Reactions per turn of combat.
+    CREATURE_REACTION_ALLOWANCE = "creature_reaction_allowance"
 
 
 # ---------------------------------------------------------------------------
@@ -8922,6 +8928,91 @@ class CreatureLimbSeveranceFact:
 
 
 @dataclass(frozen=True, kw_only=True)
+class CreatureHitArmorClassReactionFact:
+    """Schema 39 (CRD Issue 15d C27): the creature's ``section`` Reaction
+    ``entry``. When it is hit by a ``range_class`` attack roll (while holding a
+    weapon, where ``requires_holding_weapon``), it adds ``armor_class_bonus``
+    to its AC against that attack, possibly causing it to miss. Parry: *"Trigger:
+    The knight is hit by a melee attack roll while holding a weapon. Response:
+    The knight adds 2 to its AC against that attack, possibly causing it to
+    miss."*
+
+    **The holder is the target**: *"The knight is hit"*. That range is the
+    family's meaning, not a field, as :class:`DamageTriggeredAttackFact`'s
+    target is. The bonus is against that attack only, so hit is decided again
+    with it. **What it deliberately does not state.** No timing (the general
+    Reaction rule), no uses (none is printed; a printed usage would be the
+    entry's ``creature_entry_usage``), and nothing about a natural 20 (the
+    general attack-roll rule). **Why not** :class:`ArmoredArmorClassBonusFact`:
+    a standing feat bonus while armor is worn, not a triggered Reaction. **Why
+    not** :class:`CreatureRollModifierFact`: it states Advantage or
+    Disadvantage, not a number. ``section`` is ``reaction``. Sits only on a
+    creature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CREATURE_HIT_ARMOR_CLASS_REACTION
+
+    entry: str
+    section: EntrySection
+    range_class: RangeClass
+    requires_holding_weapon: bool
+    armor_class_bonus: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class CreatureRollBonusReactionFact:
+    """Schema 39 (CRD Issue 15d C27): the creature's ``section`` Reaction
+    ``entry``. When it, or (where set) another creature within
+    ``also_others_within_ft`` feet of it, makes a roll of a kind in ``rolls``,
+    it adds ``bonus`` to that roll. Burst of Ingenuity: *"Trigger: The sphinx or
+    another creature within 30 feet makes an ability check or a saving throw.
+    Response: The sphinx adds 2 to the roll."*
+
+    **Range** is the holder itself, and the others within
+    ``also_others_within_ft`` when that is set, measured from the holder. That
+    is the spelling :class:`KillTemporaryHitPointsFact` uses. No sight or
+    awareness is printed, so none is stated. **What it deliberately does not
+    state.** No timing (the general Reaction rule) and no uses: the printed
+    *"(2/Day)"* is the entry's accepted ``creature_entry_usage``, which must sit
+    on the same component under the same ``entry`` and ``section``. **Why not**
+    :class:`CreatureRollModifierFact`: a standing Advantage or Disadvantage,
+    not a triggered number. **Why not** :class:`AuraSaveBonusFact`: a standing
+    aura on saves, with no Reaction and no checks. ``rolls`` is non-empty, in
+    :class:`RollContext` order; ``section`` is ``reaction``. Sits only on a
+    creature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CREATURE_ROLL_BONUS_REACTION
+
+    entry: str
+    section: EntrySection
+    rolls: tuple[RollContext, ...]
+    also_others_within_ft: int | None
+    bonus: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class CreatureReactionAllowanceFact:
+    """Schema 39 (CRD Issue 15d C27): the creature's ``section`` entry
+    ``entry`` lets it take ``reactions_per_turn`` Reactions on every turn of
+    combat. Reactive: *"The marilith can take one Reaction on every turn of
+    combat."*
+
+    It replaces, for this creature in combat, the general rule *"Once you take
+    a Reaction, you can't take another one until the start of your next turn"*
+    (Rules Glossary, Reaction). What each Reaction may be is unchanged. **Why
+    not** :class:`ReactionProvocationFact`: it says whether an action provokes
+    a named Reaction, not how many a creature has. The Hydra's Reactive Heads
+    (extra Reactions *"used only for Opportunity Attacks"*, one per head) is a
+    different rule and is not this family. ``section`` is ``trait``. Sits only
+    on a creature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CREATURE_REACTION_ALLOWANCE
+
+    entry: str
+    section: EntrySection
+    reactions_per_turn: int
+
+
+@dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
     ``skills`` may be made as an ``ability`` check instead, while the effect
@@ -10190,6 +10281,9 @@ MechanicalFact = (
     | FightingStyleFeatChoiceFact
     | FightingStyleCantripOptionFact
     | CreatureLimbSeveranceFact
+    | CreatureHitArmorClassReactionFact
+    | CreatureRollBonusReactionFact
+    | CreatureReactionAllowanceFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -14691,6 +14785,10 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
         "limbs_per_trigger": 1,
         "exhaustion_levels_per_missing_limb": 1,
     },
+    # Schema 39 (CRD Issue 15d C27): bonuses, a distance and a count.
+    CreatureHitArmorClassReactionFact: {"armor_class_bonus": 1},
+    CreatureRollBonusReactionFact: {"bonus": 1, "also_others_within_ft": 1},
+    CreatureReactionAllowanceFact: {"reactions_per_turn": 1},
 }
 
 
@@ -15356,6 +15454,33 @@ def _rule_damage_die_floor(fact: DamageDieFloorFact) -> list[str]:
     return findings
 
 
+def _rule_creature_hit_armor_class_reaction(
+    fact: CreatureHitArmorClassReactionFact,
+) -> list[str]:
+    if fact.section is not EntrySection.REACTION:
+        return ["a hit's armor class reaction is printed under Reactions"]
+    return []
+
+
+def _rule_creature_roll_bonus_reaction(
+    fact: CreatureRollBonusReactionFact,
+) -> list[str]:
+    findings = []
+    if fact.section is not EntrySection.REACTION:
+        findings.append("a roll bonus reaction is printed under Reactions")
+    if not fact.rolls or not _in_order(fact.rolls, list(RollContext)):
+        findings.append("a roll bonus reaction names each roll once, in order")
+    return findings
+
+
+def _rule_creature_reaction_allowance(
+    fact: CreatureReactionAllowanceFact,
+) -> list[str]:
+    if fact.section is not EntrySection.TRAIT:
+        return ["a reaction allowance is printed under Traits"]
+    return []
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -15416,6 +15541,12 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     # Schema 38 (CRD Issue 15d C26), likewise.
     FactFamily.ARMORED_ARMOR_CLASS_BONUS: _rule_armored_armor_class_bonus,
     FactFamily.DAMAGE_DIE_FLOOR: _rule_damage_die_floor,
+    # Schema 39 (CRD Issue 15d C27), likewise.
+    FactFamily.CREATURE_HIT_ARMOR_CLASS_REACTION: (
+        _rule_creature_hit_armor_class_reaction
+    ),
+    FactFamily.CREATURE_ROLL_BONUS_REACTION: _rule_creature_roll_bonus_reaction,
+    FactFamily.CREATURE_REACTION_ALLOWANCE: _rule_creature_reaction_allowance,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -15824,6 +15955,25 @@ _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_38_FACT_CLASSES}
 )
 
+#: The three families schema 39 admitted (CRD Issue 15d C27), on the same terms.
+_SCHEMA_39_FACT_CLASSES: tuple[type[Any], ...] = (
+    CreatureHitArmorClassReactionFact,
+    CreatureRollBonusReactionFact,
+    CreatureReactionAllowanceFact,
+)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_39_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_39_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_39_FACT_CLASSES}
+)
+
 #: Every family must declare a builder and an invariant checker. A family added
 #: to the union with neither is a family nothing validates and nothing can
 #: reconstruct — a silent hole rather than a visible omission, which is exactly
@@ -16204,7 +16354,15 @@ assert (
 #: no field on any accepted family and no component key, so every accepted
 #: fact key and provenance coordinate has the same canonical form under 37
 #: and 38.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-38"
+#:
+#: Version ``39`` admits three fact families (CRD Issue 15d C27):
+#: :class:`CreatureHitArmorClassReactionFact`,
+#: :class:`CreatureRollBonusReactionFact` and
+#: :class:`CreatureReactionAllowanceFact`. No vocabulary member, no value
+#: object, no field on any accepted family and no component key, so every
+#: accepted fact key and provenance coordinate has the same canonical form
+#: under 38 and 39.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-39"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -16944,6 +17102,11 @@ def _introductions() -> tuple[_Introduction, ...]:
     rows.extend(
         _Introduction("fact_family", "FactFamily", family.value, SCHEMA_38)
         for family in _SCHEMA_38_FAMILIES
+    )
+    # Schema 39 adds three families and nothing else.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_39)
+        for family in _SCHEMA_39_FAMILIES
     )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
@@ -18086,6 +18249,13 @@ _SCHEMA_38_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_38_FACT_CLASSES
 )
 
+SCHEMA_39 = "5d-representation-schema-39"
+
+#: The three families schema 39 admitted, CRD Issue 15d C27.
+_SCHEMA_39_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_39_FACT_CLASSES
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -18184,6 +18354,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_36_FAMILIES, SCHEMA_36),
     (_SCHEMA_37_FAMILIES, SCHEMA_37),
     (_SCHEMA_38_FAMILIES, SCHEMA_38),
+    (_SCHEMA_39_FAMILIES, SCHEMA_39),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -19002,6 +19173,46 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_36,
             SCHEMA_37,
             SCHEMA_38,
+        }
+    ),
+    SCHEMA_39: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
+            SCHEMA_28,
+            SCHEMA_29,
+            SCHEMA_30,
+            SCHEMA_31,
+            SCHEMA_32,
+            SCHEMA_33,
+            SCHEMA_34,
+            SCHEMA_35,
+            SCHEMA_36,
+            SCHEMA_37,
+            SCHEMA_38,
+            SCHEMA_39,
         }
     ),
 }

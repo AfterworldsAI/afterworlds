@@ -3,10 +3,13 @@
 
 *"Trigger: The sphinx or another creature within 30 feet makes an ability
 check or a saving throw. Response: The sphinx adds 2 to the roll."*
-(``monsters-A-Z.md``:15976, 2/Day). No route offers the sphinx's Reaction,
-so a roll it can answer is refused before any die; every roll it cannot
-answer runs unchanged. Delivered through the adjudication service, with the
-sphinx found only by the story's template reader unless a case says so.
+(``monsters-A-Z.md``:15976, 2/Day). Most cases run the pass with sequences
+off, where no decision can be asked, so a roll the sphinx can answer is
+refused before any die; every roll it cannot answer runs unchanged. The last
+section runs it as production does (sequences on): the selected C27 binding
+types Burst, so the GameMaster decides after the die. Delivered through the
+adjudication service, with the sphinx found only by the story's template
+reader unless a case says so.
 """
 
 from __future__ import annotations
@@ -141,14 +144,14 @@ def test_the_bound_index_types_the_2_per_day_on_one_record_only() -> None:
                 holders.add(key)
                 facts.append(fact)
     assert holders == set(burst.TEMPLATES)
-    # The accepted C26 artifact: every record key or reference target naming
+    # The selected C27 artifact: every record key or reference target naming
     # a Sphinx of Wonder, Find Familiar's "Special form" (so Pact of the
     # Chain's familiar) included, is this one record.
     from afterworlds.pipeline.rpg.srd_inventory import REPO_ROOT
 
     oracle = REPO_ROOT / (
         "src/afterworlds/ingestion/mechanical/oracles/"
-        "srd-5-2-1-corpus-8781d4e0-a3b-c26.json"
+        "srd-5-2-1-corpus-8781d4e0-a3b-c27.json"
     )
     text = oracle.read_text(encoding="utf-8")
     pattern = r'"(?:record_key|target_record_key)": "([^"]*sphinx_of_wonder[^"]*)"'
@@ -382,8 +385,10 @@ def test_a_named_spent_sphinx_beside_a_paladin_is_no_unknown_aura_holder() -> No
 
 def test_a_multi_target_save_beside_a_sphinx_is_asked_held_or_rolled() -> None:
     """Two wolves in one breath beside a stored sphinx: one range question
-    for the operation; named, held; stated empty, both saves roll. The
-    sphinx among the targets is its own roll: held, no range asked."""
+    for the operation; named in the one list, refused as ambiguous; stated
+    per roller, held (no decision route); stated empty, both saves roll.
+    The sphinx among the targets beside a wolf: its range to the wolf is
+    asked, never widened to every save; stated empty, its own save holds."""
     fighter, sphinx, dragon = _fighter(), _sphinx(spent=0), _wyrmling()
     wolves = (_mob("animals.wolf", hp=40), _mob("animals.wolf", hp=40))
     breath = _breath(dragon, *wolves)
@@ -393,20 +398,31 @@ def test_a_multi_target_save_beside_a_sphinx_is_asked_held_or_rolled() -> None:
 
     asked = _held(lambda: run(breath), RefusalKind.MISSING_STATE, sphinx)
     assert asked.detail == burst._ASKED  # noqa: SLF001
+    ambiguous = _held(
+        lambda: run(_stating(breath, sphinx)), RefusalKind.INVALID_SELECTION, sphinx
+    )
+    assert "reaction_coverage" in ambiguous.detail
     _held(
-        lambda: run(_stating(breath, sphinx)),
+        lambda: run(_covering(_stating(breath), (sphinx, wolves[:1]))),
         RefusalKind.UNSUPPORTED_CAPABILITY,
         sphinx,
     )
     d20s = [c.args[0] for c in run(_stating(breath)).roll.call_args_list]
     assert d20s.count("1d20") == 2, d20s  # each wolf's save
-    # The sphinx caught in the same breath: its own save, whatever the range.
+    # The sphinx caught in the same breath: its range to the wolf is asked;
+    # stated empty, its own save is held.
     caught = _breath(dragon, wolves[0], sphinx)
-    _held(
-        lambda: _play(fighter, [caught], dragon, wolves[0], sphinx),
-        RefusalKind.UNSUPPORTED_CAPABILITY,
-        sphinx,
-    )
+    for proposal, kind in (
+        (caught, RefusalKind.MISSING_STATE),
+        (_stating(caught), RefusalKind.UNSUPPORTED_CAPABILITY),
+    ):
+        _held(
+            lambda p=proposal: _play(  # type: ignore[misc]
+                fighter, [p], dragon, wolves[0], sphinx
+            ),
+            kind,
+            sphinx,
+        )
 
 
 def test_aura_coverage_alone_still_asks_the_sphinxs_range() -> None:
@@ -888,3 +904,497 @@ def test_a_resumed_sequence_past_the_check_reads_the_same_sphinx() -> None:
     resumed = service.prepare_turn(_STORY_ID, fighter, turn, delivered=2)
     assert resumed.reads() == paused.reads()
     assert f"creature:{sphinx.subject_id}" in resumed.reads()["subjects"]
+
+
+# ---------------------------------------------------------------------------
+# As production wires the pass (sequences on): the selected C27 binding types
+# Burst, so a roll it can answer is decided after the die. The holds above
+# remain the precise refusals where no decision can be asked (sequences off),
+# the range is unstated, or the roll is one the engine cannot yet resolve.
+# ---------------------------------------------------------------------------
+
+
+def _choose(
+    proposals: list[RollProposal],
+    *named: Any,
+    stored: tuple[Any, ...] = (),
+    answers: tuple[str, ...] = (),
+    document: Any = None,
+) -> dict[str, Any]:
+    from tests.pipeline.rpg.test_ac1_contributor_comparison import _choosing
+
+    return _choosing(_fighter(), proposals, named, stored, document, list(answers))
+
+
+@pytest.mark.parametrize("answer", ["take", "decline"])
+def test_the_gamemaster_decides_a_stored_sphinxs_burst_after_the_check(
+    answer: str,
+) -> None:
+    """A GameMaster-run sphinx (no summon) named in range of the climb: the
+    die rolls, then the GameMaster alone is asked once; a take adds the bound
+    +2 and records its source, a decline is recorded and adds nothing."""
+    sphinx = _sphinx(spent=0)
+    out = _choose([_stating(CLIMB, sphinx)], stored=(sphinx,), answers=(answer,))
+    assert out["rolled"] and len(out["asked"]) == 1 and not out["unasked"]
+    assert "chooser" not in out  # never paused for the Sojourner
+    [question] = out["asked"]
+    assert "Burst of Ingenuity" in question and str(sphinx.subject_id) in question
+    reactions = [r for r in out["reactions"] if r]
+    if answer == "take":
+        [[taken]] = reactions
+        assert (taken["added"], taken["chooser"], taken["source"]) == (
+            2,
+            "gamemaster",
+            f"{SPHINX}/{burst.ENTRY}",
+        )
+    else:
+        assert not reactions and any(out["decisions"])  # the decline is recorded
+
+
+def test_the_sphinxs_own_save_is_decided_whatever_the_range() -> None:
+    """Its own roll needs no range: stated empty, the GameMaster is asked."""
+    sphinx, dragon = _sphinx(spent=0), _wyrmling()
+    out = _choose(
+        [_stating(_breath(dragon, sphinx))], dragon, sphinx, answers=("take",)
+    )
+    [[taken]] = [r for r in out["reactions"] if r]
+    assert taken["holder"]["id"] == str(sphinx.subject_id) and taken["added"] == 2
+
+
+def test_a_forced_save_by_one_roller_in_range_is_decided() -> None:
+    sphinx, dragon, wolf = _sphinx(spent=0), _wyrmling(), _mob("animals.wolf", hp=40)
+    out = _choose(
+        [_stating(_breath(dragon, wolf), sphinx)],
+        dragon,
+        wolf,
+        stored=(sphinx,),
+        answers=("take",),
+    )
+    assert len(out["asked"]) == 1 and out["changed"]
+
+
+def test_a_range_named_once_for_several_savers_is_refused_as_ambiguous() -> None:
+    """``auras_in_range`` says the sphinx is within 30 feet of *a* saver, not
+    which: two wolves in one breath, or the sphinx's own save beside a wolf,
+    named in the one list are refused before any die, pointing to
+    ``reaction_coverage``. A spent sphinx bears on nothing, so its naming
+    is no question."""
+    sphinx, dragon = _sphinx(spent=0), _wyrmling()
+    wolves = (_mob("animals.wolf", hp=40), _mob("animals.wolf", hp=40))
+    for proposal, named in (
+        (_stating(_breath(dragon, *wolves), sphinx), wolves),
+        (_stating(_breath(dragon, wolves[0], sphinx), sphinx), (wolves[0], sphinx)),
+    ):
+        refusal = _held(
+            lambda p=proposal, n=named: _choose(  # type: ignore[misc]
+                [p], dragon, *n, stored=(sphinx,)
+            ),
+            RefusalKind.INVALID_SELECTION,
+            sphinx,
+        )
+        assert "reaction_coverage" in refusal.detail
+    spent = _sphinx(spent=2)
+    out = _choose(
+        [_stating(_breath(dragon, *wolves), spent)], dragon, *wolves, stored=(spent,)
+    )
+    assert out["rolled"] and not out["asked"]
+
+
+def _covering(
+    proposal: RollProposal, *coverage: tuple[Any, tuple[Any, ...]]
+) -> RollProposal:
+    """*proposal* (a save effect) with ``reaction_coverage``: each holder
+    with the rollers the GameMaster places within its range."""
+    from afterworlds.models.rpg import ReactionCoverage
+    from tests.pipeline.rpg.test_creature_attacks import _ref
+
+    area = proposal.creature_save_effect
+    assert area is not None
+    stated = tuple(
+        ReactionCoverage(holder=_ref(h), rollers=tuple(_ref(r) for r in rollers))
+        for h, rollers in coverage
+    )
+    return proposal.model_copy(
+        update={
+            "creature_save_effect": area.model_copy(
+                update={"reaction_coverage": stated}
+            )
+        }
+    )
+
+
+def _rollers_asked(out: dict[str, Any], *subjects: Any) -> list[int]:
+    """Which of *subjects* each GameMaster question names, in order."""
+    return [
+        next(n for n, s in enumerate(subjects) if str(s.subject_id) in q)
+        for q in out["asked"]
+    ]
+
+
+def _records(
+    proposals: list[RollProposal],
+    *named: Any,
+    stored: tuple[Any, ...] = (),
+    answers: tuple[str, ...] = (),
+) -> list[Any]:
+    """:func:`_choose`'s run (sequences on, each ``decide_reaction`` answered
+    with the next of *answers*), returning the delivered records."""
+    from afterworlds.models.enums import DiceHandling
+    from afterworlds.pipeline.provider._models import ProviderToolCallPart
+    from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
+    from afterworlds.pipeline.rpg.caller import DECIDE_REACTION_TOOL_NAME
+    from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+    from afterworlds.services.dnd5e_state.turn import TurnCreature
+    from tests.pipeline.rpg import test_shared_damage as shared
+    from tests.pipeline.rpg.test_adjudication_service import (
+        _STORY_ID,
+        _TURN_ID,
+        _FakeProvider,
+        _make_assembled,
+        _make_session,
+    )
+    from tests.pipeline.rpg.test_prose_holds import _low_dice
+    from tests.pipeline.rpg.test_turn_sequencing import actor_turn
+
+    left = list(answers)
+
+    class _Deciding(_FakeProvider):  # type: ignore[misc]
+        def call(self, request: Any) -> Any:
+            result = super().call(request)
+            if request.forced_tool_name != DECIDE_REACTION_TOOL_NAME:
+                return result
+            decision = {"question": 0, "decision": left.pop(0), "weapon": None}
+            part = ProviderToolCallPart(
+                tool_name=DECIDE_REACTION_TOOL_NAME,
+                tool_input={"decisions": [{**decision, "basis": "probe"}]},
+            )
+            return result.model_copy(update={"content_parts": [part]})
+
+    sheet = _fighter()
+    by_id = {str(s.subject_id): s for s in (sheet, *named, *stored)}
+    proposals = shared._on_its_turn(sheet, proposals)  # noqa: SLF001
+    result = RpgAdjudicationPassService(
+        adapter=D20RulesSystemAdapter(),
+        subject_loader=lambda _story, ref: by_id[str(ref.subject_id)],
+        coordination_loader=actor_turn(sheet),
+        bounded_loader=lambda _story, _ref: [],
+        aura_loader=lambda _story: [],
+        template_loader=lambda _story, keys: [
+            s
+            for s in stored
+            if isinstance(s, TurnCreature)
+            and s.stored.state.template_record_key in keys
+        ],
+    ).adjudicate(
+        _make_assembled(),
+        _make_session(DiceHandling.AI_ROLLS),
+        sheet,
+        _low_dice(),
+        provider=_Deciding(
+            [p.model_dump(mode="json", exclude_none=True) for p in proposals]
+        ),
+        story_id=_STORY_ID,
+        originating_turn_id=_TURN_ID,
+        sequences=True,
+    )
+    assert not left, left  # every scripted answer was asked for
+    return list(result.proposals)
+
+
+def _saves(record: Any) -> dict[str, Any]:
+    """The record's save result by target id."""
+    import json
+
+    return {
+        t["subject"]["subject_id"]: t["save"]
+        for t in json.loads(record.modifiers_json)["targets"]
+    }
+
+
+def test_two_savers_with_only_one_in_range_asks_for_that_one_alone() -> None:
+    """Two wolves in one breath, the sphinx within 30 feet of the first
+    only: after the dice the GameMaster is asked about the first wolf's save
+    and never the second's. A take adds 2 to that save alone and spends one
+    Reaction and one use; a decline changes nothing and spends nothing."""
+    sphinx, dragon = _sphinx(spent=0), _wyrmling()
+    wolves = (_mob("animals.wolf", hp=40), _mob("animals.wolf", hp=40))
+    breath = _covering(_stating(_breath(dragon, *wolves)), (sphinx, wolves[:1]))
+    out = _choose([breath], dragon, *wolves, stored=(sphinx,), answers=("take",))
+    assert out["rolled"] and not out["unasked"]
+    assert _rollers_asked(out, *wolves) == [0]
+    [[taken]] = [r for r in out["reactions"] if r]
+    [[decided]] = [d for d in out["decisions"] if d]
+    assert taken["die"] == decided["die"] and decided["decision"] == "take"
+
+    import json
+
+    def run(answer: str) -> tuple[Any, dict[str, Any]]:
+        [record] = [  # the breath's record, beside the turn's edges
+            r
+            for r in _records(
+                [breath], dragon, *wolves, stored=(sphinx,), answers=(answer,)
+            )
+            if "targets" in json.loads(r.modifiers_json or "{}")
+        ]
+        return record, _saves(record)
+
+    took, with_take = run("take")
+    kept, as_rolled = run("decline")
+    first, second = (str(w.subject_id) for w in wolves)
+    # Low dice: the same faces both ways, so only the bonus differs.
+    assert json.dumps(with_take[second]) == json.dumps(as_rolled[second])
+    assert json.dumps(with_take[first]) != json.dumps(as_rolled[first])
+    assert [str(r.subject_id) for r in took.reactions_taken] == [str(sphinx.subject_id)]
+
+    # The use spent: the one effect on the sphinx (the breath damages wolves).
+    def on_sphinx(record: Any) -> list[Any]:
+        return [e for e in record.sheet_effects if e.subject_id == sphinx.subject_id]
+
+    assert len(on_sphinx(took)) == 1, took.sheet_effects
+    assert not kept.reactions_taken and not on_sphinx(kept)
+    # Out of range of the first: asked about the second alone.
+    other = _covering(_stating(_breath(dragon, *wolves)), (sphinx, wolves[1:]))
+    out = _choose([other], dragon, *wolves, stored=(sphinx,), answers=("decline",))
+    assert _rollers_asked(out, *wolves) == [1] and not out["changed"]
+
+
+@pytest.mark.parametrize(
+    ("shape", "answers", "asked", "taken"),
+    [
+        ("both_in_range", ("decline", "take"), [0, 1], 1),
+        ("both_in_range", ("take",), [0], 0),  # its Reaction is spent
+        ("both_in_range", ("decline", "decline"), [0, 1], None),
+        ("self_plus_one", ("decline", "take"), [0, 2], 2),
+        ("self_plus_one", ("take",), [0], 0),
+    ],
+)
+def test_a_holder_answers_each_roller_it_covers_until_it_takes(
+    shape: str, answers: tuple[str, ...], asked: list[int], taken: int | None
+) -> None:
+    """Stated per roller, one holder answers each save it covers (two wolves,
+    or its own save beside the one wolf in range), in order: a decline asks
+    the next, a take spends its one Reaction and one use and asks nothing
+    more. The take adds 2 to that save alone; every other save matches the
+    all-decline run; a wolf out of range is never asked."""
+    import json
+
+    sphinx, dragon = _sphinx(spent=0), _wyrmling()
+    wolves = (_mob("animals.wolf", hp=40), _mob("animals.wolf", hp=40))
+    if shape == "self_plus_one":
+        breath = _covering(
+            _stating(_breath(dragon, *wolves, sphinx)), (sphinx, wolves[:1])
+        )
+        named: tuple[Any, ...] = (*wolves, sphinx)
+    else:
+        breath = _covering(_stating(_breath(dragon, *wolves)), (sphinx, wolves))
+        named = wolves
+    subjects = (*wolves, sphinx)
+    out = _choose([breath], dragon, *named, stored=(sphinx,), answers=answers)
+    assert out["rolled"] and not out["unasked"]
+    assert _rollers_asked(out, *subjects) == asked
+    [decided] = [d for d in out["decisions"] if d]
+    assert [d["decision"] for d in decided] == list(answers)
+    assert len({d["die"] for d in decided}) == len(decided)  # one per die
+    reactions = [r for r in out["reactions"] if r]
+    if taken is None:
+        assert not reactions
+    else:
+        [[take]] = reactions
+        assert take["die"] == decided[-1]["die"] and take["added"] == 2
+
+    def run(script: tuple[str, ...]) -> tuple[Any, dict[str, Any]]:
+        [record] = [
+            r
+            for r in _records(
+                [breath], dragon, *named, stored=(sphinx,), answers=script
+            )
+            if "targets" in json.loads(r.modifiers_json or "{}")
+        ]
+        return record, _saves(record)
+
+    record, saves = run(answers)
+    _, as_rolled = run(("decline", "decline"))  # each covered save declined
+    ids = [str(s.subject_id) for s in subjects]
+    for n, subject in enumerate(ids):
+        if subject not in saves:
+            continue  # the sphinx is no target of the two-wolf breath
+        same = json.dumps(saves[subject]) == json.dumps(as_rolled[subject])
+        assert same is (n != taken), (n, saves[subject])
+    on_sphinx = [e for e in record.sheet_effects if e.subject_id == sphinx.subject_id]
+    if taken is None:
+        assert not record.reactions_taken and not on_sphinx
+    else:
+        assert [str(r.subject_id) for r in record.reactions_taken] == [ids[2]]
+        assert len(on_sphinx) == 1, record.sheet_effects  # one use, once
+
+
+def test_a_second_holder_with_its_range_unstated_is_asked_before_any_die() -> None:
+    """Sibling of the per-roller range: beside a sphinx that bears (stated
+    per roller, or caught in the breath itself), a second able sphinx whose
+    range ``auras_in_range`` leaves unstated is asked before any die, never
+    left out; and a sphinx caught beside a wolf with no range stated is
+    asked, never widened to the wolf's save. Stated empty, the range is
+    known: the covering sphinx alone is asked, and the caught sphinx its own
+    save alone."""
+    dragon = _wyrmling()
+    wolves = (_mob("animals.wolf", hp=40), _mob("animals.wolf", hp=40))
+    first, second = _sphinx(spent=0), _sphinx(spent=0)
+    covered = _covering(_breath(dragon, *wolves), (first, wolves[:1]))
+    caught = _breath(dragon, wolves[0], first)
+    for proposal, named, stored in (
+        (covered, wolves, (first, second)),
+        (caught, (wolves[0], first), (first, second)),
+        (caught, (wolves[0], first), (first,)),
+    ):
+        asked = _held(
+            lambda p=proposal, n=named, s=stored: _choose(  # type: ignore[misc]
+                [p], dragon, *n, stored=s
+            ),
+            RefusalKind.MISSING_STATE,
+            first,
+            second,
+        )
+        assert asked.detail == burst._ASKED  # noqa: SLF001
+    out = _choose(
+        [_covering(_stating(_breath(dragon, *wolves)), (first, wolves[:1]))],
+        dragon,
+        *wolves,
+        stored=(first, second),
+        answers=("decline",),
+    )
+    assert _rollers_asked(out, *wolves) == [0]
+    out = _choose(
+        [_stating(caught)], dragon, wolves[0], first, stored=(first,), answers=("take",)
+    )
+    assert _rollers_asked(out, wolves[0], first) == [1]
+
+
+def test_the_sojourners_familiar_is_asked_with_no_hidden_number() -> None:
+    """A familiar sphinx within 30 feet of one wolf of two, or of both: the
+    Sojourner is asked (the pause is theirs) with the die and the bonus only,
+    never the save's DC, total or the other wolf."""
+    from tests.pipeline.rpg.test_ac1_contributor_comparison import _choosing
+
+    fighter, dragon = _fighter(), _wyrmling()
+    familiar = _familiar(fighter, CreaturePresence.PRESENT)
+    wolves = (_mob("animals.wolf", hp=40), _mob("animals.wolf", hp=40))
+    for near in (wolves[:1], wolves):
+        breath = _covering(_stating(_breath(dragon, *wolves)), (familiar, near))
+        out = _choosing(fighter, [breath], (dragon, *wolves), (familiar,), None, [])
+        assert out["chooser"] == "sojourner" and not out["asked"]
+        prompt = out["paused"]
+        assert "Burst of Ingenuity" in prompt and "add 2" in prompt
+        for hidden in ("DC", "total", str(wolves[1].subject_id)):
+            assert hidden not in prompt, prompt
+
+
+def test_unsupported_shapes_stay_held_with_per_roller_range() -> None:
+    """Stated per roller, what the engine does not resolve still holds
+    before any die: two holders in one breath (no order between them is
+    built) and a holder with no recorded uses."""
+    dragon = _wyrmling()
+    wolves = (_mob("animals.wolf", hp=40), _mob("animals.wolf", hp=40))
+    first, second = _sphinx(spent=0), _sphinx(spent=0)
+    both = _covering(
+        _stating(_breath(dragon, *wolves)), (first, wolves[:1]), (second, wolves[1:])
+    )
+    _held(
+        lambda: _choose([both], dragon, *wolves, stored=(first, second)),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        first,
+        second,
+    )
+    unrecorded = _sphinx()
+    breath = _covering(_stating(_breath(dragon, *wolves)), (unrecorded, wolves))
+    _held(
+        lambda: _choose([breath], dragon, *wolves, stored=(unrecorded,)),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        unrecorded,
+    )
+
+
+@pytest.mark.parametrize(
+    "claim",
+    ["non_target", "own_save", "repeated_roller", "twice", "both_lists", "no_holder"],
+)
+def test_reaction_coverage_claims_are_checked_before_any_die(claim: str) -> None:
+    """Each claim the contract forbids is refused before any die, naming no
+    holder: a roller that is not a target, the holder's own save, a roller
+    repeated, a holder named twice or also in ``auras_in_range``, and a
+    creature holding no such Reaction (a wolf, or a sphinx the story lacks)."""
+    sphinx, dragon = _sphinx(spent=0), _wyrmling()
+    wolves = (_mob("animals.wolf", hp=40), _mob("animals.wolf", hp=40))
+    stranger = _mob("animals.wolf", hp=40)
+    breath = _stating(_breath(dragon, *wolves))
+    stored: tuple[Any, ...] = (sphinx,)
+    if claim == "non_target":
+        breath = _covering(breath, (sphinx, (stranger,)))
+    elif claim == "own_save":
+        breath = _covering(
+            _stating(_breath(dragon, wolves[0], sphinx)), (sphinx, (sphinx,))
+        )
+    elif claim == "repeated_roller":
+        breath = _covering(breath, (sphinx, (wolves[0], wolves[0])))
+    elif claim == "twice":
+        breath = _covering(breath, (sphinx, wolves[:1]), (sphinx, wolves[1:]))
+    elif claim == "both_lists":
+        breath = _covering(_stating(_breath(dragon, *wolves), sphinx), (sphinx, wolves))
+    else:
+        breath, stored = _covering(breath, (wolves[1], wolves[:1])), ()
+    for run in (
+        lambda: _choose([breath], dragon, *wolves, sphinx, stored=stored),
+        lambda: _play(_fighter(), [breath], dragon, *wolves, sphinx, stored=stored),
+    ):
+        refusal = _held(run, RefusalKind.INVALID_SELECTION, sphinx)
+        assert refusal.detail.startswith("reaction_coverage "), refusal.detail
+
+
+def test_a_historic_save_effect_dump_reads_with_no_coverage() -> None:
+    """The field is optional: a dump from before it reads as unstated, and a
+    selection without it dumps as before (``exclude_none``)."""
+    from afterworlds.models.rpg import CreatureSaveEffectSelection
+
+    area = _breath(_wyrmling(), _mob("animals.wolf")).creature_save_effect
+    assert area is not None
+    dumped = area.model_dump(mode="json", exclude_none=True)
+    assert "reaction_coverage" not in dumped
+    assert CreatureSaveEffectSelection.model_validate(dumped).reaction_coverage is None
+
+
+def test_a_spent_or_out_of_range_sphinx_is_never_asked() -> None:
+    spent = _sphinx(spent=2)
+    out = _choose([_stating(CLIMB, spent)], stored=(spent,))
+    assert out["rolled"] and not out["asked"] and not out["changed"]
+    able = _sphinx(spent=0)
+    out = _choose([_stating(CLIMB)], stored=(able,))  # stated empty
+    assert out["rolled"] and not out["asked"] and not out["changed"]
+
+
+def test_unrecorded_uses_keep_the_hold_with_sequences() -> None:
+    """No usage counters recorded: whether a use is left is unknown, so the
+    named sphinx is not asked and the check is refused before any die."""
+    sphinx = _sphinx()
+    _held(
+        lambda: _choose([_stating(CLIMB, sphinx)], stored=(sphinx,)),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )
+
+
+def test_initiative_keeps_its_hold_with_sequences() -> None:
+    """Initiative totals do not read the bonus yet: still refused."""
+    fighter, sphinx = _fighter(), _sphinx(spent=0)
+    from tests.pipeline.rpg.test_ac1_contributor_comparison import _choosing
+
+    _held(
+        lambda: _choosing(
+            fighter,
+            [_start([fighter, sphinx])],
+            (sphinx,),
+            (),
+            TurnCoordination(),
+            [],
+        ),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        sphinx,
+    )

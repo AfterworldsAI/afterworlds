@@ -68,9 +68,12 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatedCreatureTurnFact,
     CreatureEntryUsageFact,
     CreatureExperiencePointsFact,
+    CreatureHitArmorClassReactionFact,
     CreatureInitiativeFact,
     CreatureLimbSeveranceFact,
+    CreatureReactionAllowanceFact,
     CreatureRegenerationFact,
+    CreatureRollBonusReactionFact,
     CreatureSizeFact,
     CreatureSkillsFact,
     CreatureSpeedFact,
@@ -1421,6 +1424,11 @@ _REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
     DamageDieFloorFact: (RecordKind.FEAT, "a feat"),
     ExtraAttackAbilityDamageFact: (RecordKind.FEAT, "a feat"),
     CreatureLimbSeveranceFact: (RecordKind.CREATURE, "a creature"),
+    # Schema 39 (C27): Parry, Burst of Ingenuity and Reactive, each on the
+    # creature printing it.
+    CreatureHitArmorClassReactionFact: (RecordKind.CREATURE, "a creature"),
+    CreatureRollBonusReactionFact: (RecordKind.CREATURE, "a creature"),
+    CreatureReactionAllowanceFact: (RecordKind.CREATURE, "a creature"),
 }
 #: Schema 34 (CRD Issue 15d C22): a character's sheet grants, each only on the
 #: species trait, class feature or feat granting it; any number per component
@@ -1586,6 +1594,7 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
                         "feature component of this release"
                     )
             findings += _schema_38_references(fact, component, kinds, holds, where)
+            findings += _schema_39_references(fact, component, where)
     for record_key, named in sorted(rests.items()):
         if len(named) > 1:
             findings.append(
@@ -1659,6 +1668,27 @@ def _schema_38_references(
                 f"creature_entry_usage of its entry {fact.entry!r}"
             )
     return findings
+
+
+def _schema_39_references(
+    fact: object, component: ComponentDraft, where: str
+) -> list[str]:
+    """Schema 39 (CRD Issue 15d C27), relational: a roll bonus Reaction's uses
+    are the ``creature_entry_usage`` of its own entry, which sits on the same
+    component (Burst of Ingenuity's printed 2/Day), so the family never
+    restates them. Parry prints no uses and needs none. Only structurally
+    admitted facts reach here."""
+    if isinstance(fact, CreatureRollBonusReactionFact) and not any(
+        type(f) is CreatureEntryUsageFact
+        and f.entry == fact.entry
+        and f.section is fact.section
+        for f in component.all_facts()
+    ):
+        return [
+            f"{where}: creature_roll_bonus_reaction sits beside the "
+            f"creature_entry_usage of its entry {fact.entry!r}"
+        ]
+    return []
 
 
 def _reaction_attack_and_reroll_cost_violations(

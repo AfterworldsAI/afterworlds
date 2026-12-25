@@ -65,6 +65,7 @@ from afterworlds.models.rpg import (
     DiceResult,
     EncounterEvent,
     ExperienceAwardProposal,
+    MechanicalDecisionSnapshot,
     ReactionRef,
     ReadySelection,
     ResolvedAdjudicationRecord,
@@ -108,6 +109,7 @@ from afterworlds.pipeline.rpg import (
     inspiration,
     orc,
     prose_holds,
+    reaction_choices,
     reactions,
     rerolls,
     retaliation,
@@ -116,12 +118,17 @@ from afterworlds.pipeline.rpg import (
     troll_limbs,
 )
 from afterworlds.pipeline.rpg.caller import (
+    DECIDE_REACTION_TOOL_NAME,
+    DECIDE_REACTION_TOOL_SPEC,
     DETERMINE_REDUCTION_TOOL_NAME,
     DETERMINE_SUNLIGHT_TOOL_NAME,
     DETERMINE_SUNLIGHT_TOOL_SPEC,
     PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME,
     PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC,
+    ReactionQuestion,
     determine_reduction_tool_spec,
+    parse_reaction_decisions,
+    reaction_question_block,
 )
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -142,13 +149,17 @@ from afterworlds.pipeline.rpg.models import (
     ActionResolutionError,
     AdjudicationPassError,
     AdjudicationPassResult,
+    GameMasterDecisionRequired,
     PlayerInputRequired,
     PreflightGapError,
 )
 from afterworlds.pipeline.rpg.steps import (
+    INAPPLICABLE,
+    AcceptedDecision,
     CompletedSequence,
     SequenceDice,
     SequenceStart,
+    deciding,
 )
 from afterworlds.prompt_contracts import PROMPT_DIR
 from afterworlds.services import rpg_sheet
@@ -157,12 +168,12 @@ from afterworlds.services.dnd5e_state.coordination import (
     StoredCoordination,
     apply_edge,
     attacked,
+    react,
     ready,
     reassess,
     record_move,
     route_of,
     spent_ft,
-    take_reaction,
     take_use,
 )
 from afterworlds.services.dnd5e_state.turn import (
@@ -202,6 +213,17 @@ class UnknownPromptError(ValueError):
 
 
 _EDGE_OPERATIONS = ("begin_turn", "end_turn")
+#: Operations whose check or save totals read a post-roll Reaction's bonus
+#: (``checks.RolledCheck``, ``saves.RolledSave``; #231 M1). Initiative, a
+#: contest and a turn's start keep Burst's hold.
+_ANSWERABLE = frozenset(
+    {
+        Operation.FIXED_DC_CHECK.value,
+        Operation.DIFFICULTY_CHECK.value,
+        Operation.TOOL_CHECK.value,
+        Operation.CREATURE_SAVE_EFFECT.value,
+    }
+)
 #: The acting character's own saving throws (#231 M1, WS-D: an Aura of
 #: Authority covers an ally's).
 _SHEET_SAVES = ("saving_throw", "death_saving_throw")
@@ -382,9 +404,15 @@ def _ledger(
                     "read this Turn",
                 )
             ready_check(proposal.ready)
+            held = readied_action(proposal.ready, actor.subject_id)
             try:
+                # #231 M1: a typed per-turn holder may ready past a spent one.
                 document, _ = ready(
-                    document, readied_action(proposal.ready, actor.subject_id)
+                    document,
+                    held,
+                    every_turn=reactions.per_turn_holder(
+                        subjects.get((held.reactor.kind, str(held.reactor.subject_id)))
+                    ),
                 )
             except EdgeRefused as exc:
                 raise AdjudicationRefusal(
@@ -400,7 +428,15 @@ def _ledger(
                 )
             )
             try:
-                document, _ = take_reaction(document, reactor)
+                # #231 M1: a typed per-turn Reaction renews and keeps a Ready.
+                document, _ = react(
+                    document,
+                    reactor,
+                    every_turn=reactions.per_turn_holder(
+                        subjects.get((reactor.kind, str(reactor.subject_id)))
+                    ),
+                    fires_ready=reactions.fires_ready(proposal.reaction_to),
+                )
             except EdgeRefused as exc:
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION, str(exc)
@@ -1062,6 +1098,30 @@ def _moves_alone(
             )
 
 
+def _gamemaster_answers(
+    prepared: PreparedTurn,
+    adapter: D20RulesSystemAdapter,
+    player_rolls: bool,
+    triggers: tuple[reactions.OpportunityTrigger, ...],
+) -> None:
+    """Before any die (#231 M1): a GameMaster's post-roll Reaction choice is
+    asked in the adjudication that holds the provider (15b-44), or, when it
+    falls after a pause for the Sojourner, by the Turn that delivers that
+    pause's answer (ADR-015b 15b-44 as amended; advancement still calls no
+    provider). Only a move's interrupted Turn keeps the hold: it resolves on
+    its own dice and its pause checkpoints the move, which no GameMaster
+    question may interleave. Burst's plans are here; Parry's are bound inside
+    the attack's own preflight, so :meth:`prepare_turn` holds them there
+    (``interrupted``, :func:`.steps.deciding`)."""
+    del adapter, player_rolls  # the pause no longer matters (lane B)
+    if triggers and any(
+        p.chooser is None for plans in prepared.answering.values() for p in plans
+    ):
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY, burst._HELD  # noqa: SLF001
+        )
+
+
 def _lapses(
     proposal: RollProposal,
     records: list[ResolvedAdjudicationRecord],
@@ -1268,6 +1328,60 @@ class _CountingDice:
         return found
 
 
+def _summed(usage: AdjudicationPassResult, result: Any) -> AdjudicationPassResult:
+    """*usage* with one more provider call's latency and tokens added, so a
+    clarification is settled with the pass."""
+
+    def total(a: int | None, b: int | None) -> int | None:
+        return a if b is None else b if a is None else a + b
+
+    return usage.model_copy(
+        update={
+            key: total(getattr(usage, key), getattr(result, key))
+            for key in (
+                "latency_ms",
+                "input_token_count",
+                "output_token_count",
+                "cache_read_token_count",
+                "cache_creation_token_count",
+            )
+        }
+    )
+
+
+def _bind_responders(
+    dice: DiceService,
+    answering: tuple[reaction_choices.Answering, ...],
+    subjects: dict[tuple[str, str], TurnSubject],
+    records: list[ResolvedAdjudicationRecord],
+) -> SequenceDice | None:
+    """Give the operation's sequence dice its post-roll responders (#231 M1),
+    read from the state it resolves against, less any holder whose Reaction
+    an earlier record of the Turn took. Returns the sequence dice, if any.
+    Other dice have no decision path: a responder there is a defect the
+    preflight missed (it binds only where decisions can be asked)."""
+    source = rerolls._source_of(dice)  # noqa: SLF001 - the shared unwrapping
+    if not isinstance(source, SequenceDice):
+        if answering:
+            raise PreflightGapError(
+                "a post-roll Reaction was bound where no decision can be asked"
+            )
+        return None
+    spent = {
+        (r.kind, str(r.subject_id)) for rec in records for r in rec.reactions_taken
+    }
+    bound = []
+    for plan in answering:
+        if plan.holder in spent:
+            continue  # one Reaction: an earlier operation of the Turn took it
+        holder = subjects.get(plan.holder)
+        if not isinstance(holder, TurnCreature):
+            raise PreflightGapError("a bound Reaction's holder was not read")
+        bound.append(reaction_choices.responder(holder, plan))
+    source.responders = tuple(bound)
+    return source
+
+
 def _ammunition_supply(proposals: list[RollProposal], actor: TurnCharacter) -> None:
     """Refuse, before any die, attacks that together fire more of a held
     ammunition item than the actor holds: each attack expends one, hit or
@@ -1366,6 +1480,11 @@ _SUNLIGHT_TOOL_DEF = ProviderToolDefinition(
     description=DETERMINE_SUNLIGHT_TOOL_SPEC["description"],
     input_schema=DETERMINE_SUNLIGHT_TOOL_SPEC["input_schema"],
 )
+_REACTION_TOOL_DEF = ProviderToolDefinition(
+    name=DECIDE_REACTION_TOOL_NAME,
+    description=DECIDE_REACTION_TOOL_SPEC["description"],
+    input_schema=DECIDE_REACTION_TOOL_SPEC["input_schema"],
+)
 
 
 # ---------------------------------------------------------------------------
@@ -1459,6 +1578,11 @@ class PreparedTurn:
     openers: dict[int, tuple[SubjectReference, str]]
     #: Each ``creature_move``'s plan on the map, by index (issue #211 M2b3c1).
     moves: dict[int, CreatureMovePlan] = field(default_factory=dict)
+    #: The post-roll Reactions each operation's rolls may be answered with,
+    #: by index (#231 M1, :mod:`.reaction_choices`), settled before any die.
+    answering: dict[int, tuple[reaction_choices.Answering, ...]] = field(
+        default_factory=dict
+    )
 
     def reads(self) -> dict[str, Any]:
         """What the turn's work rests on, canonically: every subject's
@@ -2157,8 +2281,15 @@ class RpgAdjudicationPassService:
             creature_moves=creature_moves,
             ready_check=ready_check,
             charge_read=charge_read,
+            interrupted=bool(triggers),
         )
         _moves_alone(
+            prepared,
+            self._adapter,
+            session_state.dice_handling is DiceHandling.PLAYER_ROLLS,
+            triggers,
+        )
+        _gamemaster_answers(
             prepared,
             self._adapter,
             session_state.dice_handling is DiceHandling.PLAYER_ROLLS,
@@ -2205,6 +2336,7 @@ class RpgAdjudicationPassService:
             sequence_id=uuid4(),
             actor=("character", str(sheet.subject_id)),
             player_rolls=session_state.dice_handling is DiceHandling.PLAYER_ROLLS,
+            gamemaster=True,
         )
         records = []
         read = {
@@ -2212,10 +2344,32 @@ class RpgAdjudicationPassService:
             "coordination": prepared.coordination,
             "discovery": prepared.discovery,
         }
-        try:
-            views = self.resolve_turn(
-                prepared, session_state.gm_cheating, dice, records
+
+        def resolve() -> list[WriterAdjudicationView]:
+            """The Turn's resolution, asking the GameMaster each post-roll
+            choice that is theirs in this same adjudication (15b-44, #231 M1)
+            and resolving again with the answer: every die already drawn is
+            served from the run's steps, so none is drawn twice."""
+            nonlocal dice, usage, records
+            for _ in range(ADJUDICATION_MAX_ROLLS_PER_TURN + 1):
+                try:
+                    return self.resolve_turn(
+                        prepared, session_state.gm_cheating, dice, records
+                    )
+                except GameMasterDecisionRequired as need:
+                    snapshot, op, index = need.decision
+                    option, usage = self._ask_reaction(request, provider, need, usage)
+                    dice = dice.restarted(AcceptedDecision(snapshot, option, op, index))
+                    records = []
+            raise AdjudicationPassError(
+                "the Turn asked the GameMaster more Reaction choices than its "
+                "proposals bound"
             )
+
+        try:
+            views = resolve()
+            if dice.accept is not None:
+                raise PreflightGapError("the GameMaster's answer was not reached again")
         except PlayerInputRequired as pause:
             dice.unclaimed(paused=True)
             offer = _paused_offer(pause, prepared.proposals)
@@ -2510,28 +2664,7 @@ class RpgAdjudicationPassService:
             raise AdjudicationPassError(
                 f"Adjudication provider call failed: {exc}"
             ) from exc
-
-        def total(a: int | None, b: int | None) -> int | None:
-            return a if b is None else b if a is None else a + b
-
-        usage = usage.model_copy(
-            update={
-                "latency_ms": total(usage.latency_ms, result.latency_ms),
-                "input_token_count": total(
-                    usage.input_token_count, result.input_token_count
-                ),
-                "output_token_count": total(
-                    usage.output_token_count, result.output_token_count
-                ),
-                "cache_read_token_count": total(
-                    usage.cache_read_token_count, result.cache_read_token_count
-                ),
-                "cache_creation_token_count": total(
-                    usage.cache_creation_token_count,
-                    result.cache_creation_token_count,
-                ),
-            }
-        )
+        usage = _summed(usage, result)
         part = next(
             (
                 part
@@ -2569,6 +2702,112 @@ class RpgAdjudicationPassService:
             raise AdjudicationPassError(
                 f"Sunlight clarification failed schema validation: {exc}"
             ) from exc
+
+    @staticmethod
+    def _ask_reaction(
+        request: ProviderCallRequest,
+        provider: ProviderAdapter,
+        need: GameMasterDecisionRequired,
+        usage: AdjudicationPassResult,
+    ) -> tuple[str, AdjudicationPassResult]:
+        """The GameMaster's answer to one post-roll Reaction question (#231
+        M1, 15b-44), asked on the pass's own request with one more block (the
+        stable prefix reused, as the sunlight clarification is) and summed
+        into the pass's usage. A provider failure or refusal, a missing tool
+        block or an answer code cannot take is the pass's typed failure:
+        nothing is defaulted, so no trigger is silently lost."""
+        snapshot = need.decision[0]
+        facts = need.question
+        if facts is None:
+            raise PreflightGapError("a GameMaster's question carries no facts")
+        asked = ReactionQuestion.model_validate({"question": 0, **facts})
+        clarification = request.model_copy(
+            update={
+                "rendered_blocks": [
+                    *request.rendered_blocks,
+                    RenderedBlock(text=reaction_question_block([asked])),
+                ],
+                "tool_definitions": [_REACTION_TOOL_DEF],
+                "forced_tool_name": DECIDE_REACTION_TOOL_NAME,
+            }
+        )
+        try:
+            result = provider.call(clarification)
+        except ProviderRefusalError:
+            raise
+        except Exception as exc:
+            raise AdjudicationPassError(
+                f"Adjudication provider call failed: {exc}"
+            ) from exc
+        usage = _summed(usage, result)
+        part = next(
+            (
+                p
+                for p in result.content_parts
+                if isinstance(p, ProviderToolCallPart)
+                and p.tool_name == DECIDE_REACTION_TOOL_NAME
+            ),
+            None,
+        )
+        if part is None:
+            raise AdjudicationPassError("Reaction decision missing tool-use block")
+        try:
+            [answer] = parse_reaction_decisions(part.tool_input, [asked]).values()
+        except ValueError as exc:
+            raise AdjudicationPassError(
+                f"Reaction decision failed schema validation: {exc}"
+            ) from exc
+        if usage.provider is None:
+            usage = usage.model_copy(
+                update={
+                    "provider": result.provider_name,
+                    "model_identifier": result.model_identifier,
+                    "model_tier": result.model_tier.value,
+                }
+            )
+        offered = [o.option_id for o in snapshot.options]
+        wanted = {
+            "take": next((o for o in offered if o.startswith("take:")), None),
+            "decline": reaction_choices.DECLINE,
+            "inapplicable": INAPPLICABLE,
+        }[answer.decision]
+        if wanted not in offered:
+            raise AdjudicationPassError(
+                f"Reaction decision {answer.decision!r} is not an answer this "
+                "question offered"
+            )
+        return str(wanted), usage
+
+    def ask_reaction(
+        self,
+        built_context: AssembledContext,
+        story_id: UUID,
+        sheet: TurnCharacter,
+        provider: ProviderAdapter,
+        snapshot: MechanicalDecisionSnapshot,
+        question: dict[str, Any],
+    ) -> tuple[str, AdjudicationPassResult]:
+        """The GameMaster's answer to a Reaction question a sequence reached
+        after the Sojourner's input (#231 M1, ADR-015b 15b-44 as amended),
+        asked by the delivery Turn: the adjudication request rendered from
+        that Turn's stable prefix and the scene's identities, one block more,
+        and the forced tool. Returns the chosen option and the call's usage,
+        settled with the Turn. Failures are typed as :meth:`_ask_reaction`'s;
+        nothing is committed here."""
+        scene = (
+            self._scene_loader(story_id, sheet)
+            if self._scene_loader is not None
+            else None
+        )
+        request = self._render(built_context, scene)
+        need = GameMasterDecisionRequired(decision=(snapshot, 0, 0))
+        need.question = question
+        return self._ask_reaction(
+            request,
+            provider,
+            need,
+            AdjudicationPassResult(proposals=(), writer_views=()),
+        )
 
     def _interrupted(
         self,
@@ -2686,6 +2925,7 @@ class RpgAdjudicationPassService:
         creature_moves: CreatureMovePlanner | None = None,
         ready_check: ReadyChecker | None = None,
         charge_read: ChargeReader | None = None,
+        interrupted: bool = False,
     ) -> PreparedTurn:
         """Read every subject the proposals name and check every proposal
         before any die is rolled (CRD Issues 2b, 15c). Dice-free and
@@ -2709,7 +2949,10 @@ class RpgAdjudicationPassService:
 
         *ready_check* checks each ``ready``'s squares and door on the scene's
         map (M2c). *charge_read* reads a charge on it (M2c3): the turn's
-        proposals come back with each charge it read settled."""
+        proposals come back with each charge it read settled.
+
+        *interrupted*: the Turn's move triggers Opportunity Attacks (#211
+        M2b), so no GameMaster's post-roll Reaction is bound (guard 7)."""
         subjects = self._load_subjects(story_id, sheet, proposals)
         coordination = self._load_coordination(story_id, proposals)
         discovery = None
@@ -2798,7 +3041,9 @@ class RpgAdjudicationPassService:
         covering = self._roster_holds(
             story_id, sheet, proposals, subjects, standing, delivered
         )
-        # #231 M1: a Sphinx of Wonder's Burst of Ingenuity (:mod:`.burst`).
+        # #231 M1: a Sphinx of Wonder's Burst of Ingenuity (:mod:`.burst`):
+        # held, or answered after the die (:mod:`.reaction_choices`).
+        answering: dict[int, tuple[reaction_choices.Answering, ...]] = {}
         bursting = self._burst(
             story_id,
             sheet,
@@ -2807,6 +3052,8 @@ class RpgAdjudicationPassService:
             delivered,
             coordination.document if coordination is not None else None,
             documents,
+            decisions,
+            answering,
         )
         aura_holders = self._auras(
             story_id,
@@ -2867,6 +3114,11 @@ class RpgAdjudicationPassService:
         # (issue #211 M2b3c1), which leaves it as the Turn read it.
         reprice: set[tuple[str, str]] = set()
         ahead_sheet, ahead_subjects = sheet, subjects
+        # #231 M1: an attack before a turn's start in this run. A Reaction it
+        # drew can be renewed there (the holder's own turn, or any turn for a
+        # per-turn holder), and the run answers each holder once, so a later
+        # attack's Parry is held before its die rather than silently skipped.
+        struck = renewed = False
         for offset, proposal in enumerate(ahead):
             # Whether a subject is dying, knocked out or has a recovery
             # instance is not monotone like conditions: an earlier operation
@@ -3048,6 +3300,11 @@ class RpgAdjudicationPassService:
                 with (
                     orc.judging() as judged,
                     split.judging(dict(split_spent)) as split_judged,
+                    # #231 M1: a Reaction asked after the die (Parry) binds
+                    # only where it can be asked and answered as it stands;
+                    # else it holds here, before any die. A move's interrupted
+                    # Turn asks no GameMaster's (guard 7, 15b-44 as amended).
+                    deciding(decisions and not interrupted and not renewed),
                 ):
                     self._adapter.require_supported(
                         proposal,
@@ -3055,6 +3312,10 @@ class RpgAdjudicationPassService:
                         view_subjects,
                         documents.get(delivered + offset),
                     )
+                renewed = renewed or (struck and proposal.operation == "begin_turn")
+                struck = struck or bool(
+                    proposal.weapon_attack or proposal.creature_attack
+                )
                 for key in orcs:
                     bound, before = judged.get(key[1]), orc_spent.get(key, 0)
                     orc_spent[key] = (
@@ -3108,6 +3369,7 @@ class RpgAdjudicationPassService:
             discovery=discovery,
             openers=openers,
             moves=moves,
+            answering=answering,
         )
 
     def resolve_turn(
@@ -3254,6 +3516,7 @@ class RpgAdjudicationPassService:
                     frozenset(kept),
                     unreached,
                     ends,
+                    prepared.answering.get(index, ()),
                 )
                 if (
                     record.door_closed is not None
@@ -3350,17 +3613,54 @@ class RpgAdjudicationPassService:
                 document, _ = encounters.apply(document, record.encounter_event)
             if document is not None:
                 document, _ = troll_limbs.place(document, record)
-            if record.readied is not None and document is not None:
-                document, _ = ready(
-                    document, readied_action(record.readied, sheet.subject_id)
+            held = (
+                None
+                if record.readied is None
+                else readied_action(record.readied, sheet.subject_id)
+            )
+            readier = (
+                None
+                if held is None
+                else SubjectRef(
+                    kind=held.reactor.kind,  # type: ignore[arg-type]
+                    subject_id=held.reactor.subject_id,
                 )
+            )
             taken = record.reaction is not None and record.reaction.taken
+            if index >= done:
+                # #231 M1: the takers (and readier) whose typed per-turn
+                # allowance (C27 Reactive) the commit reads, from the state
+                # this resolved on.
+                takers = (
+                    *((record.reaction.reactor,) if record.reaction and taken else ()),
+                    *record.reactions_taken,
+                    *((readier,) if readier is not None else ()),
+                )
+                per_turn = tuple(
+                    t
+                    for t in takers
+                    if reactions.per_turn_holder(
+                        current_subjects.get((t.kind, str(t.subject_id)))
+                    )
+                )
+                if per_turn:
+                    record = records[index] = record.model_copy(
+                        update={"reactions_every_turn": per_turn}
+                    )
+            if held is not None and document is not None:
+                document, _ = ready(
+                    document,
+                    held,
+                    every_turn=readier in record.reactions_every_turn,
+                )
             if taken and document is not None:
                 assert record.reaction is not None
                 ref = record.reaction.reactor
-                document, _ = take_reaction(
+                document, _ = react(
                     document,
                     SubjectReference(kind=ref.kind, subject_id=ref.subject_id),
+                    every_turn=ref in record.reactions_every_turn,
+                    fires_ready=reactions.fires_ready(record.reaction.trigger_id),
                 )
             if record.turn_edge is not None and document is not None:
                 ref = record.turn_edge.subject
@@ -3608,9 +3908,11 @@ class RpgAdjudicationPassService:
         kept: frozenset[int] = frozenset(),
         unreached: frozenset[str] = frozenset(),
         ends: frozenset[str] = frozenset(),
+        answering: tuple[reaction_choices.Answering, ...] = (),
     ) -> tuple[ResolvedAdjudicationRecord, bool]:
         """One operation's record, and whether it was skipped (an extra
-        attack whose trigger did not happen)."""
+        attack whose trigger did not happen). *answering*: the post-roll
+        Reactions the preflight bound to its rolls (#231 M1)."""
         sel = proposal.weapon_attack
         creature = proposal.creature_attack
         if proposal.reaction_to is not None and proposal.reaction_to in unreached:
@@ -3639,6 +3941,7 @@ class RpgAdjudicationPassService:
         # CRD Issue 15d: who may reroll this operation's dice once they show,
         # from the state it resolves against.
         rerolls.bind(dice_service, current, current_subjects)
+        sequence = _bind_responders(dice_service, answering, current_subjects, records)
         counted = _CountingDice(dice_service)
         hidden = proposal.visibility is RollVisibility.HIDDEN
         scope = operation(index, hidden) if operation is not None else nullcontext()
@@ -3701,6 +4004,9 @@ class RpgAdjudicationPassService:
                         resolved, auras.immunities(asked_subjects, possible)
                     )
             resolved = rerolls.claim(resolved, dice_service, index)
+            if sequence is not None:
+                resolved = sequence.claim_reactions(resolved, index)
+                sequence.responders = ()
             return _determined(resolved, found), False
         except PlayerInputRequired:
             raise
@@ -4159,15 +4465,20 @@ class RpgAdjudicationPassService:
         delivered: int,
         document: TurnCoordination | None,
         documents: dict[int, TurnCoordination],
+        decisions: bool = False,
+        answering: dict[int, tuple[reaction_choices.Answering, ...]] | None = None,
     ) -> dict[int, set[tuple[str, str]]]:
         """Refuse, before any die, an ability check or saving throw a Sphinx
-        of Wonder's Burst of Ingenuity can answer (#231 M1, :mod:`.burst`).
+        of Wonder's Burst of Ingenuity can answer (#231 M1, :mod:`.burst`),
+        unless its post-roll choice executes there (:meth:`_answering`): then
+        *answering* gets the choice, by operation index, and the roll goes on.
         Holders are the story's creatures of that template wherever they
         stand, and the Turn's subjects, read like any other subject so their
         revisions are rechecked. Each operation is judged on the turn
         document it will read (*documents*, else *document*). Returns, by
         offset after *delivered*, the holders whose range each operation's
         ``auras_in_range`` stated."""
+        answering = {} if answering is None else answering
         rolls: list[set[tuple[str, str]]] = []
         dropped: set[tuple[str, str]] = set()
         for p in proposals:
@@ -4175,8 +4486,14 @@ class RpgAdjudicationPassService:
             dropped |= self._adapter.lifecycle_changes(p)
             rolls.append(burst.rollers(p, sheet, subjects, savers))
         # Holders are read for the whole Turn, delivered operations included,
-        # so a resumed sequence rests on the reads it paused with.
-        if not any(rolls):
+        # so a resumed sequence rests on the reads it paused with. A stated
+        # ``reaction_coverage`` is always checked against them, even unneeded.
+        claims = any(
+            p.creature_save_effect is not None
+            and p.creature_save_effect.reaction_coverage
+            for p in proposals[delivered:]
+        )
+        if not any(rolls) and not claims:
             return {}
         rolls = rolls[delivered:]
         if self._template_loader is not None:
@@ -4193,7 +4510,7 @@ class RpgAdjudicationPassService:
         # shortcut: unwired (test rigs) only the Turn's subjects are seen;
         # production wires the story reader (pipeline_wiring).
         holders = [s for s in subjects.values() if burst.holds(s)]
-        if not holders:
+        if not holders and not claims:
             return {}
         ahead = proposals[delivered:]
         edges = any(p.operation in _EDGE_OPERATIONS for p in ahead)
@@ -4217,17 +4534,89 @@ class RpgAdjudicationPassService:
                 able.append(h)
                 if isinstance(judged, AdjudicationRefusal):
                     refused[str(h.subject_id)] = judged
+            # A holder an earlier operation can change is judged as read only.
+            settled = not any(("creature", str(h.subject_id)) in changed for h in able)
             changed |= self._adapter.lifecycle_changes(proposal)
             selection = (
                 proposal.weapon_attack
                 or proposal.creature_attack
                 or proposal.creature_save_effect
             )
-            asked = burst.check(
-                able, rolling, (selection or proposal).auras_in_range, refused
+            in_range = (selection or proposal).auras_in_range
+            area = proposal.creature_save_effect
+            # Per-roller range, checked before any die (#231 M1).
+            covered = (
+                None
+                if area is None
+                else burst.coverage(area, (str(h.subject_id) for h in holders))
             )
+            asked, bearing = burst.bearing_on(able, rolling, in_range, covered)
             covering[offset] = {("creature", i) for i in asked}
+            if not bearing:
+                continue
+            plans = (
+                self._answering(sheet, proposal, bearing, refused, ahead, covered)
+                if decisions and settled
+                else None
+            )
+            if plans is None:
+                # The hold, as before.
+                burst.check(able, rolling, in_range, refused, covered)
+                raise AssertionError("burst.check found what bearing_on found")
+            answering[delivered + offset] = plans
         return covering
+
+    @staticmethod
+    def _answering(
+        sheet: TurnCharacter,
+        proposal: RollProposal,
+        bearing: list[tuple[TurnSubject, frozenset[tuple[str, str]]]],
+        refused: dict[str, AdjudicationRefusal],
+        ahead: list[RollProposal],
+        covered: dict[str, frozenset[tuple[str, str]]] | None = None,
+    ) -> tuple[reaction_choices.Answering, ...] | None:
+        """The post-roll choices that replace Burst's hold on *proposal*, or
+        ``None`` to keep the hold (#231 M1). Executes only where every part
+        is built: the response the holder's own bound typed fact states
+        (:func:`.reaction_choices.executable`), a sheet check or a creature's
+        save effect (whose totals read the bonus), one holder, answering one
+        roller (its own, or the one its stated range names) or, stated per
+        roller in a save effect's ``reaction_coverage`` (*covered*), each of
+        them and its own save in turn until it takes, its uses recorded, no
+        override on it, and no turn of its own later in the Turn (which would
+        regain its Reaction)."""
+        if proposal.operation not in _ANSWERABLE or proposal.contest is not None:
+            return None
+        if len(bearing) != 1:
+            return None  # an order between two holders is not built
+        [(holder, rollers)] = bearing
+        per_roller = covered is not None and str(holder.subject_id) in covered
+        if len(rollers) != 1 and not per_roller:
+            return None  # one naming for several rollers says not which
+        if str(holder.subject_id) in refused or not isinstance(holder, TurnCreature):
+            return None
+        if reaction_choices.executable(holder, "roll_bonus") is None:
+            return None
+        for later in ahead:
+            ref = later.subject
+            if (
+                later.operation == "begin_turn"
+                and ref is not None
+                and ref.subject_id == holder.subject_id
+            ):
+                return None
+        chooser = reaction_choices.controller(holder, sheet.subject_id)
+        plan = reaction_choices.Answering(
+            ("creature", str(holder.subject_id)),
+            rollers,
+            chooser,
+            per_roller=per_roller,
+        )
+        try:
+            reaction_choices.responder(holder, plan)
+        except AdjudicationRefusal:
+            return None  # unrecorded or spent uses: the hold stands
+        return (plan,)
 
     def _load_blessing_holders(
         self,

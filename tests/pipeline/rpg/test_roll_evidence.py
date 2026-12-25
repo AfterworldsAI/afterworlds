@@ -31,7 +31,9 @@ from afterworlds.models.rpg import (
     ActionResolutionEvent,
     ContestLinkage,
     DiceResult,
+    MechanicalDecisionEventPayload,
     NaturalOutcome,
+    RollEventPayload,
     RollInstructionSnapshot,
     RollModifierComponent,
     RollTerm,
@@ -377,6 +379,7 @@ def test_hidden_modifier_under_a_public_result_is_intended_and_leaks_nothing(
         "player_dice": (16,),
         "total": 18,
         "dc": None,
+        "added": 0,
     }
 
 
@@ -624,6 +627,49 @@ def test_sequence_less_row_is_unverified(session: Session) -> None:
     assert evidence.facts is None
 
 
+def test_an_in_pass_gamemaster_reaction_reads_exactly_like_a_plain_roll(
+    session: Session,
+) -> None:
+    """The GameMaster's take answered in the pass, with no sequence: its
+    record row's provenance names the holder, entry and amount, yet the
+    reader proves nothing and leaks nothing, the same as a roll with no
+    Reaction (turn51 finding 6)."""
+    story, plain = _Story(), _Story()
+    _sequence_less_row(session, plain)
+    _sequence_less_row(session, story)
+    row = session.execute(
+        sa.select(RpgRollAuditORM).where(
+            RpgRollAuditORM.story_id == str(story.story_id)
+        )
+    ).scalar_one()
+    row.modifiers_json = json.dumps(
+        {
+            "reactions": [
+                {
+                    "holder": {"kind": "creature", "id": str(uuid4())},
+                    "entry": "Parry",
+                    "source": "monsters.knight/Parry",
+                    "die": 0,
+                    "added": 2,
+                    "response": "ac_bonus",
+                    "chooser": "gamemaster",
+                }
+            ]
+        }
+    )
+    row.outcome = "failure"
+    session.flush()
+
+    (evidence,) = _read(session, story)
+    (baseline,) = _read(session, plain)
+
+    assert evidence.model_dump(exclude={"turn_id"}) == baseline.model_dump(
+        exclude={"turn_id"}
+    )
+    assert evidence.facts is None
+    assert "Parry" not in evidence.model_dump_json()
+
+
 def test_unperceived_contest_reads_exactly_like_a_sequence_less_roll(
     session: Session,
 ) -> None:
@@ -809,3 +855,435 @@ def test_ledger_event_of_another_story_is_never_read(session: Session) -> None:
 
     assert evidence.state is RollEvidenceState.UNVERIFIED
     assert evidence.basis is EvidenceBasis.MISSING_RECORD
+
+
+# --- post-roll Reactions (#231 M1) -------------------------------------------
+
+
+def _sequence_id(s: Session, story: _Story) -> UUID:
+    return UUID(
+        s.execute(
+            sa.select(ActionResolutionSequenceORM.sequence_id).where(
+                ActionResolutionSequenceORM.story_id == str(story.story_id)
+            )
+        ).scalar_one()
+    )
+
+
+def _decide(
+    s: Session,
+    story: _Story,
+    accepted: str = "take",
+    *,
+    chooser: str = "gamemaster",
+    kind: str = "roll_bonus",
+    amount: int = 2,
+    total: int = 16,
+    outcome: str = "success",
+    raw: tuple[int, ...] = (12,),
+    die: int = 0,
+    options: tuple[str, ...] = ("take", "decline"),
+    order: int = 2,
+    carry: bool = True,
+) -> None:
+    """A Reaction's answer to the story's one roll as production writes it:
+    the decision ``steps.build_decision`` freezes with ``reaction_choices``'
+    own ids, on the event completing the operation, carrying its record as
+    ``SequenceDice.claim_reactions`` claims it (``sequence._write_steps``).
+    ``"take"`` stands for the take's id; *total*/*outcome* are the record's."""
+    from afterworlds.models.enums import RollVisibility
+    from afterworlds.models.rpg import ResolvedAdjudicationRecord
+    from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest
+    from afterworlds.pipeline.rpg.reaction_choices import (
+        Responder,
+        Response,
+        Taken,
+        option_id,
+    )
+    from afterworlds.pipeline.rpg.steps import SequenceDice, build_decision
+
+    sequence_id, mine = _sequence_id(s, story), ("character", str(story.character_id))
+    gamemaster = chooser == "gamemaster"
+    responder = Responder(
+        holder=("creature", str(uuid4())),
+        name="Sphinx of Wonder",
+        response=Response(
+            "monsters.sphinxes.sphinx_of_wonder",
+            "Burst of Ingenuity",
+            amount,
+            kind=kind,  # type: ignore[arg-type]
+        ),
+        rollers=frozenset(),
+        chooser=None if gamemaster else mine,
+        left=None,
+        spend=(),
+    )
+
+    def named(o: str) -> str:
+        return option_id(responder) if o == "take" else o
+
+    decision = build_decision(
+        DecisionRequest(
+            decider=("gamemaster", "") if gamemaster else mine,
+            prompt="Stealth: the d20 shows 12.",
+            options=tuple(DecisionOption(named(o), o, ()) for o in options),
+            source_refs=(responder.response.source_ref,),
+        ),
+        sequence_id=sequence_id,
+        operation=0,
+        index=0,
+        gamemaster=gamemaster,
+    )
+    dice_source = SequenceDice(
+        backend=None,  # type: ignore[arg-type]
+        sequence_id=sequence_id,
+        actor=mine,
+        player_rolls=True,
+    )
+    if accepted == "take":
+        dice_source.taken[0] = [Taken(responder, die, amount)]
+    record = dice_source.claim_reactions(
+        ResolvedAdjudicationRecord(
+            check_label="Stealth",
+            visibility=RollVisibility.PLAYER,
+            expression="1d20",
+            raw_rolls=raw,
+            modifiers_json="{}",
+            total=total,
+            dc=15,
+            outcome=outcome,  # type: ignore[arg-type]
+            sheet_effects=(),
+            source="player",
+            gm_cheating_at_roll=False,
+        ),
+        0,
+    )
+    carried = {
+        "records": [{"operation_index": 0, "record": record.model_dump(mode="json")}],
+        "operation_index": 0,
+        "decision_index": 0,
+    }
+    payload = MechanicalDecisionEventPayload(
+        decision_snapshot=decision, accepted_decision_option_id=named(accepted)
+    )
+    s.add(
+        ActionResolutionEventORM(
+            event_id=str(uuid4()),
+            sequence_id=str(sequence_id),
+            step_id=str(decision.step_id),
+            story_id=str(story.story_id),
+            session_id=str(story.session_id),
+            character_id=str(story.character_id),
+            event_order=order,
+            kind=ResolvedStepKind.MECHANICAL_DECISION.value,
+            mechanical_provenance=json.dumps(carried if carry else {}),
+            provisional_effects_json="[]",
+            created_at=_NOW.isoformat(),
+            payload_json=payload.model_dump_json(),
+        )
+    )
+    s.flush()
+    _reproject(s, sequence_id, story)
+
+
+def _reproject(s: Session, sequence_id: UUID, story: _Story) -> None:
+    """The audit rows as delivery writes them: projected from the whole
+    sequence (``audit_rows``), so a roll's row reads the takes on its die:
+    every column the reader compares, not a chosen few (a take restates
+    the total, outcome, modifiers and DC)."""
+    from afterworlds.pipeline.rpg.roll_evidence import _PROJECTED
+    from afterworlds.pipeline.rpg.sequence import _event_from
+
+    events = tuple(
+        _event_from(e)
+        for e in s.execute(
+            sa.select(ActionResolutionEventORM)
+            .where(ActionResolutionEventORM.sequence_id == str(sequence_id))
+            .order_by(ActionResolutionEventORM.event_order)
+        ).scalars()
+    )
+    projected = {r.step_id: r for r in audit_rows(events, story.turn_id)}
+    for row in s.execute(
+        sa.select(RpgRollAuditORM).where(
+            RpgRollAuditORM.sequence_id == str(sequence_id)
+        )
+    ).scalars():
+        for column in _PROJECTED:
+            setattr(row, column, getattr(projected[row.step_id], column))
+    s.flush()
+
+
+def _delivered(s: Session) -> tuple[int, str]:
+    """The one delivered row's final total and outcome (the ledger's own)."""
+    row = s.execute(sa.select(RpgRollAuditORM)).scalar_one()
+    return row.total, row.outcome
+
+
+def test_the_sojourners_own_reaction_explains_the_final_result(
+    session: Session,
+) -> None:
+    """12 + 2 = 14 fails DC 15 on the die; their familiar's +2 they chose
+    makes 16, a success: the die's own "failure" is never the answer."""
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(session, story, chooser="sojourner")
+
+    (evidence,) = _read(session, story)
+
+    assert _delivered(session) == (16, "success")
+
+    assert evidence.state is RollEvidenceState.PUBLIC
+    assert evidence.basis is EvidenceBasis.TOTAL_AGAINST_TARGET
+    assert evidence.facts is not None
+    assert evidence.facts.model_dump() == {
+        "outcome": "success",
+        "player_dice": (12,),
+        "total": 16,
+        "dc": 15,
+        "added": 2,
+    }
+
+
+@pytest.mark.parametrize(
+    ("kind", "purpose", "seen"),
+    [
+        (ResolvedStepKind.PLAYER_ROLL, RollPurpose.SKILL_CHECK, 14),
+        (ResolvedStepKind.AI_ROLL, RollPurpose.SAVING_THROW, None),
+    ],
+)
+def test_a_gamemasters_reaction_is_intended_and_never_explained(
+    session: Session, kind: ResolvedStepKind, purpose: RollPurpose, seen: int | None
+) -> None:
+    """The GameMaster's sphinx (perhaps unperceived) made 14 a success: the
+    delivered outcome, with only what the Sojourner saw; no target, holder
+    or amount."""
+    story = _Story()
+    _write(session, story, kind=kind, mods=(_mod(2),), purpose=purpose)
+    _decide(session, story)
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.INTENDED_HIDDEN
+    assert evidence.basis is EvidenceBasis.CONCEALED_CONTEXT
+    assert evidence.facts is not None
+    assert (evidence.facts.outcome, evidence.facts.total) == ("success", seen)
+    assert evidence.facts.outcome == _delivered(session)[1]
+    assert (evidence.facts.dc, evidence.facts.added) == (None, 0)
+
+
+def test_a_parry_that_turned_a_hit_into_a_miss_is_intended_never_a_hit(
+    session: Session,
+) -> None:
+    """12 + 2 = 14 hits AC 13 on the die; Parry's +2 AC (15) made it miss.
+    The raised AC never leaves the reader."""
+    story = _Story()
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.PLAYER_ROLL,
+        mods=(_mod(2),),
+        dc=13,
+        purpose=RollPurpose.ATTACK,
+    )
+    _decide(session, story, kind="ac_bonus", total=14, outcome="failure")
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.INTENDED_HIDDEN
+    assert evidence.facts is not None
+    assert (evidence.facts.outcome, evidence.facts.total) == ("failure", 14)
+    assert evidence.facts.dc is None
+    # The ledger's row states the raised AC (15); the reader never emits it.
+    row = session.execute(sa.select(RpgRollAuditORM)).scalar_one()
+    assert (row.dc, row.outcome) == (15, "failure")
+    assert 15 not in evidence.facts.model_dump().values()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"carry": False},  # no record carried
+        {"total": 15},  # the record is not what the die and the take make
+        {"outcome": "failure"},
+        {"die": 1},  # the take answered another die of the operation
+        {"raw": (13,)},  # the record's faces are another die's
+        {"kind": "ac_bonus"},  # an AC bonus on a check
+        {"amount": 0, "total": 14, "outcome": "failure"},  # no amount
+    ],
+)
+def test_a_take_its_record_does_not_prove_proves_nothing(
+    session: Session, change: dict[str, Any]
+) -> None:
+    """Never the die's outcome as final, never an invented one, and never an
+    Afterworlds error: valid play is never billed as one."""
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(session, story, chooser="sojourner", **change)
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.UNVERIFIED
+    assert evidence.basis is EvidenceBasis.UNPROVABLE_SHAPE
+    assert evidence.facts is None
+
+
+def test_a_delivered_take_the_decision_lookup_misses_still_withholds_the_die(
+    session: Session,
+) -> None:
+    """The record took a Reaction on this die, so its delivered row reads
+    16/success, but the decision is not the shape the lookup knows (no
+    decline beside it): the die's 14/failure is never given as final."""
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(session, story, chooser="sojourner", options=("take", "keep"))
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.UNVERIFIED
+    assert evidence.basis is EvidenceBasis.UNPROVABLE_SHAPE
+    assert evidence.facts is None
+
+
+def test_a_take_on_a_self_reported_aggregate_proves_nothing(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.PLAYER_ROLL,
+        values=None,
+        aggregate=14,
+    )
+    _decide(session, story, chooser="sojourner", raw=())
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.UNVERIFIED
+    assert evidence.facts is None
+
+
+@pytest.mark.parametrize(
+    ("accepted", "options"),
+    [
+        ("decline", ("take", "decline")),
+        ("inapplicable", ("take", "decline", "inapplicable")),
+        ("heroic_warrior", ("heroic_warrior", "decline")),  # not a Reaction
+    ],
+)
+def test_a_declined_reaction_or_another_question_leaves_the_die_final(
+    session: Session, accepted: str, options: tuple[str, ...]
+) -> None:
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(session, story, accepted, options=options, total=14, outcome="failure")
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.PUBLIC
+    assert evidence.facts is not None
+    assert (evidence.facts.outcome, evidence.facts.total) == ("failure", 14)
+    assert evidence.facts.added == 0
+
+
+def test_a_take_after_a_later_roll_answers_that_roll_not_this_one(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    # Another die of the same sequence stands between this one and the take.
+    first = session.execute(sa.select(ActionResolutionEventORM)).scalar_one()
+    rolled = RollEventPayload.model_validate_json(first.payload_json)
+    step_id = uuid4()
+    later = rolled.model_copy(
+        update={
+            "instruction_snapshot": rolled.instruction_snapshot.model_copy(
+                update={"instruction_id": uuid4(), "step_id": step_id, "die_index": 1}
+            )
+        }
+    )
+    session.add(
+        ActionResolutionEventORM(
+            event_id=str(uuid4()),
+            sequence_id=first.sequence_id,
+            step_id=str(step_id),
+            story_id=first.story_id,
+            session_id=first.session_id,
+            character_id=first.character_id,
+            event_order=2,
+            kind=first.kind,
+            mechanical_provenance="{}",
+            provisional_effects_json="[]",
+            created_at=first.created_at,
+            payload_json=later.model_dump_json(),
+        )
+    )
+    _decide(session, story, chooser="sojourner", die=1, order=3)
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.PUBLIC
+    assert evidence.facts is not None
+    assert evidence.facts.outcome == "failure"
+
+
+def test_a_tampered_die_a_reaction_answered_is_still_an_inconsistency(
+    session: Session,
+) -> None:
+    """The take never excuses the die's own arithmetic."""
+    story = _Story()
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.PLAYER_ROLL,
+        mods=(_mod(2),),
+        total_delta=2,
+    )
+    _decide(session, story, chooser="sojourner")
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.CONFIRMED_INCONSISTENCY
+    assert evidence.basis is EvidenceBasis.ARITHMETIC
+
+
+@pytest.mark.parametrize(
+    ("purpose", "kind", "edit"),
+    [
+        # Edited back to the die's own result.
+        (RollPurpose.SKILL_CHECK, "roll_bonus", {"total": 14, "outcome": "failure"}),
+        # The take's stated modifier dropped (the row's total is unexplained).
+        (RollPurpose.SKILL_CHECK, "roll_bonus", {"modifiers_json": "[]"}),
+        # Parry's raised AC put back to the base AC.
+        (RollPurpose.ATTACK, "ac_bonus", {"dc": 13}),
+    ],
+)
+def test_an_audit_row_edited_after_a_take_is_a_mismatch(
+    session: Session, purpose: RollPurpose, kind: str, edit: dict[str, Any]
+) -> None:
+    """The row no longer what its delivered sequence projects: no fact of
+    either side is given."""
+    story = _Story()
+    dc = 13 if purpose is RollPurpose.ATTACK else 15
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.PLAYER_ROLL,
+        mods=(_mod(2),),
+        dc=dc,
+        purpose=purpose,
+    )
+    if kind == "ac_bonus":
+        _decide(session, story, kind=kind, total=14, outcome="failure")
+    else:
+        _decide(session, story, chooser="sojourner")
+    row = session.execute(sa.select(RpgRollAuditORM)).scalar_one()
+    for column, value in edit.items():
+        setattr(row, column, value)
+    session.flush()
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.CONFIRMED_INCONSISTENCY
+    assert evidence.basis is EvidenceBasis.LEDGER_MISMATCH
+    assert evidence.facts is None

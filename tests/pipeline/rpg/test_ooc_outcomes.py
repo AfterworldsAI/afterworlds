@@ -12,7 +12,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.orm import Session
 
-from afterworlds.models.enums import OocVerdict, ResolvedStepKind
+from afterworlds.models.enums import OocVerdict, ResolvedStepKind, RollPurpose
 from afterworlds.models.rpg import ExperienceAwardProposal
 from afterworlds.pipeline.rpg import encounter_rewards, ooc_outcomes
 from afterworlds.pipeline.rpg.ooc_outcomes import (
@@ -24,7 +24,13 @@ from afterworlds.pipeline.rpg.ooc_outcomes import (
     anomaly,
     reply,
 )
-from tests.pipeline.rpg.test_roll_evidence import _mod, _Story, _write, session
+from tests.pipeline.rpg.test_roll_evidence import (
+    _decide,
+    _mod,
+    _Story,
+    _write,
+    session,
+)
 
 __all__ = ["session"]  # fixture used by pytest
 
@@ -115,6 +121,84 @@ def test_a_roll_whose_records_disagree_is_an_error(session: Session) -> None:
     story = _Story()
     _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, total_delta=3)
     assert reply(session, story.story_id, Question("roll", 12)) == ERROR
+
+
+def test_the_sojourners_own_reaction_is_explained_as_the_final_result(
+    session: Session,
+) -> None:
+    """12 + 2 = 14 fails DC 15 on the die; the +2 their familiar's Burst of
+    Ingenuity added (their choice) made 16, a success. Named by the die, the
+    total before or after it, the reply is the final result; asked as a
+    failure, it is never the die's "failed"."""
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(session, story, chooser="sojourner")
+    for number in (12, 14, 16):
+        found = reply(session, story.story_id, Question("roll", number, "success"))
+        assert found.verdict is OocVerdict.PUBLIC
+        assert found.text.startswith(
+            "Your total of 14 with the 2 the Reaction you chose to use added "
+            "makes 16, which against DC 15 succeeded."
+        )
+    assert reply(session, story.story_id, Question("roll", 14, "failure")) == (
+        UNVERIFIED
+    )
+
+
+def test_a_gamemasters_reaction_gets_the_fixed_reply_and_never_the_die(
+    session: Session,
+) -> None:
+    """The GameMaster's sphinx made the Sojourner's 14 a success: the same
+    fixed intended reply, naming no holder, amount or target; asked as the
+    die's failure, nothing is claimed, and valid play is never an error."""
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(session, story)
+    for text in ("Why did my 14 succeed?", "How come my 12 hit?"):
+        question = anomaly(text)
+        assert question is not None
+        assert reply(session, story.story_id, question) == HIDDEN
+    assert reply(session, story.story_id, Question("roll", 14, "failure")) == (
+        UNVERIFIED
+    )
+    assert reply(session, story.story_id, Question("roll", 16)) == UNVERIFIED
+
+
+def test_a_parried_hit_is_never_called_a_hit(session: Session) -> None:
+    story = _Story()
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.PLAYER_ROLL,
+        mods=(_mod(2),),
+        dc=13,
+        purpose=RollPurpose.ATTACK,
+    )
+    _decide(session, story, kind="ac_bonus", total=14, outcome="failure")
+    assert reply(session, story.story_id, Question("roll", 14, "failure")) == HIDDEN
+    assert reply(session, story.story_id, Question("roll", 14, "success")) == (
+        UNVERIFIED
+    )
+
+
+def test_a_take_its_record_cannot_prove_is_unverified_never_an_error(
+    session: Session,
+) -> None:
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(session, story, chooser="sojourner", carry=False)
+    for outcome in ("success", "failure"):
+        found = reply(session, story.story_id, Question("roll", 14, outcome))
+        assert found == UNVERIFIED
+
+
+def test_a_declined_reaction_leaves_the_roll_explained(session: Session) -> None:
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(session, story, "decline", total=14, outcome="failure")
+    found = reply(session, story.story_id, Question("roll", 14, "failure"))
+    assert found.verdict is OocVerdict.PUBLIC
+    assert found.text.startswith("Your total of 14 against DC 15 failed.")
 
 
 def test_an_unproven_roll_is_unverified_never_intended(session: Session) -> None:

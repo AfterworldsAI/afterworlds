@@ -3,16 +3,22 @@
 
 *"Burst of Ingenuity (2/Day). Trigger: The sphinx or another creature within
 30 feet makes an ability check or a saving throw. Response: The sphinx adds 2
-to the roll."* (``monsters-A-Z.md``:15976; C26 types the 2/Day as the
-template's ``creature_entry_usage`` in its Reactions.) The one record holding
-it is :data:`SPHINX_OF_WONDER`; Find Familiar's special form (and so Pact of
-the Chain's familiar) names the same record, so a familiar Sphinx is found by
-the same key.
+to the roll."* (``monsters-A-Z.md``:15976; the 2/Day is the template's
+``creature_entry_usage`` in its Reactions, and C27 types the response as its
+``creature_roll_bonus_reaction``.) The one record holding it is
+:data:`SPHINX_OF_WONDER`, the discovery key (tests pin it to the bound
+release's typed membership); Find Familiar's special form (and so Pact of the
+Chain's familiar) names the same record, so a familiar Sphinx is found by the
+same key. Nothing here executes the response: that is read from the holder's
+own bound fact (:func:`.reaction_choices.executable`).
 
 Whether the sphinx spends its Reaction and a use is the choice of whoever
-controls it, and no route offers that choice. So a roll it can answer is
-refused before any die (milestone 1's precise refusal; the row stays open),
-and every case it cannot answer rolls as before:
+controls it. Where the pass can ask it after the die (the service's
+``_answering``: sequences on, a settled sheet check or a creature's save
+effect, one holder, answering one roller by the list or several per roller),
+it is asked there. Any other roll it can answer is refused before any die (the precise
+refusal: Initiative, contests and a fall's save, whose totals or routes do
+not read the bonus yet), and every case it cannot answer rolls as before:
 
 * it is dead, a familiar recorded away (dismissed), or unable to take
   Reactions (its own conditions: :func:`.conditions.cannot_act`);
@@ -27,7 +33,12 @@ Range is the GameMaster's spatial fact, stated in the operation's
 ``auras_in_range`` as for another combatant's covering trait
 (:func:`.prose_holds.check_covering`): unstated while a holder could answer,
 it is asked; an empty list runs; a named holder refuses. The sphinx's own roll
-needs no range. A fall's save has no GameMaster answer, so the map decides
+needs no range. One naming cannot say which of several rollers is near, so a
+creature's save effect states it per roller in ``reaction_coverage``
+(:func:`coverage`): the holder bears on exactly the targets named and its own
+save, each asked in turn until it takes, and a list naming it where it could
+answer two or more refuses; another holder's range left unstated there is
+asked before any die. A fall's save has no GameMaster answer, so the map decides
 (:func:`fall`). Details name no holder or trait: the story may hold a sphinx
 the player has not met.
 """
@@ -40,6 +51,7 @@ from typing import TYPE_CHECKING
 from afterworlds.ingestion.mechanical.representation import ActionCost
 from afterworlds.models.dnd5e_state import CreaturePresence, TurnCoordination
 from afterworlds.models.rpg import (
+    CreatureSaveEffectSelection,
     ResolvedAdjudicationRecord,
     RollProposal,
     SubjectRef,
@@ -67,7 +79,9 @@ __all__ = [
     "SPHINX_OF_WONDER",
     "TEMPLATES",
     "answers",
+    "bearing_on",
     "check",
+    "coverage",
     "fall",
     "holds",
     "rollers",
@@ -243,28 +257,137 @@ def check(
     rolling: set[tuple[str, str]],
     in_range: Iterable[SubjectRef] | None,
     refused: Mapping[str, AdjudicationRefusal] | None = None,
+    covered: Mapping[str, frozenset[tuple[str, str]]] | None = None,
 ) -> set[str]:
     """Refuse, before any die, an operation whose ability check or saving
     throw by one of *rolling* an *able* holder (:func:`answers`) can answer:
-    its own roll, or another's while the GameMaster's *in_range* names it.
-    Unstated while a holder could answer another's roll, it is asked.
+    its own roll, or another's while the GameMaster's *in_range* (or, for a
+    save effect, its per-roller *covered*: :func:`bearing_on`) places it in
+    range. Unstated while a holder could answer another's roll, it is asked.
     *refused*: holders (by id) whose reads an override changed
     (:func:`standing`); such a holder bearing on the roll refuses with that
     certification. Returns the ids of the holders asked about (their range is
     consumed)."""
-    refused = refused or {}
-    if not rolling or not able:
-        return set()
-    own = [h for h in able if _key(h) in rolling]
-    if own:
-        raise _refusal(own, refused)
-    asked = {str(h.subject_id) for h in able}
-    if in_range is None:
-        raise AdjudicationRefusal(RefusalKind.MISSING_STATE, _ASKED)
-    named = asked & {str(r.subject_id) for r in in_range if r.kind == "creature"}
-    if named:
-        raise _refusal((h for h in able if str(h.subject_id) in named), refused)
+    asked, bearing = bearing_on(able, rolling, in_range, covered)
+    if bearing:
+        own = [h for h, _ in bearing if _key(h) in rolling]
+        raise _refusal(own or [h for h, _ in bearing], refused or {})
     return asked
+
+
+def coverage(
+    selection: CreatureSaveEffectSelection, holders: Iterable[str]
+) -> dict[str, frozenset[tuple[str, str]]]:
+    """*selection*'s ``reaction_coverage``: each holder id with exactly the
+    other targets the GameMaster places within its range. Refused before any
+    die: a holder that is no Burst holder of the story (*holders*, by id),
+    one named twice or also in ``auras_in_range``, and rollers that repeat,
+    name the holder itself (its own save needs no range) or are not the
+    effect's targets. Details name no holder (it may be unmet)."""
+    known = set(holders)
+    named = {
+        str(r.subject_id)
+        for r in selection.auras_in_range or ()
+        if r.kind == "creature"
+    }
+    targets = {(t.kind, str(t.subject_id)) for t in selection.targets}
+    out: dict[str, frozenset[tuple[str, str]]] = {}
+    for c in selection.reaction_coverage or ():
+        holder = str(c.holder.subject_id)
+        rollers = [(r.kind, str(r.subject_id)) for r in c.rollers]
+        if c.holder.kind != "creature" or holder not in known:
+            detail = "names a creature whose Reaction cannot answer these saves"
+        elif holder in out:
+            detail = "names one holder twice"
+        elif holder in named:
+            detail = "names a holder also named in auras_in_range"
+        elif len(set(rollers)) != len(rollers):
+            detail = "names one roller twice for a holder"
+        elif ("creature", holder) in rollers:
+            detail = "lists a holder's own save, which needs no range"
+        elif set(rollers) - targets:
+            detail = "names a roller that is not a target of this effect"
+        else:
+            out[holder] = frozenset(rollers)
+            continue
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION, f"reaction_coverage {detail}"
+        )
+    return out
+
+
+def bearing_on(
+    able: Sequence[TurnSubject],
+    rolling: set[tuple[str, str]],
+    in_range: Iterable[SubjectRef] | None,
+    covered: Mapping[str, frozenset[tuple[str, str]]] | None = None,
+) -> tuple[set[str], list[tuple[TurnSubject, frozenset[tuple[str, str]]]]]:
+    """:func:`check` without its hold: the ids asked about, and each *able*
+    holder that can answer a roll here with the rollers it can answer (its
+    own roll; every roller of the operation when the GameMaster's *in_range*
+    names it). Unstated while a holder could answer another's roll, it is
+    asked (``MISSING_STATE``).
+
+    *covered*: for an operation stating per-roller range (a creature's save
+    effect, :func:`coverage`; ``None`` for any other), holder ids with the
+    other rollers in range; such a holder answers exactly those and its own
+    roll. There, *in_range* naming a holder that would answer two or more
+    rollers (its own counted) says nothing of which, so it refuses
+    (``INVALID_SELECTION``), and any other holder's range to a roller not its
+    own, unstated in both, is asked before anything else bears (a second
+    holder is never left out beside one that bears, nor a roller's own save
+    widened to every roller)."""
+    if not rolling or not able:
+        return set(), []
+    cover = covered or {}
+    out: list[tuple[TurnSubject, frozenset[tuple[str, str]]]] = []
+    others = [
+        h for h in able if _key(h) not in rolling and str(h.subject_id) not in cover
+    ]
+    named_ids = (
+        None
+        if in_range is None
+        else {str(r.subject_id) for r in in_range if r.kind == "creature"}
+    )
+    if (
+        covered is not None
+        and named_ids is None
+        and any(str(h.subject_id) not in cover and rolling - {_key(h)} for h in able)
+    ):
+        raise AdjudicationRefusal(RefusalKind.MISSING_STATE, _ASKED)
+    for h in able:
+        if str(h.subject_id) in cover:
+            exact = (cover[str(h.subject_id)] | {_key(h)}) & rolling
+            if exact:
+                out.append((h, frozenset(exact)))
+        elif _key(h) in rolling:
+            # Beside other rollers, unless the stated list leaves it out it
+            # may be in range of them too: never only its own roll silently.
+            beside = bool(rolling - {_key(h)}) and (
+                named_ids is None or str(h.subject_id) in named_ids
+            )
+            out.append((h, frozenset(rolling if beside else {_key(h)})))
+    asked = {str(h.subject_id) for h in able}
+    if named_ids is None:
+        if others:
+            # Another holder's range is unstated: asked, even beside a roll
+            # some holder answers (that answer would assume it out of range).
+            raise AdjudicationRefusal(RefusalKind.MISSING_STATE, _ASKED)
+        return asked, out
+    # Named: in range of the operation's rollers, it may answer any of them.
+    out += [(h, frozenset(rolling)) for h in others if str(h.subject_id) in named_ids]
+    if covered is not None and any(
+        str(h.subject_id) in named_ids and len(rollers) > 1 for h, rollers in out
+    ):
+        # Two rollers (its own among them, or two others): one naming per
+        # operation does not say which it is in range of.
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "auras_in_range names a creature whose Reaction could answer "
+            "several of this effect's saves, and one list cannot say which; "
+            "name the targets within its range in reaction_coverage instead",
+        )
+    return asked, out
 
 
 def fall(

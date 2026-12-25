@@ -323,10 +323,14 @@ class RolledSave:
     prepared: PreparedSave
     raw_rolls: tuple[int, ...]
     chosen: int | None
+    #: Added by a post-roll Reaction (#231 M1, :mod:`.reaction_choices`).
+    reaction_bonus: int = 0
 
     @property
     def total(self) -> int | None:
-        return None if self.chosen is None else self.chosen + self.prepared.modifier
+        if self.chosen is None:
+            return None
+        return self.chosen + self.prepared.modifier + self.reaction_bonus
 
     @property
     def succeeded(self) -> bool:
@@ -901,4 +905,4 @@ def roll(prepared: PreparedSave, dice: DiceService) -> RolledSave:
             source_refs=(prepared.dc_source,),
         ),
     )
-    return RolledSave(prepared, result.raw_rolls, result.chosen)
+    return RolledSave(prepared, result.raw_rolls, result.chosen, result.bonus)

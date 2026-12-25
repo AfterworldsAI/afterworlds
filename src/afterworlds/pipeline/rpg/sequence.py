@@ -85,6 +85,7 @@ from afterworlds.pipeline.rpg.models import (
     ActionSequenceNotFoundError,
     ActionSequenceStateConflictError,
     AdjudicationPassError,
+    GameMasterDecisionRequired,
     MechanicalDecisionInvalidError,
     MechanicalDecisionRevisionMismatchError,
     PendingRollAlreadyConsumedError,
@@ -230,6 +231,18 @@ class Delivery:
     award: str | None = None
     award_hidden: bool = False
     gm_cheating: bool = False
+    #: #231 M1: the GameMaster's pending Reaction question (its decision
+    #: snapshot and typed facts), which this Turn asks before narrating
+    #: (:meth:`ActionResolutionService.answer_gamemaster`).
+    gamemaster: tuple[MechanicalDecisionSnapshot, dict[str, Any]] | None = None
+    #: The Turn of the pause the GameMaster's answer led to (15b-50): a
+    #: checkpoint, not the final delivery, with no move of its own.
+    narrate: bool = False
+
+    @property
+    def checkpointed(self) -> bool:
+        """This Turn is a delivery checkpoint, not the final delivery."""
+        return self.due is not None or self.narrate
 
 
 @dataclass
@@ -270,6 +283,14 @@ class _Plan:
     award: str | None = None
     #: ``SequenceStart.award_hidden``: its final view stays neutral.
     award_hidden: bool = False
+    #: #231 M1 (ADR-015b 15b-44 as amended): a GameMaster's Reaction question
+    #: the sequence reached after the Sojourner's input, for the delivery
+    #: Turn to ask: ``{"snapshot", "operation", "index", "question"}``. Kept
+    #: here only, never in the Sojourner's decision columns.
+    gamemaster: dict[str, Any] | None = None
+    #: The GameMaster answered and the sequence paused for the Sojourner
+    #: again: that pause is delivered (15b-50) before they answer it.
+    narrate: bool = False
 
     @property
     def operations(self) -> int:
@@ -282,6 +303,8 @@ class _Plan:
             {
                 "award": self.award,
                 "award_hidden": self.award_hidden,
+                "gamemaster": self.gamemaster,
+                "narrate": self.narrate,
                 "fall": self.fall,
                 "route_choice": self.route_choice,
                 "continuation": (
@@ -319,7 +342,15 @@ class _Plan:
             fall=data.get("fall"),
             award=data.get("award"),
             award_hidden=bool(data.get("award_hidden", False)),
+            gamemaster=data.get("gamemaster"),
+            narrate=bool(data.get("narrate", False)),
         )
+
+    @property
+    def deliverable(self) -> bool:
+        """A Turn is due before the Sojourner's next answer: a resumed move's
+        later pause, a GameMaster's question, or the pause after its answer."""
+        return self.due is not None or self.gamemaster is not None or self.narrate
 
 
 def route_decision(
@@ -450,7 +481,7 @@ class ActionResolutionService:
                 return None
             if (
                 row.status == ActionResolutionStatus.READY_FOR_NARRATION.value
-                or _Plan.load(row.plan_json).due is not None
+                or _Plan.load(row.plan_json).deliverable
             ):
                 return UnresolvedSequence(
                     UUID(row.sequence_id),
@@ -602,9 +633,14 @@ class ActionResolutionService:
         die. Commits or rolls back with the Turn."""
         from afterworlds.persistence.orm.rpg import ActionResolutionSequenceORM
 
-        if not done.steps or any(s.roll is None for s in done.steps):
+        if not done.steps or any(
+            s.roll is None
+            and (s.decision is None or s.decision.snapshot.chooser != "gamemaster")
+            for s in done.steps
+        ):
             raise ActionSequenceIntegrityError(
-                "a turn completed without the Sojourner has only backend dice"
+                "a turn completed without the Sojourner has only backend dice "
+                "and the GameMaster's answers"
             )
         now = _now()
         plan = _Plan(
@@ -771,6 +807,49 @@ class ActionResolutionService:
             accept=AcceptedDecision(snapshot, submission.option_id, operation, index),
         )
 
+    def answer_gamemaster(
+        self, delivery: Delivery, option_id: str
+    ) -> ActionResolutionAdvanceResult:
+        """Accept the GameMaster's answer to the question *delivery* carries
+        (#231 M1, ADR-015b 15b-44 as amended): the delivery Turn asked it;
+        this is the deterministic intermediate operation that takes it, as
+        :meth:`submit_decision` takes the Sojourner's. It is validated purely
+        against the stored question (the same sequence, decision and
+        revision, and an option it offers) and commits as an ordinary
+        ``MECHANICAL_DECISION`` event, replayed thereafter. A stale,
+        duplicate or concurrent answer commits nothing."""
+        from afterworlds.persistence.orm.rpg import ActionResolutionSequenceORM
+
+        if delivery.gamemaster is None:
+            raise MechanicalDecisionInvalidError("no GameMaster question is pending")
+        asked, _ = delivery.gamemaster
+        sequence_id = delivery.bundle.sequence_id
+        with self._factory() as session:
+            row = session.get(ActionResolutionSequenceORM, str(sequence_id))
+            if row is None:
+                raise ActionSequenceNotFoundError(f"sequence {sequence_id} not found")
+            pending = _Plan.load(row.plan_json).gamemaster
+            if row.revision != delivery.revision or pending is None:
+                raise ActionSequenceStateConflictError(
+                    f"sequence {sequence_id} advanced since its question was read"
+                )
+            snapshot = MechanicalDecisionSnapshot.model_validate(pending["snapshot"])
+            if snapshot != asked or snapshot.chooser != "gamemaster":
+                raise MechanicalDecisionInvalidError(
+                    "the answer is not to the GameMaster's pending question"
+                )
+            if option_id not in {o.option_id for o in snapshot.options}:
+                raise MechanicalDecisionInvalidError(
+                    f"{option_id!r} is not an option of this decision"
+                )
+            operation, index = int(pending["operation"]), int(pending["index"])
+        return self._advance(
+            sequence_id,
+            delivery.revision,
+            accept=AcceptedDecision(snapshot, option_id, operation, index),
+            gamemaster=True,
+        )
+
     # ------------------------------------------------------------------
     # Final delivery (orchestrator-owned resume)
     # ------------------------------------------------------------------
@@ -808,7 +887,7 @@ class ActionResolutionService:
             due = plan.due
             if (
                 row.status != ActionResolutionStatus.READY_FOR_NARRATION.value
-                and due is None
+                and not plan.deliverable
             ):
                 raise SequenceNotReadyForNarrationError(
                     f"sequence {sequence_id} still awaits the Sojourner"
@@ -827,7 +906,11 @@ class ActionResolutionService:
                 ).scalars()
             )
             reads = json.loads(row.reads_json)
-            announced = None if due is None else _pending_announcement(session, row)
+            announced = (
+                _pending_announcement(session, row)
+                if due is not None or plan.narrate
+                else None
+            )
             stored = _records(row.records_json)
             user_input = session.execute(
                 sa.text("SELECT user_input FROM turns WHERE turn_id = :t"),
@@ -840,7 +923,8 @@ class ActionResolutionService:
                 row.revision,
             )
             delivered_through = row.delivered_through
-        if due is None:
+        row_ready = not plan.deliverable
+        if row_ready:
             records = _ledger_records(events, plan.operations)
             _check_contests(events, records)
         else:
@@ -877,7 +961,7 @@ class ActionResolutionService:
             ),
         )
         continuation, stopped_by = plan.continuation, due
-        if continuation is not None and due is None:
+        if continuation is not None and row_ready:
             mover = SubjectReference(kind="character", subject_id=identity[1])
             stopped_by = reactions.stopped_by(
                 records, mover, _kept(events), _ends(continuation)
@@ -912,6 +996,17 @@ class ActionResolutionService:
             award=plan.award,
             award_hidden=plan.award_hidden,
             gm_cheating=plan.gm_cheating,
+            gamemaster=(
+                None
+                if plan.gamemaster is None
+                else (
+                    MechanicalDecisionSnapshot.model_validate(
+                        plan.gamemaster["snapshot"]
+                    ),
+                    dict(plan.gamemaster["question"]),
+                )
+            ),
+            narrate=plan.narrate,
         )
 
     def checkpoint(
@@ -955,7 +1050,14 @@ class ActionResolutionService:
             )
         plan = _Plan.load(row.plan_json)
         done = len(_records(row.records_json))
-        floor = plan.delivered if plan.due is not None else plan.delivered + 1
+        if plan.gamemaster is not None:
+            raise ActionSequenceStateConflictError(
+                f"sequence {sequence_id} awaits the GameMaster's answer"
+            )
+        # A later pause's Turn (a move's, or the one a GameMaster's answer
+        # led to) may deliver no new operation: only what it asks next.
+        later = plan.due is not None or plan.narrate
+        floor = plan.delivered if later else plan.delivered + 1
         if not floor <= delivered <= done:
             raise ActionSequenceIntegrityError(
                 f"a checkpoint of operations {plan.delivered} to {delivered} is "
@@ -971,6 +1073,7 @@ class ActionResolutionService:
         through = max((e.event_order for e in applied), default=previous)
         plan.delivered = delivered
         plan.due = None
+        plan.narrate = False
         if continuation is not None:
             plan.continuation = continuation
         if unreached is not None:
@@ -1186,6 +1289,9 @@ class ActionResolutionService:
             decisions=decisions,
             accept=accept,
             revisions=dict(plan.revisions),
+            # A GameMaster's question pauses the sequence for its delivery
+            # Turn (GameMasterDecisionRequired); none is asked here (15b-20).
+            gamemaster=True,
         )
         records = _records(row.records_json)
         pause: PlayerInputRequired | None = None
@@ -1246,6 +1352,7 @@ class ActionResolutionService:
         plan: _Plan | None = None,
         consume: tuple[UUID, int] | None = None,
         adjustment: tuple[UUID, RollInstructionSnapshot, str] | None = None,
+        gamemaster: bool = False,
     ) -> ActionResolutionAdvanceResult:
         """Accept one submission in one intermediate transaction, or nothing.
 
@@ -1275,8 +1382,10 @@ class ActionResolutionService:
                 raise ActionSequenceStateConflictError(
                     f"sequence {sequence_id} advanced concurrently"
                 )
-            if _Plan.load(read.plan_json).due is not None:
-                # Issue #211 M2b3: the pause is narrated before it is answered.
+            stored = _Plan.load(read.plan_json)
+            if stored.deliverable and not (gamemaster and stored.gamemaster):
+                # Issue #211 M2b3: the pause is narrated before it is answered;
+                # #231 M1: the GameMaster's question is its delivery Turn's.
                 raise ActionSequenceStateConflictError(
                     f"sequence {sequence_id} has a Turn to deliver before its "
                     "next answer"
@@ -1376,6 +1485,7 @@ class ActionResolutionService:
                 projected=run.prepared,
                 adjusted=adjustment is not None,
                 claimed=True,
+                answered=gamemaster,
             )
             return self._advance_result(session, row)
 
@@ -1391,9 +1501,12 @@ class ActionResolutionService:
         projected: PreparedTurn | None,
         adjusted: bool = False,
         claimed: bool = False,
+        answered: bool = False,
     ) -> None:
         """Write the run's steps as events (each carrying the records of the
-        operations its acceptance completed) and advance the sequence."""
+        operations its acceptance completed) and advance the sequence.
+        *answered*: the run took the GameMaster's answer, so a pause for the
+        Sojourner it reaches is delivered before they answer it (15b-50)."""
         from afterworlds.persistence.orm.rpg import PendingRollRequestORM
 
         done = _records(row.records_json)
@@ -1472,12 +1585,35 @@ class ActionResolutionService:
         )
         plan.pending_decision = None
         plan.due = _due(plan, records, pause) if claimed else None
+        plan.gamemaster = None
+        plan.narrate = (
+            answered
+            and pause is not None
+            and not isinstance(pause, GameMasterDecisionRequired)
+        )
         row.current_pending_roll_request_id = None
         row.current_decision_request_id = None
         row.current_decision_snapshot_json = None
         if pause is None:
             row.status = ActionResolutionStatus.READY_FOR_NARRATION.value
             row.current_interaction_kind = SequenceInteractionKind.NONE.value
+        elif isinstance(pause, GameMasterDecisionRequired):
+            # #231 M1: the GameMaster's question, for the delivery Turn; the
+            # Sojourner's columns stay empty, so nothing offers or shows it.
+            if plan.continuation is not None or pause.question is None:
+                raise ActionSequenceIntegrityError(
+                    "a GameMaster's question reached a paused move or carries no "
+                    "facts, which the preflight holds"
+                )
+            assert pause.decision is not None  # noqa: S101 - decide_gm sets it
+            gm_snapshot: MechanicalDecisionSnapshot = pause.decision[0]
+            row.current_interaction_kind = SequenceInteractionKind.NONE.value
+            plan.gamemaster = {
+                "snapshot": gm_snapshot.model_dump(mode="json"),
+                "operation": int(pause.decision[1]),
+                "index": int(pause.decision[2]),
+                "question": pause.question,
+            }
         elif isinstance(pause.roll, RollInstructionSnapshot):
             snapshot = pause.roll
             row.current_interaction_kind = SequenceInteractionKind.ROLL.value
@@ -1546,7 +1682,7 @@ class ActionResolutionService:
         sequence_id = UUID(row.sequence_id)
         if (
             row.status == ActionResolutionStatus.READY_FOR_NARRATION.value
-            or _Plan.load(row.plan_json).due is not None
+            or _Plan.load(row.plan_json).deliverable
         ):
             # A resumed move's later pause is delivered before the Sojourner
             # answers it (issue #211 M2b3): its Turn is the next step.
@@ -1554,11 +1690,16 @@ class ActionResolutionService:
                 sequence_id=sequence_id,
                 interaction_phase=RpgInteractionPhase.READY_FOR_NARRATION,
             )
+        # Only the Sojourner's own steps count: a backend die or a
+        # GameMaster's answer (#231 M1) is never told by the step number.
         step_index = 1 + sum(
             1
             for e in _events(session, row)
-            if e.kind
-            in (ResolvedStepKind.PLAYER_ROLL, ResolvedStepKind.MECHANICAL_DECISION)
+            if e.kind == ResolvedStepKind.PLAYER_ROLL
+            or (
+                isinstance(e.payload, MechanicalDecisionEventPayload)
+                and e.payload.decision_snapshot.chooser == "sojourner"
+            )
         )
         if row.current_interaction_kind == SequenceInteractionKind.DECISION.value:
             assert row.current_decision_snapshot_json is not None
@@ -2278,6 +2419,115 @@ def _recheck(session: Session, prepared: PreparedTurn) -> None:
         raise ActionSequenceStateConflictError(str(exc)) from exc
 
 
+#: One take on a die: its response kind, amount, entry and source ref.
+_Take = tuple[str, int, str, str]
+
+
+def _reacted_dice(
+    events: tuple[ActionResolutionEvent, ...],
+) -> dict[tuple[int, int], tuple[_Take, ...]]:
+    """Each die a Reaction answered with a take (#231 M1), by ``(operation,
+    die)``, from the records the ledger's events carry (the record's
+    ``reactions`` provenance). The roll event keeps the die as rolled; its
+    audit row reads the take."""
+    found: dict[tuple[int, int], list[_Take]] = {}
+    for event in events:
+        carried = json.loads(event.mechanical_provenance).get("records", ())
+        for entry in carried:
+            record = entry["record"]
+            provenance = json.loads(record.get("modifiers_json") or "{}")
+            for taken in provenance.get("reactions", ()):
+                key = (int(entry["operation_index"]), int(taken["die"]))
+                found.setdefault(key, []).append(
+                    (
+                        str(taken.get("response", "roll_bonus")),
+                        int(taken["added"]),
+                        str(taken["entry"]),
+                        str(taken["source"]),
+                    )
+                )
+    return {k: tuple(v) for k, v in found.items()}
+
+
+def _standing(
+    events: tuple[ActionResolutionEvent, ...],
+    takes: dict[tuple[int, int], tuple[_Take, ...]],
+) -> dict[tuple[int, int], tuple[_Take, ...]]:
+    """*takes* moved to the row of the die each answered as it stood: a die
+    rerolled before the Reaction (``steps._post_roll`` runs first) stands as
+    its last reroll, so the take is stated there once and the replaced die's
+    row keeps its facts as rolled."""
+    rolled: dict[UUID, tuple[int, int]] = {}
+    moved: dict[tuple[int, int], tuple[int, int]] = {}
+    for event in events:
+        payload = event.payload
+        if not isinstance(payload, RollEventPayload):
+            continue
+        snapshot = payload.instruction_snapshot
+        key = (snapshot.operation_index, snapshot.die_index)
+        if snapshot.reroll is None:
+            rolled[snapshot.step_id] = key
+        elif snapshot.reroll.rerolls_step_id in rolled:
+            moved[rolled[snapshot.reroll.rerolls_step_id]] = key
+    return {moved.get(k, k): v for k, v in takes.items()}
+
+
+def _stated(
+    snapshot: RollInstructionSnapshot, takes: tuple[_Take, ...]
+) -> tuple[list[dict[str, Any]], int | None]:
+    """The audit row's modifiers and DC with the takes stated: a roll bonus
+    is a modifier of the total, an AC bonus raises the DC (AC) it is judged
+    against. So the row's total is its face plus its own modifiers, and its
+    outcome follows from its own DC."""
+    modifiers = [m.model_dump(mode="json") for m in snapshot.modifier_components]
+    modifiers += [
+        {
+            "label": entry,
+            "value": amount,
+            "source_kind": "reaction",
+            "source_reference": source,
+        }
+        for kind, amount, entry, source in takes
+        if kind == "roll_bonus"
+    ]
+    raised = sum(amount for kind, amount, _, _ in takes if kind == "ac_bonus")
+    dc = snapshot.dc if snapshot.dc is None or not raised else snapshot.dc + raised
+    return modifiers, dc
+
+
+def _as_answered(
+    payload: RollEventPayload, takes: tuple[_Take, ...]
+) -> tuple[int | None, Any]:
+    """The roll's audited total and outcome with the Reactions that answered
+    it: a roll bonus raises the total, an AC bonus the target it is judged
+    against. The die and its natural outcome are unchanged."""
+    if not takes or payload.total is None:
+        return payload.total, payload.outcome
+    snapshot = payload.instruction_snapshot
+    total = payload.total + sum(a for k, a, _, _ in takes if k == "roll_bonus")
+    raised = sum(a for k, a, _, _ in takes if k == "ac_bonus")
+    judged = (
+        snapshot
+        if not raised or snapshot.dc is None
+        else snapshot.model_copy(update={"dc": snapshot.dc + raised})
+    )
+    face = None
+    if dice_engine.single_face(snapshot):
+        derived = [
+            DerivedRollTermResult.model_validate(d)
+            for d in json.loads(payload.derived_selections_json)
+        ]
+        if derived:
+            face = derived[0].values[derived[0].selected_indices[0]]
+        else:
+            face = (
+                payload.total
+                - dice_engine.modifier_total(snapshot, visible=True)
+                - dice_engine.modifier_total(snapshot, visible=False)
+            )
+    return total, dice_engine.outcome(judged, total, face)
+
+
 def audit_rows(events: tuple[ActionResolutionEvent, ...], turn_id: UUID) -> list[Any]:
     """The final ``rpg_roll_audit`` rows: one per roll event, every column
     from that event's envelope, payload or embedded snapshot alone (ADR-015b
@@ -2292,6 +2542,7 @@ def audit_rows(events: tuple[ActionResolutionEvent, ...], turn_id: UUID) -> list
         ResolvedStepKind.HIDDEN_ROLL: (RollVisibility.HIDDEN.value, "hidden"),
     }
     _carriers(events)
+    answered = _standing(events, _reacted_dice(events))
     rows: list[Any] = []
     for event in events:
         payload = event.payload
@@ -2320,6 +2571,9 @@ def audit_rows(events: tuple[ActionResolutionEvent, ...], turn_id: UUID) -> list
             else []
         )
         shown, source = visibility[event.kind]
+        takes = answered.get((snapshot.operation_index, snapshot.die_index), ())
+        total, outcome = _as_answered(payload, takes)
+        modifiers, dc = _stated(snapshot, takes)
         rows.append(
             RpgRollAuditORM(
                 turn_id=str(turn_id),
@@ -2330,12 +2584,10 @@ def audit_rows(events: tuple[ActionResolutionEvent, ...], turn_id: UUID) -> list
                 visibility=shown,
                 expression=snapshot.display_expression,
                 raw_rolls_json=json.dumps(raw),
-                modifiers_json=json.dumps(
-                    [m.model_dump(mode="json") for m in snapshot.modifier_components]
-                ),
-                total=payload.total,
-                dc=snapshot.dc,
-                outcome=payload.outcome,
+                modifiers_json=json.dumps(modifiers),
+                total=total,
+                dc=dc,
+                outcome=outcome,
                 source=source,
                 gm_cheating_at_roll=payload.gm_cheating_at_roll,
                 sheet_effects_json=event.provisional_effects_json,

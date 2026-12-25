@@ -262,8 +262,15 @@ __all__ = [
 #: save or Initiative Burst of Ingenuity could answer refuses; the GameMaster
 #: contract for ``auras_in_range`` holders, prompt v50), so the adapter
 #: version moves.
-MANIFEST_VERSION = "15b-manifest-20"
-ADAPTER_VERSION = "15b-d20-28"
+#: CRD Issue 15d (#231) M1 Reaction choices: ``-20`` and ``-28`` are on
+#: ``main``. A GameMaster-chosen Parry, Burst of Ingenuity and a Marilith's
+#: Reactive renewal execute where the bound release types them (C27), so the
+#: six operations that may now decide one (:data:`_ANSWERING_OPERATIONS`)
+#: govern the Reaction timing rule and the Ready a take ends or keeps, their
+#: fingerprints move, and :data:`EXCLUSIONS` names what stays held
+#: (``review-15d-m1/m1-c27-cert/``); both versions move.
+MANIFEST_VERSION = "15b-manifest-21"
+ADAPTER_VERSION = "15b-d20-29"
 
 
 class RefusalKind(StrEnum):
@@ -485,6 +492,29 @@ _ROLL_REACTION_OPERATIONS: frozenset[Operation] = frozenset(
         Operation.BEGIN_TURN,
     }
 )
+#: A creature's Reaction answering a roll once it shows (#231 M1, C27,
+#: :mod:`.reaction_choices`): a GameMaster-chosen Parry on an attack roll that
+#: hits, or Burst of Ingenuity on a check or a creature's save effect. These
+#: operations decide it at the general timing ("immediately after its
+#: trigger", ``playing-the-game.md``:697), and the take spends the Reaction a
+#: Ready would use, ending that Ready or, for a typed per-turn holder, keeping
+#: it until the start of its next turn (``glossary.ready/readied_reaction``,
+#: ``coordination.react``). Berserker Retaliation, also decided at that
+#: timing, rides on the two attack routes and the save effect.
+_REACTION_ANSWER: tuple[tuple[str, str], ...] = (
+    ("play.actions", "reaction_timing"),
+    ("glossary.ready", "readied_reaction"),
+)
+_ANSWERING_OPERATIONS: frozenset[Operation] = frozenset(
+    {
+        Operation.WEAPON_ATTACK,
+        Operation.CREATURE_ATTACK,
+        Operation.FIXED_DC_CHECK,
+        Operation.DIFFICULTY_CHECK,
+        Operation.TOOL_CHECK,
+        Operation.CREATURE_SAVE_EFFECT,
+    }
+)
 #: The typed ammunition supplies a weapon attack fires (C7 ``ammunition_supply``).
 _AMMUNITION_SUPPLIES: tuple[tuple[str, str], ...] = tuple(
     (f"equipment.adventuring_gear.{name}", name)
@@ -631,8 +661,15 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C26 successor (schema 38), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C25
+#: Issue 15d C27 successor (schema 39), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C26
+#: (projection ``e2a302e9-…``): C27 types the seven Parry Reactions, the
+#: Sphinx of Wonder's Burst of Ingenuity and the Marilith's Reactive: 9 facts
+#: on 9 components of eight per-subject creature templates, in no shared
+#: governing set, so no operation, fall or award fingerprint moved with the
+#: data (``review-15d-m1/m1-c27-cert/recert/``); the six that moved, moved
+#: with the code (see MANIFEST_VERSION). A story still bound to C26 is
+#: refused on its projection. C26 was itself recertified from C25
 #: (projection ``bca371d8-…``): C26 types the Fighting Style feats (Archery,
 #: Defense, Great Weapon Fighting, Two-Weapon Fighting), the Fighter's,
 #: Champion's, Paladin's and Ranger's style choices, and the Troll's
@@ -759,7 +796,7 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("e2a302e9-ace9-542f-93cb-ba29ed6a16ca"),
+    UUID("25e1654b-2db5-5d8a-b340-f0a060407f29"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -820,7 +857,7 @@ MANIFEST: dict[Operation, Capability] = {
             "one die of Advantage or Disadvantage, offered after the die as on "
             "any operation rolling the holder's dice)"
         ),
-        fingerprint="7f1064508759f71f222a94b456ae1edfc0cf53efb29f9040ceebe5d300cfcd8a",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="aee3e0fadac1002f998e5e101164df859d4715a1605d56c8aac612b9e81c2e74",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.DIFFICULTY_CHECK: Capability(
         Operation.DIFFICULTY_CHECK,
@@ -834,7 +871,7 @@ MANIFEST: dict[Operation, Capability] = {
             "success or failure against the band's DC; no state mutation but a "
             "reroll's (as for a fixed-DC check)"
         ),
-        fingerprint="ae5d7b6634525dd241dff170ff76d584e3fdfcae051705ba152e3def2677711f",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="370189899ebe438126acf39b0ede7f582cc156c93b6e41c5e3377d7d0a02e513",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.SAVING_THROW: Capability(
         Operation.SAVING_THROW,
@@ -856,7 +893,7 @@ MANIFEST: dict[Operation, Capability] = {
             "Gaming Set or Musical Instrument"
         ),
         effects="success or failure against the activity's printed DC",
-        fingerprint="2f01c1d7451203bee94f51859197f384cb2d1782b7cffd83aa6d69444ae20040",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="9096ba8eae2a32cec394b0282e35299b4bcf23b078ee5e1edf1ccb0c0a7d0f56",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.INITIATIVE: Capability(
         Operation.INITIATIVE,
@@ -912,7 +949,7 @@ MANIFEST: dict[Operation, Capability] = {
             "non-acting holder already holds another source's Temporary Hit "
             "Points (refused before any die)"
         ),
-        fingerprint="d62c73eedafc4b9a939d11610cf97365506f2a0877e2940f24f864f977e3e093",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="2ac5f84e1ddc6427137647ae129f1826a3ee9a39122fe07b2ae8dfc5aaa13107",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.DEATH_SAVING_THROW: Capability(
         Operation.DEATH_SAVING_THROW,
@@ -1052,7 +1089,7 @@ MANIFEST: dict[Operation, Capability] = {
             "changes, forced movement, legendary actions, a type or species not "
             "established (creature_types.py)"
         ),
-        fingerprint="4f15efae484075f8afd2dcc845e077fadd770cc87fcc5527bb1b7ba62a04ca02",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="c4af5e094071161bfcc52c315e9705f106caa41e35f6977df1251e26657454a5",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_SAVE_EFFECT: Capability(
         Operation.CREATURE_SAVE_EFFECT,
@@ -1081,7 +1118,7 @@ MANIFEST: dict[Operation, Capability] = {
             "sight, environment or trigger predicates, formula DCs, failure "
             "effects beyond a condition"
         ),
-        fingerprint="74b4748aa9512ee5b423559240f2a1412764d9376c82ca98896f369eaef1452d",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="611b48c78c36f5519b847803f7a1deeec7f3e566a4855c2441dcbd73768c4999",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_SPECIES: Capability(
         Operation.CREATURE_SPECIES,
@@ -1413,12 +1450,19 @@ EXCLUSIONS: tuple[str, ...] = (
     # M2b3c1 moves GameMaster creatures but refuses a move that provokes.
     # M2b3c2 offers the Sojourner's own Opportunity Attack; M2c1 their Ready
     # (an attack or a door shut) on a GameMaster creature's move.
+    # #231 M1 (C27): a typed creature Reaction answering a roll executes.
     "Reactions other than Opportunity Attacks and the Sojourner's Ready on "
     "a GameMaster creature's move (a GameMaster creature's Ready, readied "
-    "spells, movement and other responses, spell Reactions and feature "
-    "Reactions other than Berserker Retaliation and Slow Fall; Slow Fall "
-    "where the Turn's other records take the mover's Reaction), and "
-    "acting after an interrupted move in the same Turn",
+    "spells, movement and other responses, spell Reactions, feature "
+    "Reactions other than Berserker Retaliation and Slow Fall, and creature "
+    "Reactions other than Parry chosen by the GameMaster against a melee "
+    "attack roll that hits, Burst of Ingenuity on a check or a creature's "
+    "save effect only it can answer, and a Marilith's Reactive, each where "
+    "the bound release types it; Slow Fall where the Turn's other records "
+    "take the mover's Reaction; Burst of Ingenuity on Initiative, a contest "
+    "or a fall's save; a GameMaster creature's choice in a Turn whose move "
+    "triggers a Reaction), and acting after an interrupted move in the same "
+    "Turn",
     "a GameMaster creature's move that would draw an Opportunity Attack, and "
     "a creature move in a Turn that pauses for the Sojourner",
 )
@@ -1553,6 +1597,8 @@ def _governing(
     }.get(operation, ())
     if operation in _ROLL_REACTION_OPERATIONS:
         yield ("glossary.reaction", "reaction")
+    if operation in _ANSWERING_OPERATIONS:
+        yield from _REACTION_ANSWER
     if operation is Operation.WEAPON_ATTACK:
         for record_key in sorted(index.records):
             if record_key.startswith(_WEAPON_ATTACK_RECORD_PREFIXES):

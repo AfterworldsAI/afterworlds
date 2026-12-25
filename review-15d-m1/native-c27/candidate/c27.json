@@ -1,0 +1,694 @@
+{
+ "accepted_proposals": [
+  {
+   "batch": "monsters",
+   "bound_by": "recorded C26's schema anchor for monsters",
+   "identity": "7120c62e45e3d6d45052b930ac7124c89e7b7c31729a107febb28e7e14ebe71e",
+   "path": "review-15d-m1/native-c26/preview/monsters-C26-PROPOSAL.json",
+   "rendered_sha256": "a3d5e3c97b9bce7982af5580425fb18aa5f877f84d7c4bca0e9dcffd6f3a41da",
+   "schema": "5d-representation-schema-38"
+  }
+ ],
+ "accepted_proposals_how": "The render is the write-once preview output of the packet that last changed the monsters batch (C26). It is git-ignored in this checkout, pinned by SHA, and its identity equals recorded C26's schema anchor for monsters; the builder refuses any other file",
+ "anchored_successor_sha256": "66910f563dbc423b900bdddcb0f24eb53d38daca5bb94d9b7f8d59ed61829440",
+ "baseline": {
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c26.json",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-38",
+  "successor": "C26"
+ },
+ "batches": {
+  "monsters": [
+   "monsters.bandits.bandit_captain/reactions",
+   "monsters.erinyes.erinyes/reactions",
+   "monsters.gladiator.gladiator/reactions",
+   "monsters.knight.knight/reactions",
+   "monsters.marilith.marilith/reactions",
+   "monsters.marilith.marilith/traits",
+   "monsters.noble.noble/reactions",
+   "monsters.sphinxes.sphinx_of_wonder/reactions",
+   "monsters.warriors.veteran_warrior/reactions"
+  ]
+ },
+ "candidate_id": "15d-C27-m1-parry-burst-reactive",
+ "component_applicability": [],
+ "determinations": {},
+ "dry_run_base": false,
+ "facts": [
+  {
+   "component_key": "reactions",
+   "fact": {
+    "armor_class_bonus": 2,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   },
+   "more_sources": [
+    {
+     "clause": "The bandit adds 2 to its AC against that attack, possibly causing it to miss.",
+     "file": "monsters-A-Z.md",
+     "line": 1091,
+     "quote": "**_Parry._** _Trigger:_ The bandit is hit by a melee attack roll while holding a weapon. _Response:_ The bandit adds 2 to its AC against that attack, possibly causing it to miss."
+    }
+   ],
+   "record_key": "monsters.bandits.bandit_captain",
+   "source": {
+    "clause": "The bandit is hit by a melee attack roll while holding a weapon.",
+    "file": "monsters-A-Z.md",
+    "line": 1091,
+    "quote": "**_Parry._** _Trigger:_ The bandit is hit by a melee attack roll while holding a weapon. _Response:_ The bandit adds 2 to its AC against that attack, possibly causing it to miss."
+   }
+  },
+  {
+   "component_key": "reactions",
+   "fact": {
+    "armor_class_bonus": 4,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   },
+   "more_sources": [
+    {
+     "clause": "The erinyes adds 4 to its AC against that attack, possibly causing it to miss.",
+     "file": "monsters-A-Z.md",
+     "line": 5882,
+     "quote": "**_Parry._** _Trigger:_ The erinyes is hit by a melee attack roll while holding a weapon. _Response:_ The erinyes adds 4 to its AC against that attack, possibly causing it to miss."
+    }
+   ],
+   "record_key": "monsters.erinyes.erinyes",
+   "source": {
+    "clause": "The erinyes is hit by a melee attack roll while holding a weapon.",
+    "file": "monsters-A-Z.md",
+    "line": 5882,
+    "quote": "**_Parry._** _Trigger:_ The erinyes is hit by a melee attack roll while holding a weapon. _Response:_ The erinyes adds 4 to its AC against that attack, possibly causing it to miss."
+   }
+  },
+  {
+   "component_key": "reactions",
+   "fact": {
+    "armor_class_bonus": 3,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   },
+   "more_sources": [
+    {
+     "clause": "The gladiator adds 3 to its AC against that attack, possibly causing it to miss.",
+     "file": "monsters-A-Z.md",
+     "line": 7171,
+     "quote": "**_Parry._** _Trigger:_ The gladiator is hit by a melee attack roll while holding a weapon. _Response:_ The gladiator adds 3 to its AC against that attack, possibly causing it to miss."
+    }
+   ],
+   "record_key": "monsters.gladiator.gladiator",
+   "source": {
+    "clause": "The gladiator is hit by a melee attack roll while holding a weapon.",
+    "file": "monsters-A-Z.md",
+    "line": 7171,
+    "quote": "**_Parry._** _Trigger:_ The gladiator is hit by a melee attack roll while holding a weapon. _Response:_ The gladiator adds 3 to its AC against that attack, possibly causing it to miss."
+   }
+  },
+  {
+   "component_key": "reactions",
+   "fact": {
+    "armor_class_bonus": 2,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   },
+   "more_sources": [
+    {
+     "clause": "The knight adds 2 to its AC against that attack, possibly causing it to miss.",
+     "file": "monsters-A-Z.md",
+     "line": 10280,
+     "quote": "**_Parry._** _Trigger:_ The knight is hit by a melee attack roll while holding a weapon. _Response:_ The knight adds 2 to its AC against that attack, possibly causing it to miss."
+    }
+   ],
+   "record_key": "monsters.knight.knight",
+   "source": {
+    "clause": "The knight is hit by a melee attack roll while holding a weapon.",
+    "file": "monsters-A-Z.md",
+    "line": 10280,
+    "quote": "**_Parry._** _Trigger:_ The knight is hit by a melee attack roll while holding a weapon. _Response:_ The knight adds 2 to its AC against that attack, possibly causing it to miss."
+   }
+  },
+  {
+   "component_key": "reactions",
+   "fact": {
+    "armor_class_bonus": 5,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   },
+   "more_sources": [
+    {
+     "clause": "The marilith adds 5 to its AC against that attack, possibly causing it to miss.",
+     "file": "monsters-A-Z.md",
+     "line": 11165,
+     "quote": "**_Parry._** _Trigger:_ The marilith is hit by a melee attack roll while holding a weapon. _Response:_ The marilith adds 5 to its AC against that attack, possibly causing it to miss."
+    }
+   ],
+   "record_key": "monsters.marilith.marilith",
+   "source": {
+    "clause": "The marilith is hit by a melee attack roll while holding a weapon.",
+    "file": "monsters-A-Z.md",
+    "line": 11165,
+    "quote": "**_Parry._** _Trigger:_ The marilith is hit by a melee attack roll while holding a weapon. _Response:_ The marilith adds 5 to its AC against that attack, possibly causing it to miss."
+   }
+  },
+  {
+   "component_key": "reactions",
+   "fact": {
+    "armor_class_bonus": 2,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   },
+   "more_sources": [
+    {
+     "clause": "The noble adds 2 to its AC against that attack, possibly causing it to miss.",
+     "file": "monsters-A-Z.md",
+     "line": 12409,
+     "quote": "**_Parry._** _Trigger:_ The noble is hit by a melee attack roll while holding a weapon. _Response:_ The noble adds 2 to its AC against that attack, possibly causing it to miss."
+    }
+   ],
+   "record_key": "monsters.noble.noble",
+   "source": {
+    "clause": "The noble is hit by a melee attack roll while holding a weapon.",
+    "file": "monsters-A-Z.md",
+    "line": 12409,
+    "quote": "**_Parry._** _Trigger:_ The noble is hit by a melee attack roll while holding a weapon. _Response:_ The noble adds 2 to its AC against that attack, possibly causing it to miss."
+   }
+  },
+  {
+   "component_key": "reactions",
+   "fact": {
+    "armor_class_bonus": 2,
+    "entry": "Parry",
+    "family": "creature_hit_armor_class_reaction",
+    "range_class": "melee",
+    "requires_holding_weapon": true,
+    "section": "reaction"
+   },
+   "more_sources": [
+    {
+     "clause": "The warrior adds 2 to its AC against that attack, possibly causing it to miss.",
+     "file": "monsters-A-Z.md",
+     "line": 17976,
+     "quote": "**_Parry._** _Trigger:_ The warrior is hit by a melee attack roll while holding a weapon. _Response:_ The warrior adds 2 to its AC against that attack, possibly causing it to miss."
+    }
+   ],
+   "record_key": "monsters.warriors.veteran_warrior",
+   "source": {
+    "clause": "The warrior is hit by a melee attack roll while holding a weapon.",
+    "file": "monsters-A-Z.md",
+    "line": 17976,
+    "quote": "**_Parry._** _Trigger:_ The warrior is hit by a melee attack roll while holding a weapon. _Response:_ The warrior adds 2 to its AC against that attack, possibly causing it to miss."
+   }
+  },
+  {
+   "component_key": "reactions",
+   "fact": {
+    "also_others_within_ft": 30,
+    "bonus": 2,
+    "entry": "Burst of Ingenuity",
+    "family": "creature_roll_bonus_reaction",
+    "rolls": [
+     "ability_check",
+     "saving_throw"
+    ],
+    "section": "reaction"
+   },
+   "more_sources": [
+    {
+     "clause": "The sphinx adds 2 to the roll.",
+     "file": "monsters-A-Z.md",
+     "line": 15976,
+     "quote": "**_Burst of Ingenuity (2/Day)._** _Trigger:_ The sphinx or another creature within 30 feet makes an ability check or a saving throw. _Response:_ The sphinx adds 2 to the roll."
+    }
+   ],
+   "record_key": "monsters.sphinxes.sphinx_of_wonder",
+   "source": {
+    "clause": "The sphinx or another creature within 30 feet makes an ability check or a saving throw.",
+    "file": "monsters-A-Z.md",
+    "line": 15976,
+    "quote": "**_Burst of Ingenuity (2/Day)._** _Trigger:_ The sphinx or another creature within 30 feet makes an ability check or a saving throw. _Response:_ The sphinx adds 2 to the roll."
+   }
+  },
+  {
+   "component_key": "traits",
+   "fact": {
+    "entry": "Reactive",
+    "family": "creature_reaction_allowance",
+    "reactions_per_turn": 1,
+    "section": "trait"
+   },
+   "record_key": "monsters.marilith.marilith",
+   "source": {
+    "clause": "The marilith can take one Reaction on every turn of combat.",
+    "file": "monsters-A-Z.md",
+    "line": 11143,
+    "quote": "**_Reactive._** The marilith can take one Reaction on every turn of combat."
+   }
+  }
+ ],
+ "facts_added_to_mixed": [
+  {
+   "component_key": "reactions",
+   "record_key": "monsters.sphinxes.sphinx_of_wonder"
+  },
+  {
+   "component_key": "traits",
+   "record_key": "monsters.marilith.marilith"
+  }
+ ],
+ "handling_moves": [
+  {
+   "component_key": "reactions",
+   "from": "prose_bound",
+   "record_key": "monsters.bandits.bandit_captain",
+   "to": "mixed"
+  },
+  {
+   "component_key": "reactions",
+   "from": "prose_bound",
+   "record_key": "monsters.erinyes.erinyes",
+   "to": "mixed"
+  },
+  {
+   "component_key": "reactions",
+   "from": "prose_bound",
+   "record_key": "monsters.gladiator.gladiator",
+   "to": "mixed"
+  },
+  {
+   "component_key": "reactions",
+   "from": "prose_bound",
+   "record_key": "monsters.knight.knight",
+   "to": "mixed"
+  },
+  {
+   "component_key": "reactions",
+   "from": "prose_bound",
+   "record_key": "monsters.marilith.marilith",
+   "to": "mixed"
+  },
+  {
+   "component_key": "reactions",
+   "from": "prose_bound",
+   "record_key": "monsters.noble.noble",
+   "to": "mixed"
+  },
+  {
+   "component_key": "reactions",
+   "from": "prose_bound",
+   "record_key": "monsters.warriors.veteran_warrior",
+   "to": "mixed"
+  }
+ ],
+ "left_prose_bound": [
+  {
+   "file": "classes.md",
+   "lines": [
+    234,
+    280
+   ],
+   "why": "The two feature headings, 'Level 1: Rage' and 'Level 3: Primal Knowledge'. Feature gain at Barbarian 1 and 3 is already typed by the class's progression and advancement rows"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    240
+   ],
+   "why": "'While active, your Rage follows the rules below.' The scope sentence; each rule below is typed or left prose on its own component"
+  },
+  {
+   "clause": "When you use this ability, your Strength represents primal power coursing through you, honing your agility, bearing, and senses.",
+   "file": "classes.md",
+   "lines": [
+    284
+   ],
+   "why": "Flavor; no mechanical consequence"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1027,
+    1277
+   ],
+   "why": "The two glossary headings, 'Long Rest' and 'Short Rest'. Each record is already keyed by them"
+  },
+  {
+   "clause": "such as reading, talking, eating, or standing watch",
+   "file": "rules-glossary.md",
+   "lines": [
+    1029
+   ],
+   "why": "The examples of light activity. The typed bound is the level (light_activity); the examples illustrate it and add no field. :1279 names the same four, which is how its 'nothing more strenuous than' reads as light_activity (readings_to_check.activity_is_not_interruption)"
+  },
+  {
+   "clause": "_See also_ \"Short Rest.\"",
+   "file": "rules-glossary.md",
+   "lines": [
+    1050
+   ],
+   "why": "A cross-reference; the benefits it points at are typed as benefits_of: short_rest"
+  },
+  {
+   "clause": "You don't need to sleep, and magic can't put you to sleep.",
+   "file": "character-origins.md",
+   "lines": [
+    233
+   ],
+   "why": "Left on character_origins.elf/trance beside the typed alternative. The first sentence says the Elf needs no sleep; the trance's own Long Rest is typed as rest_alternative, so the glossary's 6-hour sleep bound is not what an Elf finishing a Long Rest in trance must meet. Immunity to magical sleep is a condition rule of another kind, not a rest fact, and is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    258
+   ],
+   "why": "The heading 'Level 1: Unarmored Defense'. The record classes.barbarian.unarmored_defense is already keyed by it, and its level is the class progression's (classes.md :74, 'Rage, Unarmored Defense, Weapon Mastery' at level 1), unchanged"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    298
+   ],
+   "why": "The feature heading 'Level 7: Feral Instinct'. Feature gain at Barbarian 7 is already typed by the class's progression row (Barbarian Features table, :122), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.feral_instinct, level 7}"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    313,
+    327
+   ],
+   "why": "The two feature headings, 'Level 11: Relentless Rage' and 'Level 15: Persistent Rage'. Feature gain at Barbarian 11 and 15 is already typed by the class's progression rows (Barbarian Features table, :154 and :186)"
+  },
+  {
+   "clause": "Your Rage can keep you fighting despite grievous wounds.",
+   "file": "classes.md",
+   "lines": [
+    315
+   ],
+   "why": "Introductory sentence; states no rule"
+  },
+  {
+   "clause": "When you receive healing, add the restored Hit Points to your current Hit Points.",
+   "file": "playing-the-game.md",
+   "lines": [
+    1205
+   ],
+   "why": "The rest of the Healing paragraph beside the typed cap: adding restored Hit Points to current Hit Points, 'so any Hit Points regained in excess of the maximum are lost', and the worked example (8 Hit Points of healing at 14 of 20 restores 6). C20 types only the cap 'Your Hit Points can't exceed your Hit Point maximum'; healing arithmetic is not typed here"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    268
+   ],
+   "why": "The feature heading 'Level 2: Danger Sense'. Feature gain at Barbarian 2 is already typed by the class's progression row (Barbarian Features table, :82), recorded as classes.barbarian/progression progression_entry {entitlement_key classes.barbarian.danger_sense, level 2}"
+  },
+  {
+   "clause": "You gain an uncanny sense of when things aren't as they should be, giving you an edge when you dodge perils.",
+   "file": "classes.md",
+   "lines": [
+    270
+   ],
+   "why": "Introductory sentence; states no rule. The second sentence of :270 is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    190,
+    192,
+    194,
+    210,
+    216,
+    222
+   ],
+   "why": "Elven Lineage's other clauses stay prose on character_origins.elf/elven_lineage: the lineage choice itself (the sheet records it as the elven_lineage vocabulary), the level 3 and 5 spells, the spellcasting-ability choice, the Drow Darkvision range, the High Elf cantrip swap and the Wood Elf's Druidcraft. Only the Wood Elf's 'Your Speed increases to 35 feet.' (:222) is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    335,
+    337,
+    339,
+    355,
+    361,
+    367
+   ],
+   "why": "Fiendish Legacy's other clauses stay prose on character_origins.tiefling/fiendish_legacy: the legacy choice, the cantrips and the level 3 and 5 spells. Only each row's 'You have Resistance to X damage.' is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    8611
+   ],
+   "why": "Elemental Affinity's rider, adding the Charisma modifier to one damage roll of a spell of the chosen type, stays prose; only the Resistance is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4469
+   ],
+   "why": "Nature's Ward's 'You are immune to the Poisoned condition' stays prose (see not_in_this_candidate); only the land-keyed Resistance is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    8572
+   ],
+   "why": "Draconic Resilience's 'Parts of you are also covered by dragon-like scales.' is descriptive; the unarmored Armor Class sentence is typed and the Hit Point sentence (:8570) was already typed"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    419
+   ],
+   "why": "The sidebar line's first sentence, 'Sometimes the GM or a rule gives you Heroic Inspiration.', stays prose on play.d20_tests/heroic_inspiration: a GM award is latitude, and the rule-given gains are typed where they are printed (Human Resourceful, C19). Only the second sentence, the reroll, is typed"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    415
+   ],
+   "why": "The Heroic Inspiration example under Interactions with Rerolls stays supporting prose on play.d20_tests/rerolls. It illustrates :413 with Heroic Inspiration and states no rule of its own"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1493
+   ],
+   "why": "The Unarmed Strike definition's first sentence ('Instead of using a weapon to make a melee attack, you can use a punch, kick, headbutt, or similar forceful blow.') stays prose on glossary.unarmed_strike/definition: it names the blows and states no rule beyond the second sentence, which is typed (attack_reach)"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    9038,
+    9040,
+    9042
+   ],
+   "why": "Gift of the Depths' prerequisite (Level 5+ Warlock), 'You can breathe underwater' and the free Water Breathing cast once per Long Rest stay prose on its one component; only the Swim Speed is typed (speed_grant). Not asked for, and no accepted family states breathing or a free spell cast"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4797
+   ],
+   "why": "'Thanks to your athleticism,' is flavour; the rest of the line is typed as two advantage facts on classes.fighter.champion.remarkable_athlete/remarkable_athlete"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4799
+   ],
+   "why": "Remarkable Athlete's move after a Critical Hit ('you can move up to half your Speed without provoking Opportunity Attacks') stays prose. No runtime reads it in C24: every Champion attack is already refused by name for Improved Critical (Champion 3), which masks it. Typing it needs a post-critical movement offer, not M1"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4807
+   ],
+   "why": "Heroic Warrior's first sentence, 'The thrill of battle drives you toward victory.', is flavour; the second is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    2176,
+    3450
+   ],
+   "why": "Thaumaturge's and Magician's first sentence ('You know one extra cantrip from the ... spell list.') stays prose: cantrip knowledge is spellcasting (#231 M3). Only the check bonus is typed"
+  },
+  {
+   "file": "character-origins.md",
+   "lines": [
+    323
+   ],
+   "why": "'not killed outright' is not restated: it defers to the Instant Death rules, which keep their own accepted facts (as Relentless Rage's zero_hit_point_save_option does)"
+  },
+  {
+   "file": "magic-items.md",
+   "lines": [
+    3568
+   ],
+   "why": "'When you fall while wearing this ring,' is not restated: falling is the trigger the family names, and wearing (with the item's 'Requires Attunement') is the runtime's, which reads worn and attuned items already"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    423
+   ],
+   "why": "Only 'Your GM can give you Heroic Inspiration' is typed (heroic_inspiration_award). 'for a variety of reasons. Typically, GMs award it when you do something particularly heroic, in character, or entertaining. It's a reward for making the game more fun for everyone playing.' is the GameMaster's latitude and stays prose on play.d20_tests/gaining_heroic_inspiration, which keeps its accepted irreducibility reason gamemaster_latitude"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    425
+   ],
+   "why": "'Other rules might allow your character to gain Heroic Inspiration independent of the GM's decision. For example, Human characters start each day with Heroic Inspiration.' is a cross-reference: the rule-given gains are typed where they are printed (Human Resourceful, C19; Heroic Warrior, C24). As C19 recorded, the Human example paraphrases character-origins.md:303, which is what is typed"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    5623
+   ],
+   "why": "'protective, unseeable' is not typed: no rule of play reads whether the aura can be seen. The Emanation's size, its origin and its inactivity while Incapacitated are typed (feature_aura)"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    4715
+   ],
+   "why": "'(see \"Feats\")' is a cross-reference and 'Defense is recommended.' is advice; only 'gain a Fighting Style feat of your choice' is typed (fighting_style_feat_choice)"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    5578,
+    6362
+   ],
+   "why": "'(see \"Feats\" for feats)' and '(see \"Feats\")' are cross-references. Both sentences around them are typed (fighting_style_feat_choice, and the option's instead_of)"
+  },
+  {
+   "file": "classes.md",
+   "lines": [
+    5580,
+    6364
+   ],
+   "why": "The option's name, the spell-list cross-reference '(see the Cleric (Druid) class's section ...)' and the recommended cantrips ('Guidance and Sacred Flame (Starry Wisp) are recommended.') are advice and cross-reference; the cantrips learned, the list, the class they count for, the ability and the replacement are typed (fighting_style_cantrip_option)"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    17246
+   ],
+   "why": "'The limb acts immediately after the troll's turn.' is already typed on the same component (created_creature_turn {after_creator}, C20) and '(4/Day)' is its creature_entry_usage (C20); neither is restated. The rest of the entry is typed (creature_limb_severance)"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    1091,
+    5882,
+    7171,
+    10280,
+    11165,
+    12409,
+    17976
+   ],
+   "why": "Each Parry line is typed whole (creature_hit_armor_class_reaction). 'possibly causing it to miss' is the family's meaning: the bonus is against that attack, so hit is decided again with it. '_Trigger:_' and '_Response:_' are the stat block's Reaction labels (monsters.md:417)"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    15976
+   ],
+   "why": "'(2/Day)' is the entry's accepted creature_entry_usage (per_day 2) on the same component, and is not restated. The rest of the entry is typed (creature_roll_bonus_reaction)"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "what": "every C17 to C26 fact",
+   "why": "carried from recorded C26 unchanged. C27 adds facts to 9 components of the monsters batch, changing only their facts and, for the 7 prose_bound Parry components, their handling"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [
+    1197
+   ],
+   "what": "The general Reaction rule (one Reaction until the start of your next turn; taken on another's turn)",
+   "why": "Its component glossary.reaction stays prose_bound as accepted. The runtime's Reaction tracking (15b-42/43/48) is code-owned general rule. The C27 families state only what each entry adds to it; creature_reaction_allowance names the one sentence Reactive replaces"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [
+    697
+   ],
+   "what": "Reaction timing: 'immediately after its trigger unless the Reaction's description says otherwise'",
+   "why": "The general rule, not printed on any C27 entry, so no C27 fact restates it (as damage_triggered_attack, C23, states no timing). See the readings parry_decided_after_hit_before_damage and burst_decided_with_the_d20_showing"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [
+    9765
+   ],
+   "what": "Hydra Reactive Heads",
+   "why": "A different rule: one extra Reaction per head beyond one, used only for Opportunity Attacks, and its count changes with the heads. Not the marilith's Reactive. Out of the #231 lane D scope ('no partial riders or speculative fields for other reactions'); its runtime guard stands"
+  },
+  {
+   "what": "Every other printed creature Reaction (Riposte-, Deflect-, Redirect-, Protection-style and the rest of the Reactions sections)",
+   "why": "Out of the #231 lane D scope: the seven pure Parry entries and Burst of Ingenuity only. Their components keep their accepted handling, and their runtime guards stand"
+  }
+ ],
+ "pins": {
+  "docs/sources/community/dnd-5e-srd-markdown/monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2",
+  "review-15d-m1/native-c26/candidate/c26.json": "3480efd519e36e4dcf409250c292e361554ca80ac3c6782d6dc3347e55638181",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c26.json": "66910f563dbc423b900bdddcb0f24eb53d38daca5bb94d9b7f8d59ed61829440"
+ },
+ "readings_to_check": {
+  "burst_any_creature_no_sight": "'The sphinx or another creature within 30 feet' is the holder's own roll and any creature's, ally or foe, within also_others_within_ft 30. No sight or awareness is printed, so none is stated (SRD-literal). Distance is measured from the sphinx; the GameMaster attests it as auras_in_range does",
+  "burst_decided_with_the_d20_showing": "'makes an ability check or a saving throw ... adds 2 to the roll': the Reaction follows the trigger (playing-the-game.md:697), and its response changes that roll. So it is decided once the d20 is rolled and before the roll's success or failure is known (the seam's reading, choice-plan.md). A reading, not an Owner ruling",
+  "burst_initiative_and_contests": "Initiative is a Dexterity check, and a contest is made of ability checks, so Burst can answer both by the rules (rolls [ability_check, saving_throw]). The runtime keeps its guard until those totals read the bonus",
+  "burst_uses_are_the_accepted_2_per_day": "The printed '(2/Day)' is the accepted creature_entry_usage {per_day, 2} on the same component. Validation refuses a roll bonus Reaction that lacks its own entry's usage, so the use count is never restated",
+  "parry_any_melee_attack_roll": "'a melee attack roll' is any melee attack roll: weapon, Unarmed Strike or melee spell attack, by any attacker. range_class melee, as damage_triggered_attack spells 'one melee attack'. A ranged attack roll never triggers it",
+  "parry_decided_after_hit_before_damage": "'is hit by ... adds N to its AC against that attack, possibly causing it to miss': decided once the attack hits and before its damage. The hit is then decided again with AC + N",
+  "parry_holder_is_the_target": "'The bandit is hit' is the holder itself, so the range is the family's meaning (self) and not a field, as damage_triggered_attack's target is",
+  "parry_holding_a_weapon_attested": "'while holding a weapon' is requires_holding_weapon true. Creatures have no held-item state, so the GameMaster attests it in context (lane C contract)",
+  "parry_natural_20_still_hits": "The general attack-roll rule (a natural 20 hits regardless of AC) is unchanged; Parry's bonus cannot turn it into a miss. Not restated",
+  "reactive_replaces_one_per_round_in_combat": "'can take one Reaction on every turn of combat' replaces 'can't take another one until the start of your next turn' (rules-glossary.md:1197) for the marilith in combat: reactions_per_turn 1 on every turn, its own included. Outside combat the general rule stands"
+ },
+ "reasons_kept": [],
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: follow the SRD 5.2.1; prefer the player-favorable reading where there is no real tradeoff. Ingestion types only what the SRD states"
+ },
+ "schema_delta": {
+  "new_families": [
+   "creature_hit_armor_class_reaction",
+   "creature_reaction_allowance",
+   "creature_roll_bonus_reaction"
+  ],
+  "new_value_objects": [],
+  "new_vocabulary": {},
+  "new_vocabulary_members": {},
+  "reused_families": [],
+  "reused_value_objects": [],
+  "reused_vocabulary": [
+   "EntrySection",
+   "RangeClass",
+   "RollContext"
+  ],
+  "to": "5d-representation-schema-39"
+ },
+ "status": "RAW CANDIDATE: not accepted, recorded or published",
+ "supersedes_deferrals": []
+}

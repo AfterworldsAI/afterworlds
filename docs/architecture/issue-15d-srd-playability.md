@@ -3841,6 +3841,296 @@ These statements in earlier sections are no longer true:
 
 Graphify was not run for this update.
 
+## M1 current status (Reaction choices on C27, 24 December 2026; `crd-15d/m1-reaction-choices`)
+
+This supersedes the 23 December outstanding list, and earlier status
+sections where they differ. It describes this PR on `08ffd5e7` (#261
+merged).
+* The results below are focused diagnostics. Full gates, CI and Codex
+  review outcomes are in the PR.
+* The PR, its proposed ADR-015b amendment (15b-52) and the M1 playtest
+  remain under Owner review. M1 is not claimed met or accepted.
+* No row closes and no full playability is claimed. Nothing is published
+  or activated.
+
+### Binding and authority
+
+* **Release C27.**
+  * Projection `25e1654b-2db5-5d8a-b340-f0a060407f29`, schema 39.
+  * Oracle `srd-5-2-1-corpus-8781d4e0-a3b-c27.json`, SHA-256
+    `919da727a285b704fd216b4f9b7795d7364a26fb6f370e1c7ab3ca89628f392b`.
+  * Recorded 2026-12-25T06:55:56Z. Codex approved it under the Owner's
+    standing delegation.
+  * It is the selected release. Recorded C26 (`e2a302e9-…`) is superseded
+    by digest, and `CERTIFIED_RELEASE` names C27.
+* **Versions.** `15b-manifest-21` / `15b-d20-29`.
+  * Six operations may now decide a Reaction after the die: `weapon_attack`,
+    `creature_attack`, `fixed_dc_check`, `difficulty_check`, `tool_check` and
+    `creature_save_effect`.
+  * They now govern `play.actions/reaction_timing` and
+    `glossary.ready/readied_reaction`, so their fingerprints move.
+  * No other operation, fall or award pin moved.
+  * Slow Fall keeps its existing `slow_fall_reaction` fall pin. Its timing
+    is not re-governed, and no decision is pending on it.
+* **Typed authority only.** A response's parameters come only from the
+  holder's own bound, certified C27 fact:
+  * `creature_roll_bonus_reaction` (Burst of Ingenuity);
+  * `creature_hit_armor_class_reaction` (the seven Parries);
+  * `creature_reaction_allowance` (the Marilith's Reactive).
+
+  The rules for these facts:
+  * No code table executes. The name tables remain discovery keys only, so
+    a C26-bound story still holds.
+  * A malformed, unsourced, duplicated or override-supplied fact refuses.
+    An override that touches the template refuses
+    `INCOMPATIBLE_CERTIFICATION`.
+  * The tests read the real typed C27 facts. The schema-39 stand-ins are
+    retired, and only controlled negatives edit a real fact.
+* **Reactive on a Sojourner's move.** The Sojourner-move route runs under
+  no operation certificate, a pre-existing #211 gap. A renewed Reaction, or
+  a kept Ready, offered on that route therefore certifies the Reaction rule
+  as `decline_reaction` pins it, and refuses otherwise.
+* **State.** `ReactionSpent.every_turn` marks a record that kept a Ready.
+  It is omitted from the dump when false, so older documents are unchanged.
+* **Prompt v51.** It adds the forced `decide_reaction` tool and the
+  creature save effect's `reaction_coverage`.
+
+### Reactions by holder and surface
+
+Status key:
+* **executes**: built and witnessed on C27; credit follows Owner review;
+* **held**: a precise refusal before any die or mutation, and the row stays
+  open;
+* **unreachable**: wired, but no production path can reach it.
+
+| Holder / Reaction | Answers | Chooser and surface | Status |
+| --- | --- | --- | --- |
+| Sphinx of Wonder, Burst of Ingenuity (no summon) | a shown ability check or save in `fixed_dc_check`, `difficulty_check`, `tool_check` or `creature_save_effect` | GameMaster, backend only | **executes**: a take adds +2 and spends a use and the Reaction; a decline is recorded. For a creature's save effect, the GameMaster states range per saver in `reaction_coverage`, as a spatial fact. One eligible sphinx with exact coverage is asked on each covered save in turn, its own included, until its first take spends its Reaction. **held**: unresolved range; more than one holder that could answer; Initiative, contests and the fall's Relentless Rage save (their totals do not read the bonus); no action-resolution sequence |
+| Burst on a Sojourner's familiar (Pact of the Chain, Find Familiar) | the same rolls | the Sojourner, through the generic decision UI: faces and label only on a shown roll. A hidden roll never asks, and the use is kept | **unreachable**: no production path creates a familiar (`CreatureState.summon` has readers only). Acquiring one is M3 spellcasting. The route is witnessed from a legal seeded familiar |
+| Parry ×7 (the Knight and six others: +2/4/3/2/5/2/2) | a melee attack roll that hits, is not a natural 20, and totals below AC + amount | GameMaster, backend only: `take`, `decline` or `inapplicable` | **executes**: a take turns the hit into a miss, so no damage die is drawn. A ranged attack, a thrown weapon's included, does not trigger Parry, so it rolls as an ordinary attack and is not held. **held**: no action-resolution sequence; a Turn whose move triggered Opportunity Attacks; an attack after a turn's start that followed an earlier attack in the same delivery; a record naming no turn; Reactive known only by name while holding a Ready |
+| Marilith, Reactive (typed per-turn allowance) | one Reaction on every turn of combat | GameMaster | **executes**: renewal on a later turn; a Ready kept beside a different Reaction; a second take in one turn refused. **held**: a record naming no turn, and name-only (C26-bound) cases |
+| Riposte, Whirlwind of Sand, Redirect Attack, Reflexive Antennae, Deflect Missile, Protection (Shield Guardian), Reactive Heads (Hydra), Split | as on 23 December | GameMaster | **held**, unchanged |
+| A player's Retaliation (Berserker), answered by the GameMaster's Parry | Retaliation's attack against the Knight | the Sojourner takes Retaliation; the GameMaster answers the Parry on the delivering Turn | **executes**: see Evidence |
+| Shield, Counterspell | Magic Missile, a spell | n/a | **unreachable**: no casting route (M3) |
+
+No Sojourner-controlled Parry holder exists. The generic decision UI would
+serve one. `inapplicable` is a GameMaster-only answer and is never served to
+a player.
+
+### Decision paths
+
+1. **The GameMaster in the same adjudication** (before any Sojourner pause).
+   The pass asks once with the forced `decide_reaction` tool, on its own
+   request plus one block. The stable prefix is reused, and the usage is
+   summed into the pass. It then resolves again, serving the dice already
+   drawn (snapshot equality checked). Each restart folds only the steps
+   not yet accepted. So a run with several GameMaster questions serves
+   every accepted die and answer exactly once, and its question numbering
+   does not drift.
+2. **The GameMaster after a Sojourner pause** (their die, a reroll, or
+   their familiar's choice).
+   * The advancement calls no provider. It commits the pause with chooser
+     `gamemaster` and reports the sequence ready for narration, with no
+     pending decision.
+   * `submit_decision` refuses a GameMaster snapshot.
+   * The delivering Turn asks the GameMaster, then calls
+     `ActionResolutionService.answer_gamemaster`. The answer is
+     compare-and-set on the revision, with the offered option checked.
+   * The Turn then delivers: the final delivery, or a delivery checkpoint
+     (15b-50) if the Sojourner is asked again.
+3. **The Sojourner.** The decision view offers `take:<holder>` and
+   `decline`. The answer goes through `submit_decision` and is replayed from
+   the ledger.
+
+The step number shown to the Sojourner counts only their own dice and
+choices, so a GameMaster answer, a decline included, does not move it.
+
+**The GameMaster's weapon attestation (Parry).**
+* A `take` or `decline` must name the weapon the holder is holding.
+* No weapon established in hand is `inapplicable`. It is recorded and
+  replayed as itself, never as a decline.
+* The weapon names on the question are hints only. Any weapon held
+  qualifies.
+
+### Audit contract
+
+* **The roll event** is immutable. It keeps the die, the base AC or DC, and
+  the outcome as rolled.
+* **A direct record** is a GameMaster answer in the same adjudication, with
+  no sequence, written by `orchestrator/service.py`.
+  * Its `dc` is the **base AC**.
+  * Each take is stated in its provenance as `reactions[]`, with `added`,
+    `response`, `chooser` and `die`. Every answer is under
+    `reaction_decisions`.
+  * The record's total and outcome are the answered result.
+* **The sequence ledger-derived audit row.**
+  * A roll bonus is a `reaction` modifier, so the total is the face plus
+    the row's own modifiers.
+  * An AC bonus makes the row's `dc` the **effective, raised AC** that the
+    outcome is judged against.
+  * A die rerolled before the Reaction states the take once, on its last
+    reroll's row.
+
+### Out-of-character roll evidence
+
+* **Ledger-backed rolls.** Where a take was delivered, the reader proves it
+  from the record's takes against the proved die:
+  * the Sojourner's own Burst is `PUBLIC`, with the amount it added;
+  * a GameMaster's take, or any Parry, is `INTENDED_HIDDEN`. The raised AC,
+    the holder and the amount are never emitted.
+* **Direct GameMaster records** (no sequence) are unprovable. They stay
+  `UNVERIFIED`, as every sequence-less roll does. They never state the raw
+  die as final, and never name a holder, an amount or a raised AC.
+
+### Evidence (focused diagnostics only)
+
+* **A player's Retaliation answered by the GameMaster's Parry**
+  (`tests/pipeline/orchestrator/test_retaliation_parry_turn.py`), **4
+  passed**.
+  * It runs under production orchestration. Only the dice and provider are
+    scripted, with the index and holdings rig used by the existing
+    Retaliation Turn tests. No summon is involved.
+  * The authority is recorded C27 (the Knight's typed Parry) and C23
+    Retaliation.
+  * The announce Turn pauses for Retaliation, and a fresh service reloads
+    the pause.
+  * The player takes the attack. The GameMaster's question is held
+    privately, with no provider call.
+  * The delivering Turn asks once and applies the answer.
+  * From the store: the Knight takes 2 on a declined Parry and 0 on a
+    parried attack, and each Reaction is spent only when taken.
+  * The resumed audit row's `dc` is AC + 2 on a take.
+  * A replayed resume is refused and changes nothing.
+  * Player surfaces never name Parry or the Knight, and a hidden attack is
+    omitted from the announce views.
+  * Cases: shown take/take, shown take/decline, hidden take/take, and shown
+    let-go.
+* **Delivered Turns** (`test_reaction_choice_turns.py`,
+  `test_parry_turns.py` and `test_gamemaster_resume_turn.py`, all under
+  `tests/pipeline/orchestrator/`), **22 passed** on C27. They cover:
+  * the GameMaster's Burst and Parry take, decline and `inapplicable`;
+  * the familiar's pause, reload, take and decline on resume with no second
+    die;
+  * a player-rolled d20 followed by the familiar's question;
+  * a stale submission refused;
+  * a blocked resume rolled back and delivered once on retry;
+  * hidden checks never asked;
+  * Parry's pre-die hold where no decision can be asked;
+  * audit rows whose total equals the face plus their stated modifiers.
+
+  The familiar belongs to a legal Warlock 1 with Pact of the Chain, seeded
+  as stored state. No summoning route is added.
+* **An independent focused run, 55 passed.** It covered the three files
+  above, `test_retaliation_parry_turn.py`, `test_m1_reactive_turn.py` and
+  `tests/pipeline/rpg/test_gamemaster_resume.py`.
+  * The last of these includes two GameMaster questions in one run. It
+    checks that exactly three dice are drawn and that each step and answer
+    is held once, including after a further restart.
+* **The seam and authority**: `test_reaction_choices.py`,
+  `test_burst_of_ingenuity*.py`, `test_m1_hit_reactions.py`,
+  `test_m1_reactive*.py` and `test_coordination.py`. They cover positives
+  on the real selected index and the controlled negatives above.
+* **AC1.** Every Reaction-row case matches. This includes the
+  typed-authority bypasses: removing the C27 fact reports each executing
+  family, and also emptying the name tables reports it as an omission.
+* **Frontend.** `RpgPendingInteraction.test.tsx`: 31 passed, typecheck
+  clean.
+
+### Accepted M1 limitations
+
+* **A provider refusal on a later GameMaster ask.** The refusing pass
+  leaves no result, so the usage of earlier asks in that Turn is not
+  reported on it. The Turn has failed and is not billable. This is carried
+  for M1, with no billing-policy change.
+* **A hidden roll never asks** the Sojourner about their familiar's
+  Reaction, and the use is kept. This is the standing default for hidden
+  limited resources.
+* **A reload while a GameMaster question waits** shows the ordinary
+  "Narrate the resolved action" control. A reload never resumes by itself
+  (15b-32).
+
+### Dated claims reconciled
+
+These statements in earlier sections are no longer true:
+* **23 December: "No Reaction executes."** Burst (GameMaster), Parry ×7
+  and the Marilith's renewal now execute on C27.
+* **The over-hold on "every hit that a Reaction could answer"** (AC1
+  case 1). It is lifted for Parry, which is now asked after the die.
+* **The over-hold on "every earlier-turn Marilith".** It is lifted under
+  the typed allowance. A record naming no turn stays held.
+* **Parry's "while holding a weapon" never ruled out.** The GameMaster now
+  attests it on the question. Riposte stays held.
+* **"Burst's +2 needs a controller decision route", "a typed
+  take-or-decline route" and "Reactive's duration needs a 15b-42/48
+  reconciliation".** All three are built, and 15b-52 is proposed for them.
+* **"The tables authorize holds only."** This still holds for the tables.
+  Execution reads typed facts, never a table.
+* **Inventory "needs `-28`/`-20`".** This PR rebinds it to C27.
+
+### Inventory
+
+This PR rebinds the inventory header to C27:
+* projection `25e1654b-2db5-5d8a-b340-f0a060407f29`;
+* oracle `srd-5-2-1-corpus-8781d4e0-a3b-c27.json`;
+* `15b-d20-29` / `15b-manifest-21`.
+
+It closes **0 rows**. Every Reaction row keeps an open disposition: what
+executes awaits Owner review of the PR and playtest, and the rest stays
+guarded or open as above.
+
+### M1: remaining besides the Owner playtest (supersedes the 23 December list)
+
+1. **Owner review** of this PR, of 15b-52 and of the M1 playtest. Row
+   closures and their evidence links follow that review.
+2. **Reaction holds** (the **held** cells above):
+   * Initiative, contests and the fall save under Burst;
+   * unresolved range, and more than one holder answering one roll;
+   * a GameMaster-owned summon, which refuses;
+   * distance, which is never measured (range is the GameMaster's stated
+     fact);
+   * Parry's interrupted-move and same-delivery holds (ranged attacks are
+     not held: they do not trigger Parry);
+   * Riposte, Whirlwind of Sand, Redirect Attack, Reflexive Antennae,
+     Deflect Missile, Protection, Reactive Heads and Split.
+3. **Production acquisition gaps.** No familiar can be acquired, and
+   Shield and Counterspell have no casting route. Both belong to M3
+   spellcasting.
+4. **Carried from 23 December:**
+   * the GameMaster's `[]` beside a roster start-turn aura or Aura of
+     Authority;
+   * `[]` for Burst or Protection taken as the spatial fact;
+   * Split's missing backstop;
+   * the paused Relentless Rage save not rechecking the sphinx;
+   * unauditable past Hydra and Marilith history;
+   * Protection's discovery through Bound's table, and its 5 ft
+     approximated by 60 ft;
+   * Redirect Attack's ally and the Rust Monster's metal;
+   * a fall outside a tracked encounter beside an able sphinx;
+   * the story-wide Burst burden (an unstated list asks);
+   * Protective Magic's projected conditions;
+   * the AC6 disclosure items, and redaction of the move-path refusals;
+   * the untested multiclass no-order refusal;
+   * the re-ask promises (`enemies_within_10_feet`, `target_is_enemy`);
+   * Reactive Heads' head count;
+   * Split's execution needs;
+   * the 23 December refused-or-silent list (Improved Critical through an
+     award beside a contest);
+   * the creation and advancement gaps;
+   * the Heroic Inspiration duplicate.
+5. **Pre-existing, unchanged:** a creature's readied door is not counted
+   in the preflight ledger. Delivery spends it once, and no duplicate
+   spend is possible.
+
+**Not claimed.** This status claims none of the following:
+* full SRD playability, or any row closure;
+* the M1 exit;
+* Owner acceptance of the PR, of 15b-52 or of the playtest;
+* CI or review results;
+* closure of #231;
+* publication or activation.
+
+Graphify was not run for this update.
+
 ## Surfaced for the Owner
 
 * **Rage and Primal Knowledge (policy to confirm).** See "Rage and Primal

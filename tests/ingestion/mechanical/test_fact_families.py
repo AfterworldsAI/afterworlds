@@ -280,6 +280,9 @@ from tests.ingestion.mechanical.test_rage_benefit_and_rest_facts import (
     TRANCE,
     UNARMORED_DEFENSE,
 )
+from tests.ingestion.mechanical.test_reaction_response_facts import (
+    ALL as C27_PAYLOADS,
+)
 from tests.ingestion.mechanical.test_relentless_persistent_rage_facts import (
     ALL as C20_PAYLOADS,
 )
@@ -868,6 +871,7 @@ for _payload in (
     *C24_PAYLOADS,
     *C25_PAYLOADS,
     *C26_PAYLOADS,
+    *C27_PAYLOADS,
 ):
     _fact = fact_from_payload(_payload)
     EXEMPLARS.setdefault(_fact.FAMILY, _fact)  # type: ignore[union-attr]

@@ -1185,6 +1185,7 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "CreatureMultiattackFact.alternatives",
     "CreatureMultiattackFact.replacements",
     "CreatureRegenerationFact.suppressed_by",
+    "CreatureRollBonusReactionFact.rolls",
     "CreatureRollModifierFact.effects",
     "CreatureSaveEffectFact.failure_damage",
     "CreatureSizeFact.sizes",
@@ -1337,8 +1338,10 @@ _ACCEPTED_SOURCES = (
     # Fighting fills ``weapon_properties_any_of``.
     ("feats.defense", "defense"),
     ("feats.great_weapon_fighting", "great_weapon_fighting"),
+    # Schema 39's (C27): Burst of Ingenuity fills ``rolls``.
+    ("monsters.sphinxes.sphinx_of_wonder", "reactions"),
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c26.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c27.json"
 
 
 @cache

@@ -517,6 +517,29 @@ class _Answering:
         return self.answer
 
 
+class _Reacting:
+    """Dice with ``SequenceDice.react``'s signature: the GameMaster's answer
+    to a post-hit Reaction question is *answer* (``take``, ``decline`` or
+    ``inapplicable``), which must be one the question offers. Records each
+    question's facts (*asked*), so a Reaction never offered shows none."""
+
+    def __init__(self, dice: Any, answer: str) -> None:
+        self._dice, self.answer = dice, answer
+        self.asked: list[dict[str, Any]] = []
+
+    def roll(self, expression: str) -> Any:
+        return self._dice.roll(expression)
+
+    def react(
+        self, responder: Any, *, gamemaster: Any, player: Any, die: int | None = None
+    ) -> bool:
+        offered = {o.option_id.split(":")[0] for o in gamemaster.options}
+        assert self.answer in offered, (self.answer, offered)
+        assert gamemaster.decider == ("gamemaster", ""), gamemaster.decider
+        self.asked.append(dict(gamemaster.question or {}))
+        return self.answer == "take"
+
+
 def _keyed(value: Any, key: str) -> list[Any]:
     """Every value stored under *key* anywhere in *value* (a provenance)."""
     if isinstance(value, dict):
@@ -760,9 +783,12 @@ def _opportunity(case: dict[str, Any]) -> dict[str, Any]:
     encounter turn (``reactions.opportunity_triggers``, the yard of
     ``test_reactions``). *spent*: the creature's Reaction taken
     ``this_turn``, on an ``earlier_turn`` or in an ``unrecorded_turn``
-    record; *ready*: it holds a Ready. A refusal is attributed by removal,
-    whatever its wording: from ``hit_reactions.EVERY_TURN`` (Reactive), then
-    from ``reactions.EXTRA_OPPORTUNITY`` (Reactive Heads)."""
+    record; *ready*: it holds a Ready, and an offered Opportunity Attack is
+    then taken as play commits it (``coordination.react``) to see whether the
+    Ready survives. A refusal is attributed by removal, whatever its wording:
+    from both of Reactive's readings (the name, ``hit_reactions.EVERY_TURN``,
+    and C27's typed allowance, ``reactions.every_turn``), then from
+    ``reactions.EXTRA_OPPORTUNITY`` (Reactive Heads)."""
     from afterworlds.pipeline.rpg import hit_reactions, reactions
     from tests.pipeline.rpg.test_m1_reactive import _fight, _triggers
 
@@ -771,7 +797,21 @@ def _opportunity(case: dict[str, Any]) -> dict[str, Any]:
 
     def run() -> dict[str, Any]:
         triggers = _triggers(creature, document)
-        return {"offered": len({str(t.reactor.subject_id) for t in triggers})}
+        offered = len({str(t.reactor.subject_id) for t in triggers})
+        # The general rule (rules-glossary.md:1197): a Reaction taken leaves
+        # none until the taker's next turn, so an offer to a creature recorded
+        # spent is a contributor's change (a renewal), whatever names it.
+        out = {"offered": offered, "changed": bool(case.get("spent")) and offered > 0}
+        if case.get("ready") and triggers:
+            # A take ends an ordinary holder's Ready (15b-43); one kept is a
+            # contributor's change.
+            reactor = triggers[0].reactor
+            after, _ = coordination_state.react(
+                document, reactor, every_turn=reactions.per_turn_holder(creature)
+            )
+            kept = coordination_state.readied(after, reactor) is not None
+            out |= {"ready_kept": kept, "changed": out["changed"] or kept}
+        return out
 
     def without(module: Any, table: str) -> Callable[[], Any]:
         @contextmanager
@@ -781,17 +821,124 @@ def _opportunity(case: dict[str, Any]) -> dict[str, Any]:
 
         return removed
 
+    @contextmanager
+    def unreactive() -> Iterator[None]:
+        with (
+            patch.object(hit_reactions, "EVERY_TURN", frozenset()),
+            patch.object(reactions, "every_turn", lambda *_a, **_k: False),
+        ):
+            yield
+
     def heads() -> dict[str, Any]:
         return _attributed(
             run, without(reactions, "EXTRA_OPPORTUNITY"), "Reactive Heads"
         )
 
     try:
-        return _attributed(run, without(hit_reactions, "EVERY_TURN"), "Reactive")
+        return _attributed(run, unreactive, "Reactive")
     except AdjudicationRefusal as refusal:
         if "[attributed to" in refusal.detail:
             raise
     return heads()
+
+
+def _choosing(
+    sheet: TurnCharacter,
+    proposals: list[RollProposal],
+    named: tuple[Any, ...],
+    stored: tuple[Any, ...],
+    document: TurnCoordination | None,
+    answers: list[str],
+) -> dict[str, Any]:
+    """``test_shared_damage._play`` as production wires it, with sequences
+    (a Sojourner's choice can pause the Turn) and a provider answering each
+    forced ``decide_reaction`` with the next of *answers* (15b-44: asked in
+    the same adjudication). Returns what was asked, the Reactions the
+    records carry, and the pause's prompt and chooser, if any."""
+    from afterworlds.models.enums import DiceHandling
+    from afterworlds.pipeline.provider._models import ProviderToolCallPart
+    from afterworlds.pipeline.rpg.caller import DECIDE_REACTION_TOOL_NAME
+    from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+    from afterworlds.services.dnd5e_state.coordination import StoredCoordination
+    from tests.pipeline.rpg import test_shared_damage as shared
+    from tests.pipeline.rpg.test_adjudication_service import (
+        _STORY_ID,
+        _TURN_ID,
+        _FakeProvider,
+        _make_assembled,
+        _make_session,
+    )
+    from tests.pipeline.rpg.test_prose_holds import _low_dice
+    from tests.pipeline.rpg.test_turn_sequencing import actor_turn
+
+    asked: list[str] = []
+    left = list(answers)
+
+    class _Deciding(_FakeProvider):  # type: ignore[misc]
+        def call(self, request: Any) -> Any:
+            result = super().call(request)
+            if request.forced_tool_name != DECIDE_REACTION_TOOL_NAME:
+                return result
+            asked.append(request.rendered_blocks[-1].text)
+            if not left:
+                raise AssertionError(f"asked with no scripted answer: {asked[-1]}")
+            decision = {"question": 0, "decision": left.pop(0), "weapon": None}
+            part = ProviderToolCallPart(
+                tool_name=DECIDE_REACTION_TOOL_NAME,
+                tool_input={"decisions": [{**decision, "basis": "ac1 probe"}]},
+            )
+            return result.model_copy(update={"content_parts": [part]})
+
+    by_id = {str(s.subject_id): s for s in (sheet, *named, *stored)}
+    if document is None:
+        proposals = shared._on_its_turn(sheet, proposals)
+    dice = _low_dice()
+    result = RpgAdjudicationPassService(
+        adapter=D20RulesSystemAdapter(),
+        subject_loader=lambda _story, ref: by_id[str(ref.subject_id)],
+        coordination_loader=(
+            actor_turn(sheet)
+            if document is None
+            else lambda _story: StoredCoordination(_STORY_ID, 1, document)
+        ),
+        bounded_loader=lambda _story, _ref: [],
+        aura_loader=lambda _story: [],
+        template_loader=lambda _story, keys: [
+            s
+            for s in stored
+            if isinstance(s, TurnCreature)
+            and s.stored.state.template_record_key in keys
+        ],
+    ).adjudicate(
+        _make_assembled(),
+        _make_session(DiceHandling.AI_ROLLS),
+        sheet,
+        dice,
+        provider=_Deciding(
+            [p.model_dump(mode="json", exclude_none=True) for p in proposals]
+        ),
+        story_id=_STORY_ID,
+        originating_turn_id=_TURN_ID,
+        sequences=True,
+    )
+    out: dict[str, Any] = {
+        "rolled": dice.roll.called,
+        "asked": asked,
+        "unasked": left,
+        "reactions": [
+            json.loads(r.modifiers_json).get("reactions") for r in result.proposals
+        ],
+        "decisions": [
+            json.loads(r.modifiers_json).get("reaction_decisions")
+            for r in result.proposals
+        ],
+    }
+    if result.sequence is not None:
+        snapshot = result.sequence.pause.decision[0]
+        out |= {"paused": snapshot.prompt, "chooser": snapshot.chooser}
+    # A take changes the total; a decline or a pause is seen by name.
+    out["changed"] = any(out["reactions"])
+    return out
 
 
 def _burst(case: dict[str, Any]) -> dict[str, Any]:
@@ -837,8 +984,27 @@ def _burst(case: dict[str, Any]) -> dict[str, Any]:
     elif case.get("stated") == "empty":
         proposal = shared._stating(proposal)
     stored = () if route.startswith("own_") else (sphinx,)
+    if route == "familiar_check":
+        # The Sojourner's own familiar in the sphinx's form (Pact of the
+        # Chain), present and named in range: the choice is theirs.
+        from afterworlds.models.dnd5e_state import CreaturePresence
+        from tests.pipeline.rpg.test_burst_of_ingenuity import _familiar
+
+        sphinx = _familiar(fighter, CreaturePresence.PRESENT)
+        proposal, named, stored = shared._stating(CLIMB, sphinx), (), (sphinx,)
 
     def run() -> dict[str, Any]:
+        # Production wiring (a sequence service: sequences on) unless the case
+        # probes the sequences-off hold; *gm_answer*: the GameMaster's answer.
+        if case.get("sequences", True):
+            return _choosing(
+                fighter,
+                [proposal],
+                named,
+                stored,
+                document,
+                [case["gm_answer"]] if "gm_answer" in case else [],
+            )
         dice = shared._play(
             fighter, [proposal], *named, stored=stored, document=document
         )
@@ -895,6 +1061,9 @@ def _weapon_attack(case: dict[str, Any]) -> dict[str, Any]:
     faces = tuple(case.get("faces", (4,)))
     d20 = case.get("d20", 19)  # the attack roll's face
     proposal = _proposal(target, weapon, **facts)
+    dice: Any = _dice((d20,), faces)
+    if "gm_answer" in case:  # the GameMaster answers a post-hit Reaction
+        dice = _Reacting(dice, case["gm_answer"])
     if "reaction" in case:
         # The target's Reaction recorded taken in the attacker's encounter
         # turn (``this_turn``), an ``earlier_turn``, or a record stored before
@@ -903,20 +1072,30 @@ def _weapon_attack(case: dict[str, Any]) -> dict[str, Any]:
             proposal,
             attacker,
             None,
-            _dice((d20,), faces),
+            dice,
             gm_cheating=False,
             subjects={_key(target): target},
             coordination=_reaction_spent(attacker, target, case["reaction"]),
         )
     else:
-        record = _run(attacker, target, proposal, _dice((d20,), faces))
+        record = _run(attacker, target, proposal, dice)
     provenance = json.loads(record.modifiers_json)
     outcome = (provenance.get("damage") or {}).get("outcome")
-    return {
+    out = {
         "provenance": provenance,
         "effects": [(e.target, e.subject_kind) for e in record.sheet_effects],
         "changed": outcome not in _PLAIN,
     }
+    if isinstance(dice, _Reacting):
+        # What the GameMaster was asked (nothing: the Reaction never offered)
+        # and the attack's outcome after the answer. A miss rolls no damage,
+        # so here only a question asked is the Reaction's change.
+        out |= {
+            "asked": dice.asked,
+            "outcome": record.outcome,
+            "changed": bool(dice.asked),
+        }
+    return out
 
 
 def _creature_damage(case: dict[str, Any]) -> dict[str, Any]:
@@ -2022,10 +2201,11 @@ def test_bypassing_the_own_hit_reactions_is_reported(
 ) -> None:
     """With the targets' own Reactions unread (``hit_reactions.OWN``
     emptied), every hit a Parry, Riposte, Whirlwind of Sand, Redirect Attack,
-    Reflexive Antennae or Deflect Missile could answer lands: each an
-    omission. The pre-die over-hold (case 1) is reported as lifted; the
-    sight masks, Protection and the inapplicables are unchanged. The
-    Marilith's Parry on the reactive row goes the same way."""
+    Reflexive Antennae or Deflect Missile could answer lands unasked: each an
+    omission, the executed Parry cases included (the typed fact is still
+    bound, so the name table's loss alone is caught). The sight masks,
+    Protection and the inapplicables are unchanged. The Marilith's Parry on
+    the reactive row goes the same way."""
     from afterworlds.pipeline.rpg import hit_reactions
 
     monkeypatch.setattr(hit_reactions, "OWN", {})
@@ -2034,18 +2214,8 @@ def test_bypassing_the_own_hit_reactions_is_reported(
         lambda c: c["role"] == "applicable"
         and c["kind"] in ("weapon_attack", "hit_reaction_seam"),
     )
-    problems = compare("creature_attack_reaction")
-    differing = {int(p.split("[", 1)[1].split("]", 1)[0]) for p in problems}
-    assert differing == own | {1}, problems
-    for i in own:
-        assert _omitted(problems, f"creature_attack_reaction[{i}] applicable"), problems
-    assert any(
-        p.startswith(
-            "creature_attack_reaction[1] inapplicable weapon_attack: expected "
-            "refused_naming, observed silent"
-        )
-        for p in problems
-    ), problems
+    assert {0, 2, 3, 4, 5, 6, 7} <= own  # the seven Parry holders
+    _expected_only("creature_attack_reaction", own)
     _expected_only(
         "reactive",
         _indices(
@@ -2074,18 +2244,82 @@ def test_bypassing_protection_is_reported(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def test_bypassing_reactive_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With Reactive unread (``hit_reactions.EVERY_TURN`` emptied), a
-    Marilith spent on an earlier or unrecorded turn is passed over silently,
-    its Ready's end goes unguarded, and its Parry no longer holds: every
-    applicable case an omission, the same-turn and ordinary cases
+    """Reactive is read twice: by name (``hit_reactions.EVERY_TURN``, which
+    keeps a spent Marilith from being passed over) and from C27's typed
+    allowance (``reactions.every_turn``, which renews it). With both unread,
+    a Marilith spent on an earlier or unrecorded turn is passed over
+    silently, its Ready's end goes unguarded, and its Parry is never asked:
+    every applicable case an omission, the same-turn and ordinary cases
     unchanged. creature_attack_reaction is unchanged (an unspent Marilith)."""
-    from afterworlds.pipeline.rpg import hit_reactions
+    from afterworlds.pipeline.rpg import hit_reactions, reactions
 
     monkeypatch.setattr(hit_reactions, "EVERY_TURN", frozenset())
+    monkeypatch.setattr(reactions, "every_turn", lambda *_a, **_k: False)
     _expected_only(
         "reactive", _indices("reactive", lambda c: c["role"] == "applicable")
     )
     assert compare("creature_attack_reaction") == []
+
+
+def test_untyping_reactive_restores_the_holds(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With only the typed allowance unread (C27's ``reactions.every_turn``:
+    as on a release without it), the name keeps every spent Marilith held
+    rather than passed over: the renewals (the Opportunity Attack and Parry)
+    and the kept Ready are reported refused, and nothing is silent."""
+    from afterworlds.pipeline.rpg import reactions
+
+    monkeypatch.setattr(reactions, "every_turn", lambda *_a, **_k: False)
+    problems = compare("reactive")
+    assert {int(p.split("[", 1)[1].split("]", 1)[0]) for p in problems} == {0, 2, 6}
+    for i in (0, 2, 6):
+        assert any(
+            p.startswith(f"reactive[{i}] applicable")
+            and "expected executed, observed refused_naming" in p
+            for p in problems
+        ), problems
+
+
+def test_untyping_the_reaction_responses_restores_the_holds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With C27's typed responses unread (``reaction_choices.executable``
+    returning nothing, as on a release without the families), every Parry
+    and Burst take, decline or pause the comparison expects is reported
+    refused by name before any die, never silent. The pre-die Parry hold
+    returns too, so the hits Parry cannot turn (a total beyond the raised
+    AC, a natural 20, a miss: cases 1, 34, 35) are reported as over-held.
+    The retained holds and the other inapplicables are unchanged. Execution
+    rests on the bound fact, and the comparison's expectation on the
+    source, not on either."""
+    from afterworlds.pipeline.rpg import reaction_choices
+
+    monkeypatch.setattr(reaction_choices, "executable", lambda *_a, **_k: None)
+    over_held = {"creature_attack_reaction": {1, 34, 35}}
+    for row_id in ("creature_attack_reaction", "reactive", "burst_of_ingenuity"):
+        executed = _indices(row_id, lambda c: c["expect"] == "executed")
+        typed = {
+            i
+            for i in executed
+            if _rows()[row_id]["cases"][i]["kind"] in ("weapon_attack", "burst")
+        }
+        assert typed, row_id
+        held = over_held.get(row_id, set())
+        problems = compare(row_id)
+        assert {int(p.split("[", 1)[1].split("]", 1)[0]) for p in problems} == (
+            typed | held
+        ), problems
+        for i in typed:
+            assert any(
+                p.startswith(f"{row_id}[{i}] applicable")
+                and "expected executed, observed refused_naming" in p
+                for p in problems
+            ), problems
+        for i in held:
+            assert any(
+                p.startswith(f"{row_id}[{i}] inapplicable")
+                and "expected silent, observed refused_naming" in p
+                for p in problems
+            ), problems
 
 
 def test_bypassing_reactive_heads_is_reported(
@@ -2492,9 +2726,12 @@ def test_bypassing_the_dying_burst_guard_is_reported(
         ("death_burst", 4),
         ("death_burst", 5),
         ("greater_magic_resistance", 2),
-        # m1-reactac: the hit-Reaction, Reactive and Split holds.
-        *(("creature_attack_reaction", i) for i in (0, 1, 9, 10, 11, 12)),
-        ("reactive", 6),
+        # m1-reactac: the hit-Reaction, Reactive and Split holds. On C27 Parry
+        # (cases 0-7 and reactive 6) is asked after the d20, so only the
+        # retained holds are here: Riposte, Redirect Attack, Whirlwind of Sand,
+        # Reflexive Antennae, Deflect Missile and the unrecorded-turn Parry.
+        *(("creature_attack_reaction", i) for i in (8, 9, 10, 11, 12)),
+        ("reactive", 7),
         ("split", 0),
         ("split", 8),
     ],
