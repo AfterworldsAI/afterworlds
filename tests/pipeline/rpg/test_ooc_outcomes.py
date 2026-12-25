@@ -164,6 +164,24 @@ def test_a_gamemasters_reaction_gets_the_fixed_reply_and_never_the_die(
     assert reply(session, story.story_id, Question("roll", 16)) == UNVERIFIED
 
 
+def test_the_familiars_take_beside_a_gamemasters_is_hidden_never_counted(
+    session: Session,
+) -> None:
+    """The GameMaster's sphinx and the Sojourner's familiar each added 2 to
+    12 + 2 = 14 (final 18). Named by the die, the 14 or the 16 the Sojourner
+    saw after their own take, the reply is the fixed intended one; the final
+    18 is never confirmed."""
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(
+        session, story, chooser="sojourner", total=18, earlier=(("gamemaster", "take"),)
+    )
+    for number in (12, 14, 16):
+        found = reply(session, story.story_id, Question("roll", number, "success"))
+        assert found == HIDDEN, number
+    assert reply(session, story.story_id, Question("roll", 18)) == UNVERIFIED
+
+
 def test_a_parried_hit_is_never_called_a_hit(session: Session) -> None:
     story = _Story()
     _write(

@@ -1578,6 +1578,80 @@ typed fact; where the release states none, the roll keeps its precise pre-die re
   restart folds only the steps not yet accepted. So every accepted die and answer is served exactly
   once, and the question numbering does not drift.
 
+**Decision (15b-53): several responders, contests, Initiative and turn boundaries (#231 M1; proposed
+amendment to 15b-52, 2026-12-25; awaiting Codex review and Owner acceptance).** Release stays C27;
+versions `15b-manifest-22` / `15b-d20-30`; prompt v52. Where this text differs from 15b-52, this
+governs; 15b-52 otherwise stands.
+
+- **Several holders on one roll (amends 15b-52's range and held bullets).** SRD 5.2.1 states no
+  same-name rule for creature traits ("Combining Spell Effects" covers spells), so two sphinxes'
+  Bursts on one roll each add 2. Under "Simultaneous Effects" the turn's owner orders effects that
+  happen together; identical additions commute, so no order changes a total and none is offered.
+  Every bearing holder is bound before any die, and one holder that cannot be executed precisely
+  (an override, unrecorded uses, a non-typed fact, an ambiguous range) keeps the hold for all, so
+  none is skipped unasked. Each holder decides independently and is asked in one fixed, replayable
+  order: the GameMaster's holders by id, then the Sojourner's own. That order is a question order,
+  not an effect order. The GameMaster's question shows a total that includes earlier takes on that
+  die; it does not list which holder took them. The Sojourner's question still shows the faces and
+  the roll's label only (15b-52), never another holder's answer, an amount or a total. No player
+  knowledge of the GameMaster's decisions is claimed or implied.
+- **Contests and Initiative (amends 15b-52's held bullet).** A contest's checks and the Initiative
+  rolls of `start_encounter` and `join_encounter` now read the bonus (an Initiative roll is a
+  Dexterity check), and these operations govern the Reaction-answer rules. With several rollers the
+  GameMaster states range per roller in the proposal's top-level `reaction_coverage` (same shape as
+  a save effect's); a holder's own roll needs no range. One `auras_in_range` naming for several
+  rollers refuses as ambiguous (`INVALID_SELECTION`), as does a top-level `reaction_coverage` on any
+  other operation, which is never silently dropped. An unstated range beside another roller is asked
+  of the GameMaster (`MISSING_STATE`), writing nothing. A shared Initiative roll is one roll: a holder
+  in range of any member answers it for the whole group, its own group included. Order and ties
+  follow the answered totals, then the GameMaster's `tie_order`. Surprise's Disadvantage applies to
+  the die first. A holder whose Reaction is spent in the fight is not asked at a join. The encounter
+  record's per-roll entry gains `reaction` (the bonus its total includes) only when non-zero, so
+  earlier records are unchanged. The player's Initiative line shows each seen roll's total
+  truthfully, a GameMaster's +2 included and unexplained (the Owner accepts that numerical anomaly).
+  It never shows that key, the holder, its trait or its id. An unseen roll or combatant is left out
+  entirely, so hidden plot and ambushes stay protected.
+- **A creature created by the entry (new entrant).** A newcomer sphinx that takes Burst on its own
+  entry Initiative has no stored row yet: its spent use is applied to the state it is created with,
+  in the same delivered Turn, and its Reaction is spent in the encounter until its first turn. The
+  same holds when the start pauses for the Sojourner's own Initiative die, is reloaded, and the
+  GameMaster's question is asked on the delivering Turn. That Turn creates the sphinx once, under
+  the id the announcing Turn minted. A sphinx outside the order spends the use; its Reaction stays
+  untracked (15b-48).
+- **Reaction windows (amends 15b-52's same-delivery Parry hold).** A take spends the holder's
+  Reaction for the later operations of the same resolution, as the commit spends it. A turn start in
+  the run renews it where the commit would ("until the start of your next turn"; a typed per-turn
+  holder on every turn of combat), and the holder may be asked again. A decline spends nothing. A
+  later attack on a holder whose Reaction is spent lands with no question. Two holds are lifted: the
+  Parry hold on an attack after a turn start that followed an earlier attack, and the Burst hold on
+  a holder whose own turn starts later in the same Turn, which is asked again after that turn
+  start. A holder cannot spend its Reaction twice in one window:
+  - the preflight's action economy refuses an attack on a holder inside its own turn before any die;
+  - a creature's own Reaction-spending operation exists only as a trigger decision on an interrupted
+    Sojourner move, whose Turn holds no attack on a creature;
+  - a run refuses a second post-roll take by one holder.
+- **Eligibility at binding.** Each bound Burst holder is judged again on the state its die is rolled
+  in, with the turn edges before it applied. The preflight may count a holder with a timed
+  Incapacitated condition as able, because that condition may lapse at an edge. Such a holder is
+  asked only once the condition has actually lapsed. A holder with no daily use left is not asked.
+  An overridden authority still refuses.
+- **The GameMaster's question budget.** A Turn total: no more questions than the rolls drawn times
+  the distinct GameMaster-chosen holders, counting holders already answered on applied checkpoints.
+  It is not a per-roll cap. A repeated or non-advancing question fails before any provider call.
+- **Still held, before any die.** Burst on the `initiative` operation's roll, a first-aid check, a
+  death save (`begin_turn`) or a fall's save; and Burst chosen by the GameMaster in a Turn whose move
+  triggered Opportunity Attacks. That guard is vacuous for Parry. On an interrupted move every
+  attack targets the mover, a character, never a Parry holder.
+  A fall is scanned for a bearing holder at announce if any total one eligible reroll could leave
+  would reach Relentless Rage's save, so it refuses there before the reroll's question. Earlier, the
+  resumed save rolled unscanned. Where only a reroll could reach the save, this over-holds. The
+  remaining 15b-52 holds stand.
+- **Audit and evidence.** A take on one roller of a several-roller operation (a save effect, a
+  contest, Initiative) is recorded on the record's `reactions` but has no per-die final total, so
+  the out-of-character reader reports it `UNVERIFIED`. With a GameMaster take and the Sojourner's
+  own take on one die, the reader shows only their own take and total, and the GameMaster's amount
+  stays hidden.
+
 **Parity.** Given the same inputs and dice seeds, play with the map view open and closed produces
 identical revisions, ledger events and outcomes. Opening the view reads the player view only.
 

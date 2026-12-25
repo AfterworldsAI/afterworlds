@@ -467,6 +467,58 @@ def renews(
     return reaction_renewable(document, subject) and every_turn(creature)
 
 
+def post_roll_spent(
+    document: TurnCoordination, record: ResolvedAdjudicationRecord
+) -> TurnCoordination:
+    """*document* with *record*'s post-roll takes (Parry, Burst of
+    Ingenuity) spent as the Turn's commit spends them (the orchestrator's
+    ``_commit_coordination``): each holder in the Initiative order, a typed
+    per-turn holder's under its allowance (#231 M1). A later operation of
+    the same resolution then reads that Reaction as spent, as the commit
+    will, until a turn start renews it."""
+    from afterworlds.services.dnd5e_state.coordination import react
+
+    for by in record.reactions_taken:
+        holder = _ref(by)
+        encounter = document.encounter
+        if encounter is not None and holder in {e.subject for e in encounter.order}:
+            document, _ = react(
+                document, holder, every_turn=by in record.reactions_every_turn
+            )
+    return document
+
+
+def renew_in_run(
+    dice: object,
+    document: TurnCoordination,
+    subjects: dict[tuple[str, str], TurnSubject],
+) -> None:
+    """Let a sequence's *dice* ask again, after a turn start, every combatant
+    whose Reaction *document* shows back (#231 M1). SRD 5.2.1 Reactions: a
+    Reaction taken can't be taken again "until the start of your next turn";
+    Reactive (C27 ``creature_reaction_allowance``) gives one "on every turn
+    of combat". Both are read as the commit reads them (the holder's own
+    turn start clears its record; :func:`renews`), so the run asks exactly
+    where the commit would accept the take. A holder outside the Initiative
+    order keeps the run's one take."""
+    from afterworlds.pipeline.rpg.rerolls import _source_of
+
+    source = _source_of(dice)
+    renew = getattr(type(source), "renew", None)
+    encounter = document.encounter
+    if renew is None or encounter is None:
+        return
+    back = []
+    for entry in encounter.order:
+        ref = entry.subject
+        creature = subjects.get((ref.kind, str(ref.subject_id)))
+        if not reaction_spent(document, ref) or (
+            isinstance(creature, TurnCreature) and renews(document, ref, creature)
+        ):
+            back.append((ref.kind, str(ref.subject_id)))
+    renew(source, back)
+
+
 def may_still_react(
     document: TurnCoordination, subject: SubjectReference, creature: TurnCreature
 ) -> bool:

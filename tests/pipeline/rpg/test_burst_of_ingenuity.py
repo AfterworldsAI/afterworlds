@@ -15,6 +15,7 @@ reader unless a case says so.
 from __future__ import annotations
 
 import dataclasses
+import json
 import re
 from typing import Any
 from uuid import uuid4
@@ -634,8 +635,13 @@ def test_a_newcomer_sphinx_entering_combat_holds_its_initiative() -> None:
             }
         )
 
+    # Beside the Fighter's roll its range is asked first (per roller).
     _held(
         lambda: _play(fighter, [start(SPHINX)], document=TurnCoordination()),
+        RefusalKind.MISSING_STATE,
+    )
+    _held(
+        lambda: _play(fighter, [_stating(start(SPHINX))], document=TurnCoordination()),
         RefusalKind.UNSUPPORTED_CAPABILITY,
     )
     wolf = start("animals.wolf")
@@ -643,10 +649,15 @@ def test_a_newcomer_sphinx_entering_combat_holds_its_initiative() -> None:
 
 
 def test_a_sphinx_entering_combat_holds_its_own_initiative() -> None:
+    """Sequences off, no decision can be asked: once its range to the
+    Fighter's roll is stated, the sphinx's own Initiative is held."""
     fighter, sphinx = _fighter(), _sphinx(spent=0)
     _held(
         lambda: _play(
-            fighter, [_start([fighter, sphinx])], sphinx, document=TurnCoordination()
+            fighter,
+            [_stating(_start([fighter, sphinx]))],
+            sphinx,
+            document=TurnCoordination(),
         ),
         RefusalKind.UNSUPPORTED_CAPABILITY,
         sphinx,
@@ -668,10 +679,20 @@ def test_a_nonparticipating_sphinx_is_asked_about_at_combat_start() -> None:
             fighter, [proposal], wolf, stored=(sphinx,), document=TurnCoordination()
         )
 
+    from afterworlds.models.rpg import ReactionCoverage
+    from tests.pipeline.rpg.test_creature_attacks import _ref
+
     _held(lambda: run(start), RefusalKind.MISSING_STATE, sphinx)
-    _held(
-        lambda: run(_stating(start, sphinx)), RefusalKind.UNSUPPORTED_CAPABILITY, sphinx
+    # One naming for two rollers is ambiguous; per roller it is the hold.
+    _held(lambda: run(_stating(start, sphinx)), RefusalKind.INVALID_SELECTION, sphinx)
+    near_wolf = _stating(start).model_copy(
+        update={
+            "reaction_coverage": (
+                ReactionCoverage(holder=_ref(sphinx), rollers=(_ref(wolf),)),
+            )
+        }
     )
+    _held(lambda: run(near_wolf), RefusalKind.UNSUPPORTED_CAPABILITY, sphinx)
     assert run(_stating(start)).roll.called
     # The same bystander with both uses spent asks nothing.
     spent = _sphinx(spent=2)
@@ -1288,27 +1309,189 @@ def test_the_sojourners_familiar_is_asked_with_no_hidden_number() -> None:
             assert hidden not in prompt, prompt
 
 
-def test_unsupported_shapes_stay_held_with_per_roller_range() -> None:
-    """Stated per roller, what the engine does not resolve still holds
-    before any die: two holders in one breath (no order between them is
-    built) and a holder with no recorded uses."""
+def _by_id(*holders: Any) -> list[Any]:
+    """*holders* in the engine's asking order (the GameMaster's, by id)."""
+    return sorted(holders, key=lambda h: str(h.subject_id))
+
+
+def _spends(record: Any, holder: Any) -> int:
+    return sum(e.subject_id == holder.subject_id for e in record.sheet_effects)
+
+
+@pytest.mark.parametrize(
+    "script", [("take", "take"), ("take", "decline"), ("decline", "take")]
+)
+def test_two_sphinxes_answer_one_check_in_turn_and_their_bonuses_add(
+    script: tuple[str, str],
+) -> None:
+    """Two GameMaster sphinxes in range of one climb: each is asked on its
+    own, once, by id; each take adds its own +2 (SRD 5.2.1 has no same-name
+    rule for creature traits) and spends that holder's use and Reaction
+    alone. The total is the die plus the climb's modifiers plus every take."""
+    first, second = _by_id(_sphinx(spent=0), _sphinx(spent=0))
+    climb = _stating(CLIMB, first, second)
+    out = _choose([climb], stored=(first, second), answers=script)
+    assert len(out["asked"]) == 2 and not out["unasked"]
+    assert _rollers_asked_holders(out, first, second) == [0, 1]
+
+    def climbed(answers: tuple[str, ...]) -> Any:
+        [found] = [
+            r
+            for r in _records([climb], stored=(first, second), answers=answers)
+            if r.check_label == CLIMB.check_label
+        ]
+        return found
+
+    record, base = climbed(script), climbed(("decline",) * 2)
+    takes = script.count("take")
+    assert record.total == base.total + 2 * takes
+    reactions = json.loads(record.modifiers_json).get("reactions") or []
+    holders = [first, second]
+    assert [r["holder"]["id"] for r in reactions] == [
+        str(h.subject_id) for h, a in zip(holders, script, strict=True) if a == "take"
+    ]
+    assert all(r["added"] == 2 and r["die"] == reactions[0]["die"] for r in reactions)
+    for holder, answer in zip(holders, script, strict=True):
+        assert _spends(record, holder) == (answer == "take")
+    assert [str(r.subject_id) for r in record.reactions_taken] == [
+        r["holder"]["id"] for r in reactions
+    ]
+    decided = json.loads(record.modifiers_json)["reaction_decisions"]
+    assert [d["decision"] for d in decided] == list(script)
+
+
+@pytest.mark.parametrize("first", ["take", "decline"])
+def test_a_holders_own_later_turn_renews_its_reaction_within_the_turn(
+    first: str,
+) -> None:
+    """A climb, the Fighter's turn ends, the sphinx's own turn begins, a
+    second climb. SRD 5.2.1: a Reaction taken returns at the start of the
+    taker's next turn. So a take on the first climb leaves it asked again on
+    the second; a decline leaves it unspent and asked again too. Never held
+    (the lifted over-hold), and its 2/Day uses are spent once per take."""
+    fighter, sphinx = _fighter(), _sphinx(spent=0)
+    roster = _roster(fighter, sphinx, begun=fighter)
+    turn = [
+        _stating(CLIMB, sphinx),
+        _turn_edge("end_turn", fighter),
+        _turn_edge("begin_turn", sphinx),
+        _stating(CLIMB, sphinx),
+    ]
+    from tests.pipeline.rpg.test_ac1_contributor_comparison import _choosing
+
+    out = _choosing(fighter, turn, (), (sphinx,), roster, [first, "take"])
+    assert out["rolled"] and not out["unasked"]
+    assert len(out["asked"]) == 2, out["asked"]
+    taken = [r for r in out["reactions"] if r]
+    assert len(taken) == (2 if first == "take" else 1), taken
+
+
+def test_a_renewed_holder_with_no_use_left_is_not_asked_again() -> None:
+    """Its last daily use taken on the first climb: its own turn start
+    renews the Reaction, but no use is left, so the second climb rolls
+    unasked rather than refusing after a die."""
+    from tests.pipeline.rpg.test_ac1_contributor_comparison import _choosing
+
+    fighter, sphinx = _fighter(), _sphinx(spent=1)
+    roster = _roster(fighter, sphinx, begun=fighter)
+    turn = [
+        _stating(CLIMB, sphinx),
+        _turn_edge("end_turn", fighter),
+        _turn_edge("begin_turn", sphinx),
+        _stating(CLIMB, sphinx),
+    ]
+    out = _choosing(fighter, turn, (), (sphinx,), roster, ["take"])
+    assert out["rolled"] and len(out["asked"]) == 1, out["asked"]
+    assert len([r for r in out["reactions"] if r]) == 1
+
+
+def test_without_its_own_turn_start_a_spent_holder_is_not_asked_again() -> None:
+    """Control: another creature's turn begins instead, so the sphinx's take
+    on the first climb still spends its Reaction and the second climb is not
+    asked (it rolls as made)."""
+    fighter, sphinx, dragon = _fighter(), _sphinx(spent=0), _wyrmling()
+    roster = _roster(fighter, dragon, sphinx, begun=fighter)
+    turn = [
+        _stating(CLIMB, sphinx),
+        _turn_edge("end_turn", fighter),
+        _turn_edge("begin_turn", dragon),
+        _stating(CLIMB, sphinx),
+    ]
+    from tests.pipeline.rpg.test_ac1_contributor_comparison import _choosing
+
+    out = _choosing(fighter, turn, (dragon,), (sphinx,), roster, ["take"])
+    assert out["rolled"] and len(out["asked"]) == 1, out["asked"]
+
+
+def _rollers_asked_holders(out: dict[str, Any], *holders: Any) -> list[int]:
+    """Which of *holders* each GameMaster question asks about, in order."""
+    return [
+        next(n for n, h in enumerate(holders) if str(h.subject_id) in q)
+        for q in out["asked"]
+    ]
+
+
+def test_two_holders_per_roller_each_answer_their_own_rollers() -> None:
+    """Stated per roller: one sphinx near each wolf of a breath, then both
+    near the same wolf. Each holder is asked only on the saves it covers, and
+    two takes on one wolf's save add 4; the other wolf's save is as rolled."""
     dragon = _wyrmling()
     wolves = (_mob("animals.wolf", hp=40), _mob("animals.wolf", hp=40))
-    first, second = _sphinx(spent=0), _sphinx(spent=0)
-    both = _covering(
+    first, second = _by_id(_sphinx(spent=0), _sphinx(spent=0))
+    apart = _covering(
         _stating(_breath(dragon, *wolves)), (first, wolves[:1]), (second, wolves[1:])
     )
-    _held(
-        lambda: _choose([both], dragon, *wolves, stored=(first, second)),
-        RefusalKind.UNSUPPORTED_CAPABILITY,
-        first,
-        second,
+    together = _covering(
+        _stating(_breath(dragon, *wolves)), (first, wolves[:1]), (second, wolves[:1])
     )
-    unrecorded = _sphinx()
-    breath = _covering(_stating(_breath(dragon, *wolves)), (unrecorded, wolves))
+
+    def saves(proposal: RollProposal, script: tuple[str, ...]) -> dict[str, Any]:
+        [record] = [
+            r
+            for r in _records(
+                [proposal], dragon, *wolves, stored=(first, second), answers=script
+            )
+            if "targets" in json.loads(r.modifiers_json or "{}")
+        ]
+        return _saves(record)
+
+    out = _choose(
+        [apart], dragon, *wolves, stored=(first, second), answers=("take",) * 2
+    )
+    assert _rollers_asked(out, *wolves) == [0, 1]
+    assert _rollers_asked_holders(out, first, second) == [0, 1]
+    out = _choose(
+        [together], dragon, *wolves, stored=(first, second), answers=("take",) * 2
+    )
+    assert _rollers_asked(out, *wolves) == [0, 0]
+    assert _rollers_asked_holders(out, first, second) == [0, 1]
+    w0, w1 = (str(w.subject_id) for w in wolves)
+    rolled = saves(together, ("decline",) * 2)
+    both = saves(together, ("take", "take"))
+    assert both[w0]["total"] == rolled[w0]["total"] + 4
+    assert json.dumps(both[w1]) == json.dumps(rolled[w1])
+
+
+def test_one_holder_that_cannot_execute_keeps_the_hold_for_all() -> None:
+    """Beside an able sphinx, a second whose uses are unrecorded (whether one
+    is left is unknown) holds the whole roll before any die: no holder is
+    silently left out, and neither is asked."""
+    dragon = _wyrmling()
+    wolves = (_mob("animals.wolf", hp=40), _mob("animals.wolf", hp=40))
+    able, unrecorded = _sphinx(spent=0), _sphinx()
+    breath = _covering(
+        _stating(_breath(dragon, *wolves)), (able, wolves[:1]), (unrecorded, wolves)
+    )
     _held(
-        lambda: _choose([breath], dragon, *wolves, stored=(unrecorded,)),
+        lambda: _choose([breath], dragon, *wolves, stored=(able, unrecorded)),
         RefusalKind.UNSUPPORTED_CAPABILITY,
+        able,
+        unrecorded,
+    )
+    _held(
+        lambda: _choose([_stating(CLIMB, able, unrecorded)], stored=(able, unrecorded)),
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        able,
         unrecorded,
     )
 
@@ -1381,20 +1564,22 @@ def test_unrecorded_uses_keep_the_hold_with_sequences() -> None:
     )
 
 
-def test_initiative_keeps_its_hold_with_sequences() -> None:
-    """Initiative totals do not read the bonus yet: still refused."""
+def test_initiative_range_is_stated_per_roller_before_any_die() -> None:
+    """Initiative now reads the bonus (positives:
+    ``test_initiative_burst.py``). Its range is per roller, as a save
+    effect's: unstated beside another roller it is asked, and one
+    ``auras_in_range`` naming for the sphinx's own roll and the Fighter's is
+    ambiguous, pointing to ``reaction_coverage``. Neither names the sphinx."""
     fighter, sphinx = _fighter(), _sphinx(spent=0)
     from tests.pipeline.rpg.test_ac1_contributor_comparison import _choosing
 
-    _held(
-        lambda: _choosing(
-            fighter,
-            [_start([fighter, sphinx])],
-            (sphinx,),
-            (),
-            TurnCoordination(),
-            [],
-        ),
-        RefusalKind.UNSUPPORTED_CAPABILITY,
-        sphinx,
+    def run(proposal: RollProposal) -> Any:
+        return _choosing(fighter, [proposal], (sphinx,), (), TurnCoordination(), [])
+
+    start = _start([fighter, sphinx])
+    asked = _held(lambda: run(start), RefusalKind.MISSING_STATE, sphinx)
+    assert asked.detail == burst._ASKED  # noqa: SLF001
+    named = _held(
+        lambda: run(_stating(start, sphinx)), RefusalKind.INVALID_SELECTION, sphinx
     )
+    assert "reaction_coverage" in named.detail

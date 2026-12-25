@@ -244,17 +244,12 @@ def test_a_parry_in_a_moves_interrupted_turn_holds_before_any_die() -> None:
     _named(caught.value, "Parry")
 
 
-def test_a_parry_after_a_renewing_turn_start_holds_before_any_die() -> None:
-    """Club, then the rat's turn begins (the Knight's Reaction could renew
-    there), then the rat's Bite: one delivery answers each holder once, so
-    the Bite's Parry is held, never skipped unasked."""
-    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
-    from tests.pipeline.rpg.test_m1_hit_reactions import _named
-
+def test_a_parry_after_a_turn_start_binds() -> None:
+    """Club, then the rat's turn begins, then the rat's Bite: the run renews
+    each holder at a turn start as the commit does (parry28,
+    ``test_m1_parry_windows.py``), so the Bite's Parry is no longer held."""
     fighter, knight, rat, opening, bite = _parry_turn()
-    with pytest.raises(AdjudicationRefusal) as caught:
-        _prepared([*opening, bite], fighter, rat, knight)
-    _named(caught.value, "Parry")
+    _prepared([*opening, bite], fighter, rat, knight)
 
 
 def test_burst_is_asked_with_no_weapon_test() -> None:
@@ -449,6 +444,79 @@ def test_the_sojourners_familiar_is_asked_on_a_shown_roll_only() -> None:
     assert all(s.decision is None for s in hidden.new_steps)  # never asked
     [kept] = hidden.answers[0]
     assert (kept["decision"], kept["asked"]) == ("decline", False)
+
+
+CHECK = RollRequest(
+    purpose=RollPurpose.SKILL_CHECK,
+    roller=("character", ACTOR),
+    label="Athletics check",
+    modifiers=(("Strength", 3, None),),
+    dc=20,
+)
+
+
+def _burst(holder: str, chooser: tuple[str, str] | None) -> Any:
+    return reaction_choices.Responder(
+        holder=("creature", holder),
+        name="Pip" if chooser else "Riddler",
+        response=BURST,
+        rollers=frozenset({("character", ACTOR)}),
+        chooser=chooser,
+        left=2,
+        spend=(),
+    )
+
+
+def test_a_gamemaster_and_a_sojourner_holder_answer_one_die_through_a_pause() -> None:
+    """One shown check answered by a GameMaster sphinx and the Sojourner's
+    familiar (the engine's order: the GameMaster's first). The GameMaster is
+    asked in the adjudication; the Sojourner is then paused with the faces
+    and label only, never the GameMaster's holder, answer or a total; on
+    resume each answer is replayed once, the die is drawn once, and both
+    takes add (14 + 3 + 2 + 2)."""
+    gm_id, mine_id = sorted((str(uuid4()), str(uuid4())))
+    gm, mine = _burst(gm_id, None), _burst(mine_id, ("character", ACTOR))
+    backend = _Backend(14)
+
+    def run(dice: SequenceDice) -> DiceResult:
+        dice.holders = {}
+        dice.responders = (gm, mine)
+        with dice.operation(0, False):
+            return dice.roll_described("1d20", CHECK)
+
+    dice = SequenceDice(
+        backend=backend,
+        sequence_id=SEQUENCE,
+        actor=("character", ACTOR),
+        player_rolls=False,
+        gamemaster=True,
+    )
+    with pytest.raises(GameMasterDecisionRequired) as asked:
+        run(dice)
+    snapshot, op, index = asked.value.decision
+    assert {o.option_id for o in snapshot.options} == {f"take:{gm_id}", "decline"}
+    dice = dice.restarted(AcceptedDecision(snapshot, f"take:{gm_id}", op, index))
+    with pytest.raises(PlayerInputRequired) as paused:
+        run(dice)
+    assert not isinstance(paused.value, GameMasterDecisionRequired)
+    pending, op, index = paused.value.decision
+    assert pending.chooser == "sojourner"
+    dumped = json.dumps(pending.model_dump(mode="json"))
+    assert gm_id not in dumped and gm.name not in dumped
+    text = " ".join(
+        (pending.prompt, *(o.player_visible_label for o in pending.options))
+    )
+    for leaked in ("total", "DC", "19", "21", "decline"):
+        assert leaked not in text, (leaked, text)
+    assert "Athletics check" in pending.prompt and "14" in pending.prompt
+    dice = dice.restarted(AcceptedDecision(pending, f"take:{mine_id}", op, index))
+    result = run(dice)
+    assert backend.calls == 1 and result.chosen == 14 and result.bonus == 4
+    assert [t.responder.holder[1] for t in dice.taken[0]] == [gm_id, mine_id]
+    assert [(a["chooser"], a["decision"]) for a in dice.answers[0]] == [
+        ("gamemaster", "take"),
+        ("player", "take"),
+    ]
 
 
 def test_a_reaction_before_any_die_is_a_defect() -> None:

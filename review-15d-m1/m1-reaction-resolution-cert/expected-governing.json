@@ -1,0 +1,8 @@
+{
+ "governing": {
+  "contest": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]],
+  "join_encounter": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]],
+  "start_encounter": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]]
+ },
+ "exclusions_move": true
+}

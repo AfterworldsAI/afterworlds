@@ -1655,3 +1655,116 @@ facts. The bypass tests cover each layer:
   name, and every applicable case becomes an omission.
 
 The precision no-die list now holds only the retained holds.
+
+## C27 Reaction resolution (25 December 2026; `crd-15d/m1-reaction-resolution`)
+
+Base `87864fde` (#262 merged), uncommitted, with the peers' uncommitted
+Reaction-resolution engine in the shared tree. The binding is still C27, and
+no new release is minted. The runtime reads adapter `15b-d20-30` and manifest
+`15b-manifest-22` from `capability.py`. This section supersedes the C27
+section above for `burst_of_ingenuity`. It closes no row and activates
+nothing. All results are focused diagnostics only. They are not CI, full
+gates, Codex review or acceptance.
+
+### Rules read (SRD 5.2.1)
+
+* Burst (`monsters-A-Z.md`:15976) answers "an ability check or a saving
+  throw". A contest's check is an ability check. Initiative is a Dexterity
+  check (`playing-the-game.md`:891).
+* A shared Initiative roll gives "each member of the group ... the same
+  Initiative" (:891). A take on one member's roll therefore moves every
+  member's entry.
+* SRD 5.2.1 has no same-name rule for creature traits. "Combining Spell
+  Effects" (`spells.md`:252) covers spells only. Two sphinxes' takes add +4.
+* "When you take a Reaction, you can't take another one until the start of
+  your next turn" (`playing-the-game.md`:695). A holder may take Burst
+  before its own turn starts later in the same Turn.
+
+None of these is ambiguous, so no Owner tradeoff is flagged.
+
+### What the comparison expects now
+
+All probes run through `RpgAdjudicationPassService` with production wiring
+(sequences on). Each GameMaster answer is scripted through the forced
+`decide_reaction`. A take is pinned by the total its consumer reads: the
+check's total, each Initiative entry, or the contest side. That total is
+compared against a declined run (`moved`). So a record that states +2 while
+the order or the comparison ignores it fails the comparison.
+
+| Executes (case) | Precise refusal before any die (case) |
+| --- | --- |
+| Its own Initiative, taken and declined (17, 18) | Range unstated: its own Initiative beside another roller (9), a check (1) |
+| Another's Initiative, per roller (19) | One `auras_in_range` naming for several rollers: a start (11), a contest (27) |
+| A shared roll answered through its second member, +2 on both entries (21) | A second holder with unrecorded uses holds the whole roll (30); unrecorded uses (14) |
+| A wolf joining beside it (22), and its own join (24) | Sequences off (15) |
+| A contest side, per roller (25) | **Retained hold:** a dying character's turn-start death save (31) |
+| Two holders on one check, +4 (28); a second Incapacitated, +2 (29) | |
+| A check taken before the holder's own turn starts later in the same Turn (34; pair 35 without it). The earlier hold on that shape is lifted | |
+
+Inapplicable controls stay silent:
+* both uses spent on per-roller Initiative (20);
+* the joining sphinx's Reaction already spent in the fight (23);
+* a contest stated empty (26);
+* a death save stated empty (32);
+* the earlier spent, Incapacitated, empty and attack cases.
+
+Case 33 (its own Initiative, then the same Turn begins its own turn) is
+masked by the general rule that a turn edge after a start comes in a later
+Turn, before any Burst question.
+
+**Limit: `moved` is a sum.** It is taken over every total of the Turn's
+records. Cases 19, 22 and 25 therefore show that the takes added 2, but not
+which roller's total moved. The notes give the expected roller, and the
+per-roller placement is proven in `test_initiative_burst.py` and
+`test_burst_contests.py`.
+
+The contest cases bind the S1 contest authority in memory, as the contest's
+own tests do (`test_contests.s1_index`). They are the only probes here that
+do so. The sphinx is on the selected C27.
+
+### Controlled negatives (new or widened)
+
+* `test_bypassing_burst_is_reported` (`burst.TEMPLATES` emptied): every
+  applicable case without a stated per-roller range becomes an omission. A
+  case that states `reaction_coverage` for the sphinx is refused by the
+  range's own check instead ("cannot answer"). That is reported and is not
+  silent. The masked case 33 is unchanged.
+* `test_untyping_the_reaction_responses_restores_the_holds` now includes the
+  new executed cases. Each is reported refused by name.
+* `test_narrowing_the_answerable_operations_restores_the_holds`: with
+  `contest`, `start_encounter` and `join_encounter` removed from
+  `service._ANSWERABLE`, exactly the contest and Initiative takes and
+  declines are reported refused.
+* `test_a_total_that_ignores_the_take_is_reported`: with each Initiative die's
+  bonus zeroed, the record still states the take. Every Initiative take then
+  fails on its `moved` value, even though its outcome class stays `executed`.
+  With a contest die's bonus zeroed, the sequence's own replay check raises
+  (`not reproduced`) and the Turn fails closed.
+* `test_a_burst_refusal_rolls_no_die`: no die is drawn before any expected
+  Burst refusal that runs with sequences on.
+* Removal attribution drops the stated per-roller range along with the
+  template, so a per-roller refusal is attributed to Burst.
+
+### Proven elsewhere, not probed here
+
+* **Parry across a renewing turn start.** In one delivery, the holder's own
+  `begin_turn` falls between two attacks. The Knight is asked once in each
+  legal window, and both answers commit (`reactions.renew_in_run`,
+  `post_roll_spent`). This is proven on delivered Turns in
+  `test_parry_window_turns.py`, which the `creature_attack_reaction` row now
+  cites. Its probes run one attack each, so no case moved.
+* **A sphinx entering as a newcomer** takes Burst on its own entry
+  Initiative on a delivered Turn (`test_initiative_burst_turn.py`). The
+  probes here use a stored sphinx through the service.
+
+### Not moved
+
+* **Fall saves** (`burst.fall`) stay held and are not probed here.
+* **The 336-profile Initiative exit** belongs to the playability document.
+  This section shows only that a Sphinx of Wonder with a use left can now
+  start, or join, an encounter through the service.
+
+**Evidence.** `test_ac1_contributor_comparison.py`: 306 passed, through
+`scripts/run_focused_tests.py` (focused diagnostics only). Black and Ruff
+are clean on the file. The runtime files it depends on were byte-identical
+before and after the run.

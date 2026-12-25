@@ -37,7 +37,7 @@ from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.orchestrator.service import _with_fall
 from afterworlds.pipeline.rpg import falls, rage
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.falls import fall_from, fall_operation, fall_record
 from afterworlds.pipeline.rpg.models import AdjudicationPassResult, PlayerInputRequired
@@ -115,10 +115,11 @@ def _merged(
     *,
     player_rolls: bool = False,
     auras: Callable[[TurnCharacter], None] | None = None,
+    fall: FallRoll = TEN_FT,
 ) -> AdjudicationPassResult | str:
     return _with_fall(
         AdjudicationPassResult(proposals=(), writer_views=()),
-        _moved(),
+        _moved(fall),
         ("character", str(hero.sheet_id)),
         hero,
         gm_cheating=False,
@@ -264,6 +265,71 @@ def test_a_heroic_inspiration_holder_may_reroll_the_falls_die(
     [taken] = json.loads(claimed.modifiers_json)["rerolls"]
     assert taken["ability"] == "heroic_inspiration"
     dice.unclaimed()
+
+
+def test_a_reroll_that_could_reach_the_save_is_scanned_before_its_question(
+    rolled: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#231 M1 (fall28): the fall's die shows 1, which Rage halves to 0, but
+    Heroic Inspiration's reroll of that die can reach the drop to 0 that
+    Relentless Rage's save follows. The pause is the reroll's question, and
+    the resumed save is never scanned (``sequence._replay`` has no scan), so
+    the aura and Burst scan runs before that question; a holder bearing on
+    the save refuses the fall there. Without a reroll the 1 scans nothing."""
+    from afterworlds.pipeline.rpg import rerolls
+
+    hero = _raging(11, current=AT)
+    actor = ("character", str(hero.sheet_id))
+    low = dataclasses.replace(TEN_FT, raw_rolls=(1,), total=1)
+    scanned: list[TurnCharacter] = []
+    # No reroll: the 1 leaves Hit Points, so no save and no scan.
+    merged = _merged(hero, fall=low, auras=scanned.append)
+    assert isinstance(merged, AdjudicationPassResult) and merged.sequence is None
+    assert scanned == []
+
+    holder = rerolls.Holder(
+        subject=actor, heroic=rerolls.Source(rerolls.HEROIC, False, None, "digest")
+    )
+    monkeypatch.setattr(
+        rerolls, "holder_of", lambda c: holder if c.sheet_id == hero.sheet_id else None
+    )
+    merged = _merged(hero, fall=low, auras=scanned.append)
+    assert isinstance(merged, AdjudicationPassResult)
+    start = merged.sequence
+    assert start is not None and start.pause.decision is not None
+    assert [o.option_id for o in start.pause.decision[0].options] == [
+        "heroic_inspiration:0",
+        "keep",
+    ]
+    assert len(scanned) == 1  # before the reroll's question
+
+    # The resume can reach the save: the reroll (a 6) drops it to 0 and the
+    # Relentless question follows, with no scan of its own.
+    [die] = start.steps
+    assert die.roll is not None and start.fall is not None
+    dice = SequenceDice(
+        backend=SystemRandomDiceService(),
+        sequence_id=start.sequence_id,
+        actor=actor,
+        player_rolls=False,
+        rolls={0: [die.roll]},
+        accept=AcceptedDecision(start.pause.decision[0], "heroic_inspiration:0", 0, 0),
+    )
+    rerolls.bind(dice, hero, {})
+    with dice.operation(0, False), pytest.raises(PlayerInputRequired) as asked:
+        fall_operation(fall_from(start.fall), hero, dice, gm_cheating=False)
+    assert asked.value.decision is not None
+    assert [o.option_id for o in asked.value.decision[0].options] == [
+        "relentless_rage",
+        "drop_to_0",
+    ]
+    assert rolled == ["1d6"]
+
+    def bearing(_mover: TurnCharacter) -> None:
+        raise AdjudicationRefusal(RefusalKind.UNSUPPORTED_CAPABILITY, "held")
+
+    refused = _merged(hero, fall=low, auras=bearing)
+    assert isinstance(refused, str) and "held" in refused
 
 
 def test_a_player_rolled_story_asks_for_the_save_die_next(rolled: list[str]) -> None:

@@ -78,9 +78,17 @@ __all__ = [
 #: The option that declines every responder of a question.
 DECLINE = "decline"
 #: Rolls whose totals read :attr:`.DiceResult.bonus` (``checks.RolledCheck``,
-#: ``saves.RolledSave``). A contest or Initiative total does not yet.
+#: ``saves.RolledSave``, ``contests.roll``). A contest's check is
+#: ``CONTESTED`` (an ability check, ``play.d20_tests/contest``); Initiative is
+#: an ``ABILITY_CHECK``. Which operations may bind a responder at all is the
+#: service's ``_ANSWERABLE``.
 ROLL_PURPOSES = frozenset(
-    {RollPurpose.ABILITY_CHECK, RollPurpose.SKILL_CHECK, RollPurpose.SAVING_THROW}
+    {
+        RollPurpose.ABILITY_CHECK,
+        RollPurpose.SKILL_CHECK,
+        RollPurpose.CONTESTED,
+        RollPurpose.SAVING_THROW,
+    }
 )
 #: ``roll_bonus``: added to a check or save once it shows (Burst);
 #: ``ac_bonus``: added to AC against one attack that hit (Parry).
@@ -93,7 +101,7 @@ _FACT: dict[str, type[object]] = {
 _KINDS: tuple[Kind, ...] = ("roll_bonus", "ac_bonus")
 _CONTEXT_PURPOSES: dict[RollContext, frozenset[RollPurpose]] = {
     RollContext.ABILITY_CHECK: frozenset(
-        {RollPurpose.ABILITY_CHECK, RollPurpose.SKILL_CHECK}
+        {RollPurpose.ABILITY_CHECK, RollPurpose.SKILL_CHECK, RollPurpose.CONTESTED}
     ),
     RollContext.SAVING_THROW: frozenset({RollPurpose.SAVING_THROW}),
     RollContext.D20_TEST: ROLL_PURPOSES,
