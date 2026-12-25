@@ -2,13 +2,22 @@
 
 > **UNVERIFIED CANDIDATE - LOCAL.** The inventory this tool wrote is a
 > candidate. It was made with no linked test run and none assumed passed, so it
-> credits no test. `CANDIDATE-UNVERIFIED.txt` marks it until the full CI linked
-> proof and the accepted-base check both pass on the same head. The Owner then
-> reconciles every credited test against that CI run.
+> credits no test.
+>
+> * `CANDIDATE-UNVERIFIED.txt` is a local, untracked marker. It stays until the
+>   full CI linked proof and the accepted-base check both pass on the same
+>   head.
+> * Codex then reconciles every credited test independently against that CI
+>   run.
 
-Branch `crd-15d/m1-reaction-choices`, accepted base `08ffd5e7` (the #261 merge,
-which holds the m1-reactinv batch). Every comparison here is against that
-commit (`HEAD`), never the index.
+PR #262, branch `crd-15d/m1-reaction-choices`.
+
+* **Accepted base:** `08ffd5e7` (the #261 merge, which holds the m1-reactinv
+  batch). Every comparison and every input the tool reads is that commit's.
+  It is never the PR head and never the index.
+* **The PR head `1cd65101`** carries this tool's first candidate (inventory
+  `de301af8…`). The second refresh verified that file unchanged, then
+  regenerated from `08ffd5e7`'s accepted bytes.
 
 This is evidence tooling, not acceptance. It makes no git writes, closes no
 row, moves no disposition, and records, publishes or activates nothing.
@@ -62,7 +71,9 @@ which report. The tool writes only when the working inventory is either
      `untyping_*` controls.
    * `AC1_EXPECT_MOVED`: `creature_attack_reaction`, `reactive` and
      `burst_of_ingenuity`.
-   * The catalogue is pinned at `4640039050eb…`.
+   * The catalogue is pinned at `ea8033f8…`. That is the #262 head's
+     catalogue with only the `reactive` and `burst_of_ingenuity` findings
+     restated. Their text is copied into the Marilith traits and sphinx rows.
 3. **Restated, by what ships.** Every row stays `open`; ADR-015b 15b-52 is a
    proposed amendment awaiting Owner acceptance.
    * **Parry ×7: executed** as the GameMaster's post-hit choice.
@@ -72,6 +83,13 @@ which report. The tool writes only when the working inventory is either
        and a Retaliation Parry after a player pause.
      * The Marilith adds the Reactive renewal.
      * A replay across two GameMaster questions serves each step once.
+     * A take stays spent across a durable replay that does not re-run its
+       operation (#262).
+       * Witness: a Heroic Inspiration Fighter's two Daggers at the Knight in
+         one Turn.
+       * The second hit, after the Inspiration pause, is not asked again and
+         lands.
+       * Witnessed for one Knight and two attacks.
      * Kept guards: no decision path; a move-interrupted Turn; a renewing
        turn start in the same delivery.
    * **Burst: executed** for the GameMaster's sphinx and the Sojourner's
@@ -84,6 +102,13 @@ which report. The tool writes only when the working inventory is either
      * Refused before any die: a range named once for several savers
        (ambiguous) and a malformed coverage. A second able holder whose range
        is unstated is asked for that range before any die.
+     * Questions are bounded by the rolls drawn, not the five-proposal limit
+       (#262). Six covered savers are each asked, and the pass resolves
+       after the sixth answer. A repeated question, or more questions than
+       rolls, fails closed before the provider is called.
+       * Witnessed in the direct adjudication.
+       * The resume Turn's loop shares the guard, but no several-saver
+         resume is witnessed.
      * Kept holds:
        * Initiative, contests and the fall save;
        * two responders on one roll, or two holders covering one save
@@ -112,40 +137,72 @@ which report. The tool writes only when the working inventory is either
      proof pins the new one. This is checked directly, because
      `srd_inventory.check` binds only proven rows and these nine stay open.
 
-## Run on 25 December 2026 (local; not evidence)
+## Second refresh for #262, 25 December 2026 (local; not evidence)
 
-* `--dry`:
+* **Input:**
+  * The working inventory equalled the `1cd65101` first candidate
+    (`de301af8…`).
+  * `08ffd5e7`'s accepted bytes (`e69353cf…`) were restored as input, and
+    the old stamp was removed.
+* **New witnesses**, both new untracked files, read in full and pinned in
+  `REVIEWED`:
+  * The Knight row gains
+    `test_reaction_spend_replay_turn::test_a_reaction_taken_before_a_durable_replay_stays_spent`.
+  * The sphinx row gains the five `test_reaction_question_budget` nodes.
+* **`--dry`, then `--candidate` once:**
   * pending 0;
-  * 3,299 linked IDs, all collected (5,040 collected), no `RETIRED` ID still
+  * 3,305 linked IDs, all collected (5,046 collected), no `RETIRED` ID still
     collecting;
-  * no `inv.check` error;
-  * stale checks hold;
+  * no `inv.check` error; stale checks hold;
   * dispositions 88 `guarded_refusal`, 5,715 `open` (5,803 rows), no move.
-* `--candidate`, once, after the final sentence edit. It wrote the inventory
-  and `CANDIDATE-UNVERIFIED.txt`.
-* A second `--dry` reproduced the written inventory byte for byte.
-* Linked IDs: none carries a uuid, address or timestamp part.
-* Against `HEAD`:
+* **Written:** inventory `27ba6ec6…` and the local stamp naming it.
+  * A third `--dry` reproduced it byte for byte.
+  * Collecting the Knight and sphinx witness files twice gave the same 246
+    IDs.
+  * No linked ID carries a uuid, address or timestamp part.
+* **Against the first candidate (`1cd65101`), exactly three rows changed**,
+  with no header or disposition move:
+  * Knight Reactions: note and proof;
+  * sphinx Reactions: note and proof;
+  * Marilith traits: note only, the restated AC1 finding.
+* **Against `08ffd5e7`:**
   * the seven header keys moved;
   * 579 proofs rebound;
   * 9 digests and 2 input sets moved;
-  * 35 rows restated or linked;
-  * no disposition moved.
-* `tests/pipeline/rpg/test_srd_inventory.py`, except
-  `test_the_checked_in_inventory_passes_the_development_check`: 66 passed.
-  This is focused only.
-* Self-test: 15 passed. Black and Ruff are clean on this folder.
+  * 35 rows touched.
+* **Focused checks:**
+  * `tests/pipeline/rpg/test_srd_inventory.py`, except
+    `test_the_checked_in_inventory_passes_the_development_check`: 66 passed.
+    This is focused only.
+  * Self-test: 15 passed. Black and Ruff are clean on this folder.
 
-## Pending, for the Owner
+### Final pinned hashes (sha256)
 
-* **Every credited test is unverified** until CI is green on this head. Not
-  run locally:
+| File | sha256 |
+|---|---|
+| `docs/architecture/issue-15d-srd-inventory/inventory.json` | `27ba6ec6289017d1a4dfba1defcea2b18fced760e8a65e4dece36f279b096090` |
+| `tests/pipeline/rpg/ac1_contributors.json` | `ea8033f8aaeb9a6b5f0f96bbb5ac25bb5087688abbd1c5d3a4ca979a765c08ea` |
+| `tests/pipeline/orchestrator/test_reaction_spend_replay_turn.py` | `5153fc412fbd2d1bb003e96f7783989b20ad59792397e8d2ed5e0699754d4005` |
+| `tests/pipeline/rpg/test_reaction_question_budget.py` | `53bd260671d14dc55e192085bf744e090e881389653bd90538d211c4e4508516` |
+| `tests/pipeline/rpg/test_burst_of_ingenuity.py` | `0e714da71841e511963ad344ae3de3455b9e563eb10512301ca172beb043a512` |
+| `tests/pipeline/rpg/test_gamemaster_resume.py` | `e67bd5c47f77d7cbe4b64a1c396a4030d1effd390d3ed8369f7997c5d6221e1a` |
+| `tests/pipeline/rpg/test_reaction_choices.py` | `5b8dd24993dd31874cef32a38668bea43211fc77904603a290b8ffd9bfd3a2f4` |
+
+Every other linked changed file is pinned in `REVIEWED` and was unchanged.
+
+## Pending, for Codex's reconciliation against CI
+
+* **Every credited test is unverified** until CI is green on the head that
+  carries this inventory. Not run locally:
   * the full linked proof (`DEV_CHECK`);
   * `scripts/srd_inventory.py check --baseline 08ffd5e7`;
   * the full suite.
-* **Credited from names and docstrings, not bodies.** Check these first when
-  reconciling. Their row sentences rest on names, docstrings and parameters,
-  not on read assertions:
+* **Not yet in a commit:** the two new test files, the AC1 catalogue change
+  and the source fixes these tests witness. The inventory credits nodes in
+  untracked files, so it holds only on a head that includes them.
+* **Credited from names and docstrings, not bodies.** Check these first.
+  Their row sentences rest on names, docstrings and parameters, not on read
+  assertions:
   * `test_reaction_response_facts` and `test_certification`;
   * `test_m1_hit_reactions` (the held Reactions only; the C27 Parry tests,
     780-1335, were read in full);
@@ -156,16 +213,19 @@ which report. The tool writes only when the working inventory is either
   * `test_gamemaster_resume` (the two-question replay read in full) and
     `test_reaction_choices` (the range test read in full).
 * **Read in full or as whole diffs:**
-  * in full: `test_parry_turns` and `test_retaliation_parry_turn`;
+  * in full: `test_parry_turns`, `test_retaliation_parry_turn`,
+    `test_reaction_spend_replay_turn` and `test_reaction_question_budget`;
   * whole diffs: `test_burst_of_ingenuity`, `test_m1_gm_contract` and the
     files that only change a pin.
-* A test file that changes again blocks every write until it is re-read and
-  re-pinned in `REVIEWED`.
-* **Outside this tool, copied verbatim from the AC1 catalogue**
-  (`tests/pipeline/rpg/ac1_contributors.json`) into the Reaction rows:
-  * The `reactive` finding cites a local note (`cert27.md R4`) and says
-    "peer route; not probed here". The catalogue owner should restate it;
-    that moves `AC1_CATALOGUE_SHA` and needs a re-run.
-  * The `burst_of_ingenuity` finding does not yet mention per-roller range.
+* **Limits stated on the rows:**
+  * The durable-replay spend is witnessed for one Knight and two attacks in
+    one Turn.
+  * The question budget is witnessed in the direct adjudication. The resume
+    Turn's loop is covered only by the shared guard's unit test and the
+    existing resume suites.
+  * No failure of the six-saver test before its fix was executed. For the
+    replay test, this tool has no evidence either way.
+* A test file or catalogue that changes again blocks every write until it is
+  re-read and re-pinned.
 * Not linked or audited: `test_coordination.py`'s other functions (that file
   was unlinked at base) and the frontend tests.

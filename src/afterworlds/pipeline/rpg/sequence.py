@@ -1280,6 +1280,7 @@ class ActionResolutionService:
                         contest_resolution=event.payload.contest_resolution,
                     )
                 )
+        records = _records(row.records_json)
         dice = SequenceDice(
             backend=self._dice,
             sequence_id=UUID(row.sequence_id),
@@ -1292,8 +1293,14 @@ class ActionResolutionService:
             # A GameMaster's question pauses the sequence for its delivery
             # Turn (GameMasterDecisionRequired); none is asked here (15b-20).
             gamemaster=True,
+            # The operations already resolved are not re-run, so their takes
+            # are read back: a holder's one Reaction stays spent (#231 M1).
+            _reacted={
+                (r.kind, str(r.subject_id))
+                for rec in records
+                for r in rec.reactions_taken
+            },
         )
-        records = _records(row.records_json)
         pause: PlayerInputRequired | None = None
         try:
             if plan.route_choice is not None:

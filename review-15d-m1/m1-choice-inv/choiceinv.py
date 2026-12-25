@@ -352,6 +352,20 @@ KNIGHT_DELIVERED = (
     ),
     PT + "test_where_no_decision_can_be_asked_parry_keeps_its_hold_before_the_die",
     *RETALIATION_PARRY,
+    "tests/pipeline/orchestrator/test_reaction_spend_replay_turn.py::"
+    "test_a_reaction_taken_before_a_durable_replay_stays_spent",
+)
+#: The GameMaster's questions bounded by the rolls drawn (#262).
+QB = "tests/pipeline/rpg/test_reaction_question_budget.py::"
+QUESTION_BUDGET = (
+    *_each(
+        QB,
+        "test_six_covered_savers_are_each_asked_and_the_turn_resolves",
+        ("decline", "take"),
+    ),
+    QB + "test_a_first_take_ends_the_questions",
+    QB + "test_a_question_without_progress_fails_before_the_provider",
+    QB + "test_a_repeated_question_is_never_asked_twice",
 )
 MARILITH_PARRY = tuple(
     HR + f"test_the_mariliths_parry_by_where_its_reaction_stands[{w}-{a}-{e}]"
@@ -412,7 +426,13 @@ _PARRY_ROWS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "parried Greatsword grazes as any miss; a Knight holding a Ready may "
         "parry, the take ending the Ready; a Berserker's Retaliation Club, "
         "after the player's pause, has its Parry question held privately by "
-        "the advancement and asked by the resume Turn (shown and hidden).",
+        "the advancement and asked by the resume Turn (shown and hidden). "
+        "A take stays spent across a durable replay that does not re-run its "
+        "operation: a Heroic Inspiration Fighter's two Daggers in one Turn on "
+        "backend dice, the first hit by exactly the AC and parried, the "
+        "second paused for Inspiration and rerolled to the same hit, is not "
+        "asked again and lands (one question, one take; witnessed for one "
+        "Knight and two attacks of one Turn).",
         KNIGHT_DELIVERED,
     ),
     **{
@@ -473,7 +493,13 @@ _BURST = (
     "unstated, or a sphinx caught beside a saver with no range stated, is "
     "asked before any die (missing_state), never widened to another save; a "
     "coverage field is optional, so a historic save effect reads as "
-    "unstated. The GameMaster's sphinx is asked "
+    "unstated. Its questions are bounded by the rolls drawn, not the "
+    "five-proposal limit: six covered savers in one breath are each asked "
+    "in roll order, one die each, and the adjudication resolves after the "
+    "sixth answer; a question already answered, or more questions than "
+    "rolls drawn, fails closed before the provider (a shared guard, also on "
+    "the resume Turn's loop, where a several-saver delivery is not "
+    "witnessed). The GameMaster's sphinx is asked "
     "in the same adjudication (decide_reaction, prompt v51; usage summed "
     "into the pass), or, after a Sojourner pause, by the delivery Turn that "
     "resumes it (the answer committed before narration, never asked again "
@@ -837,7 +863,7 @@ ADDED: dict[str, tuple[str, ...]] = {
         f"monsters.{h}/reactions": PARRY_COMMON + _parry_each(h) + extra
         for h, (_, _, extra) in _PARRY_ROWS.items()
     },
-    "monsters.sphinxes.sphinx_of_wonder/reactions": BURST_CHOICES,
+    "monsters.sphinxes.sphinx_of_wonder/reactions": BURST_CHOICES + QUESTION_BUDGET,
     "monsters.marilith.marilith/traits": REACTIVE_RENEWAL + MARILITH_PARRY[2:3],
     **{ident: _DELIVERED_PARRY for ident in rd.prev.REACTION_AFFECTED},
     # Unchanged claims; their renamed witnesses only.
@@ -1067,10 +1093,23 @@ REVIEWED: dict[str, tuple[str, str]] = {
         "rest by name and docstring",
     ),
 }
-#: The AC1 catalogue the notes rest on, as regenerated in the working tree;
-#: its three Reaction rows read.
+REVIEWED |= {
+    _P
+    + "orchestrator/test_reaction_spend_replay_turn.py": (
+        "5153fc412fbd2d1bb003e96f7783989b20ad59792397e8d2ed5e0699754d4005",
+        "new (#262): a Parry take kept across a durable replay (read in full)",
+    ),
+    _P
+    + "rpg/test_reaction_question_budget.py": (
+        "53bd260671d14dc55e192085bf744e090e881389653bd90538d211c4e4508516",
+        "new (#262): questions bounded by rolls drawn (read in full)",
+    ),
+}
+#: The AC1 catalogue the notes rest on, in the working tree: the #262 head's
+#: with the ``reactive`` and ``burst_of_ingenuity`` findings restated (only
+#: those two ``finding`` fields differ); its three Reaction rows read.
 AC1_CATALOGUE_SHA: str | None = (
-    "4640039050eb065723994743c15b687dc0226d86988f60e90489d1c563fda91a"
+    "ea8033f8aaeb9a6b5f0f96bbb5ac25bb5087688abbd1c5d3a4ca979a765c08ea"
 )
 #: New test files (untracked, or staged new in the shared index) no row
 #: links, and why.

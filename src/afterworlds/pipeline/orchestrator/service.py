@@ -89,7 +89,6 @@ from afterworlds.pipeline.branching.models import (
     BranchingPassResult as _BranchingPassResult,
 )
 from afterworlds.pipeline.rpg import encounters, troll_limbs
-from afterworlds.pipeline.rpg.config import ADJUDICATION_MAX_ROLLS_PER_TURN
 from afterworlds.pipeline.rpg.models import (
     ActionResolutionError,
     AdjudicationPassError,
@@ -4172,10 +4171,38 @@ class OrchestratorService:
         # taken by a deterministic advance before anything is narrated. Its
         # usage is this Turn's. An answer once committed is never asked again:
         # a retry of a failed Turn narrates on it.
+        from afterworlds.models.rpg import (
+            MechanicalDecisionEventPayload,
+            RollEventPayload,
+        )
+        from afterworlds.pipeline.rpg.service import gamemaster_question_due
+
         asked: AdjudicationPassResult | None = None
-        for _ in range(ADJUDICATION_MAX_ROLLS_PER_TURN + 1):
-            if delivery.gamemaster is None:
-                break
+        # Bounded by the sequence's rolls (gamemaster_question_due), not the
+        # proposal limit: one operation can roll for many savers.
+        while delivery.gamemaster is not None:
+            try:
+                gamemaster_question_due(
+                    delivery.gamemaster[0],
+                    {
+                        e.payload.decision_snapshot.decision_id
+                        for e in delivery.events
+                        if isinstance(e.payload, MechanicalDecisionEventPayload)
+                        and e.payload.decision_snapshot.chooser == "gamemaster"
+                    },
+                    sum(
+                        isinstance(e.payload, RollEventPayload) for e in delivery.events
+                    ),
+                )
+            except AdjudicationPassError as exc:
+                return self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    f"adjudication pass failed: {exc}",
+                    rpg_adjudication_result=asked,
+                    planner_skipped=True,
+                )
             adjudication = self._rpg_adjudication_service
             if adjudication is None:
                 return self._pipeline_error(
@@ -4258,8 +4285,6 @@ class OrchestratorService:
                 planner_skipped=True,
             )
 
-        if delivery.gamemaster is not None:
-            return failed("the GameMaster's questions exceed the per-Turn bound")
         if delivery.route is not None and asked is not None:
             # A chosen route plays through the Planner (15b-47); it never
             # follows a GameMaster's answer in one delivery.

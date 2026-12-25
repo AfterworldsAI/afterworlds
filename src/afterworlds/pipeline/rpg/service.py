@@ -35,7 +35,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -1119,6 +1119,25 @@ def _gamemaster_answers(
     ):
         raise AdjudicationRefusal(
             RefusalKind.UNSUPPORTED_CAPABILITY, burst._HELD  # noqa: SLF001
+        )
+
+
+def gamemaster_question_due(
+    snapshot: MechanicalDecisionSnapshot, answered: Collection[UUID], rolls: int
+) -> None:
+    """Fail closed, before the provider is asked, on a GameMaster Reaction
+    question that makes no progress (#231 M1). Each question answers one roll
+    that already shows, once, so a Turn asks at most one per roll drawn,
+    however many savers one operation has: *snapshot*'s decision already in
+    *answered* (asked again), or more questions than *rolls* drawn, is a
+    replay that does not advance, never another provider call."""
+    if snapshot.decision_id in answered:
+        raise AdjudicationPassError(
+            "the GameMaster's answered question was asked again"
+        )
+    if len(answered) >= rolls:
+        raise AdjudicationPassError(
+            "the Turn asked the GameMaster more Reaction choices than it drew rolls"
         )
 
 
@@ -2351,20 +2370,22 @@ class RpgAdjudicationPassService:
             and resolving again with the answer: every die already drawn is
             served from the run's steps, so none is drawn twice."""
             nonlocal dice, usage, records
-            for _ in range(ADJUDICATION_MAX_ROLLS_PER_TURN + 1):
+            answered: set[UUID] = set()
+            # Bounded by the rolls drawn (gamemaster_question_due), not the
+            # proposal limit: one operation can roll for many savers.
+            while True:
                 try:
                     return self.resolve_turn(
                         prepared, session_state.gm_cheating, dice, records
                     )
                 except GameMasterDecisionRequired as need:
                     snapshot, op, index = need.decision
+                    drawn = sum(1 for s in dice.new_steps if s.roll is not None)
+                    gamemaster_question_due(snapshot, answered, drawn)
                     option, usage = self._ask_reaction(request, provider, need, usage)
+                    answered.add(snapshot.decision_id)
                     dice = dice.restarted(AcceptedDecision(snapshot, option, op, index))
                     records = []
-            raise AdjudicationPassError(
-                "the Turn asked the GameMaster more Reaction choices than its "
-                "proposals bound"
-            )
 
         try:
             views = resolve()
