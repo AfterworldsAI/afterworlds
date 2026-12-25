@@ -3219,7 +3219,7 @@ class OrchestratorService:
                     # this Turn, so the move's own sequence can start.
                     assert sequences is not None  # noqa: S101 — it was read
                     sequences.complete(session, route_settled, writer_result.turn_id)
-                if delivery is not None and delivery.due is not None:
+                if delivery is not None and delivery.checkpointed:
                     # Issue #211 M2b3: a later pause's Turn completes nothing;
                     # it checkpoints below, after its effects apply.
                     pass
@@ -3488,7 +3488,7 @@ class OrchestratorService:
                 and adj_result.sequence is not None
                 and adj_result.sequence.fall is None
                 and adj_result.proposals
-            ) or (delivery is not None and delivery.due is not None):
+            ) or (delivery is not None and delivery.checkpointed):
                 # ADR-015b 15b-50: a paused Turn that resolved operations
                 # before its pause is a delivery checkpoint, and so is the
                 # Turn of a resumed move's later pause (issue #211 M2b3). What
@@ -4165,6 +4165,130 @@ class OrchestratorService:
                 f"context assembly failed: {exc}",
                 planner_skipped=True,
             )
+        # #231 M1 (ADR-015b 15b-44 as amended): a GameMaster's Reaction
+        # question the sequence reached after the Sojourner's input is asked
+        # here, on this Turn's access path and stable prefix, and its answer
+        # taken by a deterministic advance before anything is narrated. Its
+        # usage is this Turn's. An answer once committed is never asked again:
+        # a retry of a failed Turn narrates on it.
+        from afterworlds.models.rpg import (
+            MechanicalDecisionEventPayload,
+            RollEventPayload,
+        )
+        from afterworlds.pipeline.rpg.service import gamemaster_question_due
+
+        asked: AdjudicationPassResult | None = None
+        # Bounded by the sequence's rolls (gamemaster_question_due), not the
+        # proposal limit: one operation can roll for many savers.
+        while delivery.gamemaster is not None:
+            try:
+                gamemaster_question_due(
+                    delivery.gamemaster[0],
+                    {
+                        e.payload.decision_snapshot.decision_id
+                        for e in delivery.events
+                        if isinstance(e.payload, MechanicalDecisionEventPayload)
+                        and e.payload.decision_snapshot.chooser == "gamemaster"
+                    },
+                    sum(
+                        isinstance(e.payload, RollEventPayload) for e in delivery.events
+                    ),
+                )
+            except AdjudicationPassError as exc:
+                return self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    f"adjudication pass failed: {exc}",
+                    rpg_adjudication_result=asked,
+                    planner_skipped=True,
+                )
+            adjudication = self._rpg_adjudication_service
+            if adjudication is None:
+                return self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    "no RPG adjudication service is wired to ask the GameMaster",
+                    planner_skipped=True,
+                )
+            snapshot, question = delivery.gamemaster
+            try:
+                option, usage = adjudication.ask_reaction(
+                    ctx,
+                    story_id,
+                    delivery.prepared.sheet,
+                    ScopedProviderAdapter(
+                        binding.adapter,  # type: ignore[arg-type]
+                        sojourner_id,
+                    ),
+                    snapshot,
+                    question,
+                )
+            except ProviderRefusalError as exc:
+                # shortcut: an earlier ask's usage is not on this result; the
+                # refusal invariant (models.py "failing pass result must be
+                # None") forbids it for an RPG_ADJUDICATION refusal. Not billed
+                # either way (a refused Turn is not settled); upgrade with
+                # that invariant's owner.
+                return self._build_result(
+                    PipelineDisposition.REFUSED_BY_PROVIDER,
+                    intent_result,
+                    latency,
+                    turn_start,
+                    provider_refusal=exc.refusal,
+                    planner_skipped=True,
+                )
+            except AdjudicationPassError as exc:
+                return self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    f"adjudication pass failed: {exc}",
+                    rpg_adjudication_result=asked,
+                    planner_skipped=True,
+                )
+            asked = usage if asked is None else _added_usage(asked, usage)
+            latency["rpg_adjudication"] = asked.latency_ms
+            try:
+                sequences.answer_gamemaster(delivery, option)
+                delivery = sequences.prepare_delivery(story_id, sequence_id, node_id)
+            except ActionResolutionError as exc:
+                return self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    f"[{exc.code}] {exc}",
+                    rpg_adjudication_result=asked,
+                    planner_skipped=True,
+                    action_sequence_error=exc.code,
+                )
+            except Exception as exc:  # noqa: BLE001
+                return self._pipeline_error(
+                    intent_result,
+                    latency,
+                    turn_start,
+                    f"the GameMaster's answer could not be taken: {exc}",
+                    rpg_adjudication_result=asked,
+                    planner_skipped=True,
+                )
+
+        def failed(reason: str) -> OrchestrationResult:
+            # Every later exit keeps the asks' usage on its result (never
+            # billed: a failed Turn is not settled).
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                reason,
+                rpg_adjudication_result=asked,
+                planner_skipped=True,
+            )
+
+        if delivery.route is not None and asked is not None:
+            # A chosen route plays through the Planner (15b-47); it never
+            # follows a GameMaster's answer in one delivery.
+            return failed("a chosen route follows the GameMaster's answer")
         if delivery.route is not None:
             return self._resume_route(
                 ctx,
@@ -4181,25 +4305,38 @@ class OrchestratorService:
         # ADR-015b 15b-50: what a checkpoint already narrated and applied is
         # neither narrated nor applied again.
         delivered = delivery.delivered
+        bundle = delivery.bundle
         adj_result = AdjudicationPassResult(
             proposals=delivery.records[delivered:],
             writer_views=bundle.writer_views[delivered:],
             subjects=tuple(delivery.prepared.subjects.values()),
             coordination=delivery.prepared.coordination,
             discovery=delivery.prepared.discovery,
+            # #231 M1: the GameMaster's questions this Turn asked, settled
+            # with it.
+            **(
+                {}
+                if asked is None
+                else asked.model_dump(
+                    include={
+                        "provider",
+                        "model_identifier",
+                        "model_tier",
+                        "latency_ms",
+                        "input_token_count",
+                        "output_token_count",
+                        "cache_read_token_count",
+                        "cache_creation_token_count",
+                    }
+                )
+            ),
         )
         # Issue #211 M2b2: the rest of a move the sequence paused, walked
         # against the map and the mover as they now stand.
         try:
             rest = self._remainder(story_id, delivery)
         except Exception as exc:  # noqa: BLE001
-            return self._pipeline_error(
-                intent_result,
-                latency,
-                turn_start,
-                f"the rest of the paused move could not be resolved: {exc}",
-                planner_skipped=True,
-            )
+            return failed(f"the rest of the paused move could not be resolved: {exc}")
         if rest is None:
             rest = _Rest((), None, frozenset(), None)
         legs, movement, lapsed = rest.legs, rest.movement, rest.lapsed
@@ -4210,20 +4347,12 @@ class OrchestratorService:
         try:
             creature_rest = self._creature_rest(story_id, delivery)
         except Exception as exc:  # noqa: BLE001
-            return self._pipeline_error(
-                intent_result,
-                latency,
-                turn_start,
-                f"the rest of the creature's move could not be planned: {exc}",
-                planner_skipped=True,
+            return failed(
+                f"the rest of the creature's move could not be planned: {exc}"
             )
         if creature_rest is not None and legs:
-            return self._pipeline_error(
-                intent_result,
-                latency,
-                turn_start,
-                "a sequence paused both the Sojourner's move and a creature's",
-                planner_skipped=True,
+            return failed(
+                "a sequence paused both the Sojourner's move and a creature's"
             )
         if creature_rest is not None and creature_rest.text is not None:
             ctx.pass_forward_ledger.add("rpg_creature_movement", creature_rest.text)
@@ -4232,16 +4361,26 @@ class OrchestratorService:
             # delivery checkpoint (ADR-015b 15b-50). It narrates what resolved
             # since the last one and asks what the pause asks.
             if rest.paused is None or delivery.announcement is None:
-                return self._pipeline_error(
-                    intent_result,
-                    latency,
-                    turn_start,
-                    "a paused move's later pause has no move to deliver",
-                    planner_skipped=True,
-                )
+                return failed("a paused move's later pause has no move to deliver")
             from dataclasses import replace as _replace
 
             delivery = _replace(delivery, paused=rest.paused)
+            adj_result = adj_result.model_copy(
+                update={
+                    "writer_views": (
+                        *adj_result.writer_views,
+                        delivery.announcement,
+                    )
+                }
+            )
+        elif delivery.narrate:
+            # #231 M1: the pause the GameMaster's answer led to, a delivery
+            # checkpoint (15b-50) with no move: what resolved since the last
+            # one, and what the Sojourner is asked next.
+            if delivery.announcement is None or rest.paused is not None:
+                return failed(
+                    "the pause after the GameMaster's answer has nothing to ask"
+                )
             adj_result = adj_result.model_copy(
                 update={
                     "writer_views": (
@@ -4272,7 +4411,7 @@ class OrchestratorService:
                     ),
                 }
             )
-        if delivery.award is not None and delivery.due is None:
+        if delivery.award is not None and not delivery.checkpointed:
             # #231 M1 (ADR-015b): the paused Turn's GameMaster Heroic
             # Inspiration award, given after the sequence's last operation on
             # its final delivery, on the holding those operations leave; it
@@ -4290,13 +4429,7 @@ class OrchestratorService:
                     hidden=delivery.award_hidden,
                 )
             except AdjudicationRefusal as exc:
-                return self._pipeline_error(
-                    intent_result,
-                    latency,
-                    turn_start,
-                    f"adjudication pass failed: {exc}",
-                    planner_skipped=True,
-                )
+                return failed(f"adjudication pass failed: {exc}")
             adj_result = adj_result.model_copy(
                 update={
                     "proposals": (*adj_result.proposals, award),
@@ -4322,7 +4455,7 @@ class OrchestratorService:
         # Sojourner prose, and no mechanical fact (those are the views above).
         ctx.pass_forward_ledger.add(
             "rpg_resume_continuation",
-            _CONTINUATION_FRAME if delivery.due is None else _PAUSE_FRAME,
+            _PAUSE_FRAME if delivery.checkpointed else _CONTINUATION_FRAME,
         )
 
         writer_turn_id = uuid4()
@@ -4365,14 +4498,8 @@ class OrchestratorService:
                     persisted,
                     turn_id=writer_turn_id,
                     node_id=node_id,
-                    paused=delivery.due is not None,
-                    error=lambda reason: self._pipeline_error(
-                        intent_result,
-                        latency,
-                        turn_start,
-                        reason,
-                        planner_skipped=True,
-                    ),
+                    paused=delivery.checkpointed,
+                    error=failed,
                 )
 
             if creature_rest is not None and (
@@ -4400,13 +4527,7 @@ class OrchestratorService:
                             sequence_id=sequence_id,
                         )
                 except Exception as exc:  # noqa: BLE001
-                    return self._pipeline_error(
-                        intent_result,
-                        latency,
-                        turn_start,
-                        f"spatial record update failed: {exc}",
-                        planner_skipped=True,
-                    )
+                    return failed(f"spatial record update failed: {exc}")
                 return _narrate()
             if movement is None or scene is None:
                 return _narrate()
@@ -4422,25 +4543,15 @@ class OrchestratorService:
                         sequence_id=sequence_id,
                     )
             except Exception as exc:  # noqa: BLE001
-                return self._pipeline_error(
-                    intent_result,
-                    latency,
-                    turn_start,
-                    f"spatial record update failed: {exc}",
-                    planner_skipped=True,
-                )
+                return failed(f"spatial record update failed: {exc}")
             return _narrate()
 
         def _persist_bound(session: Session) -> OrchestrationResult:
             persisted = _persist(session)
-            failed = self._bind_tokens(
+            unbound = self._bind_tokens(
                 session, story_id, adj_result, persisted, writer_turn_id, node_id
             )
-            if failed is None:
-                return persisted
-            return self._pipeline_error(
-                intent_result, latency, turn_start, failed, planner_skipped=True
-            )
+            return persisted if unbound is None else failed(unbound)
 
         result = self._run_with_transaction(
             _persist_bound,
@@ -6129,6 +6240,7 @@ class OrchestratorService:
         from datetime import UTC, datetime
 
         from afterworlds.models.dnd5e_state import SubjectReference
+        from afterworlds.pipeline.rpg import reactions
         from afterworlds.pipeline.rpg.service import readied_action
         from afterworlds.services.dnd5e_state import coordination
 
@@ -6187,16 +6299,41 @@ class OrchestratorService:
                 # Issue #211 M2b: an Opportunity Attack spends its reactor's
                 # Reaction until the start of its next turn.
                 reactor = record.reaction.reactor
-                document, spent = coordination.take_reaction(
+                document, spent = coordination.react(
                     document,
                     SubjectReference(kind=reactor.kind, subject_id=reactor.subject_id),
+                    # #231 M1: a typed per-turn Reaction renews, keeps a Ready.
+                    every_turn=reactor in record.reactions_every_turn,
+                    fires_ready=reactions.fires_ready(record.reaction.trigger_id),
                 )
-                edges.append(spent)
+                edges.extend(spent)
+            for by in record.reactions_taken:
+                # #231 M1: a post-roll Reaction (Burst of Ingenuity) spends its
+                # holder's Reaction where the fight tracks it: in the order.
+                holder = SubjectReference(kind=by.kind, subject_id=by.subject_id)
+                encounter = document.encounter
+                if encounter is not None and holder in {
+                    e.subject for e in encounter.order
+                }:
+                    document, spent = coordination.react(
+                        document,
+                        holder,
+                        every_turn=by in record.reactions_every_turn,
+                    )
+                    edges.extend(spent)
             if record.readied is not None:
                 # Issue #211 M2c: held until it fires or the reactor's next
                 # turn starts (15b-43).
+                action = readied_action(record.readied, character_id)
                 document, held = coordination.ready(
-                    document, readied_action(record.readied, character_id)
+                    document,
+                    action,
+                    # #231 M1: a typed per-turn holder readies past a spent one.
+                    every_turn=any(
+                        (t.kind, t.subject_id)
+                        == (action.reactor.kind, action.reactor.subject_id)
+                        for t in record.reactions_every_turn
+                    ),
                 )
                 edges.append(held)
             if record.turn_edge is None:
@@ -6990,6 +7127,15 @@ def _edges_committed(
     )
 
 
+def _added_usage(
+    usage: AdjudicationPassResult, more: AdjudicationPassResult
+) -> AdjudicationPassResult:
+    """*usage* with another GameMaster question's call added (#231 M1)."""
+    from afterworlds.pipeline.rpg.service import _summed
+
+    return _summed(usage, more)
+
+
 def _checkpoint(
     sequences: Any,
     session: Session,
@@ -7005,6 +7151,15 @@ def _checkpoint(
     outer transaction rolls back."""
     if sequences is None:
         raise RuntimeError("no action sequence service is wired")
+    if delivery is not None and delivery.narrate:
+        # #231 M1: the pause the GameMaster's answer led to; no move.
+        sequences.checkpoint(
+            session,
+            delivery.bundle.sequence_id,
+            delivered=len(delivery.records),
+            turn_id=turn_id,
+        )
+        return
     if delivery is not None:
         if delivery.paused is None:
             raise RuntimeError("a later pause's Turn records no move")

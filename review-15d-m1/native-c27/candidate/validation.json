@@ -1,0 +1,175 @@
+{
+ "all_checks_pass": true,
+ "candidate_sha256": "f5f9b52fd1239b14dced86fb5742165c93b87cf9a4df35f889b880568a9b9d25",
+ "checks": {
+  "V01 pins_match_the_files": true,
+  "V02 base_is_recorded_c26_at_schema_38": true,
+  "V03 every_c26_fact_is_in_the_base": true,
+  "V04 exactly_the_nine_components": true,
+  "V05 each_component_holds_exactly_its_reread_facts": true,
+  "V06 every_source_quote_is_its_line_and_holds_its_clause": true,
+  "V07 sources_are_the_printed_lines": true,
+  "V08 trigger_and_response_each_cited_once": true,
+  "V09 batches_are_the_recorded_batches_of_the_bound_spans": true,
+  "V10 targets_are_unconditioned_reasonless_and_optionless_in_the_base": true,
+  "V11 handling_moves_are_the_seven_prose_bound_parry_targets": true,
+  "V12 mixed_targets_are_the_sphinx_reactions_and_marilith_traits": true,
+  "V13 every_target_is_a_creature": true,
+  "V14 no_c27_family_in_the_base": true,
+  "V15 burst_uses_stay_the_accepted_2_per_day_and_are_not_restated": true,
+  "V16 reactive_sits_beside_the_marilith_traits_accepted_facts": true,
+  "V17 schema_delta_is_39_with_three_families_and_no_vocabulary": true,
+  "V18 left_prose_is_c26s_plus_exactly_two": true,
+  "V19 no_inherited_left_prose_line_is_typed": true,
+  "V20 no_c26_deferral_is_typed_or_superseded": true,
+  "V21 untyped_neighbours_are_named_and_hold_what_they_are_named_for": true,
+  "V22 readings_name_every_open_question": true,
+  "V23 no_owner_decision_claimed": true,
+  "V24 accepted_proposal_of_monsters_is_on_disk_and_anchored": true
+ },
+ "derive_sha256": "116be477e50ddef60c00efb9b402e5b06574a79e028a04fcf63537a4b88347ae",
+ "every_mutation_refused": true,
+ "mutations_refused": {
+  "bandit_parry_plus_3": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "batch_renamed": [
+   "V09 batches_are_the_recorded_batches_of_the_bound_spans"
+  ],
+  "burst_60_feet": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "burst_attack_rolls_too": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "burst_plus_3": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "burst_response_uncited": [
+   "V07 sources_are_the_printed_lines"
+  ],
+  "burst_saves_only": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "burst_self_only": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "burst_usage_retyped": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V07 sources_are_the_printed_lines",
+   "V08 trigger_and_response_each_cited_once",
+   "V15 burst_uses_stay_the_accepted_2_per_day_and_are_not_restated",
+   "V17 schema_delta_is_39_with_three_families_and_no_vocabulary"
+  ],
+  "burst_with_sight": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "burst_with_uses": [
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V15 burst_uses_stay_the_accepted_2_per_day_and_are_not_restated"
+  ],
+  "deferral_superseded": [
+   "V20 no_c26_deferral_is_typed_or_superseded"
+  ],
+  "dry_run_base": [
+   "V02 base_is_recorded_c26_at_schema_38"
+  ],
+  "edited_quote": [
+   "V06 every_source_quote_is_its_line_and_holds_its_clause"
+  ],
+  "facts_added_to_mixed_dropped": [
+   "V12 mixed_targets_are_the_sphinx_reactions_and_marilith_traits"
+  ],
+  "handling_move_dropped": [
+   "V11 handling_moves_are_the_seven_prose_bound_parry_targets"
+  ],
+  "hydra_unnamed": [
+   "V21 untyped_neighbours_are_named_and_hold_what_they_are_named_for"
+  ],
+  "left_prose_dropped": [
+   "V18 left_prose_is_c26s_plus_exactly_two"
+  ],
+  "marilith_parry_plus_2": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "markup_in_clause": [
+   "V06 every_source_quote_is_its_line_and_holds_its_clause"
+  ],
+  "open_reading_dropped": [
+   "V22 readings_name_every_open_question"
+  ],
+  "owner_ruling_claimed": [
+   "V23 no_owner_decision_claimed"
+  ],
+  "parry_dropped": [
+   "V04 exactly_the_nine_components",
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V07 sources_are_the_printed_lines"
+  ],
+  "parry_for_the_hydra": [
+   "V04 exactly_the_nine_components"
+  ],
+  "parry_in_the_traits_section": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "parry_on_the_traits": [
+   "V04 exactly_the_nine_components",
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V07 sources_are_the_printed_lines"
+  ],
+  "parry_ranged": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "parry_renamed": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "parry_response_uncited": [
+   "V07 sources_are_the_printed_lines"
+  ],
+  "parry_with_a_timing": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "parry_without_a_weapon": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "pin_dropped": [
+   "V01 pins_match_the_files"
+  ],
+  "reaction_rule_unnamed": [
+   "V21 untyped_neighbours_are_named_and_hold_what_they_are_named_for"
+  ],
+  "reaction_timing_unnamed": [
+   "V21 untyped_neighbours_are_named_and_hold_what_they_are_named_for"
+  ],
+  "reactive_dropped": [
+   "V04 exactly_the_nine_components",
+   "V05 each_component_holds_exactly_its_reread_facts",
+   "V07 sources_are_the_printed_lines",
+   "V17 schema_delta_is_39_with_three_families_and_no_vocabulary"
+  ],
+  "reactive_in_reactions": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "reactive_two_per_turn": [
+   "V05 each_component_holds_exactly_its_reread_facts"
+  ],
+  "reason_kept_claimed": [
+   "V10 targets_are_unconditioned_reasonless_and_optionless_in_the_base"
+  ],
+  "render_not_the_accepted_one": [
+   "V24 accepted_proposal_of_monsters_is_on_disk_and_anchored"
+  ],
+  "schema_38": [
+   "V17 schema_delta_is_39_with_three_families_and_no_vocabulary"
+  ],
+  "vocabulary_member_added": [
+   "V17 schema_delta_is_39_with_three_families_and_no_vocabulary"
+  ],
+  "wrong_source_line": [
+   "V06 every_source_quote_is_its_line_and_holds_its_clause",
+   "V07 sources_are_the_printed_lines"
+  ]
+ },
+ "reviewed_sha256": "f3026e308a416fab718ca49ad3499de434f9df1a9cdfe7374ebd6b03ef545574",
+ "validate_sha256": "71d67d1f1b200e6bcc7aef161e946549c53ffcf823b4a03c23dba4ca69a8eba3"
+}

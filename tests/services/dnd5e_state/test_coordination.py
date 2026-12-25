@@ -5,7 +5,7 @@ rebuilt from."""
 from __future__ import annotations
 
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 import sqlalchemy as sa
@@ -228,3 +228,149 @@ def test_a_holdings_change_after_the_read_refuses_the_commit(
         holdings.create_item(s, index, holder, "equipment.weapons.dagger", now=NOW)
     with table.factory() as s, pytest.raises(StaleRevisionError):
         require_holdings_unchanged(s, holder, current)
+
+
+# -- #231 M1: a per-turn Reaction (the Marilith's Reactive) delivered --------
+
+M = SubjectReference(kind="creature", subject_id=uuid4())
+
+
+def _reacting_story(table: Table, *, earlier: bool) -> UUID:
+    """M (20) readies on its turn; in B's (15) it takes a different Reaction
+    when *earlier*; then A's (10) turn begins. One delivered Turn per actor
+    turn, committed and logged."""
+    from afterworlds.models.dnd5e_state import (
+        InitiativeEntry,
+        ReadiedAction,
+        ReadyResponse,
+        ReadyTrigger,
+    )
+
+    with table.factory() as session:
+        story = new_story(session)
+        session.commit()
+    order = tuple(
+        InitiativeEntry(subject=s, total=t) for s, t in ((M, 20), (B, 15), (A, 10))
+    )
+    held = ReadiedAction(
+        reactor=M,
+        trigger=ReadyTrigger(squares=("F8",)),
+        response=ReadyResponse(kind="attack", entry="Pact Blade"),
+    )
+    doc, start = coordination.start_encounter(
+        TurnCoordination(), order, encounter_id=uuid4()
+    )
+    doc, begin_m = apply_edge(doc, "begin", M, begun_this_turn=False)
+    doc, readied = coordination.ready(doc, held)
+    doc, end_m = apply_edge(doc, "end", M, begun_this_turn=True)
+    turns: list[tuple[TurnCoordination, tuple[Any, ...]]] = [
+        (doc, (start, begin_m, readied, end_m))
+    ]
+    doc, begin_b = apply_edge(doc, "begin", B, begun_this_turn=False)
+    edges: tuple[Any, ...] = (begin_b,)
+    if earlier:
+        doc, spent = coordination.react(doc, M, every_turn=True)
+        edges += spent
+    doc, end_b = apply_edge(doc, "end", B, begun_this_turn=True)
+    turns.append((doc, (*edges, end_b)))
+    doc, begin_a = apply_edge(doc, "begin", A, begun_this_turn=False)
+    turns.append((doc, (begin_a,)))
+    for after, logged in turns:
+        with table.factory() as session:
+            read = coordination.read(session, story)
+        _commit(table, story, read, after, *logged)
+    return story
+
+
+def _deliver(table: Table, story: UUID, record: Any) -> TurnCoordination:
+    from types import SimpleNamespace
+
+    from afterworlds.pipeline.orchestrator.service import OrchestratorService
+
+    with table.factory() as session:
+        narrated = SimpleNamespace(
+            coordination=coordination.read(session, story), proposals=[record]
+        )
+        OrchestratorService._commit_turn_edges(  # noqa: SLF001
+            session, narrated, uuid4(), A.subject_id  # type: ignore[arg-type]
+        )
+        session.commit()
+    with table.factory() as session:
+        stored = coordination.read(session, story).document
+        assert coordination.replay(coordination.logged(session, story)) == stored
+    return stored
+
+
+def _record(trigger_id: str, *, every_turn: bool) -> Any:
+    from afterworlds.models.enums import RollVisibility
+    from afterworlds.models.rpg import (
+        ReactionRef,
+        ResolvedAdjudicationRecord,
+        SubjectRef,
+    )
+
+    reactor = SubjectRef(kind="creature", subject_id=M.subject_id)
+    return ResolvedAdjudicationRecord(
+        check_label="Pact Blade",
+        visibility=RollVisibility.SHOWN,
+        expression="",
+        raw_rolls=(),
+        modifiers_json="{}",
+        total=0,
+        outcome="undetermined",
+        sheet_effects=(),
+        source="ai",
+        gm_cheating_at_roll=False,
+        reaction=ReactionRef(trigger_id=trigger_id, reactor=reactor, taken=True),
+        reactions_every_turn=(reactor,) if every_turn else (),
+    )
+
+
+READY_FIRES = "ready:goblin:2:F8"
+OPPORTUNITY = "opportunity_attack:goblin:2:F8"
+
+
+def test_a_delivered_renewal_fires_a_kept_ready_once_and_replays(
+    table: Table,
+) -> None:
+    story = _reacting_story(table, earlier=True)
+    with table.factory() as session:
+        before = coordination.read(session, story).document
+    assert before.encounter is not None and before.encounter.readied  # kept
+    stored = _deliver(table, story, _record(READY_FIRES, every_turn=True))
+    assert stored.encounter is not None and not stored.encounter.readied
+    [spent] = stored.encounter.reactions_spent
+    # Renewed in turn 3; no Ready kept past it, so no marker.
+    assert spent.subject == M and spent.taken_in_turn == 3 and not spent.every_turn
+    with table.factory() as session:
+        [*_, last] = coordination.logged(session, story)
+    assert (last[1].kind, last[1].payload) == ("reaction", None)  # stored form
+    # The same take delivered again in the same turn spends nothing twice.
+    with pytest.raises(EdgeRefused):
+        _deliver(table, story, _record(OPPORTUNITY, every_turn=True))
+
+
+def test_a_delivered_per_turn_reaction_keeps_the_ready(table: Table) -> None:
+    story = _reacting_story(table, earlier=False)
+    stored = _deliver(table, story, _record(OPPORTUNITY, every_turn=True))
+    assert stored.encounter is not None and stored.encounter.readied
+    with table.factory() as session:
+        *_, (_, taken), (_, kept) = coordination.logged(session, story)
+    assert (taken.kind, kept.kind, kept.subject) == ("reaction", "ready", M)
+
+
+def test_a_record_without_the_allowance_delivers_as_it_always_did(
+    table: Table,
+) -> None:
+    """A record from before the field (or an untyped holder, all of C26): an
+    ordinary take, which ends the Ready and logs no payload; and a renewal
+    it can't make refuses."""
+    story = _reacting_story(table, earlier=False)
+    stored = _deliver(table, story, _record(OPPORTUNITY, every_turn=False))
+    assert stored.encounter is not None and not stored.encounter.readied
+    with table.factory() as session:
+        [*_, last] = coordination.logged(session, story)
+    assert last[1].payload is None
+    renewing = _reacting_story(table, earlier=True)
+    with pytest.raises(EdgeRefused):
+        _deliver(table, renewing, _record(OPPORTUNITY, every_turn=False))

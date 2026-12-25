@@ -1,5 +1,5 @@
 """#231 M1 (CRD Issue 15d): the GameMaster's contract for ``auras_in_range``
-holders, prompt v50.
+holders, prompt v50, and v51's per-roller ``reaction_coverage``.
 
 One list per operation answers every holder question, so each scene marker
 carries its own test and "only allies" binds ``save_aura`` holders alone. A
@@ -127,6 +127,44 @@ def test_every_marker_has_its_test_in_the_prompt_and_the_tool() -> None:
     assert "Only `save_aura` holders go in `aura_coverage`" in prompt
 
 
+def test_reaction_coverage_is_the_save_effects_per_roller_range() -> None:
+    """v51: on a save effect with two or more targets a ``check_save_reaction``
+    holder near another target goes in ``reaction_coverage`` with exactly
+    those targets, never its own save and never also ``auras_in_range``. It
+    is range alone, distinct from ``aura_coverage``'s allies, and the tool
+    lets the field be omitted (historic proposals stay valid)."""
+    prompt = _flat(load_adjudication_prompt())
+    for text in (
+        "a `check_save_reaction` holder within 30 feet of another target is "
+        "named in `reaction_coverage`",
+        "`{holder, rollers}` with exactly the other targets within 30 feet of it",
+        "Never list its own save",
+        "A holder is in `reaction_coverage` or `auras_in_range`, never both",
+        "never `aura_coverage`'s allies",
+    ):
+        assert text in prompt, text
+    [area] = [
+        d
+        for d in _descriptions(
+            PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC, "creature_save_effect"
+        )
+        if "aura_coverage" in d
+    ]
+    flat = _flat(area)
+    assert "reaction_coverage: with two or more targets" in flat, flat
+    assert "its own save is never listed" in flat and "never uses or declines" in flat
+    from afterworlds.pipeline.rpg import caller
+
+    item = caller._REACTION_COVERAGE["oneOf"][0]["items"]  # noqa: SLF001
+    assert item["required"] == ["holder", "rollers"]
+    assert item["properties"]["rollers"]["minItems"] == 1
+    assert caller._REACTION_COVERAGE["oneOf"][1] == {"type": "null"}  # noqa: SLF001
+    spec = json.dumps(PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC)
+    assert '"reaction_coverage": {"oneOf"' in spec
+    aura = _flat(caller._SELECTION_AURAS["description"])  # noqa: SLF001
+    assert "name it in reaction_coverage instead" in aura, aura
+
+
 def test_every_auras_in_range_field_states_the_sphinx_test() -> None:
     """Each tool field the GameMaster fills names the marker, its range, and
     that naming neither uses nor declines; none says 'Null when not asked',
@@ -191,13 +229,18 @@ def _breath_beside(sphinx: Any, **selection: Any) -> Any:
 def test_two_targets_a_paladins_coverage_and_a_sphinx_in_one_operation() -> None:
     """One breath, two targets: the Paladin in ``aura_coverage`` for the
     wizard alone, the sphinx in ``auras_in_range`` (within 30 feet of a
-    target). Able, the sphinx holds the breath before any die; spent, the
+    target). Able, the sphinx's naming is refused before any die: one naming
+    for two savers does not say which is in range, so the contract (v51)
+    puts it in ``reaction_coverage``; spent, it bears on nothing and the
     breath runs with the aura on the wizard's save only. Out of range (an
     empty list), it runs. In ``aura_coverage`` the sphinx is refused, as the
     contract says only save_aura holders go there."""
     able, spent = _sphinx(spent=0), _sphinx(spent=2)
     named = {"auras_in_range": [able], "coverage_for": ["paladin"]}
-    _held(lambda: _breath_beside(able, **named), RefusalKind.UNSUPPORTED_CAPABILITY)
+    ambiguous = _held(
+        lambda: _breath_beside(able, **named), RefusalKind.INVALID_SELECTION
+    )
+    assert "reaction_coverage" in ambiguous.detail
 
     dice, saves, wizard = _breath_beside(
         spent, auras_in_range=[spent], coverage_for=["paladin"]
@@ -220,28 +263,50 @@ def test_two_targets_a_paladins_coverage_and_a_sphinx_in_one_operation() -> None
 
 
 @pytest.mark.parametrize("stated", ["named", "empty"])
-def test_a_sphinx_saving_beside_another_saver_is_held_whatever_is_named(
+def test_a_sphinx_saving_beside_another_saver_by_what_is_named(
     stated: str,
 ) -> None:
     """One subject, two roles: the sphinx is a target of the breath and
-    within 30 feet of the other. Its own save is held whatever the list says
-    (the contract: don't retry with another list)."""
+    within 30 feet of the other. Stated empty, its own save is held with no
+    decision route (sequences off) and, as production runs it, is the
+    GameMaster's to decide. Named in the one list, which cannot say the wolf
+    is in range, it is refused before any die either way, pointing to
+    ``reaction_coverage`` (v51)."""
+    from tests.pipeline.rpg.test_burst_of_ingenuity import _choose
+
     fighter, sphinx, dragon = _fighter(), _sphinx(spent=0), _wyrmling()
     wolf = _mob("animals.wolf", hp=40)
     names = (sphinx,) if stated == "named" else ()
     breath = _stating(_breath(dragon, wolf, sphinx), *names)
-    _held(
-        lambda: _play(fighter, [breath], dragon, wolf, sphinx),
-        RefusalKind.UNSUPPORTED_CAPABILITY,
-        sphinx,
-    )
+    if stated == "named":
+        for run in (
+            lambda: _play(fighter, [breath], dragon, wolf, sphinx),
+            lambda: _choose([breath], dragon, wolf, sphinx),
+        ):
+            refusal = _held(run, RefusalKind.INVALID_SELECTION, sphinx)
+            assert "reaction_coverage" in refusal.detail
+    else:
+        _held(
+            lambda: _play(fighter, [breath], dragon, wolf, sphinx),
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            sphinx,
+        )
+        out = _choose([breath], dragon, wolf, sphinx, answers=("take",))
+        [[taken]] = [r for r in out["reactions"] if r]
+        assert taken["holder"]["id"] == str(sphinx.subject_id)
 
 
 @pytest.mark.parametrize("condition", ["invisible", "blinded"])
-def test_an_unseen_or_unseeing_sphinx_is_still_asked_and_held(condition: str) -> None:
+def test_an_unseen_or_unseeing_sphinx_can_still_answer(condition: str) -> None:
     """Burst's trigger names no sight: an Invisible or Blinded sphinx can
-    still answer, so the check is asked unstated and held when named, and
-    the refusal names no holder."""
+    still answer. Its range is asked unstated; named, it is decided after
+    the die as production runs it, and held where no decision can be asked
+    (sequences off); every refusal names no holder."""
+    from tests.pipeline.rpg.test_burst_of_ingenuity import _choose
+
+    able = _sphinx(spent=0, conditions=[condition])
+    out = _choose([_stating(CLIMB, able)], stored=(able,), answers=("take",))
+    assert len(out["asked"]) == 1 and out["changed"]
     fighter, sphinx = _fighter(), _sphinx(conditions=[condition])
     _held(
         lambda: _play(fighter, [CLIMB], stored=(sphinx,)),

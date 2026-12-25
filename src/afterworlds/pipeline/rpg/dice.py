@@ -166,6 +166,9 @@ class DecisionRequest:
     prompt: str
     options: tuple[DecisionOption, ...]
     source_refs: tuple[str, ...]
+    #: A GameMaster's question, as the engine's facts (#231 M1,
+    #: ``caller.ReactionQuestion`` less its number): never the Sojourner's.
+    question: dict[str, object] | None = None
 
 
 def decide(dice: object, described: DecisionRequest) -> str | None:

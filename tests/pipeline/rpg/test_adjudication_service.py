@@ -154,8 +154,10 @@ def _make_service() -> RpgAdjudicationPassService:  # type: ignore[no-untyped-de
 
 def _make_dice_mock() -> MagicMock:  # type: ignore[no-untyped-def]
     """Return a MagicMock dice service that returns a valid DiceResult on roll()."""
+    from afterworlds.models.rpg import DiceResult
+
     dice = MagicMock()
-    dice.roll.return_value = MagicMock(chosen=10, raw_rolls=(10,))
+    dice.roll.return_value = DiceResult(expression="1d20", raw_rolls=(10,), chosen=10)
     return dice
 
 

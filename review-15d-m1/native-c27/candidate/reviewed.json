@@ -1,0 +1,70 @@
+{
+ "accepted_proposals": [
+  {
+   "batch": "monsters",
+   "bound_by": "recorded C26's schema anchor for monsters",
+   "identity": "7120c62e45e3d6d45052b930ac7124c89e7b7c31729a107febb28e7e14ebe71e",
+   "path": "review-15d-m1/native-c26/preview/monsters-C26-PROPOSAL.json",
+   "rendered_sha256": "a3d5e3c97b9bce7982af5580425fb18aa5f877f84d7c4bca0e9dcffd6f3a41da",
+   "schema": "5d-representation-schema-38"
+  }
+ ],
+ "accepted_proposals_how": "The render is the write-once preview output of the packet that last changed the monsters batch (C26). It is git-ignored in this checkout, pinned by SHA, and its identity equals recorded C26's schema anchor for monsters; the builder refuses any other file",
+ "determinations": {},
+ "left_prose_bound_added": [
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [1091, 5882, 7171, 10280, 11165, 12409, 17976],
+   "why": "Each Parry line is typed whole (creature_hit_armor_class_reaction). 'possibly causing it to miss' is the family's meaning: the bonus is against that attack, so hit is decided again with it. '_Trigger:_' and '_Response:_' are the stat block's Reaction labels (monsters.md:417)"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [15976],
+   "why": "'(2/Day)' is the entry's accepted creature_entry_usage (per_day 2) on the same component, and is not restated. The rest of the entry is typed (creature_roll_bonus_reaction)"
+  }
+ ],
+ "not_in_this_candidate": [
+  {
+   "what": "every C17 to C26 fact",
+   "why": "carried from recorded C26 unchanged. C27 adds facts to 9 components of the monsters batch, changing only their facts and, for the 7 prose_bound Parry components, their handling"
+  },
+  {
+   "file": "rules-glossary.md",
+   "lines": [1197],
+   "what": "The general Reaction rule (one Reaction until the start of your next turn; taken on another's turn)",
+   "why": "Its component glossary.reaction stays prose_bound as accepted. The runtime's Reaction tracking (15b-42/43/48) is code-owned general rule. The C27 families state only what each entry adds to it; creature_reaction_allowance names the one sentence Reactive replaces"
+  },
+  {
+   "file": "playing-the-game.md",
+   "lines": [697],
+   "what": "Reaction timing: 'immediately after its trigger unless the Reaction's description says otherwise'",
+   "why": "The general rule, not printed on any C27 entry, so no C27 fact restates it (as damage_triggered_attack, C23, states no timing). See the readings parry_decided_after_hit_before_damage and burst_decided_with_the_d20_showing"
+  },
+  {
+   "file": "monsters-A-Z.md",
+   "lines": [9765],
+   "what": "Hydra Reactive Heads",
+   "why": "A different rule: one extra Reaction per head beyond one, used only for Opportunity Attacks, and its count changes with the heads. Not the marilith's Reactive. Out of the #231 lane D scope ('no partial riders or speculative fields for other reactions'); its runtime guard stands"
+  },
+  {
+   "what": "Every other printed creature Reaction (Riposte-, Deflect-, Redirect-, Protection-style and the rest of the Reactions sections)",
+   "why": "Out of the #231 lane D scope: the seven pure Parry entries and Burst of Ingenuity only. Their components keep their accepted handling, and their runtime guards stand"
+  }
+ ],
+ "readings_to_check": {
+  "burst_any_creature_no_sight": "'The sphinx or another creature within 30 feet' is the holder's own roll and any creature's, ally or foe, within also_others_within_ft 30. No sight or awareness is printed, so none is stated (SRD-literal). Distance is measured from the sphinx; the GameMaster attests it as auras_in_range does",
+  "burst_decided_with_the_d20_showing": "'makes an ability check or a saving throw ... adds 2 to the roll': the Reaction follows the trigger (playing-the-game.md:697), and its response changes that roll. So it is decided once the d20 is rolled and before the roll's success or failure is known (the seam's reading, choice-plan.md). A reading, not an Owner ruling",
+  "burst_initiative_and_contests": "Initiative is a Dexterity check, and a contest is made of ability checks, so Burst can answer both by the rules (rolls [ability_check, saving_throw]). The runtime keeps its guard until those totals read the bonus",
+  "burst_uses_are_the_accepted_2_per_day": "The printed '(2/Day)' is the accepted creature_entry_usage {per_day, 2} on the same component. Validation refuses a roll bonus Reaction that lacks its own entry's usage, so the use count is never restated",
+  "parry_any_melee_attack_roll": "'a melee attack roll' is any melee attack roll: weapon, Unarmed Strike or melee spell attack, by any attacker. range_class melee, as damage_triggered_attack spells 'one melee attack'. A ranged attack roll never triggers it",
+  "parry_decided_after_hit_before_damage": "'is hit by ... adds N to its AC against that attack, possibly causing it to miss': decided once the attack hits and before its damage. The hit is then decided again with AC + N",
+  "parry_holder_is_the_target": "'The bandit is hit' is the holder itself, so the range is the family's meaning (self) and not a field, as damage_triggered_attack's target is",
+  "parry_holding_a_weapon_attested": "'while holding a weapon' is requires_holding_weapon true. Creatures have no held-item state, so the GameMaster attests it in context (lane C contract)",
+  "parry_natural_20_still_hits": "The general attack-roll rule (a natural 20 hits regardless of AC) is unchanged; Parry's bonus cannot turn it into a miss. Not restated",
+  "reactive_replaces_one_per_round_in_combat": "'can take one Reaction on every turn of combat' replaces 'can't take another one until the start of your next turn' (rules-glossary.md:1197) for the marilith in combat: reactions_per_turn 1 on every turn, its own included. Outside combat the general rule stands"
+ },
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: follow the SRD 5.2.1; prefer the player-favorable reading where there is no real tradeoff. Ingestion types only what the SRD states"
+ },
+ "supersedes_deferrals": []
+}

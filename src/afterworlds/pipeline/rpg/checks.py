@@ -374,10 +374,12 @@ class RolledCheck:
     #: them where no decision could be asked).
     ability_options: tuple[AbilityScore, ...] = ()
     ability_chosen_by: str | None = None
+    #: Added by a post-roll Reaction (#231 M1, :mod:`.reaction_choices`).
+    reaction_bonus: int = 0
 
     @property
     def total(self) -> int:
-        return self.chosen + self.prepared.modifier
+        return self.chosen + self.prepared.modifier + self.reaction_bonus
 
     @property
     def outcome(self) -> str:
@@ -1444,4 +1446,5 @@ def roll(
         result.chosen,
         ability_options=options,
         ability_chosen_by=chosen_by,
+        reaction_bonus=result.bonus,
     )

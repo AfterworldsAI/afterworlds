@@ -172,6 +172,7 @@ from afterworlds.pipeline.rpg.mastery import (
     other_effects,
 )
 from afterworlds.pipeline.rpg.proficiency_legality import weapon_proficiency
+from afterworlds.pipeline.rpg.reaction_choices import Answering
 from afterworlds.pipeline.rpg.saves import PreparedSave
 from afterworlds.pipeline.rpg.saves import prepare as prepare_save
 from afterworlds.pipeline.rpg.saves import roll as roll_save
@@ -449,6 +450,8 @@ class PreparedAttack:
     styles: tuple[str, ...] = ()
     #: Great Weapon Fighting's counted face: a lower damage die counts as it.
     damage_die_floor: int | None = None
+    #: The target's Parry, asked after the die (:func:`.hit_reactions.parried`).
+    parry: Answering | None = None
 
     @property
     def expression(self) -> str:
@@ -1711,7 +1714,7 @@ def prepare(
     )
     # A creature's Reaction to this attack roll, the target's or a
     # bystander's (#231 M1): Parry, Deflect Missile, Protection and kin.
-    hit_reactions.refuse(
+    parry = hit_reactions.refuse(
         target,
         actor,
         ranged=ranged,
@@ -1719,6 +1722,7 @@ def prepare(
         coordination=coordination,
         subjects=subjects.values(),
         in_range=sel.auras_in_range,
+        actor_id=actor.subject_id,
     )
     knockout = knockout_rule(target) if sel.knock_out or not ranged else None
     if sel.knock_out and (
@@ -1846,6 +1850,7 @@ def prepare(
         bystanders=named_near,
         styles=tuple(styles),
         damage_die_floor=floor,
+        parry=parry,
     )
 
 
@@ -2055,6 +2060,20 @@ def roll(
         critical = hit and face.critical_hit
     else:
         hit, critical = total >= prepared.target_ac, False
+    # The target's Parry, on the die that stands and before anything the
+    # hit would do (#231 M1): a take is a miss.
+    if hit and hit_reactions.parried(
+        prepared.parry,
+        prepared.target,
+        dice,
+        label=f"{weapon_name} attack",
+        roller=roller,
+        faces=attack.raw_rolls or (attack.chosen,),
+        total=total,
+        ac=prepared.target_ac,
+        natural=face is not None,
+    ):
+        hit = critical = False
     if hit and prepared.automatic_critical:
         critical = True
     if not hit:

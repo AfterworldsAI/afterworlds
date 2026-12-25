@@ -683,7 +683,12 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: Loathsome Limbs, raw candidate C26 (CRD Issue 15d). Schema 37
 #: (``SCHEMA_37_HASH``, bound into the recorded C25) stays its historical
 #: anchor.
-EXPECTED_SCHEMA_HASH = "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29"  # noqa: E501  # pragma: allowlist secret
+#:
+#: Restamped at schema 39 the same way: the seven Parry Reactions, the
+#: Sphinx of Wonder's Burst of Ingenuity and the Marilith's Reactive, raw
+#: candidate C27 (CRD Issue 15d). Schema 38 (``SCHEMA_38_HASH``, bound
+#: into the recorded C26) stays its historical anchor.
+EXPECTED_SCHEMA_HASH = "439ea11180c3d63339a87cb67236e763e1d623749315a20883a1aa5854e70171"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:

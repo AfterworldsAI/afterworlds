@@ -25,7 +25,10 @@ Outside an encounter nothing decides whose turn is next. Inside one (ADR-015b
   of 2026-12-06), keeping everyone already in it in place (:func:`join`);
 * ``reaction`` spends a combatant's Reaction until the start of its next
   turn, whose ``begin`` gives it back (:func:`take_reaction`), and ends any
-  Ready it holds;
+  Ready it holds; a holder with a typed Reaction on every turn of combat
+  (#231 M1) renews one spent in an earlier turn, keeping one record, and
+  keeps its Ready past a different Reaction (:func:`react`, a second
+  ``ready`` event, :func:`kept_ready`);
 * ``ready`` records a Ready the active combatant holds, with its trigger and
   response, until the start of its next turn (:func:`ready`);
 * ``end_encounter`` clears the encounter state; a turn must not be active.
@@ -78,6 +81,9 @@ __all__ = [
     "read",
     "record_move",
     "replay",
+    "kept_ready",
+    "react",
+    "reaction_renewable",
     "reaction_spent",
     "reaction_spent_this_turn",
     "readied",
@@ -481,11 +487,26 @@ def route_of(document: TurnCoordination, subject: SubjectReference) -> tuple[str
 
 
 def take_reaction(
-    document: TurnCoordination, subject: SubjectReference
+    document: TurnCoordination,
+    subject: SubjectReference,
+    *,
+    every_turn: bool = False,
 ) -> tuple[TurnCoordination, AppliedEdge]:
     """*document* after *subject* takes its Reaction, spent until the start of
-    its next turn, or :class:`EdgeRefused`: there must be an encounter with
-    *subject* in its order, and its Reaction unspent. Pure."""
+    its next turn, ending any Ready it holds (15b-43), or
+    :class:`EdgeRefused`: there must be an encounter with *subject* in its
+    order, and its Reaction unspent. Pure.
+
+    *every_turn* (#231 M1): the caller read a typed allowance of one Reaction
+    on every turn of combat on *subject*'s certified template (C27
+    ``creature_reaction_allowance``, the Marilith's Reactive). A Reaction it
+    spent in an earlier turn is then renewed (:func:`reaction_renewable`) and
+    this one replaces it, so the record still holds one per subject. One
+    taken in the active turn, or recorded naming no turn, still refuses.
+
+    The logged event is unchanged (no payload): a logged take on a spent
+    subject can only have been a renewal, so :func:`replay` infers it. Keeping
+    a Ready past a per-turn Reaction is :func:`react`'s."""
     encounter = document.encounter
     if encounter is None:
         raise EdgeRefused("a Reaction is taken only in an encounter")
@@ -493,10 +514,16 @@ def take_reaction(
         raise EdgeRefused(
             f"{subject.kind} {subject.subject_id} is not in the Initiative order"
         )
-    if encounter.reaction_spent(subject):
+    if encounter.reaction_spent(subject) and not (
+        every_turn and reaction_renewable(document, subject)
+    ):
         raise EdgeRefused(
             f"{subject.kind} {subject.subject_id} already took its Reaction; it "
-            "has another at the start of its next turn"
+            + (
+                "has another on the next turn of combat"
+                if every_turn
+                else "has another at the start of its next turn"
+            )
         )
     spent = ReactionSpent(
         subject=subject,
@@ -505,7 +532,10 @@ def take_reaction(
     )
     after = encounter.model_copy(
         update={
-            "reactions_spent": (*encounter.reactions_spent, spent),
+            "reactions_spent": (
+                *(r for r in encounter.reactions_spent if r.subject != subject),
+                spent,
+            ),
             # Its Ready, if any, could not fire again before it ends.
             "readied": tuple(r for r in encounter.readied if r.reactor != subject),
         }
@@ -515,13 +545,101 @@ def take_reaction(
     )
 
 
-def ready(
+def react(
+    document: TurnCoordination,
+    subject: SubjectReference,
+    *,
+    every_turn: bool = False,
+    fires_ready: bool = False,
+) -> tuple[TurnCoordination, tuple[AppliedEdge, ...]]:
+    """:func:`take_reaction`, keeping a per-turn holder's Ready (#231 M1;
+    rules glossary, Ready; Reactive). Taken in a turn under the allowance
+    (*every_turn*), a Reaction other than the Ready firing (*fires_ready*)
+    leaves the Ready: it can't fire this turn, whose Reaction is spent, and
+    may fire on a later one until it expires at the start of its holder's
+    turn. The kept Ready is logged as a second event (:func:`kept_ready`).
+    Between turns, or for anyone else, the take is an ordinary one."""
+    held = readied(document, subject)
+    after, taken = take_reaction(document, subject, every_turn=every_turn)
+    if held is None or not every_turn or fires_ready or document.active is None:
+        return after, (taken,)
+    after, kept = kept_ready(after, held)
+    return after, (taken, kept)
+
+
+def kept_ready(
     document: TurnCoordination, readied_action: ReadiedAction
+) -> tuple[TurnCoordination, AppliedEdge]:
+    """*document* with *readied_action* held again by its reactor, which just
+    took a per-turn Reaction in the active turn (:func:`react`), its spent
+    record marked so (``ReactionSpent.every_turn``); or :class:`EdgeRefused`.
+    Logged as a ``ready`` event while its reactor's Reaction is spent in the
+    active turn, which a Ready readied with :func:`ready` never is (a spent
+    Reaction would end it), so :func:`replay` tells them apart. Pure."""
+    encounter = document.encounter
+    active = document.active
+    subject = readied_action.reactor
+    if encounter is None or active is None:
+        raise EdgeRefused("a Ready is kept past a Reaction only in a turn")
+    if encounter.readied_by(subject) is not None or not reaction_spent_this_turn(
+        document, subject
+    ):
+        raise EdgeRefused(
+            f"{subject.kind} {subject.subject_id} took no Reaction this turn that "
+            "would leave its Ready"
+        )
+    after = encounter.model_copy(
+        update={
+            "reactions_spent": tuple(
+                r.model_copy(update={"every_turn": True}) if r.subject == subject else r
+                for r in encounter.reactions_spent
+            ),
+            "readied": (*encounter.readied, readied_action),
+        }
+    )
+    return document.model_copy(update={"encounter": after}), AppliedEdge(
+        "ready",
+        subject,
+        active.instance,
+        payload=readied_action.model_dump(mode="json"),
+    )
+
+
+def reaction_renewable(document: TurnCoordination, subject: SubjectReference) -> bool:
+    """Whether *subject*'s spent Reaction was recorded taken in a turn that is
+    not the active one (#231 M1): a holder with one Reaction on every turn of
+    combat has another now. ``False`` when it is unspent, no turn is active,
+    or the record names no turn (stored before ``taken_in_turn``, or taken
+    between turns), since which turn it belongs to is then unknown."""
+    encounter = document.encounter
+    active = document.active
+    if encounter is None or active is None:
+        return False
+    return any(
+        r.subject == subject
+        and r.taken_in_turn is not None
+        and r.taken_in_turn != active.instance
+        for r in encounter.reactions_spent
+    )
+
+
+def ready(
+    document: TurnCoordination,
+    readied_action: ReadiedAction,
+    *,
+    every_turn: bool = False,
 ) -> tuple[TurnCoordination, AppliedEdge]:
     """*document* after the active combatant readies *readied_action*
     (ADR-015b 15b-43, issue #211 M2c), or :class:`EdgeRefused`: there must
     be an encounter, it must be the reactor's turn, and it holds no Ready
-    already. The action it costs is spent by the Turn's economy. Pure."""
+    already. The action it costs is spent by the Turn's economy. Pure.
+
+    #231 M1: a reactor whose Reaction is spent (on its own turn, so this
+    turn's) can't hold a Ready, which would need that Reaction: refused
+    before any change, as the record could not be read back. Under a typed
+    per-turn allowance (*every_turn*) its next Reaction comes on the next
+    turn of combat, so the Ready is held past it (:func:`kept_ready`, the
+    same logged event, which :func:`replay` reads the same way)."""
     encounter = document.encounter
     subject = readied_action.reactor
     if encounter is None:
@@ -536,6 +654,13 @@ def ready(
         raise EdgeRefused(
             f"{subject.kind} {subject.subject_id} already holds a readied action"
         )
+    if encounter.reaction_spent(subject):
+        if not every_turn:
+            raise EdgeRefused(
+                f"{subject.kind} {subject.subject_id} took its Reaction this turn, "
+                "so a Ready it holds could not fire before it ends"
+            )
+        return kept_ready(document, readied_action)
     after = encounter.model_copy(
         update={"readied": (*encounter.readied, readied_action)}
     )
@@ -697,11 +822,19 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
             document, _ = attacked(document, event.subject)
             continue
         if event.kind == "reaction":
-            document, _ = take_reaction(document, event.subject)
+            # #231 M1: a take logged on a spent subject was a renewal (live,
+            # anything else refused); no earlier log holds one.
+            document, _ = take_reaction(
+                document,
+                event.subject,
+                every_turn=reaction_spent(document, event.subject),
+            )
             continue
         if event.kind == "ready":
             assert event.payload is not None
-            document, _ = ready(document, ReadiedAction.model_validate(event.payload))
+            action = ReadiedAction.model_validate(event.payload)
+            kept = reaction_spent_this_turn(document, action.reactor)
+            document, _ = (kept_ready if kept else ready)(document, action)
             continue
         document, _ = apply_edge(
             document, event.kind, event.subject, begun_this_turn=turn_id in begun

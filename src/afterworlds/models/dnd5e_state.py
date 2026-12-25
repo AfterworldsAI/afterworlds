@@ -1152,16 +1152,21 @@ class ReactionSpent(_Model):
     ``taken_in_turn`` is the turn instance active when it was taken (#231
     M1), ``None`` when none was or the record predates it: a reader that
     knows a holder's per-turn Reaction (the Marilith's Reactive) tells this
-    turn's Reaction from an earlier one by it."""
+    turn's Reaction from an earlier one by it. ``every_turn`` marks one taken
+    under a typed allowance of one Reaction on every turn of combat (#231
+    M1): its taker's Ready outlasts it (:mod:`.coordination`)."""
 
     subject: SubjectReference
     ends: TurnBoundEnd
     taken_in_turn: int | None = Field(default=None, ge=1)
+    every_turn: bool = False
 
     @model_validator(mode="after")
     def _until_its_next_turn(self) -> Self:
         if self.ends.boundary != "start" or self.ends.of != self.subject:
             raise ValueError("a Reaction is spent until the start of its taker's turn")
+        if self.every_turn and self.taken_in_turn is None:
+            raise ValueError("a per-turn Reaction names the turn it was taken in")
         return self
 
     @model_serializer(mode="wrap")
@@ -1171,6 +1176,8 @@ class ReactionSpent(_Model):
         out: dict[str, Any] = handler(self)
         if self.taken_in_turn is None:
             out.pop("taken_in_turn", None)
+        if not self.every_turn:
+            out.pop("every_turn", None)
         return out
 
 
@@ -1281,7 +1288,9 @@ class Encounter(_Model):
             raise ValueError("a combatant holds one Ready at a time")
         if not set(holders) <= set(subjects):
             raise ValueError("only a combatant in the order holds a Ready")
-        if set(holders) & set(spenders):
+        # A per-turn Reaction leaves its taker's Ready to fire on a later turn.
+        ordinary = {r.subject for r in self.reactions_spent if not r.every_turn}
+        if set(holders) & ordinary:
             raise ValueError("a Ready ends when its holder takes a Reaction")
         return self
 

@@ -108,6 +108,7 @@ from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.mastery import other_effects, reference
+from afterworlds.pipeline.rpg.reaction_choices import Answering
 from afterworlds.pipeline.rpg.saves import PreparedSave, RolledSave
 from afterworlds.pipeline.rpg.saves import prepare as prepare_save
 from afterworlds.pipeline.rpg.saves import roll as roll_save
@@ -171,6 +172,8 @@ class PreparedCreatureAttack:
     #: The attacker's Exhaustion reduction (0 or negative), apart from the
     #: printed ``attack_bonus``; both are added to the die's face.
     exhaustion: int = 0
+    #: The target's Parry, asked after the die (:func:`.hit_reactions.parried`).
+    parry: Answering | None = None
 
     @property
     def advantaged(self) -> bool:
@@ -888,7 +891,7 @@ def prepare(
     )
     # A creature's Reaction to this attack roll, the target's or a
     # bystander's (#231 M1): Parry, Deflect Missile, Protection and kin.
-    hit_reactions.refuse(
+    parry = hit_reactions.refuse(
         target,
         attacker,
         ranged=not melee,
@@ -896,6 +899,7 @@ def prepare(
         coordination=coordination,
         subjects=subjects.values(),
         in_range=sel.auras_in_range,
+        actor_id=actor.subject_id,
     )
     rider_save = _check_rider(
         fact.hit_effect, attacker, target, fact.entry, fact.hit_damage, excluded
@@ -939,6 +943,7 @@ def prepare(
         actor=actor,
         hidden=proposal.visibility is RollVisibility.HIDDEN,
         exhaustion=mods.exhaustion,
+        parry=parry,
     )
 
 
@@ -1237,6 +1242,20 @@ def roll(
         critical = hit and face.critical_hit
     else:
         hit, critical = total >= prepared.target_ac, False
+    # The target's Parry, on the die that stands and before any damage die
+    # or hit effect (#231 M1): a take is a miss.
+    if hit and hit_reactions.parried(
+        prepared.parry,
+        prepared.target,
+        dice,
+        label=f"{entry} attack",
+        roller=roller,
+        faces=attack.raw_rolls or (attack.chosen,),
+        total=total,
+        ac=prepared.target_ac,
+        natural=face is not None,
+    ):
+        hit = critical = False
     if hit and prepared.automatic_critical:
         critical = True
     spent = creature_effects.spend(

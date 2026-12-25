@@ -1,6 +1,7 @@
 """CRD Issue 15d (#231) M1 creature reactions: what the batch's new reads rest
-on is certified, under manifest ``15b-manifest-20`` and adapter ``15b-d20-28``
-(``review-15d-m1/m1-reactcert/``).
+on is certified, set under manifest ``15b-manifest-20`` and adapter
+``15b-d20-28`` (``review-15d-m1/m1-reactcert/``); the C27 Reaction choices
+add the timing and Ready rules on top (``test_c27_certification``).
 
 * **Shared rule.** Burst of Ingenuity lets a check, save or Initiative roll
   while the Sphinx of Wonder's Reaction is spent. That rests on the Reaction

@@ -114,7 +114,8 @@ NOW = "2026-10-09T00:00:00Z"
 PACKAGE = "1299484e-c72d-509b-bd8d-d0169ee1f8d2"
 RELEASE = "5.2.1-corpus.8781d4e0-a3b"
 #: The effective projection the accepted authority derives: the CRD Issue 15d
-#: C26 successor recorded 2026-12-21 UTC at schema 38 (C25's ``bca371d8-…``,
+#: C27 successor recorded 2026-12-25 UTC at schema 39 (C26's ``e2a302e9-…``,
+#: C25's ``bca371d8-…``,
 #: C24's ``6f4cce5b-…``,
 #: C23's ``4e35ede4-…``,
 #: C22's ``b5bfe933-…``,
@@ -125,9 +126,9 @@ RELEASE = "5.2.1-corpus.8781d4e0-a3b"
 #: ``3703faf5-…``, C8's ``e4f8f4fb-…``, C7's ``8446ab6b-…``, the native C5
 #: successor's ``44f212d5-…``, G1's ``efab27a9-…`` and the restart's
 #: ``1f0db408-…`` were its predecessors', superseded by digest).
-PROJECTION = "e2a302e9-ace9-542f-93cb-ba29ed6a16ca"
-ORACLE_FILE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c26.json"
-ORACLE_SHA256 = "66910f563dbc423b900bdddcb0f24eb53d38daca5bb94d9b7f8d59ed61829440"  # noqa: E501  # pragma: allowlist secret
+PROJECTION = "25e1654b-2db5-5d8a-b340-f0a060407f29"
+ORACLE_FILE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c27.json"
+ORACLE_SHA256 = "919da727a285b704fd216b4f9b7795d7364a26fb6f370e1c7ab3ca89628f392b"  # noqa: E501  # pragma: allowlist secret
 ACCEPTED_RECORDS = 1847
 
 #: One real accepted record, read back with its exact provenance.

@@ -599,7 +599,14 @@ def _latest_turn(session: Session, story_id: UUID) -> UUID | None:
 def _fits(evidence: RollEvidence, question: Question) -> bool:
     facts = evidence.facts
     assert facts is not None  # noqa: S101 -- callers filter
-    if question.number not in (None, facts.total, *(facts.player_dice or ())):
+    # With the Sojourner's own Reaction, the total before it is theirs too.
+    before = facts.total - facts.added if facts.total is not None else None
+    if question.number not in (
+        None,
+        facts.total,
+        before,
+        *(facts.player_dice or ()),
+    ):
         return False
     if question.outcome is None:
         return True
@@ -642,9 +649,23 @@ def _roll_reply(evidence: RollEvidence) -> Answer:
             f"That roll {result} on the die's natural face, which the rules "
             "decide whatever the total; the records match it." + _LIMIT
         )
+    added = (
+        f" with the {facts.added} the Reaction you chose to use added"
+        if facts.added
+        else ""
+    )
     if facts.total is None:  # a roll the GameMaster made and showed you
         target = f" against DC {facts.dc}" if facts.dc is not None else ""
-        return _public(f"That roll {result}{target}; the records match it." + _LIMIT)
+        return _public(
+            f"That roll {result}{target}{added}; the records match it." + _LIMIT
+        )
+    if facts.added and facts.dc is not None:
+        return _public(
+            f"Your total of {facts.total - facts.added}{added} makes "
+            f"{facts.total}, which against DC {facts.dc} {result}. Your dice, "
+            "the modifiers you were shown and that Reaction make this total, and "
+            f"that total against DC {facts.dc} gives this result." + _LIMIT
+        )
     if facts.dc is not None:
         return _public(
             f"Your total of {facts.total} against DC {facts.dc} {result}. Your "

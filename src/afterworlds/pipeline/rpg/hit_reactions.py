@@ -30,10 +30,26 @@ Reaction is spent in the Turn's encounter, except the **Marilith**, whose
 Reactive gives it "one Reaction on every turn of combat" (:11143): it is
 ruled out only by a Reaction recorded taken in the active turn
 (``ReactionSpent.taken_in_turn``); one from an earlier turn, or a record
-naming no turn, may be renewed, so its Parry stays held.
+naming no turn, may be renewed, so its Parry stays held unless the typed
+allowance renews it (:func:`.reactions.renews`, C27).
 
 Protective Magic (the Lich, Mage and Archmage) is the same shape and stays
 :func:`.prose_holds.refuse_hit_reaction`'s, called by ``damage.preflight``.
+
+**Parry take, decline or inapplicable** (#231 M1, :mod:`.reaction_choices`).
+Where the holder's typed response executes (``executable(holder)``, an
+``ac_bonus``: C27 ``creature_hit_armor_class_reaction``; nothing on recorded
+C26) and the GameMaster chooses, :func:`refuse` returns the Parry's plan
+instead of refusing. After the attack die, before any damage die, rider or
+other effect, :func:`parried` asks the GameMaster one typed question, and
+only where the bonus can change the result: not on a natural 20 (a hit
+regardless of AC), nor when the total beats the raised AC. The same question
+carries the weapon test ("while holding a weapon"): the holder's weapon
+attack entries as hints, ``held`` unknown (no in-hand record exists for a
+stat-block creature), and the GameMaster attests the weapon in hand as a
+scene fact or answers ``inapplicable``. A take is a miss; a decline or an
+inapplicable answer keeps the hit. Where no question can follow the die
+(:func:`.steps.can_decide`: no sequence wired), the hold stands before it.
 """
 
 from __future__ import annotations
@@ -41,20 +57,34 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import Literal
+from uuid import UUID
 
 from afterworlds.ingestion.mechanical.representation import (
     ActionCost,
     ConditionKind,
     DamageType,
+    RangeClass,
 )
 from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
 from afterworlds.models.rpg import SubjectRef
+from afterworlds.pipeline.rpg import reaction_choices
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.conditions import cannot_act, effective
 from afterworlds.pipeline.rpg.defense import template as template_of
+from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest, DiceService
+from afterworlds.pipeline.rpg.reaction_choices import Answering
 from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
 
-__all__ = ["BYSTANDER", "EVERY_TURN", "OWN", "HitReaction", "refuse"]
+__all__ = [
+    "BYSTANDER",
+    "EVERY_TURN",
+    "OWN",
+    "PARRY",
+    "HitReaction",
+    "parried",
+    "refuse",
+    "weapon_hints",
+]
 
 _M = "monsters."
 _PHYSICAL = frozenset(
@@ -77,8 +107,11 @@ class HitReaction:
     sees_attacker: bool = False
 
 
+PARRY = "Parry"
+
+
 def _parry(line: int) -> HitReaction:
-    return HitReaction("Parry", "melee_hit", line)
+    return HitReaction(PARRY, "melee_hit", line)
 
 
 #: The target's own Reaction, by reviewed template.
@@ -160,7 +193,9 @@ def _can_react(
     if death is not None and death.dead:
         return False
     if _spent(coordination, holder):
-        if template not in EVERY_TURN:
+        from afterworlds.pipeline.rpg.reactions import per_turn_holder
+
+        if template not in EVERY_TURN and not per_turn_holder(holder):
             return False
         from afterworlds.services.dnd5e_state.coordination import (
             reaction_spent_this_turn,
@@ -200,15 +235,20 @@ def refuse(
     coordination: TurnCoordination | None,
     subjects: Iterable[TurnSubject],
     in_range: Iterable[SubjectRef] | None,
-) -> None:
+    actor_id: UUID | None = None,
+) -> Answering | None:
     """Refuse, before any die, an attack roll by *attacker* on *target* that
     a creature's untyped Reaction can answer (:data:`OWN`, :data:`BYSTANDER`).
     *ranged*: a ranged attack roll (a thrown weapon's included);
     *damage_types*: what its hit deals (``None``: chosen at use); *subjects*:
     every subject read for the Turn; *in_range*: the GameMaster's
-    ``auras_in_range``. The target's own Reaction is named; a bystander's is
-    not (the holder may be a creature the player has not met)."""
+    ``auras_in_range``; *actor_id*: the acting character, whose familiar's
+    choice would be theirs. The target's own Reaction is named; a
+    bystander's is not (the holder may be a creature the player has not
+    met). Returns the target's Parry where it executes (:func:`parried`
+    asks it after the die), else ``None``."""
     types = tuple(damage_types)
+    plan = None
     template = _recorded(target, OWN)
     if template is not None:
         reaction = OWN[template]
@@ -227,6 +267,9 @@ def refuse(
                 recorded and creature_effects.remaining(target, reaction.entry) == 0
             )
         if able and _triggers(reaction, ranged, types):
+            assert isinstance(target, TurnCreature)  # noqa: S101 - _recorded
+            plan = _parry_plan(target, reaction, attacker, actor_id, coordination)
+        if able and plan is None and _triggers(reaction, ranged, types):
             raise _unsupported(
                 f"the target's {reaction.entry} can answer this attack roll with a "
                 "Reaction and is not executable here"
@@ -253,3 +296,182 @@ def refuse(
                 "another creature's Reaction can answer this attack roll and is "
                 "not executable here"
             )
+    return plan
+
+
+def _parry_plan(
+    holder: TurnCreature,
+    reaction: HitReaction,
+    attacker: TurnSubject,
+    actor_id: UUID | None,
+    coordination: TurnCoordination | None,
+) -> Answering | None:
+    """*holder*'s Parry, to be asked of the GameMaster after the die, where
+    its typed response executes; ``None`` keeps the hold. A Reaction recorded
+    spent yet able (the Marilith's, an earlier turn's) executes only where
+    its typed allowance renews it; a record naming no turn keeps the hold, as
+    does a Ready held by a Reactive holder with no typed allowance (whether
+    the take keeps it is unknown, 15b-43). Where no question can follow the
+    die (:func:`.steps.can_decide`), the hold stands before any die."""
+    from afterworlds.pipeline.rpg import reactions, steps
+
+    if reaction.entry != PARRY or not steps.can_decide():
+        return None  # not Parry, or no question can follow the die here
+    response = reaction_choices.executable(holder, "ac_bonus")
+    if response is None or response.entry != PARRY:
+        return None
+    if response.range_class is not RangeClass.MELEE:
+        return None  # the hold's melee reading is the only one built
+    if _spent(coordination, holder):
+        assert coordination is not None  # noqa: S101 - spent in it
+        ref = SubjectReference(kind="creature", subject_id=holder.subject_id)
+        if not reactions.renews(coordination, ref, holder):
+            return None
+    if (
+        template_of(holder) in EVERY_TURN
+        and not reactions.per_turn_holder(holder)
+        and _readied(coordination, holder)
+    ):
+        # Reactive by name only: whether the take keeps its Ready is unknown
+        # (15b-43); a typed allowance keeps it (renew51).
+        return None
+    # No Parry holder is a familiar form; a direct call names no actor.
+    chooser = (
+        None if actor_id is None else reaction_choices.controller(holder, actor_id)
+    )
+    if chooser is not None:
+        return None  # a Sojourner's Parry is not asked yet: the hold stands
+    return Answering(
+        holder=("creature", str(holder.subject_id)),
+        rollers=frozenset(
+            {
+                (
+                    "creature" if isinstance(attacker, TurnCreature) else "character",
+                    str(attacker.subject_id),
+                )
+            }
+        ),
+        chooser=chooser,
+        kind="ac_bonus",
+    )
+
+
+def _readied(coordination: TurnCoordination | None, holder: TurnSubject) -> bool:
+    encounter = None if coordination is None else coordination.encounter
+    return encounter is not None and any(
+        str(r.reactor.subject_id) == str(holder.subject_id) for r in encounter.readied
+    )
+
+
+def weapon_hints(holder: TurnCreature) -> list[str]:
+    """The holder's printed attack entries, as hints for the weapon test:
+    any weapon held qualifies, listed or not, and none is held by this."""
+    from afterworlds.ingestion.mechanical.representation import (
+        CreatureAttackFact,
+        EntrySection,
+    )
+    from afterworlds.pipeline.rpg.defense import facts_of
+
+    assert holder.index is not None  # noqa: S101 - certified at preflight
+    return sorted(
+        {
+            f.entry
+            for f in facts_of(holder.index, template_of(holder))
+            if isinstance(f, CreatureAttackFact) and f.section is EntrySection.ACTION
+        }
+    )
+
+
+def parried(
+    plan: Answering | None,
+    holder: TurnSubject,
+    dice: DiceService,
+    *,
+    label: str,
+    roller: tuple[str, str],
+    faces: tuple[int, ...],
+    total: int,
+    ac: int,
+    natural: bool,
+) -> bool:
+    """Whether *holder*'s Parry turns this hit into a miss (#231 M1). Called
+    once the attack die stands and hits, before any damage die or effect.
+    *roller*: the attacker; *total*: the attack's total; *ac*: the AC it
+    hit; *natural*: the face's outcome is fixed (a natural 20 hits
+    regardless of AC). Nothing is asked where the bonus cannot change the
+    result. One typed GameMaster question decides both the choice and the
+    weapon test: ``take`` (a miss), a decline or ``inapplicable`` (the hit
+    stands, nothing spent)."""
+    if plan is None or natural or total < ac:
+        return False
+    assert isinstance(holder, TurnCreature)  # noqa: S101 - _parry_plan's
+    responder = reaction_choices.responder(holder, plan)
+    amount = responder.response.amount
+    if total >= ac + amount:
+        return False  # it hits even against the raised AC
+    from afterworlds.pipeline.rpg.rerolls import _source_of
+    from afterworlds.pipeline.rpg.steps import INAPPLICABLE
+
+    source = _source_of(dice)
+    # Looked up on the type, as dice.decide: SequenceDice.react's contract.
+    react = getattr(type(source), "react", None)
+    if react is None:
+        raise _unsupported(
+            "the target's Parry can turn this hit into a miss, and no decision can "
+            "be asked here"
+        )
+    take = reaction_choices.option_id(responder)
+    shown = ", ".join(str(f) for f in faces)
+    decline = DecisionOption(reaction_choices.DECLINE, "Decline: the attack hits", ())
+    # The weapon test rides on this question only where the typed trigger
+    # names one ("while holding a weapon"); then inapplicable is an answer.
+    tested = bool(responder.response.requires_holding_weapon)
+    weapons = weapon_hints(holder) if tested else None
+    answers = (
+        DecisionOption(take, f"Take {PARRY}: the attack misses", ()),
+        decline,
+        *(
+            (DecisionOption(INAPPLICABLE, "Holds no weapon: the attack hits", ()),)
+            if tested
+            else ()
+        ),
+    )
+    # Never asked: a Sojourner-chosen Parry keeps its hold (_parry_plan).
+    player = DecisionRequest(
+        decider=plan.chooser or ("gamemaster", ""),
+        prompt=f"{label}: the d20 shows {shown}. {responder.name} can use {PARRY}.",
+        options=(DecisionOption(take, f"Use {PARRY}", ()), decline),
+        source_refs=(responder.response.source_ref,),
+    )
+    described = DecisionRequest(
+        decider=("gamemaster", ""),
+        prompt=(
+            f"{label} by {roller[0]} {roller[1]}: d20 {shown}, total {total}, hits "
+            f"AC {ac}. {responder.name} ({plan.holder[0]} {plan.holder[1]}) can "
+            f"take its Reaction, {PARRY}"
+            f"{', if it is holding a weapon,' if tested else ''} to add {amount} "
+            f"to its AC against this attack (AC {ac + amount}), so it misses."
+        ),
+        options=answers,
+        source_refs=(responder.response.source_ref,),
+        question={
+            "holder": {"kind": plan.holder[0], "id": plan.holder[1]},
+            "reaction": PARRY,
+            "response": "ac_bonus",
+            "amount": amount,
+            "roll": {
+                "label": label,
+                "roller": {"kind": roller[0], "id": roller[1]},
+                "kind": "attack",
+                "d20": list(faces),
+                "total": total,
+                "against": ac,
+                "against_if_taken": ac + amount,
+            },
+            "weapons": weapons,
+            "held": None,  # no in-hand record for a stat-block creature
+        },
+    )
+    # react checks the answer is one offered and records it (inapplicable as
+    # itself); True only for a take, whose effect (the miss) is the caller's.
+    return bool(react(source, responder, gamemaster=described, player=player))

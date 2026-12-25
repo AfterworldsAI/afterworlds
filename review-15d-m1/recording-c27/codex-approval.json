@@ -1,0 +1,67 @@
+{
+  "approver": "Codex (under Owner delegation)",
+  "approver_is_owner": false,
+  "approval_sentence": "I, Codex, approve C27 preview SHA256 e68703b42d60ffa6941b5d65743b8d025cf3f90750b921a5ca37cd6dbba907f1, oracle identity aff0d9f988f4789263ffae7fa2c6e3f8360455087bc9f3ba30dc16dc500cab7f under schema 39 on 08ffd5e7eabe311856d47898cec7684ee65ece2a, using Owner standing delegation, not personal Owner approval. Record and select this C27 in our worktree with a scoped receipt and verified native reproduction following the C26 process. Approval applies only to this verified preview and its source readings, on 2026-12-24 Pacific.",
+  "approval_sentence_source": "Codex's approval, recording instruction and scope sentence, relayed exactly to the recording session on 2026-12-24 Pacific (recorded verbatim); not the Owner's words",
+  "owner_delegation": "You can approve future recordings of verified SRD data.",
+  "owner_delegation_source": "The Owner's own message of 2026-12-07, quoted in review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
+  "approved_on": "2026-12-24",
+  "receipt": "review-15d-m1/recording-c27/codex-approval-2026-12-24.md",
+  "receipt_sha256": "b70b591ea1b0afed5f18cc5c4ba3105f24129ba8ddc34a0ca91c010fe2c5a568",
+  "approved_commit": "08ffd5e7eabe311856d47898cec7684ee65ece2a",
+  "approved_commit_role": "the base revision the uncommitted packet ran on; the packet is bound by on-disk SHA-256",
+  "approved_branch": "crd-15d/m1-reaction-choices",
+  "recording_branch": "crd-15d/m1-reaction-choices",
+  "approved_packet": "review-15d-m1/native-c27/",
+  "approved_packet_report_sha256": "915e265401e1846a3f8005ca0adcd095cd11c35ffa72c43c9da2e276428dc4ae",
+  "approved_delta_report_sha256": "6238bccf67de08f225c1b1335bdc0ede2529aed982c0e36e9f218076491a1a9a",
+  "approved_builder_sha256": "3fc89785ff351ec0e460bcfb260bfce4b9f9574526d856507668413ac26d0097",
+  "approved_delta_check_sha256": "dd943c7bf05cd325c2a4a2308de7151c27176f39bd35160999c1069c9fbb68bb",
+  "schema_patch_sha256": "e14b0f4aecde9de0b0946c9e8da48ffd39347aeaa963eb442e0b23ca241fe6ec",
+  "c27_sha256": "f5f9b52fd1239b14dced86fb5742165c93b87cf9a4df35f889b880568a9b9d25",
+  "reviewed_preview_sha256": "e68703b42d60ffa6941b5d65743b8d025cf3f90750b921a5ca37cd6dbba907f1",
+  "summary": "types 9 facts on 9 components: the seven Parry Reactions (Bandit Captain, Erinyes, Gladiator, Knight, Marilith, Noble, Veteran Warrior), the Sphinx of Wonder's Burst of Ingenuity and the Marilith's Reactive",
+  "proposals": {
+    "monsters": {
+      "proposal_identity": "e06a5cc7b069ba3b2ec904d773ceb927540419b1a2f7403cd801ccc45d1cfb11",
+      "rendered_sha256": "d26257da94534fbe1a628dde78dcc8c115e2829d84b0b466819cf11568f5a0fb"
+    }
+  },
+  "replaced_proposals": {
+    "monsters": {
+      "proposal_identity": "7120c62e45e3d6d45052b930ac7124c89e7b7c31729a107febb28e7e14ebe71e",
+      "rendered_sha256": "a3d5e3c97b9bce7982af5580425fb18aa5f877f84d7c4bca0e9dcffd6f3a41da"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-39",
+    "439ea11180c3d63339a87cb67236e763e1d623749315a20883a1aa5854e70171"
+  ],
+  "lift": "5d-lift-schema-38-to-39",
+  "oracle_identity": "aff0d9f988f4789263ffae7fa2c6e3f8360455087bc9f3ba30dc16dc500cab7f",
+  "projection": "25e1654b-2db5-5d8a-b340-f0a060407f29",
+  "projection_payload_hash": "d80a8a4b3f6e5b30d8e1378e4de51fde0118e7125f871bac41100ffef3ba12a6",
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c26.json",
+  "prior_oracle_sha256": "66910f563dbc423b900bdddcb0f24eb53d38daca5bb94d9b7f8d59ed61829440",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c27.json",
+  "permits": [
+    "landing schema 39 in src: exactly schema39.patch, the four ingestion files",
+    "recording the C27 successor on the unchanged recorded C26 successor under schema 39",
+    "selecting the recorded C27 successor in this worktree",
+    "tests of recording and affected ingestion",
+    "verifying native reproduction and publication in a private store copy"
+  ],
+  "does_not_permit": [
+    "git writes (commit, stage)",
+    "pushing",
+    "production publication",
+    "deployment or activation",
+    "merging to main",
+    "rewriting the approved packet or prior oracles",
+    "capability.py versions, governing pins and CERTIFIED_RELEASE",
+    "AC1, inventory, runtime, ADR, frontend and player/GM test edits",
+    "other agents",
+    "M2 work, acceptance or closing #231"
+  ],
+  "boundary": "Approval applies only to this verified preview and its source readings. Recording installs local worktree authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview, on the one touched batch. Not publication, deployment or activation. capability.py and CERTIFIED_RELEASE, governing pins, certification tests, AC1, the runtime and the inventory belong to peers."
+}

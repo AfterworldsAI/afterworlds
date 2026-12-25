@@ -13,7 +13,29 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c26.json`** (SHA-256 `66910f56…9440`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c27.json`** (SHA-256 `919da727…392b`)
+— the CRD Issue 15d C27 successor for the same official-order release at
+representation schema 39 (`439ea111…0171`, registered lift
+`5d-lift-schema-38-to-39`), oracle identity `aff0d9f9…ab7f`,
+projection `25e1654b-2db5-5d8a-b340-f0a060407f29`. On 24 December 2026 (Pacific) Codex
+approved the C27 preview (SHA-256 `e68703b4…07f1`, native packet run on
+`08ffd5e7`) and its source readings for recording, under the Owner's
+standing delegation to approve recordings of verified SRD data; the Owner
+did not approve it personally.
+`review-15d-m1/recording-c27/record_successor.py` recorded it natively on the
+C26 successor (2026-12-25 UTC). The `monsters` batch was excised, and its exact
+approved C27 proposal accepted in its place. That added 9 facts on 9
+components: the seven Parry Reactions (an Armor Class bonus against a melee
+attack roll that hits), the Sphinx of Wonder's Burst of Ingenuity (a bonus
+to an ability check or saving throw within 30 feet; its 2/Day is the
+accepted usage, not restated) and the Marilith's Reactive (one Reaction on
+every turn). Only the touched batch's reviewer, time and rule differ from
+the reviewed preview (`e68703b4…`, a simulation, preserved).
+The other twenty-three batches' rows equal C26's.
+Record: `review-15d-m1/recording-c27/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c26.json`** (SHA-256 `66910f56…9440`).
+What follows describes it as it was accepted
 — the CRD Issue 15d C26 successor for the same official-order release at
 representation schema 38 (`b919a86f…3f29`, registered lift
 `5d-lift-schema-37-to-38`), oracle identity `b9d65f10…3b70`,

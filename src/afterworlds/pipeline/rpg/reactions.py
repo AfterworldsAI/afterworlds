@@ -32,10 +32,16 @@ there turns on senses (Darkvision) the accepted authority leaves untyped, so
 code cannot judge it and will not guess.
 
 A Marilith's Reactive gives it one Reaction on every turn of combat (#231
-M1), and the record keeps a spent Reaction until its own next turn. A trigger
-it would be offered is refused when its Reaction is spent from an earlier
-turn (or a turn not recorded), or when it holds a Ready that taking the
-attack would end; one spent in the active turn is passed over. A Hydra's
+M1), and the record keeps a spent Reaction until its own next turn. Where
+its certified template types that allowance (C27, :func:`every_turn`; never
+by name alone), a Reaction recorded spent in an earlier turn is renewed: the
+trigger is offered and its take replaces the record. One spent in the active
+turn is passed over. A Ready it holds is kept by a take (it may still fire
+on a later turn before it expires, rules glossary, Ready) and its own
+trigger is passed over in the turn its Reaction was spent. Untyped (C26), a
+trigger it would be offered refuses when the record names no turn (stored
+before it, or taken between turns), when its Reaction is spent from an
+earlier turn, or when it holds a Ready. A Hydra's
 Reactive Heads give it extra Reactions only for Opportunity Attacks (:9765),
 which the record (one per combatant) can't keep: its trigger refuses where
 offered once its Reaction is spent or while it holds a Ready, and a move
@@ -76,6 +82,7 @@ from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.conditions import effective
 from afterworlds.pipeline.rpg.familiars import is_familiar
 from afterworlds.services.dnd5e_state.coordination import (
+    reaction_renewable,
     reaction_spent,
     reaction_spent_this_turn,
 )
@@ -94,10 +101,14 @@ __all__ = [
     "readied_entry",
     "ready_triggers",
     "eligible_reaches",
+    "every_turn",
+    "fires_ready",
     "leaves_reach",
     "material",
     "may_still_react",
     "opportunity_triggers",
+    "per_turn_holder",
+    "renews",
     "stopped_by",
     "EXTRA_OPPORTUNITY",
     "KEEP_GOING",
@@ -358,9 +369,36 @@ class ReactorRefusal(AdjudicationRefusal):
     boundary withhold the detail when the party doesn't see that token
     (:meth:`.spatial_turn.SpatialTurnService.opportunities`)."""
 
-    def __init__(self, token_id: str, detail: str) -> None:
-        super().__init__(RefusalKind.UNSUPPORTED_CAPABILITY, detail)
+    def __init__(
+        self,
+        token_id: str,
+        detail: str,
+        kind: RefusalKind = RefusalKind.UNSUPPORTED_CAPABILITY,
+    ) -> None:
+        super().__init__(kind, detail)
         self.token_id = token_id
+
+
+def _per_turn_certified(token_id: str, creature: TurnCreature) -> None:
+    """Refuse a trigger that only the typed per-turn allowance offers (a
+    renewed Reaction, or one that keeps a Ready) unless the Reaction rule it
+    replaces is the certified one (#231 M1, R4): ``glossary.reaction`` with
+    the rest of the Opportunity Attack procedure, certified as
+    ``decline_reaction`` pins it. The Sojourner-move route runs under no
+    operation certificate, so this is its consuming read. The detail names no
+    token or trait, so it reaches the player as it is."""
+    from afterworlds.pipeline.rpg.capability import Operation, certify
+
+    assert creature.index is not None  # noqa: S101 — every_turn read it
+    try:
+        certify(Operation.DECLINE_REACTION, creature.index)
+    except AdjudicationRefusal as exc:
+        raise ReactorRefusal(
+            token_id,
+            "this move can't be resolved here yet: a rule it rests on differs "
+            "from the authority this adapter was certified against",
+            exc.kind,
+        ) from exc
 
 
 def _holds(creature: TurnCreature, table: frozenset[str]) -> bool:
@@ -372,11 +410,61 @@ def _holds(creature: TurnCreature, table: frozenset[str]) -> bool:
 
 
 def _reactive(creature: TurnCreature) -> bool:
-    """One Reaction on every turn of combat (:data:`.hit_reactions.EVERY_TURN`,
-    the Marilith)."""
+    """Whether *creature* may have one Reaction on every turn of combat
+    (:data:`.hit_reactions.EVERY_TURN`, the Marilith): a hold, which keeps
+    its guards. Taking a renewed Reaction needs :func:`every_turn`."""
     from afterworlds.pipeline.rpg.hit_reactions import EVERY_TURN
 
     return _holds(creature, EVERY_TURN)
+
+
+def every_turn(creature: TurnCreature) -> bool:
+    """Whether *creature*'s certified template types one Reaction on every
+    turn of combat (#231 M1, C27 ``creature_reaction_allowance``: Reactive,
+    ``monsters-A-Z.md``:11143), a Traits entry, once, of exactly one per
+    turn: the one count the record (one spent Reaction per combatant) keeps.
+    ``False`` on an authority without it (C26 keeps Reactive in prose), so
+    the name alone authorizes nothing."""
+    from afterworlds.ingestion.mechanical.representation import (
+        CreatureReactionAllowanceFact,
+        EntrySection,
+    )
+    from afterworlds.pipeline.rpg.defense import facts_of, template
+
+    if creature.index is None:
+        return False  # no authority read: nothing typed
+    found = [
+        f
+        for f in facts_of(creature.index, template(creature))
+        if isinstance(f, CreatureReactionAllowanceFact)
+    ]
+    return (
+        len(found) == 1
+        and found[0].section is EntrySection.TRAIT
+        and found[0].reactions_per_turn == 1
+    )
+
+
+def per_turn_holder(subject: TurnSubject | None) -> bool:
+    """Whether *subject* takes its Reactions under a typed per-turn allowance
+    (:func:`every_turn`): the ``every_turn`` a take of its commits with."""
+    return isinstance(subject, TurnCreature) and every_turn(subject)
+
+
+def fires_ready(trigger_id: str | None) -> bool:
+    """Whether a take answering *trigger_id* is its reactor's Ready firing."""
+    return trigger_id is not None and trigger_id.startswith(READY_PREFIX)
+
+
+def renews(
+    document: TurnCoordination, subject: SubjectReference, creature: TurnCreature
+) -> bool:
+    """Whether *creature*'s Reaction, recorded spent in an earlier turn of
+    this encounter, is renewed for the active one and can be taken and
+    recorded (#231 M1): its typed allowance (:func:`every_turn`) and a record
+    naming that turn (:func:`.coordination.reaction_renewable`). Take it
+    with ``take_reaction(..., every_turn=True)``."""
+    return reaction_renewable(document, subject) and every_turn(creature)
 
 
 def may_still_react(
@@ -387,8 +475,14 @@ def may_still_react(
     Opportunity Attacks, or a Reactive Marilith's renewed on a later turn
     (not when spent in the active turn)."""
     return _holds(creature, EXTRA_OPPORTUNITY) or (
-        _reactive(creature) and not reaction_spent_this_turn(document, subject)
+        _per_turn(creature) and not reaction_spent_this_turn(document, subject)
     )
+
+
+def _per_turn(creature: TurnCreature) -> bool:
+    """Held by name or typed (:func:`every_turn`): either keeps the trigger
+    from being silently passed over."""
+    return _reactive(creature) or every_turn(creature)
 
 
 def opportunity_triggers(
@@ -426,11 +520,13 @@ def opportunity_triggers(
             continue
         if subject not in order:
             continue
-        # #231 M1: a Reaction the record can't keep (a Reactive creature's
-        # renewed on a later turn; a Hydra's extra ones for Opportunity
-        # Attacks), or a Ready that taking this one would end, refuses where
-        # the trigger would be offered. Any other spent Reaction is passed
-        # over, read or not.
+        # #231 M1: a Reaction the record can't keep (a Hydra's extra ones for
+        # Opportunity Attacks; a Reactive creature's from a turn not
+        # recorded, or without its typed allowance), or a Ready that taking
+        # this one would end, refuses where the trigger would be offered. A
+        # typed Reactive one from an earlier recorded turn is renewed and
+        # offered, and taking it keeps its Ready (coordination.take_reaction).
+        # Any other spent Reaction is passed over, read or not.
         spent = reaction_spent(document, subject)
         creature = creatures.get(token_id)
         extra = creature is not None and _holds(creature, EXTRA_OPPORTUNITY)
@@ -443,8 +539,10 @@ def opportunity_triggers(
                 RefusalKind.MISSING_STATE,
                 f"combatant {token_id} was not read for its Opportunity Attack",
             )
-        guarded = spent or (
-            encounter.readied_by(subject) is not None and (extra or _reactive(creature))
+        typed = not extra and every_turn(creature)
+        guarded = (spent and not (typed and reaction_renewable(document, subject))) or (
+            encounter.readied_by(subject) is not None
+            and (extra or (_reactive(creature) and not typed))
         )
         # Named as a target's own Reaction is (hit_reactions); no Ready named.
         trait = (
@@ -487,6 +585,8 @@ def opportunity_triggers(
                     f"{token_id}'s {trait} for an Opportunity Attack at "
                     f"{coords.label(square)}, which is not executable here",
                 )
+            if typed and (spent or encounter.readied_by(subject) is not None):
+                _per_turn_certified(token_id, creature)
             found.append(
                 (
                     step,
@@ -600,7 +700,8 @@ def ready_triggers(
     *travelled* sets off (ADR-015b 15b-43): each step at which the mover
     enters the Ready's squares from outside them, the Ready naming the mover
     or anyone, where the creature can make the attack. Its Reaction is
-    unspent; it is in the Initiative order, on another side, not dead,
+    unspent (or, under a typed per-turn allowance, renewed); it is in the
+    Initiative order, on another side, not dead,
     Incapacitated or Blinded; it sees the mover there, judged as the scene
     stands as the mover enters, before any door it opens from that square
     (15b-40); its readied entry still has a use; and the mover there is
@@ -629,7 +730,12 @@ def ready_triggers(
             continue
         if held.trigger.by is not None and held.trigger.by != mover_ref:
             continue
-        if subject not in order or reaction_spent(document, subject):
+        spent = reaction_spent(document, subject)
+        # #231 M1: a Ready kept past a per-turn Reaction fires on a later
+        # turn only; in the turn the Reaction was spent it can't.
+        if subject not in order or (
+            spent and not reaction_renewable(document, subject)
+        ):
             continue
         steps = entries_into(moving, travelled, held.trigger.squares)
         if not steps:
@@ -640,6 +746,8 @@ def ready_triggers(
                 RefusalKind.MISSING_STATE,
                 f"combatant {token_id} was not read for its readied attack",
             )
+        if spent and not every_turn(creature):
+            continue  # its renewal is no longer typed: it can't fire
         death = creature.stored.state.death_state
         if death is not None and death.dead:
             continue
@@ -690,6 +798,8 @@ def ready_triggers(
                     "whether it sees the mover there turns on senses the "
                     "accepted authority leaves untyped",
                 )
+            if spent:  # only the typed per-turn allowance renewed it
+                _per_turn_certified(token_id, creature)
             if door is not None:
                 found.append(
                     OpportunityTrigger(

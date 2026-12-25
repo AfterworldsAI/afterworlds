@@ -4,7 +4,7 @@ fact the engine reads.
 
 Each profile's expected Initiative is parsed from its own stat block in the
 pinned markdown (``**Initiative** +7 (17)``, at the inventory row's anchor),
-then compared with the selected C26 fact and with what the production adapter
+then compared with the selected C27 fact and with what the production adapter
 rolls when that creature enters an encounter beside the Sojourner's wizard, at
 Initiative and on joining at the start of a round. Each profile is its own
 parametrized node, so the inventory links one node per row and a missing
@@ -273,10 +273,14 @@ def entry_discrepancy(
 
 
 def test_the_evidence_runs_on_the_selected_c26() -> None:
+    """The selected release is now C27 (``25e1654b-…``). The node ID keeps
+    its C26 name because the inventory links it; C27 changes no Initiative
+    fact (its nine components are Reactions only)."""
     header = json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))["header"]
     projection = str(real_index().binding.mechanical_projection_uuid)
     assert projection == str(CERTIFIED_RELEASE[2]) == header["projection_uuid"]
-    assert header["oracle_file"].endswith("-c26.json")
+    assert projection == "25e1654b-2db5-5d8a-b340-f0a060407f29"
+    assert header["oracle_file"].endswith("-c27.json")
 
 
 def test_every_profile_is_classified_once_from_its_source_block() -> None:
@@ -314,7 +318,7 @@ def test_every_profile_is_classified_once_from_its_source_block() -> None:
 
 @pytest.mark.parametrize("key", sorted(_profiles()))
 def test_the_source_and_the_binding_print_the_same_initiative(key: str) -> None:
-    """Each block's printed pair is C26's fact, and the heading is the
+    """Each block's printed pair is C27's fact, and the heading is the
     profile's own."""
     name, start, lines = block(_profiles()[key]["anchor"]["source"])
     title = _profiles()[key]["anchor"]["heading"].split(" > ")[-1]
@@ -400,7 +404,7 @@ def test_reading_no_standing_condition_is_detected(
 def test_an_unprinted_profile_prints_none_and_its_spell_states_its_turn(
     key: str,
 ) -> None:
-    """No Initiative entry in the block, the null pair in C26, and the
+    """No Initiative entry in the block, the null pair in C27, and the
     creating spell's own sentence placing it on its creator's count."""
     assert _source_printed(key) is None
     assert _fact(key) == CreatureInitiativeFact(modifier=None, score=None)

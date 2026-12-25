@@ -142,11 +142,25 @@ def test_prior_incapacity_and_staying_in_reach_still_provoke_nothing(
 def test_with_the_tables_emptied_the_spent_holders_are_silent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Controlled negative: the omission this fixes."""
-    from afterworlds.pipeline.rpg import hit_reactions, reactions
+    """Controlled negative: the omission this fixes. Under the selected
+    authority (C27) the Marilith's typed allowance alone still provokes; with
+    that fact removed too (an authority keeping Reactive in prose) it is
+    silent."""
+    from afterworlds.ingestion.mechanical.representation import (
+        CreatureReactionAllowanceFact,
+    )
+    from afterworlds.pipeline.rpg import defense, hit_reactions, reactions
 
     monkeypatch.setattr(hit_reactions, "EVERY_TURN", frozenset())
     monkeypatch.setattr(reactions, "EXTRA_OPPORTUNITY", frozenset())
+    assert _found(_creature(MARILITH, hp=200), "earlier_turn") == ["reactor"]
+    real = defense.facts_of
+
+    def untyped(index: Any, record: str, component: str | None = None) -> Any:
+        found = real(index, record, component)
+        return [f for f in found if not isinstance(f, CreatureReactionAllowanceFact)]
+
+    monkeypatch.setattr(defense, "facts_of", untyped)
     assert _found(_creature(MARILITH, hp=200), "earlier_turn") == []
     assert _found(_creature(HYDRA, hp=184), "this_turn") == []
 

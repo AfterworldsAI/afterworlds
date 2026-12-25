@@ -337,6 +337,13 @@ SUPERSEDED_RELEASE_VERSIONS = frozenset(
 #: Warrior and the Troll's Loathsome Limbs, schema 38, lift
 #: ``5d-lift-schema-37-to-38``) ``srd-5-2-1-corpus-8781d4e0-a3b-c26.json``
 #: (recorded 2026-12-21 UTC; see ``review-15d-m1/recording-c26/``).
+#:
+#: ``66910f56…``: ``srd-5-2-1-corpus-8781d4e0-a3b-c26.json``, superseded by
+#: the Codex-approved (under the Owner's standing delegation) CRD Issue 15d
+#: C27 successor (the seven Parry Reactions, Burst of Ingenuity and the
+#: Marilith's Reactive, schema 39, lift ``5d-lift-schema-38-to-39``)
+#: ``srd-5-2-1-corpus-8781d4e0-a3b-c27.json`` (recorded 2026-12-25 UTC;
+#: see ``review-15d-m1/recording-c27/``).
 SUPERSEDED_ORACLE_SHA256: frozenset[str] = frozenset(
     {
         "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c",
@@ -361,6 +368,7 @@ SUPERSEDED_ORACLE_SHA256: frozenset[str] = frozenset(
         "feef6b382e2ba7dfcc47a30b917347517a8907361ab9e7b11fff0ff22e81224c",  # noqa: E501  # pragma: allowlist secret
         "b7216657b32f8363c74e52c9a2c9879c0ce6089f299295f923d8f18abb32acdb",  # noqa: E501  # pragma: allowlist secret
         "f0bb90a4f05dd71eda554cbcb6174cc8aeced30c239becb13bb3c16a5839d54c",  # noqa: E501  # pragma: allowlist secret
+        "66910f563dbc423b900bdddcb0f24eb53d38daca5bb94d9b7f8d59ed61829440",  # noqa: E501  # pragma: allowlist secret
     }
 )
 

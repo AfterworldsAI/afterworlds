@@ -132,6 +132,20 @@ class AuraCoverage(BaseModel):
     covers: tuple[SubjectRef, ...] = Field(min_length=1)
 
 
+class ReactionCoverage(BaseModel):
+    """The GameMaster's spatial fact (CRD Issue 15d, #231 M1) that a
+    creature holding a roll Reaction (a ``check_save_reaction`` holder:
+    Burst of Ingenuity, "another creature within 30 feet") is within its
+    range of exactly *rollers*, other targets of one area effect. Its own
+    save needs no naming. Range only: never allegiance, a use or a
+    decline. Distinct from :class:`AuraCoverage`, which is ally-only."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    holder: SubjectRef
+    rollers: tuple[SubjectRef, ...] = Field(min_length=1)
+
+
 class WeaponAttackSelection(BaseModel):
     """The GameMaster's selections for one ``weapon_attack``: identities and
     approved contextual facts only, never a number. Code validates each
@@ -265,6 +279,11 @@ class CreatureSaveEffectSelection(BaseModel):
     #: holder whose aura covers some of two or more targets. A holder is named
     #: here or in ``auras_in_range``, not both. Null: not stated.
     aura_coverage: tuple[AuraCoverage, ...] | None = None
+    #: #231 M1: per-roller range of a roll Reaction's holder
+    #: (:class:`ReactionCoverage`), for a holder that could answer saves of
+    #: two or more targets (its own among them). Named here or in
+    #: ``auras_in_range``, not both. Null: not stated.
+    reaction_coverage: tuple[ReactionCoverage, ...] | None = None
     #: For an entry affecting "each enemy" in its area (a Sphinx's roars):
     #: the creatures in the area the GameMaster identifies as the source's
     #: enemies (bystander identification; no allegiance is derived). The
@@ -878,6 +897,11 @@ class DiceResult(BaseModel):
     expression: str
     raw_rolls: tuple[int, ...]
     chosen: int
+    #: Added to the roll's total by a post-roll Reaction (#231 M1, Burst of
+    #: Ingenuity), never a die face: ``chosen`` and natural outcomes keep the
+    #: die. Never serialized: the ledger stores the die; the decision event
+    #: that added it is replayed to add it again.
+    bonus: int = Field(default=0, exclude=True)
 
 
 # ---------------------------------------------------------------------------
@@ -1183,6 +1207,15 @@ class ResolvedAdjudicationRecord(BaseModel):
     #: severing a Troll Limb), created with the Turn and, in a tracked fight,
     #: placed after their creator as ``placed_after`` events.
     created: tuple[CreatedCreature, ...] = ()
+    #: Holders whose Reaction a post-roll choice in this record took (#231
+    #: M1, :mod:`afterworlds.pipeline.rpg.reaction_choices`). In a tracked
+    #: fight, replayed and committed with the Turn as ``reaction`` events.
+    reactions_taken: tuple[SubjectRef, ...] = ()
+    #: Of this record's Reaction takers (``reaction``'s reactor and
+    #: ``reactions_taken``) and its ``readied`` holder, those whose certified
+    #: template typed one Reaction on every turn of combat when it resolved
+    #: (#231 M1, C27 Reactive): committed with ``every_turn=True``.
+    reactions_every_turn: tuple[SubjectRef, ...] = ()
 
 
 # ---------------------------------------------------------------------------
@@ -1543,6 +1576,10 @@ class MechanicalDecisionSnapshot(BaseModel):
     source_rule_refs: tuple[str, ...]
     sequence_id: UUID
     step_id: UUID
+    #: Whose choice it is (ADR-015b 15b-39): the Sojourner's (offered as a
+    #: pending interaction) or the GameMaster's (asked in the same
+    #: adjudication, 15b-44; never offered).
+    chooser: Literal["sojourner", "gamemaster"] = "sojourner"
 
     @model_validator(mode="after")
     def _distinct_options(self) -> Self:
@@ -2010,6 +2047,7 @@ __all__ = [
     "PlayerRollTermView",
     "PlayerRoute",
     "RawPlayerRollSubmission",
+    "ReactionCoverage",
     "ReactionRef",
     "ReadyActionResolutionBundle",
     "ResolvedAdjudicationRecord",

@@ -120,6 +120,18 @@ class PlayerInputRequired(Exception):  # noqa: N818 - a pause, not a failure
         super().__init__("player input required")
 
 
+class GameMasterDecisionRequired(PlayerInputRequired):  # noqa: N818 - a pause
+    """A result triggered a choice that is the GameMaster's (ADR-015b 15b-39,
+    15b-44; #231 M1: a creature's post-roll Reaction). It is a
+    :class:`PlayerInputRequired` only so every handler lets it through; the
+    adjudication pass alone catches it, asks the GameMaster in the same
+    adjudication and resolves again. It is never offered to the Sojourner."""
+
+    #: The engine's facts for the GameMaster (``caller.ReactionQuestion``
+    #: fields less its number).
+    question: dict[str, Any] | None = None
+
+
 class ActionResolutionError(Exception):
     """A typed action-resolution failure (#127 Errors). ``code`` is stable;
     the message never carries hidden mechanics. Nothing was committed."""
@@ -243,6 +255,7 @@ __all__ = [
     "PendingRollNotPlayerVisibleError",
     "PendingRollRevisionMismatchError",
     "PendingRollTermMismatchError",
+    "GameMasterDecisionRequired",
     "PlayerInputRequired",
     "PreflightGapError",
     "SequenceNotReadyForNarrationError",
