@@ -1117,6 +1117,22 @@ class ActionResolutionService:
                 prepared = replace(
                     prepared, coordination=coordination.read(session, story_id)
                 )
+        if (
+            plan.fall is not None
+            and reads.get("discovery") is not None
+            and prepared.discovery is None
+        ):
+            # #261: likewise the story its holder scans read absent (an aura
+            # holder, a Sphinx of Wonder), compared here before any die and
+            # rechecked at delivery. A sequence stored without it reads none.
+            from dataclasses import replace
+
+            from afterworlds.services.dnd5e_state.turn import story_revisions
+
+            with self._factory() as session:
+                prepared = replace(
+                    prepared, discovery=(story_id, story_revisions(session, story_id))
+                )
         # Compared canonically: the stored reads are JSON (tuples are lists).
         if json.loads(_dump(prepared.reads())) != reads:
             raise ActionSequenceStateConflictError(

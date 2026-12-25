@@ -79,6 +79,7 @@ from afterworlds.pipeline.rpg import (
     orc,
     prose_holds,
     rest_marks,
+    split,
     troll_limbs,
 )
 from afterworlds.pipeline.rpg.capability import (
@@ -455,6 +456,14 @@ def preflight(
         )
     responses = damage_responses(target, damage_type, light)
     _modified(index, 1, responses)
+    # Split's Reaction (#231 M1): this type's bound after its response; an
+    # Immunity still "subjects" it to the damage.
+    split.before_damage(
+        target,
+        damage_type,
+        None if most is None else _modified(index, most, responses),
+        reaction_spent,
+    )
     if isinstance(target, TurnCharacter):
         # After the responses, so a Vulnerable Orc's bound doubles before any die.
         doubled = DamageResponseKind.VULNERABILITY in responses

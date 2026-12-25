@@ -22,6 +22,18 @@ training failure the sheet did not carry, so it is never handed a player's
 sheet. A repair also puts right what the sheet's sources determine about its
 proficiencies and training (:func:`proficiency_legality.repaired`).
 
+A multiclass sheet stored with no ``level_history`` (#231 AC2) records it
+through the same repair, first: the review asks only for the order (each
+held class, once per level) and offers nothing the order decides; the
+player's order is checked against the held class levels and any recorded
+Hit Point evidence, never inferred, and once recorded is kept as recorded.
+Recording it is judged against the stored sheet under that order, so it
+reveals the sheet's faults (named on the next review) without being refused
+for them. A single-class sheet with no history cannot gain a level either;
+its only possible order (its level count of its class) is offered, and the
+player records it the same way. An order is recorded alone or with Hit Point
+evidence, never with picks or removals.
+
 A Cleric's or Druid's Order role and its class-list cantrips
 (:mod:`~afterworlds.pipeline.rpg.order_roles`, #231 AC2) follow the same
 rules: the review names a missing or invalid role, or a class cantrip off the
@@ -125,6 +137,7 @@ __all__ = [
     "HeldCorrection",
     "LevelGain",
     "LevelOffer",
+    "OrderAsk",
     "ReductionTiming",
     "RepairProposal",
     "SheetReview",
@@ -133,6 +146,7 @@ __all__ = [
     "award_experience",
     "held_correction",
     "hit_point_problems",
+    "order_ask",
     "repair",
     "review",
     "revise_character",
@@ -170,6 +184,15 @@ def hit_point_problems(
 def _judge_revision(
     index: AuthorityIndex, stored: Dnd5eCharacterState, state: Dnd5eCharacterState
 ) -> None:
+    if (
+        stored.level_history is None
+        and state.level_history is not None
+        and len(state.level_history) == sum(c.level for c in stored.classes or ())
+    ):
+        # The level order recorded now (#231 AC2) reveals what the sheet
+        # already was under it: the revision is judged against that, so the
+        # order adds no failure of its own and the rest is judged as ever.
+        stored = stored.model_copy(update={"level_history": state.level_history})
     failures = (
         sheet_legality.revision_failures(index, stored, state)
         + proficiency_legality.revision_failures(index, stored, state)
@@ -218,6 +241,15 @@ class EvidenceAsk:
     die: str | None
     #: Whether the bound rules permit the fixed value instead of a roll.
     fixed_allowed: bool
+
+
+@dataclass(frozen=True)
+class OrderAsk:
+    """A class the sheet holds, and how many of its levels the player's
+    recorded level order must name (#231 AC2, a legacy multiclass sheet)."""
+
+    class_record_key: str
+    levels: int
 
 
 @dataclass(frozen=True)
@@ -526,6 +558,84 @@ class SheetReview:
     #: that got Heroic Inspiration from the GameMaster and was never offered
     #: it at gain (:func:`heroic_preference_offered`).
     heroic_preference_offered: bool = False
+    #: A sheet recording no level order: the classes and levels the order
+    #: must name (the repair's ``level_order``). For a multiclass sheet
+    #: nothing judged by the order is offered until it is recorded.
+    order_ask: tuple[OrderAsk, ...] = ()
+
+
+def order_ask(state: Dnd5eCharacterState) -> tuple[OrderAsk, ...]:
+    """What a sheet with no ``level_history`` must record before it gains a
+    level (``_blocking`` reads the history). For a multiclass sheet, which
+    class each character level was gained in decides the initial class, its
+    level-1 grants and Hit Points, and when each feature was gained
+    (``character-creation.md`` "Multiclassing"); the player records it. One
+    class has a single possible order, its level count of that class, and
+    the same repair records it on the player's confirmation."""
+    if state.level_history is not None:
+        return ()
+    return tuple(OrderAsk(c.class_record_key, c.level) for c in state.classes or ())
+
+
+def _order_unknown(state: Dnd5eCharacterState) -> bool:
+    """A multiclass sheet with no recorded order: its initial class, and so
+    everything judged by it, is unknown until the player records it."""
+    return state.level_history is None and len(state.classes or ()) > 1
+
+
+def _require_order(state: Dnd5eCharacterState) -> None:
+    """Refuse, with nothing written, a sheet change judged by a level order
+    the sheet does not record (its review asks for it first)."""
+    if _order_unknown(state):
+        raise InvalidStateError(
+            (
+                StateFailure(
+                    FailureCode.MISSING_STATE,
+                    "level_history",
+                    "record the order this character's levels were gained "
+                    "first; the sheet is checked by it",
+                ),
+            )
+        )
+
+
+def _fail_order(detail: str) -> InvalidStateError:
+    return InvalidStateError(
+        (StateFailure(FailureCode.INCONSISTENT, "level_history", detail),)
+    )
+
+
+def _ordered(
+    stored: Dnd5eCharacterState, order: tuple[str, ...]
+) -> Dnd5eCharacterState:
+    """*stored* with the player's recorded level *order*. Only a sheet that
+    records none takes one, and the order names each held class exactly as
+    many times as its level; recorded Hit Point evidence, one gain per
+    level, must agree in length. Nothing is inferred or reordered."""
+    if stored.level_history is not None:
+        raise _fail_order(
+            "this sheet already records the order its levels were gained; a "
+            "recorded order is kept as recorded"
+        )
+    if not order_ask(stored):
+        raise _fail_order("this sheet is not asked for a level order")
+    held = {c.class_record_key: c.level for c in stored.classes or ()}
+    named: dict[str, int] = {}
+    for key in order:
+        named[key] = named.get(key, 0) + 1
+    if not held or named != held:
+        expected = ", ".join(f"{k} {n}" for k, n in held.items()) or "no class"
+        raise _fail_order(
+            f"the order must name each class this sheet holds once per level "
+            f"of it ({expected}); it named "
+            + (", ".join(f"{k} {n}" for k, n in named.items()) or "nothing")
+        )
+    gains = stored.hit_point_gains
+    if gains is not None and len(gains) != len(order):
+        raise _fail_order(
+            f"{len(gains)} Hit Point gain(s) are recorded for {len(order)} level(s)"
+        )
+    return stored.model_copy(update={"level_history": order})
 
 
 def _gm_awarded(session: Session, story_id: UUID, sheet_id: UUID) -> bool:
@@ -586,6 +696,13 @@ def _blocking(
             "A level is gained when Experience Points reach the Character "
             "Advancement table's total. This story's Rules Package does not "
             "state that table in full, so the game cannot check it.",
+        )
+    if order_ask(state):
+        return fail(
+            FailureCode.MISSING_STATE,
+            "level_history",
+            "Record the order this character's levels were gained on the sheet "
+            "before a level is gained.",
         )
     if state.experience_points is None or not state.level_history:
         return fail(
@@ -810,10 +927,13 @@ def _full_repair(
     remove: tuple[str, ...] = (),
     exchange: tuple[str, ...] | None = None,
     specialization: SkillSpecialization | None = None,
+    level_order: tuple[str, ...] | None = None,
 ) -> tuple[Dnd5eCharacterState, bool, tuple[str, ...], tuple[str, ...]]:
-    """A missing subclass the player picks, with the preferences it brings
-    (first: what it gives, a Hit Point increase or a Speed, is then put
-    right with the rest), :func:`_repaired`, then the proficiencies and
+    """The player's recorded *level_order*, first, for a sheet recording
+    none (everything after is judged by it); a missing subclass the player
+    picks, with the preferences it brings (first: what it gives, a Hit Point
+    increase or a Speed, is then put right with the rest), :func:`_repaired`,
+    then the proficiencies and
     training the sheet's sources determine, then the player's named picks,
     removals and Primal Knowledge exchange (:func:`proficiency_legality.edited`):
     the state, whether it is held, what changed, and the overlap warnings of
@@ -825,6 +945,36 @@ def _full_repair(
     Point refusal stands. A held correction writes no field, so it takes no
     grant change either; picks or removals sent with one are refused."""
     unestablished: InvalidStateError | None = None
+    ordered: tuple[str, ...] = ()
+    if level_order is not None:
+        if choose or remove or exchange or specialization:
+            # The picks a view offered were judged without the order: an
+            # order is recorded on its own (Hit Point evidence aside), and the
+            # next review offers what it decides.
+            raise _fail_order(
+                "a level order is recorded on its own; make picks and removals "
+                "once it is saved"
+            )
+        stored = _ordered(stored, level_order)
+        if stored.hit_point_gains is not None:
+            # Recorded evidence the order contradicts (a roll its class's die
+            # cannot show, the level 1 amount elsewhere): both are kept as
+            # recorded once saved, so such an order is never recorded.
+            _, failures = sheet_legality.stated_maximum(index, stored)
+            contradicted = tuple(
+                f
+                for f in failures
+                if f.path.startswith("hit_point_gains")
+                and f.code is not FailureCode.MISSING_STATE
+            )
+            if contradicted:
+                raise InvalidStateError(contradicted)
+        ordered = (
+            "Level order recorded: "
+            + ", ".join(f"level {n} {k}" for n, k in enumerate(level_order, start=1)),
+        )
+    else:
+        _require_order(stored)
     picks = tuple(k for k in choose if k.startswith(advancement.SUBCLASS_PREFIXES))
     choose = tuple(k for k in choose if k not in picks)
     subclassed, chose, _ = advancement.subclass_chosen(index, stored, picks)
@@ -835,7 +985,9 @@ def _full_repair(
             raise
         state, held, unestablished = subclassed, False, exc
     if held:
-        if picks or choose or remove or exchange or specialization:
+        # The held event records the evidence alone, so an order sent with it
+        # would be lost: it is recorded first, on its own.
+        if picks or choose or remove or exchange or specialization or ordered:
             raise InvalidStateError(
                 (
                     StateFailure(
@@ -846,7 +998,7 @@ def _full_repair(
                     ),
                 )
             )
-        return state, held, (), ()
+        return state, held, ordered, ()
     # Subclass, Speed and damage-response removals are judged on the sheet as
     # stored.
     subclasses = tuple(k for k in remove if k.startswith(advancement.SUBCLASS_KEY))
@@ -854,7 +1006,7 @@ def _full_repair(
     remove = tuple(k for k in remove if k not in subclasses)
     traits = tuple(k for k in remove if k.startswith(_TRAIT_KEYS))
     state, removed = trait_legality.edited(index, state, traits)
-    removed = chose + dropped + removed
+    removed = ordered + chose + dropped + removed
     # An origin pick first, so the grants it determines are added with it.
     origins = tuple(k for k in choose if k.startswith(trait_legality.CHOICE_PREFIX))
     choose = tuple(k for k in choose if k not in origins)
@@ -1191,6 +1343,31 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
     stored, index = _load(session, story_id, now=now)
     state = stored.state
     problems = sheet_legality.hit_point_failures(index, state)
+    asked = order_ask(state)
+    if _order_unknown(state):
+        # The initial class, level-1 grants, Hit Points and feature timing
+        # all turn on the order: nothing judged by it is offered until the
+        # player records it (#231 AC2). Recorded fields are shown as stored.
+        waiting = _held_event(session, story_id, stored) is not None
+        return SheetReview(
+            stored=stored,
+            problems=problems,
+            asks=(),
+            proposal=None,
+            advancement_blockers=advancement_blockers(index, state, problems, waiting),
+            correction_held=waiting,
+            grant_problems=(
+                StateFailure(
+                    FailureCode.MISSING_STATE,
+                    "level_history",
+                    "This multiclass sheet does not record the order its levels "
+                    "were gained, which decides its initial class, level 1 "
+                    "proficiencies and Hit Points. Record it to have the sheet "
+                    "checked.",
+                ),
+            ),
+            order_ask=() if waiting else asked,
+        )
     grant_problems = proficiency_legality.grant_failures(index, state)
     trait_problems = trait_legality.failures(index, state)
     trait_problems += sheet_legality.derived_failures(index, state)
@@ -1291,6 +1468,8 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         heroic_preference_offered=heroic_preference_offered(
             session, story_id, index, stored
         ),
+        # A single class's only order, for the player to confirm (#231 AC2).
+        order_ask=() if waiting else asked,
         overlaps=(
             tuple(
                 proficiency_legality.overlap(pick, other)
@@ -1808,8 +1987,11 @@ def repair(
     remove: tuple[str, ...] = (),
     exchange: tuple[str, ...] | None = None,
     specialization: SkillSpecialization | None = None,
+    level_order: tuple[str, ...] | None = None,
 ) -> RepairProposal:
-    """Supply the evidence the sheet lacks and store the maximum its build
+    """Record the *level_order* a multiclass sheet lacks (class record keys,
+    character level 1 first; :attr:`SheetReview.order_ask` asks for it),
+    supply the evidence the sheet lacks and store the maximum its build
     states, put right the grants its sources determine, and make the
     player's picks (*choose*), removals (*remove*) and Primal Knowledge
     *exchange* (an offered chain's keys: the pick moved to Primal Knowledge,
@@ -1844,12 +2026,19 @@ def repair(
         )
     _refuse_while_held(session, story_id, stored)
     state, held, changes, warnings = _full_repair(
-        index, stored.state, evidence, choose, remove, exchange, specialization
+        index,
+        stored.state,
+        evidence,
+        choose,
+        remove,
+        exchange,
+        specialization,
+        level_order,
     )
     # Judged by ``_full_repair`` already; read again only to name them.
     unrecorded = advancement.subclass_chosen(
         index,
-        stored.state,
+        stored.state.model_copy(update={"level_history": state.level_history}),
         tuple(k for k in choose if k.startswith(advancement.SUBCLASS_PREFIXES)),
     )[2]
     assert state.hit_points is not None and stored.state.hit_points is not None
@@ -1857,7 +2046,8 @@ def repair(
     # proficiencies and training; it is not a way to move current Hit Points
     # alone.
     if (
-        state.hit_point_gains == stored.state.hit_point_gains
+        state.level_history == stored.state.level_history
+        and state.hit_point_gains == stored.state.hit_point_gains
         and state.hit_points.maximum == stored.state.hit_points.maximum
         and not changes
     ):
@@ -1923,6 +2113,7 @@ def set_primal_strength(
         raise AffectedEventsPendingError(
             "finish the roll or turn in progress before changing the sheet"
         )
+    _require_order(stored.state)
     options = validation.primal_strength_options(index, stored.state)
     refused = advancement.strength_refusal(options, strength) or (
         None
@@ -1975,6 +2166,7 @@ def set_heroic_inspiration_preference(
         raise AffectedEventsPendingError(
             "finish the roll or turn in progress before changing the sheet"
         )
+    _require_order(stored.state)
     if not heroic_preference_offered(session, story_id, index, stored):
         raise InvalidStateError(
             (
@@ -2030,6 +2222,7 @@ def set_base_armor_class(
         raise AffectedEventsPendingError(
             "finish the roll or turn in progress before changing the sheet"
         )
+    _require_order(stored.state)
     options = armor_class_legality.choices(index, stored.state)
     if choice not in options:
         raise InvalidStateError(

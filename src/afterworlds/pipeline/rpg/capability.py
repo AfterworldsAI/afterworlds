@@ -244,8 +244,26 @@ __all__ = [
 #: typed uses are spent; a Fighting Style feat through an Ability Score
 #: Improvement is judged at the sheet and in play; identical faulty sheet
 #: entries are repaired together), so the adapter version moves.
-MANIFEST_VERSION = "15b-manifest-19"
-ADAPTER_VERSION = "15b-d20-27"
+#: CRD Issue 15d (#231) M1 creature reactions, still on C26: ``-19`` and
+#: ``-27`` are on ``main``. A Sphinx of Wonder's Burst of Ingenuity lets a
+#: check, save or Initiative roll only while its Reaction is spent, so the
+#: nine operations whose rollers it reads now govern the Reaction rule
+#: (:data:`_ROLL_REACTION_OPERATIONS`) and their fingerprints move; no other
+#: set, pin or exclusion moved (``review-15d-m1/m1-reactcert/``), and the
+#: manifest version moves. Runtime behaviour changed too (an attack roll a
+#: creature's untyped Reaction could answer, the target's Parry and kin or a
+#: Shield Guardian's Protection, refuses before any die; Split refuses damage
+#: its Reaction could answer, on true damage bounds; Relentless Endurance's
+#: Turn gate counts Temporary Hit Points; a Marilith's Reaction taken in the
+#: active turn rules out its Parry, and its Opportunity Attack on a Reaction
+#: from an earlier turn, or one that would end its Ready, refuses, as does a
+#: Hydra's that its Reactive Heads may give, and either still counts as a
+#: provoker of a GameMaster creature's move; a check,
+#: save or Initiative Burst of Ingenuity could answer refuses; the GameMaster
+#: contract for ``auras_in_range`` holders, prompt v50), so the adapter
+#: version moves.
+MANIFEST_VERSION = "15b-manifest-20"
+ADAPTER_VERSION = "15b-d20-28"
 
 
 class RefusalKind(StrEnum):
@@ -449,6 +467,23 @@ _BLOODIED_PROCEDURE: tuple[tuple[str, str], ...] = (
 #: weapon's mastery save, nonmagical).
 _MAGICAL_EFFECT: tuple[tuple[str, str], ...] = (
     ("glossary.magical_effect", "magical_effect"),
+)
+#: A Sphinx of Wonder's Burst of Ingenuity (#231 M1, :mod:`.burst`): a check,
+#: save or Initiative it could answer rolls only while its Reaction is spent,
+#: so these operations, whose rollers it reads, rest on the Reaction rule. The
+#: attack and save-effect routes govern it already.
+_ROLL_REACTION_OPERATIONS: frozenset[Operation] = frozenset(
+    {
+        Operation.FIXED_DC_CHECK,
+        Operation.DIFFICULTY_CHECK,
+        Operation.TOOL_CHECK,
+        Operation.INITIATIVE,
+        Operation.STABILIZE,
+        Operation.CONTEST,
+        Operation.START_ENCOUNTER,
+        Operation.JOIN_ENCOUNTER,
+        Operation.BEGIN_TURN,
+    }
 )
 #: The typed ammunition supplies a weapon attack fires (C7 ``ammunition_supply``).
 _AMMUNITION_SUPPLIES: tuple[tuple[str, str], ...] = tuple(
@@ -785,7 +820,7 @@ MANIFEST: dict[Operation, Capability] = {
             "one die of Advantage or Disadvantage, offered after the die as on "
             "any operation rolling the holder's dice)"
         ),
-        fingerprint="3317ad68a36fc558af3791ea024396c3fed12cb5c5fd725c9e29f1f837bc570c",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="7f1064508759f71f222a94b456ae1edfc0cf53efb29f9040ceebe5d300cfcd8a",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.DIFFICULTY_CHECK: Capability(
         Operation.DIFFICULTY_CHECK,
@@ -799,7 +834,7 @@ MANIFEST: dict[Operation, Capability] = {
             "success or failure against the band's DC; no state mutation but a "
             "reroll's (as for a fixed-DC check)"
         ),
-        fingerprint="899afeef3fbeb514d03ed5e0b5b4c19ad14854f5145387e5dce22a8e59d95ee9",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="ae5d7b6634525dd241dff170ff76d584e3fdfcae051705ba152e3def2677711f",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.SAVING_THROW: Capability(
         Operation.SAVING_THROW,
@@ -821,7 +856,7 @@ MANIFEST: dict[Operation, Capability] = {
             "Gaming Set or Musical Instrument"
         ),
         effects="success or failure against the activity's printed DC",
-        fingerprint="86fef704ad56ced38884484cf880882c67ae21bb8b2b21c8e67c3937ad1e9f34",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="2f01c1d7451203bee94f51859197f384cb2d1782b7cffd83aa6d69444ae20040",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.INITIATIVE: Capability(
         Operation.INITIATIVE,
@@ -833,7 +868,7 @@ MANIFEST: dict[Operation, Capability] = {
             "typed D20 Test reduction, a character's or a creature's"
         ),
         effects="an Initiative total with outcome `undetermined`; no order",
-        fingerprint="201684cb958a2e8fa0c97717386fbc0a34d1bdc3bc8183f2e1587d46dbb571cf",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="35a4a433f0188e61cf1b7d4f8b8a15644ee4053f06a828f8b5ae476f4fcb9c60",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.WEAPON_ATTACK: Capability(
         Operation.WEAPON_ATTACK,
@@ -907,7 +942,7 @@ MANIFEST: dict[Operation, Capability] = {
             "on a success, a dying subject becomes Stable with a rolled recovery "
             "interval, or a knockout's Unconscious ends, leaving it Prone"
         ),
-        fingerprint="deac4ee3276e363f91c5e9c41c1de21f1512fa6d5b07997dc6df1273e48e170c",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="2ceba044d6fafb10e59a940352f48117adf04f1dd399aa90f233d43b2faae36c",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.STABLE_RECOVERY: Capability(
         Operation.STABLE_RECOVERY,
@@ -957,7 +992,7 @@ MANIFEST: dict[Operation, Capability] = {
             "turn records why it is its own (creator Incapacitated, or "
             "unridden) in its provenance"
         ),
-        fingerprint="cc8b7c90c931f737a289aeca91a55ad058ca7e2f3055498886fcde15d6dbb26f",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="4e35f368ae781fc55fc12a1309c06652c181c5cc0615188fdd9a782b5bf8eaa4",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_TURN: Capability(
         Operation.END_TURN,
@@ -1083,7 +1118,7 @@ MANIFEST: dict[Operation, Capability] = {
             "damage, movement, attitude or resource change. The initiator's one "
             "action in an active turn; none outside one"
         ),
-        fingerprint="787bcf64af8491fd471a0ab7b79563f56c68ad8c0fe8c837b45e0ff031ef290f",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="eff11c52b9c9bc32274a3a7e5d0cff1c73068fef2f97a5b489780e8f5d963551",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.START_ENCOUNTER: Capability(
         Operation.START_ENCOUNTER,
@@ -1131,7 +1166,7 @@ MANIFEST: dict[Operation, Capability] = {
             "newcomer's instance created with it through the 2b state service; "
             "a turn then begins only for the next combatant, in a later Turn"
         ),
-        fingerprint="e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="0695640df09de896cab1947763494c89fc315b7b1991ab60efe4bbc69d9996c2",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.JOIN_ENCOUNTER: Capability(
         Operation.JOIN_ENCOUNTER,
@@ -1159,7 +1194,7 @@ MANIFEST: dict[Operation, Capability] = {
             "behind its creator; a creature placed behind its creator earlier "
             "stays there, and an arrival tied with that creator goes after it"
         ),
-        fingerprint="e6ac7bf9df40967fc652857dca1efd81f770f5684d065ac65d4da2acee0c9272",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="0695640df09de896cab1947763494c89fc315b7b1991ab60efe4bbc69d9996c2",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_ENCOUNTER: Capability(
         Operation.END_ENCOUNTER,
@@ -1516,6 +1551,8 @@ def _governing(
         Operation.RAGE: _RAGE_PROCEDURE,
         Operation.REST: _REST_PROCEDURE,
     }.get(operation, ())
+    if operation in _ROLL_REACTION_OPERATIONS:
+        yield ("glossary.reaction", "reaction")
     if operation is Operation.WEAPON_ATTACK:
         for record_key in sorted(index.records):
             if record_key.startswith(_WEAPON_ATTACK_RECORD_PREFIXES):

@@ -3553,6 +3553,294 @@ These statements in earlier sections are no longer true:
 #231, this PR's gates, the inventory write, publication and activation.
 Graphify was not run for this update.
 
+## M1 current status (creature Reactions, 23 December 2026; `crd-15d/m1-creature-reactions`)
+
+This supersedes every earlier status section, and the 22 December
+outstanding list, where they differ. It describes this PR's tree on
+`51525934`.
+* Results here are focused diagnostics. The inventory proof, full gates, CI
+  and Codex review outcomes are in the PR, not here.
+* No row closes. No Reaction executes. Nothing is recorded, published or
+  activated. M1 is not claimed met or accepted.
+* **#260** merged as `51525934`. As relayed: 12 checks green, 95% coverage,
+  2 h 52 m 49 s on `aab78fbe`. Its inventory header is `15b-d20-27` /
+  `15b-manifest-19`.
+
+Evidence is in `review-15d-m1/`:
+
+| Directory | Covers |
+| --- | --- |
+| `m1-hit/` | attack-roll Reactions |
+| `m1-split/` | Split, and Relentless Endurance's Temporary Hit Points |
+| `m1-reactive/` | Reactive, Reactive Heads, provokers and unseen-reactor redaction |
+| `m1-burst/` | Burst of Ingenuity, including overridden authority |
+| `m1-contract/` | GameMaster contract v50 |
+| `m1-more/` | AC2 level order |
+| `m1-reactac/` | AC1 |
+| `m1-reactcert/` | certification |
+| `m1-reactinv/` | inventory refresh |
+| `m1-reactdoc/` | this integration, and stale-claim signposts |
+
+### Binding
+
+* **Release.** Recorded C26 (`e2a302e9-ace9-542f-93cb-ba29ed6a16ca`) is
+  unchanged. No recorded fact moved.
+* **Versions** (verified, `m1-reactcert/`):
+  * `15b-manifest-19` → `-20`: exactly nine operations' fingerprints move.
+    These are the check, save, contest, Initiative, encounter-entry,
+    `stabilize` and `begin_turn` operations, whose rollers Burst reads.
+    They now govern `glossary.reaction/reaction`.
+  * `15b-d20-27` → `-28`, for the runtime changes below.
+  * No other set, pin or exclusion moved.
+* **Code-held Reaction tables.** These are `hit_reactions.OWN`, `BYSTANDER`
+  and `EVERY_TURN`, `split.TERMS`, `reactions.EXTRA_OPPORTUNITY` and
+  `burst.TEMPLATES`.
+  * Tests pin them to the source.
+  * The reviewer verified them against SRD 5.2.1 for guarding purposes
+    (23 December). Their words: "no Owner ruling needed for guards or
+    confirmed level evidence".
+  * The tables authorize holds only, not execution.
+* **Prompt v50.**
+  * `auras_in_range` has a rule per marker.
+  * The scene marks a sphinx `check_save_reaction`.
+  * `[]` asserts that no holder applies. It is never a decline.
+
+### Delivered, guarded and unresolved
+
+**Preserved ordinary play (over-refusal controls, not new delivery).** These
+cases rolled before this batch and still roll beside the new holds. Each is
+witnessed at the seam, and those marked † also through a delivered Turn.
+* **Parry and Riposte** against a ranged or thrown attack.
+* **Deflect Missile** against melee, or when its Recharge is spent.
+* **Any holder** that is dead, unable to react, or whose Reaction is spent.
+  An Incapacitated Knight rolls (†).
+* **The Marilith's Parry** after a Reaction taken in the active turn.
+* **Split** with a bound that cannot Bloody the ooze, under 10 Hit Points,
+  or with its Reaction spent.
+* **Burst** with both uses spent, the list stated `[]` (†), or beside an
+  attack roll.
+
+**Delivered (changed behaviour).**
+* **Relentless Endurance's Turn gate** now counts Temporary Hit Points.
+* **`taken_in_turn`** is recorded on a spent Reaction.
+  * Replay reproduces it.
+  * A legacy record dumps in its stored form, so a paused sequence resumes.
+* **Prompt v50 and the scene marker** (see Binding).
+* **Damage bounds.** Weapon bounds now equal the most a roll can total
+  (critical multiplier and typed minimum). A creature attack's conditional
+  term counts only when facts fixed before the die leave it reachable.
+* **AC2.** A sheet with classes and no `level_history` asks for the level
+  order and offers a repair path. Before, a multiclass sheet raised a 500
+  and a single-class sheet blocked advancement. The order is pre-filled for
+  a single class, and the player confirms it.
+  * Evidence: an HTTP test, and the frontend component tests.
+  * As relayed, strict `tsc`, formatting and the three component tests
+    were rerun green, and the regenerated OpenAPI TypeScript matches
+    `schema.ts`.
+
+**Guarded: a precise refusal before any die or mutation, row open.** Each
+has a controlled negative (its table emptied → silent) at the seam. Each
+also has one in AC1, except provokers.
+* **The target's own Reaction to an attack roll** (`hit_reactions.OWN`):
+  * Parry ×7, Riposte, Whirlwind of Sand, Redirect Attack, Reflexive
+    Antennae and Deflect Missile;
+  * on both attack `prepare` routes, which by route argument covers
+    Opportunity Attacks, Ready, Retaliation, Cleave, Nick and Multiattack.
+    Those routes are not separately witnessed, except the Multiattack
+    preflight case;
+  * delivered Turn: a Fighter's Club at a Knight. A hidden Turn withholds
+    the detail.
+* **Protection (Shield Guardian, bystander).** Named, it refuses; unstated,
+  it asks (`missing_state`); `[]` checks.
+* **Split.** It refuses Lightning or Slashing at any amount, and damage
+  whose bound (with the Turn's earlier bounds) could Bloody the ooze.
+  Production path: a 12/12 jelly refuses with Hit Points unchanged and no
+  XP.
+* **Burst of Ingenuity.** It covers every check, save, contest and
+  Initiative roller, and the fall's Relentless Rage save, while a story
+  Sphinx of Wonder can answer.
+  * Its own roll refuses whatever is named.
+  * Another roller's unstated list asks.
+  * Delivered: an Athletics check gives `PIPELINE_ERROR`, and the same check
+    with `[]` is delivered.
+  * Under overridden authority:
+    * a fall save that rolls only because the sphinx's Reaction is spent
+      certifies the Reaction rule;
+    * a house-ruled sphinx refuses `INCOMPATIBLE_CERTIFICATION` wherever
+      it bears on the roll.
+
+    Both were fixed after review (`m1-burst/`, "Overridden authority").
+  * A standalone death save is not a gap. `adapter.py`:902 refuses it
+    alone, and a dying subject's save goes through `begin_turn`, which is
+    covered.
+* **Reactive (Marilith).** Its Opportunity Attack refuses on a Reaction
+  spent on an earlier or unrecorded turn, or one that would end its Ready.
+  Its Parry is held unless spent in the active turn. `taken_in_turn` is
+  recorded, a legacy sequence resumes, and replay matches.
+* **Reactive Heads (Hydra).** Its Opportunity Attack offer refuses when its
+  one recorded Reaction is spent, when it holds a Ready, or when one move
+  gives more than one trigger.
+* **Provokers.** A GameMaster creature's route past a spent Marilith
+  (earlier turn) or a spent Hydra is refused as provoking. It is witnessed
+  at the seam only: there is no delivered Turn and no AC1 case.
+* **Unseen reactors.** If the party cannot see the reactor, a Sojourner
+  move's Reactive or Reactive Heads refusal reaches the player in a generic
+  form. The precise refusal is kept as the cause. A seen reactor's refusal
+  is unchanged. Evidence: a delivered Turn (`m1-reactive/`, round 4).
+
+**Qualified claim.** "Each profile is rolled at both doors" (22 December)
+still holds at the adapter. Through the service, a Sphinx of Wonder with a
+use left or unrecorded now refuses its own `start_encounter` and
+`join_encounter` Initiative, and rolls when both uses are spent.
+
+**Unresolved: residual wrong answers and missing precision.**
+* **Wrong answers still possible:**
+  * A GameMaster's `[]` while a roster start-turn aura or Aura of
+    Authority is in range silently omits it. Those holders have no scene
+    marker (m1-contract residual 1).
+  * `[]` for Burst or Protection is taken as the GameMaster's spatial fact,
+    with no map cross-check.
+  * Split has no resolution backstop. A future damage addend outside the
+    bounds could Bloody it silently.
+  * A paused Relentless Rage fall save does not recheck the sphinx's
+    revision or position on resume.
+  * Past history cannot be audited:
+    * moves where a spent Hydra was passed over before the guard;
+    * a Marilith Ready dropped by an earlier take.
+  * Protection's story-wide discovery runs through Bound's table
+    (`service._shared_holders`). Executing or removing Bound would silence
+    it.
+* **Over-holds (refused legal play):**
+  * every hit that a Reaction could answer, including one the AC bonus
+    cannot turn (AC1 case 1);
+  * every earlier-turn Marilith, and every spent Hydra (its heads are
+    unrecorded);
+  * legacy `taken_in_turn` records, read as an unknown turn;
+  * conditions never ruled out:
+    * Parry and Riposte's "while holding a weapon";
+    * Redirect Attack's ally;
+    * the Rust Monster's metal;
+  * Protection's 5 ft, approximated by Bound's 60 ft;
+  * a fall outside a tracked encounter beside an able sphinx;
+  * story-wide burden: any able sphinx in the story makes every check, save
+    and Initiative fail without a list, and there is no re-ask.
+* **Precision not audited:**
+  * Protective Magic still reads projected conditions (no reachable case).
+  * Other Reaction reads were not audited for projection (see the
+    preflight comment, `service.py`:2829–2841).
+* **Disclosure (AC6).**
+  * In a shown Turn, a refusal reveals whether a Reaction or use remains,
+    and Split's refusal reveals its Hit Point band.
+  * These pre-existing refusals on the move path still name tokens read
+    from the true map, which can include unseen ones:
+    * darkness;
+    * unmeasurable distance;
+    * an unread creature.
+
+    The batch did not change them, and whether to redact them needs its
+    own decision.
+  * A misnamed list can show a creature's uuid in the summary. This also
+    predates the batch.
+* **Untested in play.** A multiclass sheet with no order is refused by name
+  in an operation. That is read from the code; no Turn tests it.
+* **Re-ask promises.** `enemies_within_10_feet` and `target_is_enemy` still
+  promise a re-ask that does not exist (m1-contract residual 5).
+* **Unreachable, open:** Shield against Magic Missile, and Counterspell.
+  * No route casts Magic Missile, and `pipeline/rpg` has no match for it.
+  * There is no character spell route, and creature spellcasting is
+    excluded.
+
+**Future GameMaster and player choices, and state gaps.** None is built.
+Each choice needs schema, prompt, validation and an audit event.
+* **A typed take-or-decline route for creature Reactions.** It lifts every
+  over-hold above legally. `decline_reaction` today admits Opportunity
+  Attacks only. A pre-die choice cuts against "no forced choices", so a
+  post-roll route is the better shape.
+  * A familiar or Pact of the Chain sphinx's Reaction is the Sojourner's.
+* **Reactive's duration.**
+  * 15b-42 keeps a spent Reaction until the taker's next turn. It allows
+    one record per combatant, and a Ready ends on any take.
+  * Executing the per-turn regain needs an ADR-015b 15b-42/48
+    reconciliation.
+* **Reactive Heads.** No state records the head count, or the
+  Opportunity-Attack-only Reactions it gives. Executing it needs both.
+* **Executing Split.** This needs:
+  * a typed successor;
+  * the GameMaster's choice;
+  * a size field;
+  * creation at the original's count;
+  * map tokens (#211).
+* **Burst's +2.** This needs a controller decision route and ordering
+  against other post-roll alterations.
+
+### Dated claims reconciled
+
+These statements in earlier sections are no longer true:
+* **"Discovered optional Reactions … silent today"** (22 December, item 3).
+  All ten are guarded, and Reactive, Reactive Heads and provokers are
+  added. Only Shield and Counterspell remain, and they are unreachable.
+* **"Relentless Endurance ignores Temporary Hit Points"** (item 3). It
+  counts them now. The non-acting witness is still seam-level.
+* **"The multiclass sheet view raises without `level_history`"** (item 4;
+  `m1-legality/README.md`:203). It is fixed.
+* **Inventory "bound to `-26`"** (item 2). #260 rebound it to `-27`. It now
+  needs `-28`/`-20`.
+* **The service preflight comment** said "refusal paths only grow with a
+  subject's conditions". That was false for Reaction holds, and the comment
+  is corrected (comment only).
+* **Stale lines in this batch's lane READMEs** are signposted in
+  `m1-reactdoc/README.md`. The lane files themselves are kept as written.
+
+### M1: outstanding besides the Owner playtest (supersedes the 22 December list)
+
+1. **This PR's gates, CI and Codex review:** see the PR.
+2. **Inventory:**
+   * rebind proofs to `-28`/`-20` and link this batch's evidence
+     (`m1-reactinv/`). The final proof and write are in the PR;
+   * update the three sphinx Initiative documents (`m1-burst/` item 3);
+   * a disposition per Reaction row: `open` or `guarded_refusal`.
+3. **Refused or silent legal play.** This covers the guarded and
+   unresolved items above, and these, carried from 22 December:
+   * Improved Critical (every Champion and Fighter 3+ attack);
+   * Protective Magic's over-hold;
+   * Legendary Resistance's choice after a save that can fail, and death
+     saves;
+   * the over-holds on the Archmage's Charmed, Rakshasa Piercing and the
+     Vampire Familiar;
+   * Relentless Endurance's seam-only non-acting witness;
+   * the Invisible Stalker's attacks and Wind Swipe;
+   * four spell-created profiles at the seam;
+   * Exhaustion with no delivered Turn, and passive scores and escapes
+     unaudited;
+   * the Troll residue;
+   * an Opportunity Attack or Retaliation with an uncovered weapon;
+   * an award beside a contest.
+4. **Creation and advancement** (`m1-proofs/STATUS.md`): unchanged, except
+   that the multiclass view crash is fixed.
+   * 16 runtime gaps;
+   * 11 `no_play_mechanic` rows;
+   * `bonus_feats_at_level_20`;
+   * `unaligned`;
+   * no ASI chooser;
+   * the other ten classes' ASI rows.
+5. **The Heroic Inspiration duplicate:** unchanged.
+6. **Open gaps carried for later decision** (no ruling recorded):
+   * the GameMaster's Reaction decision route;
+   * Reactive's duration (15b-42/48);
+   * the Hydra's head count;
+   * redaction of the pre-existing move-path refusals;
+   * the 22 December Owner records, unchanged.
+
+**Not claimed.** This status claims none of the following:
+* any row closure or playable claim;
+* executing any creature Reaction;
+* the M1 exit;
+* Owner acceptance;
+* closure of #231;
+* publication or activation.
+
+Graphify was not run for this update.
+
 ## Surfaced for the Owner
 
 * **Rage and Primal Knowledge (policy to confirm).** See "Rage and Primal

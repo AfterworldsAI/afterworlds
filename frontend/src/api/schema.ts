@@ -3492,6 +3492,23 @@ export interface components {
             schema_version: 1;
         };
         /**
+         * RpgLevelOrderAskDTO
+         * @description A class the sheet holds and how many of its levels the recorded level
+         *     order must name (a sheet recording no order).
+         */
+        RpgLevelOrderAskDTO: {
+            /** Class Record Key */
+            class_record_key: string;
+            /** Levels */
+            levels: number;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
          * RpgPrimalPreferenceRequest
          * @description Set Primal Knowledge's standing hidden-check preference between
          *     checks, against the reviewed revision: the skills of the view's
@@ -3790,6 +3807,8 @@ export interface components {
             remove?: string[];
             exchange?: components["schemas"]["RpgExchangeRequestDTO"] | null;
             specialization?: components["schemas"]["RpgSpecializationRequestDTO"] | null;
+            /** Level Order */
+            level_order?: string[] | null;
             /** Confirm */
             confirm: boolean;
             /**
@@ -3832,6 +3851,8 @@ export interface components {
             current_hp: number | null;
             /** Problems */
             problems: components["schemas"]["RpgSheetProblemDTO"][];
+            /** Level Order Ask */
+            level_order_ask?: components["schemas"]["RpgLevelOrderAskDTO"][];
             /** Grant Problems */
             grant_problems?: components["schemas"]["RpgSheetProblemDTO"][];
             /** Grant Choices */

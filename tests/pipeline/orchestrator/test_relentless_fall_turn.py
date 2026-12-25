@@ -296,7 +296,7 @@ class _Prepares(spatial._NoRolls):
         self.holders = [] if holders is None else holders
 
     def fall_auras(
-        self, story_id: UUID, mover: TurnCharacter, tokens: Iterable[Token]
+        self, story_id: UUID, mover: TurnCharacter, tokens: Iterable[Token], *_: Any
     ) -> None:
         _guard(self.holders, tuple(tokens))(mover)
 

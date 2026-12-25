@@ -35,16 +35,16 @@ def test_every_collected_file_is_in_exactly_one_shard(project: Path) -> None:
     assert sorted(selected) == ["suffixed_test.py", "test_prefixed.py"]
 
 
-def test_eight_shards_hold_every_file_once_first_files_leading() -> None:
+def test_twelve_shards_hold_every_file_once_first_files_leading() -> None:
     shards = _load()
     light = [f"tests/test_light_{index}.py" for index in range(40)]
     first = list(shards.FIRST)
     # The serial order collects the heavyweight files last, as on CI.
     files = light[:20] + [n for n in shards.WEIGHTS if n not in first] + light[20:]
     files += first
-    groups = shards.shards(files, 8)
+    groups = shards.shards(files, 12)
     placed = [name for group in groups for name in group]
-    assert len(groups) == 8 and all(groups)
+    assert len(groups) == 12 and all(groups)
     assert len(placed) == len(set(placed)) and sorted(placed) == sorted(files)
     for group in groups:
         leading = [name for name in group if name in first]

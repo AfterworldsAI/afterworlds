@@ -31,6 +31,16 @@ A trigger square in darkness is refused: whether the creature sees the mover
 there turns on senses (Darkvision) the accepted authority leaves untyped, so
 code cannot judge it and will not guess.
 
+A Marilith's Reactive gives it one Reaction on every turn of combat (#231
+M1), and the record keeps a spent Reaction until its own next turn. A trigger
+it would be offered is refused when its Reaction is spent from an earlier
+turn (or a turn not recorded), or when it holds a Ready that taking the
+attack would end; one spent in the active turn is passed over. A Hydra's
+Reactive Heads give it extra Reactions only for Opportunity Attacks (:9765),
+which the record (one per combatant) can't keep: its trigger refuses where
+offered once its Reaction is spent or while it holds a Ready, and a move
+giving it more than one trigger refuses.
+
 This module decides nothing about the attack itself: the GameMaster decides
 whether each creature takes it (15b-44), and the 15c creature attack resolves
 it.
@@ -65,11 +75,15 @@ from afterworlds.models.rpg import (
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.conditions import effective
 from afterworlds.pipeline.rpg.familiars import is_familiar
-from afterworlds.services.dnd5e_state.coordination import reaction_spent
+from afterworlds.services.dnd5e_state.coordination import (
+    reaction_spent,
+    reaction_spent_this_turn,
+)
 from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
 
 __all__ = [
     "OpportunityTrigger",
+    "ReactorRefusal",
     "can_shut",
     "creature_tokens",
     "crosses",
@@ -82,8 +96,10 @@ __all__ = [
     "eligible_reaches",
     "leaves_reach",
     "material",
+    "may_still_react",
     "opportunity_triggers",
     "stopped_by",
+    "EXTRA_OPPORTUNITY",
     "KEEP_GOING",
     "KEEP_GOING_SOURCE",
     "STOP_HERE",
@@ -330,6 +346,51 @@ def _crossings(
     return out
 
 
+#: #231 M1, Reactive Heads: "For each head the hydra has beyond one, it gets
+#: an extra Reaction that can be used only for Opportunity Attacks" (:9765).
+#: No state records its heads or those extra Reactions.
+EXTRA_OPPORTUNITY = frozenset({"monsters.hydra.hydra"})
+
+
+class ReactorRefusal(AdjudicationRefusal):
+    """A guarded refusal naming one reactor's trait (#231 M1: Reactive,
+    Reactive Heads, a Ready it holds). *token_id* lets the player-facing
+    boundary withhold the detail when the party doesn't see that token
+    (:meth:`.spatial_turn.SpatialTurnService.opportunities`)."""
+
+    def __init__(self, token_id: str, detail: str) -> None:
+        super().__init__(RefusalKind.UNSUPPORTED_CAPABILITY, detail)
+        self.token_id = token_id
+
+
+def _holds(creature: TurnCreature, table: frozenset[str]) -> bool:
+    """Whether *creature*'s certified template is in *table*."""
+    from afterworlds.pipeline.rpg.defense import template
+
+    recorded = creature.stored.state.template_record_key
+    return recorded in table and template(creature) == recorded
+
+
+def _reactive(creature: TurnCreature) -> bool:
+    """One Reaction on every turn of combat (:data:`.hit_reactions.EVERY_TURN`,
+    the Marilith)."""
+    from afterworlds.pipeline.rpg.hit_reactions import EVERY_TURN
+
+    return _holds(creature, EVERY_TURN)
+
+
+def may_still_react(
+    document: TurnCoordination, subject: SubjectReference, creature: TurnCreature
+) -> bool:
+    """Whether *creature*'s Reaction, recorded spent, may still leave it one
+    the record can't keep (#231 M1): a Hydra's extra Reactions for
+    Opportunity Attacks, or a Reactive Marilith's renewed on a later turn
+    (not when spent in the active turn)."""
+    return _holds(creature, EXTRA_OPPORTUNITY) or (
+        _reactive(creature) and not reaction_spent_this_turn(document, subject)
+    )
+
+
 def opportunity_triggers(
     snap: Snapshot,
     *,
@@ -363,14 +424,34 @@ def opportunity_triggers(
         assert token is not None
         if token_id == mover_token or token.side == moving.side:
             continue
-        if subject not in order or reaction_spent(document, subject):
+        if subject not in order:
             continue
+        # #231 M1: a Reaction the record can't keep (a Reactive creature's
+        # renewed on a later turn; a Hydra's extra ones for Opportunity
+        # Attacks), or a Ready that taking this one would end, refuses where
+        # the trigger would be offered. Any other spent Reaction is passed
+        # over, read or not.
+        spent = reaction_spent(document, subject)
         creature = creatures.get(token_id)
+        extra = creature is not None and _holds(creature, EXTRA_OPPORTUNITY)
+        if spent and (
+            creature is None or not may_still_react(document, subject, creature)
+        ):
+            continue
         if creature is None:
             raise AdjudicationRefusal(
                 RefusalKind.MISSING_STATE,
                 f"combatant {token_id} was not read for its Opportunity Attack",
             )
+        guarded = spent or (
+            encounter.readied_by(subject) is not None and (extra or _reactive(creature))
+        )
+        # Named as a target's own Reaction is (hit_reactions); no Ready named.
+        trait = (
+            "Reactive Heads may give it an extra Reaction"
+            if extra
+            else "Reactive may give it a Reaction"
+        )
         death = creature.stored.state.death_state
         if death is not None and death.dead:
             continue  # a dead creature takes no Reaction
@@ -400,6 +481,12 @@ def opportunity_triggers(
                     "mover there turns on senses the accepted authority leaves "
                     "untyped",
                 )
+            if guarded:
+                raise ReactorRefusal(
+                    token_id,
+                    f"{token_id}'s {trait} for an Opportunity Attack at "
+                    f"{coords.label(square)}, which is not executable here",
+                )
             found.append(
                 (
                     step,
@@ -415,7 +502,20 @@ def opportunity_triggers(
                     ),
                 )
             )
-    return tuple(t for _, _, t in sorted(found, key=lambda f: (f[0], f[1])))
+    triggers = tuple(t for _, _, t in sorted(found, key=lambda f: (f[0], f[1])))
+    for t in triggers:
+        held = creatures[t.token_id]
+        if (
+            _holds(held, EXTRA_OPPORTUNITY)
+            and sum(u.reactor == t.reactor for u in triggers) > 1
+        ):
+            # The Hydra could take more than one; the record keeps one.
+            raise ReactorRefusal(
+                t.token_id,
+                f"{t.token_id}'s Reactive Heads may give it more than one "
+                "Opportunity Attack on this move, which is not executable here",
+            )
+    return triggers
 
 
 # ---------------------------------------------------------------------------

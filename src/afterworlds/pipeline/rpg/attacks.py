@@ -107,10 +107,12 @@ from afterworlds.models.rpg import RollProposal, SheetEffect, WeaponAttackSelect
 from afterworlds.pipeline.rpg import (
     bystanders,
     fiend,
+    hit_reactions,
     orc,
     prose_holds,
     rage,
     rerolls,
+    split,
 )
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -569,13 +571,31 @@ def _most(
 ) -> int | None:
     """An upper bound on the hit's damage, for a target whose held trait
     turns on it (:func:`.prose_holds.drop_sensitive`; an Orc's Relentless
-    Endurance, which this route cannot offer, :func:`.orc.before_damage`),
-    or *always* (Dark One's Blessing, :mod:`.fiend`); ``None`` otherwise.
-    Dice doubled for a Critical Hit, the larger ability modifier, Rage's
-    bonus. A higher total still refuses at resolution (``take_damage``)."""
-    if not (always or prose_holds.drop_sensitive(target) or orc.holds(target)):
+    Endurance, which this route cannot offer, :func:`.orc.before_damage`;
+    Split, :func:`.split.before_damage`), or *always* (Dark One's Blessing,
+    :mod:`.fiend`); ``None`` otherwise. The most :func:`roll` can total (or
+    a Graze, its modifier): every die at its highest face, multiplied as the
+    typed Critical Hit rule multiplies them, the larger ability modifier,
+    Rage's bonus, and never below the typed minimum. Split has no resolution
+    backstop, so this must stay the true maximum."""
+    if not (
+        always
+        or prose_holds.drop_sensitive(target)
+        or orc.holds(target)
+        or split.holds(target)
+    ):
         return None
     assert actor.index is not None
+    rule = _one(
+        facts_of(actor.index, "play.damage_and_healing", "damage_rolls"),
+        DamageRollRuleFact,
+        "damage rolls",
+    )
+    critical = _one(
+        facts_of(actor.index, "play.damage_and_healing", "critical_hits"),
+        CriticalDamageFact,
+        "critical hits",
+    )
     sel = proposal.weapon_attack
     assert sel is not None
     if unarmed is not None:
@@ -590,13 +610,15 @@ def _most(
         proposal.visibility is RollVisibility.HIDDEN,
         AttackMadeWith.WEAPON if unarmed is None else AttackMadeWith.UNARMED_STRIKE,
     )
-    faces = 0 if dice is None else 2 * dice.count * int(dice.die.value[1:])
-    return (
+    multiplier = critical.damage_dice_multiplier
+    faces = 0 if dice is None else multiplier * dice.count * int(dice.die.value[1:])
+    return max(
+        rule.minimum_damage,
         faces
         + (dice.modifier if dice else 0)
         + (flat or 0)
         + max(0, modifier)
-        + (raged.damage_bonus if raged else 0)
+        + (raged.damage_bonus if raged else 0),
     )
 
 
@@ -1686,6 +1708,17 @@ def prepare(
     # Another creature's Bound or Confer Fire Resistance (#231 M1).
     prose_holds.check_shared_damage(
         target, (damage_type,), subjects.values(), sel.auras_in_range
+    )
+    # A creature's Reaction to this attack roll, the target's or a
+    # bystander's (#231 M1): Parry, Deflect Missile, Protection and kin.
+    hit_reactions.refuse(
+        target,
+        actor,
+        ranged=ranged,
+        damage_types=(damage_type,),
+        coordination=coordination,
+        subjects=subjects.values(),
+        in_range=sel.auras_in_range,
     )
     knockout = knockout_rule(target) if sel.knock_out or not ranged else None
     if sel.knock_out and (

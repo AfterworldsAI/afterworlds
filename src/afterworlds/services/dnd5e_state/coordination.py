@@ -79,6 +79,7 @@ __all__ = [
     "record_move",
     "replay",
     "reaction_spent",
+    "reaction_spent_this_turn",
     "readied",
     "ready",
     "spent_ft",
@@ -498,7 +499,9 @@ def take_reaction(
             "has another at the start of its next turn"
         )
     spent = ReactionSpent(
-        subject=subject, ends=TurnBoundEnd(boundary="start", of=subject)
+        subject=subject,
+        ends=TurnBoundEnd(boundary="start", of=subject),
+        taken_in_turn=document.active.instance if document.active else None,
     )
     after = encounter.model_copy(
         update={
@@ -558,6 +561,23 @@ def reaction_spent(document: TurnCoordination, subject: SubjectReference) -> boo
     (a Reaction is taken in none)."""
     encounter = document.encounter
     return encounter is not None and encounter.reaction_spent(subject)
+
+
+def reaction_spent_this_turn(
+    document: TurnCoordination, subject: SubjectReference
+) -> bool:
+    """Whether *subject*'s spent Reaction was taken in the active turn, as
+    recorded (#231 M1); ``False`` when it is unspent, no turn is active, or
+    the record names no turn. A per-turn Reaction (the Marilith's Reactive)
+    is spent only then; otherwise whether it has one is unknown here."""
+    encounter = document.encounter
+    active = document.active
+    if encounter is None or active is None:
+        return False
+    return any(
+        r.subject == subject and r.taken_in_turn == active.instance
+        for r in encounter.reactions_spent
+    )
 
 
 def spent_ft(document: TurnCoordination, subject: SubjectReference) -> int | None:

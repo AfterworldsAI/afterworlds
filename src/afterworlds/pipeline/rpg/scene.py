@@ -26,6 +26,7 @@ from afterworlds.ingestion.mechanical.representation import (
 )
 from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.pipeline.rpg import (
+    burst,
     bystanders,
     creature_clauses,
     creature_effects,
@@ -57,6 +58,9 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
         shared = prose_holds.SHARED_DAMAGE.get(out["template"])  # type: ignore[call-overload]
         if shared is not None:
             out["damage_cover"] = shared[0]
+        # #231 M1: its Reaction can change another's check or save (.burst).
+        if burst.holds(subject):
+            out["check_save_reaction"] = burst.ENTRY
         if subject.index is not None:
             facts = facts_of(subject.index, out["template"])  # type: ignore[arg-type]
             out["attack_entries"] = sorted(

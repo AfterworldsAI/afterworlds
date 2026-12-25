@@ -358,6 +358,8 @@ export const api = {
       exchange?: RpgExchange;
       // A domain or forgoing (grant_specialize).
       specialization?: RpgSpecialization;
+      // The order levels were gained (level_order_ask), level 1 first.
+      level_order?: string[];
       confirm: boolean;
     },
   ) =>

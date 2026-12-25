@@ -92,6 +92,7 @@ from afterworlds.pipeline.provider._models import (
 )
 from afterworlds.pipeline.rpg import (
     auras,
+    burst,
     bystanders,
     checks,
     committed,
@@ -111,6 +112,7 @@ from afterworlds.pipeline.rpg import (
     rerolls,
     retaliation,
     specialty,
+    split,
     troll_limbs,
 )
 from afterworlds.pipeline.rpg.caller import (
@@ -2711,8 +2713,15 @@ class RpgAdjudicationPassService:
         subjects = self._load_subjects(story_id, sheet, proposals)
         coordination = self._load_coordination(story_id, proposals)
         discovery = None
-        scans = any(p.operation in _EDGE_OPERATIONS for p in proposals) or any(
-            self._aura_savers(p, sheet, subjects) for p in proposals
+        scans = (
+            any(p.operation in _EDGE_OPERATIONS for p in proposals)
+            or any(self._aura_savers(p, sheet, subjects) for p in proposals)
+            # #231 M1: :meth:`_burst` scans the story for every roller; a
+            # sphinx's absence is as material as an aura holder's.
+            or (
+                self._template_loader is not None
+                and any(burst.may_roll(p) for p in proposals)
+            )
         )
         if scans and self._discovery_reader is not None:
             # Taken before the scans: a change after it fails the commit.
@@ -2789,6 +2798,16 @@ class RpgAdjudicationPassService:
         covering = self._roster_holds(
             story_id, sheet, proposals, subjects, standing, delivered
         )
+        # #231 M1: a Sphinx of Wonder's Burst of Ingenuity (:mod:`.burst`).
+        bursting = self._burst(
+            story_id,
+            sheet,
+            proposals,
+            subjects,
+            delivered,
+            coordination.document if coordination is not None else None,
+            documents,
+        )
         aura_holders = self._auras(
             story_id,
             sheet,
@@ -2798,7 +2817,9 @@ class RpgAdjudicationPassService:
             frozenset(
                 str(s.subject_id)
                 for s in subjects.values()
-                if prose_holds.roster_holder(s)
+                # A sphinx first: it is not read for roster holds, so a
+                # house-ruled one bears only where Burst says (#231 M1).
+                if burst.holds(s) or prose_holds.roster_holder(s)
             ),
         )
         # One subject's hand facts agree across the turn's operations: none
@@ -2817,9 +2838,16 @@ class RpgAdjudicationPassService:
         # CRD Issue 2b: check every proposal before any has an effect, so a
         # later unsupported check cannot follow an earlier roll. CRD Issue
         # 15c: each is checked with every condition the turn's earlier
-        # operations could apply already present. Refusal paths only grow
-        # with a subject's conditions, so passing that state covers whichever
-        # outcome the dice give.
+        # operations could apply already present (``with_possible``; ids in
+        # ``subject.speculative``). Not every refusal grows with a subject's
+        # conditions: a projected Incapacitated (or kin) on a Reaction's
+        # holder would silence a hold the dice may never lift. So a Reaction
+        # hold ignores projected instances and only a recorded condition
+        # rules the Reaction out (#231 M1: .hit_reactions, .split; _burst
+        # judges unprojected subjects before this loop). Protective Magic
+        # (.prose_holds.refuse_hit_reaction) still counts them, with no
+        # reachable case known (review-15d-m1/m1-hit/); other Reaction reads
+        # are not audited for this.
         possible: dict[tuple[str, str], set[ConditionKind]] = {}
         # Conditions only an offered Retaliation could apply, by subject.
         offer_only: dict[tuple[str, str], set[ConditionKind]] = {}
@@ -2830,6 +2858,8 @@ class RpgAdjudicationPassService:
         damaged: set[tuple[str, str]] = set()
         # Their summed preflight damage bounds (None: a bound not known).
         orc_spent: dict[tuple[str, str], int | None] = {}
+        # Likewise each Split holder's, by subject id (:func:`.split.judging`).
+        split_spent: dict[str, int | None] = {}
         # Subjects an earlier operation can damage or grapple (prose holds).
         touched: set[tuple[str, str]] = set()
         # Subjects an earlier operation could change in a way a move's price
@@ -2855,21 +2885,27 @@ class RpgAdjudicationPassService:
             # later one is judged on what the earlier ones' bounds can leave
             # (#231 M1), and refused only when they could already drop it.
             orcs = self._adapter.relentless_targets(proposal, sheet, subjects)
-            lowered: list[tuple[tuple[str, str], int]] = []
+            lowered: list[tuple[tuple[str, str], str, int]] = []
             for key in sorted(orcs & damaged):
                 hp = (
                     sheet if key == actor_key else subjects[key]
                 ).stored.state.hit_points
                 assert hp is not None  # noqa: S101 - relentless_targets read it
                 spent = orc_spent.get(key)
-                if spent is None or spent >= hp.current:
+                # Temporary Hit Points absorb the earlier bounds first.
+                temporary = hp.temporary or 0
+                if spent is None or spent - temporary >= hp.current:
                     raise AdjudicationRefusal(
                         RefusalKind.INVALID_SELECTION,
                         f"{proposal.check_label!r} damages {key[0]} {key[1]}, whose "
                         f"{RELENTLESS_ENDURANCE} turns on Hit Points an earlier "
                         "operation of this turn can lower; it needs a later turn",
                     )
-                lowered.append((key, hp.current - spent))
+                if temporary:
+                    lowered.append((key, "temporary_hp", max(0, temporary - spent)))
+                lowered.append(
+                    (key, "current_hp", hp.current - max(0, spent - temporary))
+                )
             damaged |= orcs
             # Likewise a held prose trait (#231 M1, WS-D, prose_holds).
             held = touched & self._adapter.prose_held_targets(proposal, sheet, subjects)
@@ -2914,6 +2950,7 @@ class RpgAdjudicationPassService:
                 # "Out of range" of each aura holder is consumed too.
                 spatial |= aura_holders
             spatial |= covering.get(offset, set())
+            spatial |= bursting.get(offset, set())
             if _damaging(proposal):
                 # Bound's 60 feet, stated in its auras_in_range (#231 M1).
                 spatial |= prose_holds.shared_in_range(subjects.values())
@@ -2998,17 +3035,20 @@ class RpgAdjudicationPassService:
                     view_subjects,
                     tuple(
                         SheetEffect(
-                            target="current_hp",
+                            target=target,
                             operation="set",
                             value_json=json.dumps(left),
                             subject_kind=key[0],  # type: ignore[arg-type]
                             subject_id=key[1],  # type: ignore[arg-type]
                         )
-                        for key, left in lowered
+                        for key, target, left in lowered
                     ),
                 )
             try:
-                with orc.judging() as judged:
+                with (
+                    orc.judging() as judged,
+                    split.judging(dict(split_spent)) as split_judged,
+                ):
                     self._adapter.require_supported(
                         proposal,
                         view,
@@ -3018,6 +3058,11 @@ class RpgAdjudicationPassService:
                 for key in orcs:
                     bound, before = judged.get(key[1]), orc_spent.get(key, 0)
                     orc_spent[key] = (
+                        None if bound is None or before is None else before + bound
+                    )
+                for holder, bound in split_judged.items():
+                    before = split_spent.get(holder, 0)
+                    split_spent[holder] = (
                         None if bound is None or before is None else before + bound
                     )
             except AdjudicationRefusal:
@@ -4105,6 +4150,85 @@ class RpgAdjudicationPassService:
             covering[offset] = {("creature", i) for i in asked}
         return covering
 
+    def _burst(
+        self,
+        story_id: UUID,
+        sheet: TurnCharacter,
+        proposals: list[RollProposal],
+        subjects: dict[tuple[str, str], TurnSubject],
+        delivered: int,
+        document: TurnCoordination | None,
+        documents: dict[int, TurnCoordination],
+    ) -> dict[int, set[tuple[str, str]]]:
+        """Refuse, before any die, an ability check or saving throw a Sphinx
+        of Wonder's Burst of Ingenuity can answer (#231 M1, :mod:`.burst`).
+        Holders are the story's creatures of that template wherever they
+        stand, and the Turn's subjects, read like any other subject so their
+        revisions are rechecked. Each operation is judged on the turn
+        document it will read (*documents*, else *document*). Returns, by
+        offset after *delivered*, the holders whose range each operation's
+        ``auras_in_range`` stated."""
+        rolls: list[set[tuple[str, str]]] = []
+        dropped: set[tuple[str, str]] = set()
+        for p in proposals:
+            savers = self._aura_savers(p, sheet, subjects, dropped)
+            dropped |= self._adapter.lifecycle_changes(p)
+            rolls.append(burst.rollers(p, sheet, subjects, savers))
+        # Holders are read for the whole Turn, delivered operations included,
+        # so a resumed sequence rests on the reads it paused with.
+        if not any(rolls):
+            return {}
+        rolls = rolls[delivered:]
+        if self._template_loader is not None:
+            try:
+                found = self._template_loader(story_id, burst.TEMPLATES)
+            except Exception as exc:  # noqa: BLE001 - fail closed, unnamed
+                raise AdjudicationRefusal(
+                    RefusalKind.MISSING_STATE,
+                    "a creature of the story could not be read, so whether its "
+                    "trait changes this roll is unknown",
+                ) from exc
+            for creature in filter(burst.holds, found):
+                subjects.setdefault(("creature", str(creature.subject_id)), creature)
+        # shortcut: unwired (test rigs) only the Turn's subjects are seen;
+        # production wires the story reader (pipeline_wiring).
+        holders = [s for s in subjects.values() if burst.holds(s)]
+        if not holders:
+            return {}
+        ahead = proposals[delivered:]
+        edges = any(p.operation in _EDGE_OPERATIONS for p in ahead)
+        covering: dict[int, set[tuple[str, str]]] = {}
+        # Subjects an earlier operation of the Turn can wake (#231 M1).
+        changed: set[tuple[str, str]] = set()
+        for offset, (proposal, rolling) in enumerate(zip(ahead, rolls, strict=True)):
+            read = documents.get(delivered + offset, document)
+            able: list[TurnSubject] = []
+            # Holders an override changed: refused only where they bear on it.
+            refused: dict[str, AdjudicationRefusal] = {}
+            for h in holders:
+                judged = burst.standing(
+                    h,
+                    read,
+                    edges=edges,
+                    unsettled=("creature", str(h.subject_id)) in changed,
+                )
+                if judged is False:
+                    continue
+                able.append(h)
+                if isinstance(judged, AdjudicationRefusal):
+                    refused[str(h.subject_id)] = judged
+            changed |= self._adapter.lifecycle_changes(proposal)
+            selection = (
+                proposal.weapon_attack
+                or proposal.creature_attack
+                or proposal.creature_save_effect
+            )
+            asked = burst.check(
+                able, rolling, (selection or proposal).auras_in_range, refused
+            )
+            covering[offset] = {("creature", i) for i in asked}
+        return covering
+
     def _load_blessing_holders(
         self,
         story_id: UUID,
@@ -4240,11 +4364,41 @@ class RpgAdjudicationPassService:
         return bystanders.aura_holders(loaded)
 
     def fall_auras(
-        self, story_id: UUID, mover: TurnCharacter, tokens: Iterable[Token]
-    ) -> None:
+        self,
+        story_id: UUID,
+        mover: TurnCharacter,
+        tokens: Iterable[Token],
+        document: TurnCoordination | None = None,
+        records: Sequence[ResolvedAdjudicationRecord] = (),
+    ) -> tuple[UUID, frozenset[tuple[str, str, int]]] | None:
         """Refuse a fall's Relentless Rage save an aura could change, from
-        the map as the move leaves it (:func:`.bystanders.fall_auras`)."""
+        the map as the move leaves it (:func:`.bystanders.fall_auras`), or a
+        Sphinx of Wonder's Burst of Ingenuity (:func:`.burst.fall`), whose
+        Reaction is read from the encounter's *document* beside the Turn's
+        other *records*. Returns the story snapshot taken before these scans
+        (``None``: no reader wired), for the Turn's commit to recheck: a
+        holder's absence is what lets the save roll."""
+        snapshot = (
+            (story_id, self._discovery_reader(story_id))
+            if self._discovery_reader is not None
+            else None
+        )
+        tokens = list(tokens)
         bystanders.fall_auras(self._aura_holders(story_id), mover, tokens)
+        if self._template_loader is None:
+            # shortcut: unwired (test rigs) no holder is read; production
+            # wires the story reader (pipeline_wiring).
+            return snapshot
+        try:
+            found = self._template_loader(story_id, burst.TEMPLATES)
+        except Exception as exc:  # noqa: BLE001 - fail closed, unnamed
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_STATE,
+                "a creature of the story could not be read, so whether its trait "
+                "changes this fall's save is unknown",
+            ) from exc
+        burst.fall(found, mover, tokens, document, records)
+        return snapshot
 
     def _aura_savers(
         self,

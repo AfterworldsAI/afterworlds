@@ -38,6 +38,8 @@ type Review = {
   choose: string[];
   remove: string[];
   exchange: LevelPick;
+  // The level order recorded with it (level_order_ask), level 1 first.
+  order?: string[];
   proposal: NonNullable<RpgSheetView["proposal"]>;
 };
 type Method = "fixed" | "rolled";
@@ -411,6 +413,8 @@ export default function RpgSheetPanel({
 }) {
   const [view, setView] = useState<RpgSheetView | null>(null);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  // The class picked for each level of a sheet recording no order ("": none).
+  const [orderDraft, setOrderDraft] = useState<string[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [removing, setRemoving] = useState<string[]>([]);
   const [review, setReview] = useState<Review | null>(null);
@@ -566,12 +570,32 @@ export default function RpgSheetPanel({
     return on ? [...list, key] : list.filter((k) => k !== key);
   }
 
-  // Picks, removals and an exchange are sent only when there are some.
-  function edits(choose: string[], remove: string[], swap: LevelPick) {
+  // The level order asked for (a multiclass sheet recording none): each
+  // level's class, offered only while that class has levels left to place.
+  const orderAsk = view.level_order_ask ?? [];
+  // One class has one possible order: shown filled in, sent on review.
+  const sole = orderAsk.length === 1 ? orderAsk[0]?.class_record_key : "";
+  const order = Array.from(
+    { length: orderAsk.reduce((n, a) => n + a.levels, 0) },
+    (_, i) => orderDraft[i] ?? sole ?? "",
+  );
+  const placed = (key: string) => order.filter((k) => k === key).length;
+  const orderComplete =
+    orderAsk.length > 0 &&
+    orderAsk.every((a) => placed(a.class_record_key) === a.levels);
+
+  // Picks, removals, an exchange and an order are sent only when there are some.
+  function edits(
+    choose: string[],
+    remove: string[],
+    swap: LevelPick,
+    levelOrder?: string[],
+  ) {
     return {
       ...(choose.length > 0 ? { choose } : {}),
       ...(remove.length > 0 ? { remove } : {}),
       ...pickFields(swap),
+      ...(levelOrder ? { level_order: levelOrder } : {}),
     };
   }
 
@@ -580,6 +604,7 @@ export default function RpgSheetPanel({
     choose: string[] = [],
     remove: string[] = [],
     swap: LevelPick = {},
+    levelOrder?: string[],
   ) {
     if (view === null || busy) return;
     setBusy(true);
@@ -589,7 +614,7 @@ export default function RpgSheetPanel({
       const next = await api.repairRpgSheet(storyId, {
         expected_sheet_revision: view.sheet_revision,
         hit_point_evidence: sent,
-        ...edits(choose, remove, swap),
+        ...edits(choose, remove, swap, levelOrder),
         confirm: false,
       });
       setView(next);
@@ -600,6 +625,7 @@ export default function RpgSheetPanel({
           choose,
           remove,
           exchange: swap,
+          order: levelOrder,
           proposal: next.proposal,
         });
       }
@@ -618,11 +644,12 @@ export default function RpgSheetPanel({
       const next = await api.repairRpgSheet(storyId, {
         expected_sheet_revision: review.revision,
         hit_point_evidence: review.evidence,
-        ...edits(review.choose, review.remove, review.exchange),
+        ...edits(review.choose, review.remove, review.exchange, review.order),
         confirm: true,
       });
       setReview(null);
       setDrafts({});
+      setOrderDraft([]);
       setPicked([]);
       setRemoving([]);
       setExchange({});
@@ -1634,6 +1661,9 @@ export default function RpgSheetPanel({
               Once saved, the recorded Hit Point evidence cannot be changed.
             </p>
           )}
+          {review.order && (
+            <p>Once saved, the recorded level order cannot be changed.</p>
+          )}
           <button type="button" disabled={locked} onClick={confirm}>
             Confirm repair
           </button>
@@ -1641,6 +1671,68 @@ export default function RpgSheetPanel({
             Back
           </button>
         </div>
+      ) : orderAsk.length > 0 ? (
+        <form
+          className="rpg-sheet-order"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void preview(null, [], [], {}, order);
+          }}
+        >
+          {orderAsk.length === 1 ? (
+            <p>
+              This sheet does not record the order its levels were gained. With
+              one class there is only one order; review it to record it before
+              gaining a level.
+            </p>
+          ) : (
+            <p>
+              This sheet does not record the order this character&apos;s levels
+              were gained, which decides the initial class, its level 1
+              proficiencies and Hit Points. Choose the class of each level as it
+              was played, starting with level 1.
+            </p>
+          )}
+          {order.map((key, i) => (
+            <label key={i}>
+              Level {i + 1}
+              <select
+                aria-label={`Level ${i + 1}`}
+                value={key}
+                disabled={locked}
+                onChange={(e) =>
+                  setOrderDraft(
+                    order.map((k, j) => (j === i ? e.target.value : k)),
+                  )
+                }
+              >
+                <option value="">Choose a class</option>
+                {orderAsk
+                  .filter(
+                    (a) =>
+                      a.class_record_key === key ||
+                      placed(a.class_record_key) < a.levels,
+                  )
+                  .map((a) => (
+                    <option key={a.class_record_key} value={a.class_record_key}>
+                      {className(a.class_record_key)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          ))}
+          <p>
+            {orderAsk
+              .map(
+                (a) =>
+                  `${className(a.class_record_key)}: ${placed(a.class_record_key)} of ${a.levels}`,
+              )
+              .join("; ")}
+          </p>
+          <button type="submit" disabled={locked || !orderComplete}>
+            Review level order
+          </button>
+        </form>
       ) : view.asks.length > 0 ? (
         <form
           className="rpg-sheet-evidence"

@@ -1867,6 +1867,14 @@ class OrchestratorService:
                                 input_safety_result=input_safety,
                                 planner_result=planner_result,
                             )
+                    # #231 M1: a bystander's Reaction (Burst of Ingenuity) is
+                    # read from the coordination the fall's Slow Fall reads.
+                    _fall_read = (
+                        adj_result.coordination if movement.fall.encounter else None
+                    )
+                    _fall_records = adj_result.proposals
+                    # The story snapshot the fall's holder scans took first.
+                    _fall_scans: list[Any] = []
                     fell = _with_fall(
                         adj_result,
                         movement,
@@ -1878,8 +1886,14 @@ class OrchestratorService:
                         ),
                         backend=_dice_svc,
                         # CRD Issue 15d: the map as the move leaves it.
-                        auras=lambda mover: _adj_svc.fall_auras(
-                            story_id, mover, _landed
+                        auras=lambda mover: _fall_scans.append(
+                            _adj_svc.fall_auras(
+                                story_id,
+                                mover,
+                                _landed,
+                                None if _fall_read is None else _fall_read.document,
+                                _fall_records,
+                            )
                         ),
                     )
                     if isinstance(fell, str):
@@ -1892,6 +1906,36 @@ class OrchestratorService:
                             planner_result=planner_result,
                         )
                     adj_result = fell
+                    if adj_result.discovery is None and _fall_scans:
+                        # #231 M1: the commit rechecks the story the fall's
+                        # holder scans (auras, Burst) read absent.
+                        adj_result = adj_result.model_copy(
+                            update={"discovery": _fall_scans[0]}
+                        )
+                    _paused = adj_result.sequence
+                    if (
+                        _paused is not None
+                        and _paused.fall is not None
+                        and adj_result.discovery is not None
+                        and _paused.reads.get("discovery") is None
+                    ):
+                        # #261: the paused save rests on those scans too. The
+                        # sequence stores the story as the announce Turn
+                        # leaves it (``sequence._reads_now``) and its resume
+                        # compares it before any die.
+                        from dataclasses import replace as _replace_start
+
+                        adj_result = adj_result.model_copy(
+                            update={
+                                "sequence": _replace_start(
+                                    _paused,
+                                    reads={
+                                        **_paused.reads,
+                                        "discovery": sorted(adj_result.discovery[1]),
+                                    },
+                                )
+                            }
+                        )
                     fall_recorded = True
                 if adj_result.creature_moves:
                     # Issue #211 M2b3c1: the Writer narrates the GameMaster

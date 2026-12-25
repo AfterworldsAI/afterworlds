@@ -127,6 +127,7 @@ from afterworlds.pipeline.rpg.movement import (
 from afterworlds.pipeline.rpg.reactions import (
     READY_PREFIX,
     OpportunityTrigger,
+    ReactorRefusal,
     can_shut,
     creature_tokens,
     eligible_reaches,
@@ -821,16 +822,27 @@ class SpatialTurnService:
         kind, subject_id = scene.mover.roller
         mover = load(story_id, SubjectRef(kind=kind, subject_id=UUID(subject_id)))  # type: ignore[arg-type]
         opened = opened_doors(w)
-        attacks = opportunity_triggers(
-            scene.truth,
-            mover_token=scene.mover.profile.token_id,
-            mover=mover,
-            travelled=leaving,
-            disengage=scene.intent.disengage,
-            document=document,
-            creatures=creatures,
-            opened=opened,
-        )
+        try:
+            attacks = opportunity_triggers(
+                scene.truth,
+                mover_token=scene.mover.profile.token_id,
+                mover=mover,
+                travelled=leaving,
+                disengage=scene.intent.disengage,
+                document=document,
+                creatures=creatures,
+                opened=opened,
+            )
+        except ReactorRefusal as exc:
+            # #231 M1: the refusal reaches the player, so a reactor the party
+            # doesn't see (gamemaster_map's test) isn't named; detail is on
+            # __cause__ for internal evidence.
+            if scene.player.token(exc.token_id) is not None:
+                raise
+            raise AdjudicationRefusal(
+                exc.kind,
+                "this move can't be resolved here yet; choose another route",
+            ) from exc
         # Issue #211 M2c: a creature's Ready the move sets off as it enters
         # the squares readied for, which Disengage doesn't stop.
         readied = ready_triggers(
