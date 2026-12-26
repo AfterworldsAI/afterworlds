@@ -4302,6 +4302,316 @@ Limits:
 **Not claimed:** row closure, the M1 exit, Owner acceptance, CI or review
 results, closure of #231, or publication or activation.
 
+## M1 current status (Reaction coverage on C27, 25 December 2026; `crd-15d/m1-reaction-coverage`)
+
+This section supersedes the 25 December "Still held" and "remaining" lists
+where they differ. It describes the uncommitted working tree from
+`fa3aab04` (#263 merged), as integrated. It proposes ADR-015b amendment
+15b-54.
+* Nothing is claimed for review or acceptance: no row closes, M1 is not
+  claimed met, and nothing is recorded, published or activated.
+* No gate, CI or Codex result is claimed here. Those belong to the PR.
+* Lane notes are in `.claude-pr/m1-styles-scratch/*29.md`. protect29's
+  round 2 governs over its round 1. Where a note differs from the tree,
+  the tree governs.
+
+### Binding
+
+* **Release.** C27, unchanged. There is no new oracle, fact or override.
+* **Versions.** `15b-manifest-23` / `15b-d20-31`.
+  * `initiative`, `stabilize`, `begin_turn` and `death_saving_throw` join
+    `_ANSWERING_OPERATIONS`. Only their four pins move.
+  * The Reactions line of `EXCLUSIONS` changes.
+  * The recert is at `review-15d-m1/m1-reaction-coverage-cert/`.
+* **Prompt v53.**
+* **Inventory.** It is being rebound from `15b-d20-30` / `15b-manifest-22`
+  to `-31` / `-23` (inventory lane). It closes **0 rows**.
+
+### What changed (SRD 5.2.1 first; no new rule semantics)
+
+* **Burst of Ingenuity now answers three more rolls.** It is no longer held
+  on the `initiative` operation, first aid's check or a turn start's death
+  save (`begin_turn`).
+  * **Why these qualify.** Burst triggers on "an ability check or a saving
+    throw" (`monsters-A-Z.md`:15976). Initiative is a Dexterity check
+    (`playing-the-game.md`:891). First aid is a DC 10 Wisdom (Medicine)
+    check (:1243). A death save is a saving throw (:1231–1237).
+  * **The death save.** The +2 counts toward the 10. A natural 1 or 20 is
+    read from the die's face (:1237), and the holder is still asked on one.
+  * **Fixed silent wrong answer.** `lifecycle.roll` used to drop the bonus.
+    A take would have spent the use and the Reaction without adding 2.
+  * **Certificate gate.** Each route is answerable only while every
+    certificate it rests on governs the Reaction-answer rules
+    (`service._ANSWERABLE_ONCE_CERTIFIED`). Otherwise the hold returns.
+  * **`reaction_coverage`.** These are single-roller routes, so it still
+    refuses there (`INVALID_SELECTION`), as 15b-53 provides.
+* **New refusal before any die (`rpg/service._moves_alone`).** A
+  Sojourner-chosen (familiar) Reaction on a shown roll is refused when a
+  creature moves later in the Turn. That question would pause the Turn
+  before its last move (15b-50). Hidden rolls never ask, so they are exempt.
+* **Map cross-check of stated ranges (`aura_reach`).**
+  * **What it does.** Where the landed map places tokens on detailed
+    squares, a stated range the map contradicts is refused
+    (`INVALID_SELECTION`) before any die.
+  * **When a naming is refused:**
+    * a holder is named beyond its printed reach of every creature it is
+      named for. This covers the roster traits, Burst's 30 ft and Bound's
+      60 ft for the Shield Guardian;
+    * a Gibbering Mouther (distance only), or a hezrou in reach along a
+      line not blocked by Total Cover, is left out;
+    * a Sphinx of Wonder is left out while within 30 ft of a roller, or is
+      placed in range of a roller the map puts beyond 30 ft.
+  * **When nothing is judged.** The map only refuses. It never lifts a
+    hold, runs an effect or bypasses a check. Nothing is judged:
+    * on a coarse or missing placement;
+    * on an unread creature, which never counts as beyond reach;
+    * on tokens an earlier operation of the Turn can move (a Push, a
+      `creature_move` mover, a planned move or a `follows_move` source);
+    * on a Turn interrupted for Opportunity Attacks or a triggered Ready;
+    * on a resumed sequence. The check ran at announce, and the map is not
+      re-read, so a map change between pause and resume is not rechecked.
+  * **Omissions.** An omission is judged only for a holder that surely
+    works and that no earlier operation can change. Otherwise the
+    GameMaster's `[]` stands.
+  * **The flow.** The orchestrator passes the landed map
+    (`aura_reach.Placement`) to `adjudicate`. `prepare_turn` narrows it per
+    operation. Nothing new is persisted.
+* **Emanations and Total Cover.**
+  * **The rule.** An Emanation is an area. A creature whose every line to
+    its holder is blocked by Total Cover is outside it (`rules-glossary.md`:221,
+    :758–764).
+  * **What prompt v53 tells the GameMaster.** This applies to Stench, Fear
+    Aura, Aura of Authority and the Paladin's Aura of Protection
+    (`classes.md`:5623). Plain distances are not areas, and walls do not
+    shorten them: Gibbering, Vile Appearance, Burst, Bound and Protection's
+    5 ft.
+  * **What code measures.** Only an omitted hezrou. Everything else here,
+    including a named Emanation holder behind a wall, the Ghast and Aura of
+    Protection, rests on the GameMaster.
+  * **Played outcome.** Aura of Protection executes, so this SRD reading
+    changes play. An ally behind Total Cover from the Paladin no longer
+    gains it once the GameMaster follows v53.
+* **Scene markers and the GameMaster contract (v53).**
+  * **New markers.** A roster holder carries `start_turn_aura` or
+    `aura_of_authority`, plus `aura_feet`. A Fiend Warlock who may hold Dark
+    One's Blessing carries `drop_reward`.
+  * **One test per marker.** The prompt states each one. The GameMaster
+    states what the engine does not record: ally, enemy, 24-hour immunity,
+    the hag's Beast/Humanoid and true-form sight, and obstructions.
+  * **Re-ask promises removed.** `enemies_within_10_feet` and
+    `target_is_enemy` no longer promise one. A needed null field fails the
+    Turn.
+  * **Map refusals.** The prompt says the engine does not ask again and the
+    Turn fails.
+* **Split backstop.**
+  * **The check.** `split.after_damage` checks the damage actually taken
+    after `take_damage` and before any write. It runs on the weapon, Graze,
+    creature-attack and creature save-effect routes.
+  * **The refusal.** It uses the preflight's detail and surfaces as
+    `PreflightGapError`, so the Turn is `PIPELINE_ERROR` with HP unchanged.
+  * **When it fires.** It is reachable only through a bound defect, because
+    the preflight fires first.
+* **Protection and Protective Magic.**
+  * **Protection's story-wide discovery.** It now reads `SHARED_DAMAGE ∪
+    hit_reactions.BYSTANDER` (`service._shared_holders`), so removing or
+    executing Bound no longer silences it. A controlled negative backs
+    this.
+  * **Protection's 5 ft.** A map-based lift was tried and withdrawn, because
+    C27 types no Protection reach. A named guardian therefore stays held
+    wherever the map places it. `check_bound` refuses only a named guardian
+    beyond Bound's 60 ft of every creature the operation can damage, and
+    only when every one of them is read.
+  * **The `damage_cover` marker** needs no change while Bound stays in
+    `SHARED_DAMAGE`.
+  * **Protective Magic.** Only a recorded condition rules it out, not a
+    projected one.
+* **Falls.**
+  * **Bound story token.** Where a record of the fall's Turn binds a story
+    token to a Sphinx of Wonder, that token places the sphinx for the fall
+    scan.
+  * **Sphinx admitted that Turn.** It holds the save unless out of range.
+  * **Before.** Both were read as off the map, so the Relentless Rage
+    question was asked beside them.
+* **Disclosure (AC6).** There are four separate mechanisms. The precise
+  reason is kept on `__cause__` or in the log.
+  1. **A hidden roll proposal** (pre-existing). This applies once a hidden
+     proposal has reached the checked set (`proposed`). `service.adjudicate`
+     then fails the whole Turn with its refusal kind and a generic detail.
+     The current Turn is blocked, and nothing names what was hidden.
+  2. **A shown GameMaster `creature_move` of an unseen creature** (fixed).
+     Before, the planner's refusal reached the party with the creature, its
+     route and squares, because mechanism 1 covers hidden proposals only.
+     * `SpatialTurnService.creature_planner` now wraps the plan
+       (`seen_plan`). When the creature has no token in the party's view,
+       the refusal becomes "the GameMaster's creature move can't be
+       resolved here", with the same kind.
+     * A seen creature's refusal is unchanged.
+     * Proven on a delivered Turn,
+       `test_m1_creature_move_disclosure_turn.py`, with a pre-fix failure
+       as its control.
+  3. **An unseen reactor or token.**
+     * **The Sojourner's map move.** The move path's darkness,
+       unmeasurable-distance and unread-creature refusals, on both
+       Opportunity Attack and Ready, now reach the party generically and
+       carry no hidden detail. A creature-loader error is wrapped the same
+       way, and a seen reactor's refusal is unchanged
+       (`test_m1_move_disclosure_turn.py`).
+     * **Map contradiction.** One involving a token the party is not shown
+       is generic too.
+  4. **A fall refused after its die.** The summary is now "the move could
+     not be resolved", with the reason logged. The pit stays hidden, and no
+     holder is named. A retry draws a fresh fall die. This is not a redraw,
+     because the refused Turn rolled back.
+* **Numerical results and hidden sources.** This follows the Owner's
+  hidden-information decision: the visible numerical result is reported
+  truthfully, and its secret source is withheld. A GameMaster +2 shows in
+  the total and outcome of standalone Initiative, a death save, first aid
+  and the Initiative line, unexplained. A self-rolled 8 that succeeds
+  against the public DC 10 is an example. No player surface, roll evidence
+  or Writer view names the holder, the trait or the amount.
+
+### Still held (precise, before any die)
+
+* **Burst on a fall's save.** This includes a sphinx entering that Turn,
+  and the over-hold where only a reroll reaches Relentless Rage's save.
+  * Narrowing it needs a `steps`/`sequence` hook that refuses only the
+    reroll option, so Keep stays answerable (fall29 §4). Not built.
+* **Burst chosen by the GameMaster** in a Turn whose move triggers
+  Opportunity Attacks.
+* **A familiar's question before a later creature move** (new; above).
+* **A map contradiction** (a new refusal, not a hold).
+  * It fails the Turn with no re-ask. The GameMaster must restate on a
+    later Turn.
+  * **Tradeoff:** this is fail-closed and keeps the GameMaster's authority
+    over the fact. The alternative would let the map silently override
+    their list.
+  * **Consequence.** A Gibbering Mouther within 20 ft behind a wall, with
+    `[]`, now fails the Turn. Gibbering is a plain distance, not an area.
+* **Protection's 5–60 ft over-hold**, until a typed reach exists.
+* **Every 24 December and 25 December hold not lifted here.**
+
+### Evidence (focused diagnostics only, as reported by each lane)
+
+These files are cited, not rerun for this update. The counts came from a
+moving tree, so they are not final-head evidence.
+* **Seam and pass level:**
+  * `test_burst_turn_rolls.py` and `test_ac1_burst_turn_rolls.py`;
+  * `test_m1_split_backstop.py`;
+  * `test_m1_protection_reach.py`: roster omissions and namings, including
+    a hezrou along an open line and behind a wall; staleness; unread
+    creatures; Bound; Protection discovery; and override refusal;
+  * `test_m1_roster_markers.py` and `test_fall29_move_order.py`.
+* **Delivered Turns** (under `tests/pipeline/orchestrator/`):
+  * `test_burst_turn_rolls_turns.py`: Initiative with backend dice, and a
+    player-rolled death save resumed through Stable after the recovery d4;
+  * `test_burst_first_aid_turns.py`: first aid, take and decline, after
+    reload. On a take the outcome is a Stable subject with one use spent;
+    a replayed resume changes nothing; and a failed delivery rolls back and
+    then delivers once;
+  * `test_m1_aura_map_turn.py`: Burst's map check, including a hidden
+    sphinx with no hint, a moved hero, and a resumed check that reads no
+    map;
+  * `test_m1_roster_markers_turn.py`;
+  * `test_m1_move_disclosure_turn.py` and
+    `test_m1_creature_move_disclosure_turn.py`;
+  * `test_fall_bound_holder_turn.py`.
+* **Published release:** `tests/ingestion/mechanical/test_split_backstop_on_published_release.py`.
+* **Controlled negatives.** Each lane pairs its change with a removal
+  control, as reported in its note.
+* **Not witnessed on a delivered Turn:**
+  * the roster map checks and `check_bound` (pass level only);
+  * hidden first aid, and first aid's knocking-out mode;
+  * a familiar, or a creature under character treatment, on a death save;
+  * a paused Turn resumed across `-30`→`-31`.
+
+### Dated claims reconciled
+
+* **"Distance is never measured"** (25 December limits; 15b-52 range
+  bullet). The map is now measured, but only to refuse a contradiction
+  (see above).
+* **"Falls (unverified): the fall scan reads a stale sphinx position"**
+  (25 December, Open). Already safe. A move that triggers Opportunity
+  Attacks admits no creature move (`_moves_alone`, pinned by
+  `test_fall29_move_order.py`). Untriggered creature moves stage after the
+  Sojourner's own, so the scan reads the fiction's order.
+* **"The move-path refusals still name tokens"** and the redaction decision
+  (23 December AC6). These are now redacted for unseen reactors, and for a
+  shown creature move of an unseen creature.
+* **"No delivered first-aid witness"** (lane notes). A first-aid Turn is
+  now delivered.
+* **24 December carried items, disposed:**
+  * `[]` beside roster auras: narrowed by the markers and the map check.
+    Still unfalsifiable:
+    * the Ghast, Sea Hag and Pit Fiend;
+    * an ally beside a Captain;
+    * the Protection wearer;
+    * any `[]` with no detailed map.
+  * `[]` for Burst or Protection: Burst is cross-checked both ways. For
+    Bound, only a named guardian beyond 60 ft is refused.
+  * Split's missing backstop, Protection's discovery through Bound, and
+    Protective Magic's projected conditions: delivered.
+  * The re-ask promises: removed (v53).
+  * Past Hydra history: no stored state is wrong, so there is nothing to
+    patch (def29 §2).
+
+### Remaining M1 commitments besides the Owner playtest
+
+These are separate from the typed execution in the next list.
+
+1. **Owner review.** This covers this PR, 15b-52, 15b-53 and the proposed
+   15b-54, and the M1 playtest. No row closes before it.
+2. **This PR:**
+   * the inventory rebind to `-23`/`-31` with the new evidence;
+   * the required gates on the final head, including AC1;
+   * the follow-ups in `.claude-pr/m1-styles-scratch/doc29.md`.
+3. **Holds above**, and the 24 December unlifted holds:
+   * unresolved range, and a GameMaster-owned summon;
+   * Parry's interrupted-move hold;
+   * a fall outside a tracked encounter beside an able sphinx;
+   * the story-wide burden: every able holder makes its list required on
+     the rolls it bears on;
+   * Riposte, Whirlwind of Sand and Deflect Missile.
+4. **Disclosure still open:**
+   * a shown Turn's refusal can reveal a remaining Reaction or use, and
+     Split's Hit Point band;
+   * a misnamed list can show a uuid;
+   * `prose_holds.refuse_authority` names the Captain's trait on its own
+     shown roll;
+   * GameMaster refusals outside the planner, such as a charge `read`, were
+     not checked for unseen creatures;
+   * the generic fall summary gives no next step.
+5. **Carried unchanged:**
+   * the 23 December refused-or-silent list (Improved Critical through an
+     award beside a contest);
+   * the untested multiclass no-order refusal;
+   * the creation and advancement gaps;
+   * the Heroic Inspiration duplicate;
+   * the creature's readied door missing from the preflight ledger;
+   * optional per-die totals for several-roller takes.
+
+### Waiting on typed successors, #211 or M3 (not M1 patches)
+
+Each needs reviewed typed authority. The 24 December rule applies:
+execution never reads a name table or a prose constant.
+
+* **Split execution.** Needs the trigger, the 10 HP and Bloodied clauses,
+  even division and the size step, the GameMaster's choice, a size field,
+  copies at the original's count, and tokens.
+* **Reactive Heads.** Needs the head count (`monsters-A-Z.md`:9763), the
+  Opportunity-Attack-only extra Reactions (:9765), and head state.
+* **Marilith legacy records.** Needs a read-side fallback from the logged
+  `reaction` edge. Detecting a pre-guard dropped Ready also needs the log.
+  Proposed in def29 §3; not built.
+* **Rust Monster's metal** (:14476, :14484). Needs material, magical state,
+  creature item records and 5 ft adjacency.
+* **Goblin Boss's ally.** Needs an ally relation, sizes, adjacency and the
+  full roster.
+* **Protection and Protective Magic responses.** Neither has a typed
+  response. Protection's 5 ft reach has no typed fact either.
+* **Shield, Counterspell and familiar acquisition** (M3).
+
+Graphify was not run for this update.
+
 ## Surfaced for the Owner
 
 * **Rage and Primal Knowledge (policy to confirm).** See "Rage and Primal

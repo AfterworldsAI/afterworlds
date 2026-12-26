@@ -14,13 +14,15 @@ own bound fact (:func:`.reaction_choices.executable`).
 
 Whether the sphinx spends its Reaction and a use is the choice of whoever
 controls it. Where the pass can ask it after the die (the service's
-``_answering``: sequences on, a settled sheet check, a creature's save
-effect, a contest or an encounter's Initiative, every bearing holder
-executable, each answering one roller by the list or several per roller),
-each is asked there in turn. Any other roll it can answer is refused before
-any die (the precise refusal: a turn start's death save and a fall's save,
-whose routes do not ask it yet), and every case it cannot answer rolls as
-before:
+``_answering``: sequences on, a settled sheet check, first aid's check or
+standalone Initiative, a creature's save effect, a contest, an encounter's
+Initiative or a turn start's death save, every bearing holder executable,
+each answering one roller by the list or several per roller), each is asked
+there in turn; the operations added last answer only once their
+certificates govern the Reaction-answer rules (``_answerable``). Any other
+roll it can answer is refused before any die (the precise refusal: a fall's
+save, whose route does not ask it yet), and every case it cannot answer
+rolls as before:
 
 * it is dead, a familiar recorded away (dismissed), or unable to take
   Reactions (its own conditions: :func:`.conditions.cannot_act`);
@@ -482,7 +484,9 @@ def fall(
     could answer. No GameMaster names a range for a fall, so the map as the
     move leaves it decides, as :func:`.bystanders.fall_auras` does: a holder
     with no token on the mover's map is out of range; one or the mover placed
-    only coarsely refuses (unknown); one within :data:`RANGE_FT` refuses.
+    only coarsely refuses (unknown); one within :data:`RANGE_FT` refuses. A
+    story token one of *records* binds to a holder places it there, and a
+    sphinx one of them admits into combat refuses unless out of range.
 
     *document* and *records*: the encounter's coordination the Turn read and
     the Turn's other records. The fall's order among them is not recorded, so
@@ -502,9 +506,34 @@ def fall(
     from afterworlds.pipeline.rpg.capability import certify_fall
 
     placed = {t.ref: t for t in tokens}
+    # #231 M1: a story-placed token a record of the Turn binds to its
+    # combatant (``encounters.bind``) is that combatant where it stands; the
+    # binding commits after the move and only renames it, so the fall reads
+    # it there.
+    by_id = {t.token_id: t for t in placed.values()}
+    for r in records:
+        for b in r.tokens_bound:
+            if b.token in by_id:
+                placed[f"{b.subject.kind}:{b.subject.subject_id}"] = by_id[b.token]
     me = placed.get(f"character:{mover.sheet_id}")
+
+    def near(token: Token) -> bool | None:
+        """Whether *token* is within :data:`RANGE_FT` of the mover; ``None``
+        where either is placed only coarsely."""
+        if token.square is None or me is None or me.square is None:
+            return None
+        gaps = (distance_to_token_ft(s, token) for s in token_squares(me))
+        return any(d is None or d <= RANGE_FT for d in gaps)
+
     edges = any(r.turn_edge is not None for r in records)
     moved = any(r.encounter_event is not None for r in records)
+    for entering in _entering_holders(records):
+        # A Sphinx of Wonder entering combat this Turn has no stored state
+        # for the scan to read, and its entry's order against the fall is not
+        # recorded: where it could be in range, the save is held.
+        token = placed.get(f"creature:{entering}")
+        if token is not None and near(token) is not False:
+            raise AdjudicationRefusal(RefusalKind.UNSUPPORTED_CAPABILITY, _HELD)
     for holder in holders:
         key = _key(holder)
         begins = any(
@@ -526,12 +555,10 @@ def fall(
         token = placed.get(f"creature:{holder.subject_id}")
         if token is None:
             continue
-        coarse = token.square is None or me is None or me.square is None
-        if not coarse:
-            assert me is not None  # noqa: S101 - not coarse
-            near = (distance_to_token_ft(s, token) for s in token_squares(me))
-            if not any(d is None or d <= RANGE_FT for d in near):
-                continue  # out of range: the save does not rest on it
+        within = near(token)
+        if within is False:
+            continue  # out of range: the save does not rest on it
+        coarse = within is None
         if damage.reaction_gone(read, holder):
             # Its spent Reaction alone lets the save roll (read before its
             # uses, as :func:`answers` does): certify that rule.
@@ -548,3 +575,21 @@ def fall(
                 "its trait changes this fall's save is unknown",
             )
         raise AdjudicationRefusal(RefusalKind.UNSUPPORTED_CAPABILITY, _HELD)
+
+
+def _entering_holders(records: Sequence[ResolvedAdjudicationRecord]) -> set[str]:
+    """The ids of the Sphinxes of Wonder the Turn's *records* admit into
+    combat (an entry's ``admitted`` provenance, ``encounters.prepare_start``)."""
+    import json
+
+    out: set[str] = set()
+    for r in records:
+        try:
+            facts = json.loads(r.modifiers_json)
+        except ValueError:
+            continue  # not an entry's provenance
+        admitted = facts.get("admitted") if isinstance(facts, dict) else None
+        for new in admitted if isinstance(admitted, list) else ():
+            if isinstance(new, dict) and new.get("template") in TEMPLATES:
+                out.add(str(new.get("subject_id")))
+    return out

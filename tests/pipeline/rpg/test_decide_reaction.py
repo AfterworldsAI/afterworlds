@@ -138,7 +138,7 @@ def test_the_block_carries_the_questions_and_the_tool_takes_no_number() -> None:
 
 def test_prompt_v52_keeps_the_v51_decision_contract() -> None:
     prompt = " ".join(load_adjudication_prompt().split())
-    assert "*Version: v52 (CRD Issue 15d, #231 M1 Reaction resolution" in prompt
+    assert "v52 (CRD Issue 15d, #231 M1 Reaction resolution" in prompt
     assert "v51 (CRD Issue 15d, #231 M1 Reaction decisions" in prompt
     for text in (
         "### When a Reaction waits on you",

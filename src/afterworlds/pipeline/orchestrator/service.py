@@ -88,7 +88,7 @@ from afterworlds.pipeline.branching.models import (
 from afterworlds.pipeline.branching.models import (
     BranchingPassResult as _BranchingPassResult,
 )
-from afterworlds.pipeline.rpg import encounters, troll_limbs
+from afterworlds.pipeline.rpg import aura_reach, encounters, troll_limbs
 from afterworlds.pipeline.rpg.models import (
     ActionResolutionError,
     AdjudicationPassError,
@@ -1605,6 +1605,7 @@ class OrchestratorService:
                 _ready_check: ReadyChecker | None = None
                 _charge_read: ChargeReader | None = None
                 _map_tokens: encounters.MapTokens | None = None
+                _placement: aura_reach.Placement | None = None
                 if _scene is not None:
                     assert self._spatial is not None  # noqa: S101 — set with _scene
                     _base = (
@@ -1625,6 +1626,8 @@ class OrchestratorService:
                             if t.hidden and t.side != "party"
                         ),
                     )
+                    # #231 M1: stated ranges are checked on the landed map.
+                    _placement = aura_reach.Placement(_base.truth, _base.player)
                 _route = _scene.route_choice if _scene is not None else None
                 # CRD Issue 15d (Owner ruling of 2026-12-07): a sheet
                 # correction held for the GameMaster is settled first, in a
@@ -1704,6 +1707,7 @@ class OrchestratorService:
                         ready_check=_ready_check,
                         charge_read=_charge_read,
                         map_tokens=_map_tokens,
+                        placement=_placement,
                     )
 
                 if _route is not None and self._rpg_sequence_service is None:
@@ -1897,11 +1901,18 @@ class OrchestratorService:
                         ),
                     )
                     if isinstance(fell, str):
+                        # #231 M1 (AC6): a fall is always into a hidden pit
+                        # (``movement``: a seen one is jumped or refused), and
+                        # the refused Turn leaves it hidden, so the player's
+                        # summary names neither the fall nor what refused it
+                        # (an aura holder, its trait), as FallRefused does
+                        # before the die. The precise reason is logged.
+                        logger.warning("a fall was refused after its die: %s", fell)
                         return self._pipeline_error(
                             intent_result,
                             latency,
                             turn_start,
-                            fell,
+                            "the move could not be resolved",
                             input_safety_result=input_safety,
                             planner_result=planner_result,
                         )

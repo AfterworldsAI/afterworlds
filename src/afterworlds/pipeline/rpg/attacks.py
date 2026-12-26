@@ -1252,6 +1252,7 @@ def _mastery_outcome(
             critical=False,
             light=prepared.selection.target_light,
         )
+        _split_backstop(prepared, grazed, coordination)
         grazed = with_undead_fortitude(
             target,
             grazed,
@@ -1954,23 +1955,43 @@ def _components(
 KNOCKOUT_SOURCE = "play.damage_and_healing/knocking_out"
 
 
+def _split_backstop(
+    prepared: PreparedAttack, taken: DamageTaken, coordination: TurnCoordination | None
+) -> None:
+    """Split's resolution backstop on the damage as rolled (#231 M1)."""
+    from afterworlds.pipeline.rpg import split
+
+    target = prepared.target
+    split.after_damage(
+        target,
+        (prepared.damage_type,),
+        taken.taken,
+        reaction_gone(coordination, target),
+    )
+
+
 def _damage_or_knockout(
     prepared: PreparedAttack,
     dice: DiceService,
     roller: tuple[str, str],
     amount: int,
     critical: bool,
+    coordination: TurnCoordination | None = None,
 ) -> DamageTaken:
     """The hit's damage. When it would reduce the target to 0 Hit Points and
     a knockout is available, knocking it out instead is the attacker's own
     result-triggered decision (CRD Issue 15b): a decision source (an
     action-resolution sequence) asks the Sojourner, with each option's
-    effects computed here. A direct call without one keeps the selection."""
+    effects computed here. A direct call without one keeps the selection.
+    Split's backstop is judged first, so no knockout question precedes it
+    (a knockout leaves the target at 0, so it Bloodies wherever the plain
+    hit does)."""
     target, kind = prepared.target, prepared.damage_type
     light = prepared.selection.target_light
-    if not prepared.knockout_available:
-        return take_damage(target, amount, kind, critical=critical, light=light)
     plain = take_damage(target, amount, kind, critical=critical, light=light)
+    _split_backstop(prepared, plain, coordination)
+    if not prepared.knockout_available:
+        return plain
     knocked = take_damage(
         target, amount, kind, critical=critical, knock_out=True, light=light
     )
@@ -2162,7 +2183,7 @@ def roll(
             counted = tuple(max(face, floor) for face in faces)
             base += sum(counted) - sum(faces)
     amount = max(prepared.minimum_damage, base + prepared.damage_modifier + rage_bonus)
-    taken = _damage_or_knockout(prepared, dice, roller, amount, critical)
+    taken = _damage_or_knockout(prepared, dice, roller, amount, critical, coordination)
     # Knocked out instead, it was never reduced to 0: nothing to save.
     taken = with_undead_fortitude(
         prepared.target,

@@ -21,7 +21,7 @@ import pytest
 
 from afterworlds.models.enums import DiceHandling
 from afterworlds.models.rpg import RollProposal
-from afterworlds.pipeline.rpg import prose_holds, scene
+from afterworlds.pipeline.rpg import hit_reactions, prose_holds, scene
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
@@ -481,4 +481,7 @@ def test_dropping_the_table_entry_lets_covered_damage_run_silently(
     with pytest.raises(AdjudicationRefusal):
         _play(fighter, [hit], foe, stored=(stored,))
     monkeypatch.delitem(prose_holds.SHARED_DAMAGE, holder)
+    # Protection, read for the guardian whatever Bound's table holds (#231
+    # M1), would otherwise refuse the same named hit.
+    monkeypatch.setattr(hit_reactions, "BYSTANDER", {})
     assert _play(fighter, [hit], foe, stored=(stored,)).roll.called

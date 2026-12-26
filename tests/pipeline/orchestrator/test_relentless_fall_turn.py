@@ -810,11 +810,15 @@ def _with_holder(holder: TurnCharacter, **placed: Any) -> Any:
 
 
 def test_the_turn_refuses_a_covered_fall_and_leaves_nothing_pending(
-    session_factory: Any, monkeypatch: pytest.MonkeyPatch, rolled: list[str]
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    rolled: list[str],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Through the Turn: the move's die is drawn (the move rolls it), then
     the fall refuses before the question: no sequence, no map revision,
-    sheet or audit row."""
+    sheet or audit row. The pit stays hidden, so the summary names neither
+    the fall nor the holder (fall29, AC6); the precise reason is logged."""
     paladin = _holder()
     for rig, sequences in _turned(
         session_factory,
@@ -825,7 +829,9 @@ def test_the_turn_refuses_a_covered_fall_and_leaves_nothing_pending(
         before = rig.revisions()
         result = rig.turn("I walk over to the mill door.")
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
-        assert "reach" in (result.pipeline_error_summary or "")
+        summary = result.pipeline_error_summary or ""
+        assert summary == "the move could not be resolved", summary
+        assert "reach" in caplog.text and str(paladin.sheet_id) in caplog.text
         assert sequences.current(rig.story_id) is None
         assert rig.revisions() == before
         assert _hp(_stored(rig)) == AT

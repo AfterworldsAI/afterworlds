@@ -35,7 +35,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -92,9 +92,11 @@ from afterworlds.pipeline.provider._models import (
     ProviderToolDefinition,
 )
 from afterworlds.pipeline.rpg import (
+    aura_reach,
     auras,
     burst,
     bystanders,
+    capability,
     checks,
     committed,
     created_turns,
@@ -106,6 +108,7 @@ from afterworlds.pipeline.rpg import (
     encounter_rewards,
     encounters,
     fiend,
+    hit_reactions,
     inspiration,
     orc,
     prose_holds,
@@ -219,7 +222,7 @@ _EDGE_OPERATIONS = ("begin_turn", "end_turn")
 #: ``encounters.roll_start``; #231 M1), each certified under the
 #: Reaction-answer rules (``capability._ANSWERING_OPERATIONS``, pinned
 #: ``⊆`` there). A contest and Initiative state range per roller
-#: (:func:`.burst.coverage`). A turn's start (a death save) keeps the hold.
+#: (:func:`.burst.coverage`).
 _ANSWERABLE = frozenset(
     {
         Operation.FIXED_DC_CHECK.value,
@@ -231,6 +234,31 @@ _ANSWERABLE = frozenset(
         Operation.JOIN_ENCOUNTER.value,
     }
 )
+#: Operations whose totals read the bonus too (``checks.RolledCheck`` for
+#: standalone Initiative and first aid's check; ``lifecycle.RolledDeathSave``
+#: for a turn start's death save, whose record carries the death save's
+#: certificate), answerable only once every certificate they rest on governs
+#: the Reaction-answer rules (``capability._ANSWERING_OPERATIONS``): until
+#: then the hold stands, so an override of those rules is never unrefused.
+_ANSWERABLE_ONCE_CERTIFIED: dict[str, frozenset[Operation]] = {
+    Operation.INITIATIVE.value: frozenset({Operation.INITIATIVE}),
+    Operation.STABILIZE.value: frozenset({Operation.STABILIZE}),
+    Operation.BEGIN_TURN.value: frozenset(
+        {Operation.BEGIN_TURN, Operation.DEATH_SAVING_THROW}
+    ),
+}
+
+
+def _answerable(operation: str | None) -> bool:
+    """Whether a post-roll Reaction may answer *operation*'s rolls (#231 M1)."""
+    if operation in _ANSWERABLE:
+        return True
+    needs = _ANSWERABLE_ONCE_CERTIFIED.get(operation or "")
+    return (
+        needs is not None and needs <= capability._ANSWERING_OPERATIONS
+    )  # noqa: SLF001
+
+
 #: The acting character's own saving throws (#231 M1, WS-D: an Aura of
 #: Authority covers an ally's).
 _SHEET_SAVES = ("saving_throw", "death_saving_throw")
@@ -1066,6 +1094,20 @@ def _moves_alone(
                 "Retaliation before a creature's move later in the Turn, and the "
                 "Turn can pause for them only after its last move: put the move "
                 "first, or play the rest in a later Turn",
+            )
+        if (
+            index < last_move
+            and proposal.visibility is not RollVisibility.HIDDEN
+            and any(p.chooser is not None for p in prepared.answering.get(index, ()))
+        ):
+            # Their familiar's post-roll Reaction (#231 M1) pauses like a die;
+            # a hidden roll never asks them (the use is kept).
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                f"{proposal.check_label!r} could ask the Sojourner a Reaction "
+                "choice before a creature's move later in the Turn, and the "
+                "Turn can pause for them only after its last move: put the "
+                "move first, or play the rest in a later Turn",
             )
         if reactions.is_offer(proposal):
             continue  # the Sojourner's own, checked with its move (M2b3c2)
@@ -2120,6 +2162,7 @@ class RpgAdjudicationPassService:
         ready_check: ReadyChecker | None = None,
         charge_read: ChargeReader | None = None,
         map_tokens: encounters.MapTokens | None = None,
+        placement: aura_reach.Placement | None = None,
     ) -> AdjudicationPassResult:
         """Execute one adjudication pass and return a typed result.
 
@@ -2149,7 +2192,10 @@ class RpgAdjudicationPassService:
         plans, in order, for the caller to stage. *map_tokens* is that map's
         tokens, against which a combatant the story already placed is
         checked (CRD Issue 15d); the caller binds them with
-        ``encounters.bind``.
+        ``encounters.bind``. *placement* is that map, against which each
+        operation's stated range is checked before any die (#231 M1,
+        :mod:`.aura_reach`); a Turn interrupted for Opportunity Attacks reads
+        none (its rolls are made mid-move, not where the map shows).
 
         *sequences* says whether the caller can persist a sequence (its
         action-resolution service is wired). Without one the pass behaves as
@@ -2358,6 +2404,7 @@ class RpgAdjudicationPassService:
             ready_check=ready_check,
             charge_read=charge_read,
             interrupted=bool(triggers),
+            placement=None if triggers else placement,
         )
         _moves_alone(
             prepared,
@@ -3011,6 +3058,7 @@ class RpgAdjudicationPassService:
         ready_check: ReadyChecker | None = None,
         charge_read: ChargeReader | None = None,
         interrupted: bool = False,
+        placement: aura_reach.Placement | None = None,
     ) -> PreparedTurn:
         """Read every subject the proposals name and check every proposal
         before any die is rolled (CRD Issues 2b, 15c). Dice-free and
@@ -3037,7 +3085,13 @@ class RpgAdjudicationPassService:
         proposals come back with each charge it read settled.
 
         *interrupted*: the Turn's move triggers Opportunity Attacks (#211
-        M2b), so no GameMaster's post-roll Reaction is bound (guard 7)."""
+        M2b), so no GameMaster's post-roll Reaction is bound (guard 7).
+
+        *placement*: the scene's map as the Turn's move left it (#231 M1,
+        :mod:`.aura_reach`), against which ``auras_in_range`` and
+        ``reaction_coverage`` are checked; it only refuses a contradiction.
+        ``None`` (no scene, an interrupted move, a resumed sequence) reads
+        none, and the stated facts stand as before."""
         subjects = self._load_subjects(story_id, sheet, proposals)
         coordination = self._load_coordination(story_id, proposals)
         discovery = None
@@ -3122,9 +3176,11 @@ class RpgAdjudicationPassService:
             rerolls.preflight(sheet, subjects, sequences=decisions)
         if decisions:
             _decisions_offered(proposals)
+        # #231 M1: the map each operation's stated range is checked on.
+        placed = self._placements(placement, ahead, moves, delivered)
         # #231 M1, WS-D: a combatant's start-of-turn aura or Aura of Authority.
         covering = self._roster_holds(
-            story_id, sheet, proposals, subjects, standing, delivered
+            story_id, sheet, proposals, subjects, standing, delivered, placed
         )
         # #231 M1: a Sphinx of Wonder's Burst of Ingenuity (:mod:`.burst`):
         # held, or answered after the die (:mod:`.reaction_choices`).
@@ -3139,6 +3195,7 @@ class RpgAdjudicationPassService:
             documents,
             decisions,
             answering,
+            placed,
         )
         aura_holders = self._auras(
             story_id,
@@ -3175,11 +3232,10 @@ class RpgAdjudicationPassService:
         # conditions: a projected Incapacitated (or kin) on a Reaction's
         # holder would silence a hold the dice may never lift. So a Reaction
         # hold ignores projected instances and only a recorded condition
-        # rules the Reaction out (#231 M1: .hit_reactions, .split; _burst
-        # judges unprojected subjects before this loop). Protective Magic
-        # (.prose_holds.refuse_hit_reaction) still counts them, with no
-        # reachable case known (review-15d-m1/m1-hit/); other Reaction reads
-        # are not audited for this.
+        # rules the Reaction out (#231 M1: .hit_reactions, .split, and
+        # Protective Magic, .prose_holds.refuse_hit_reaction; _burst judges
+        # unprojected subjects before this loop); other Reaction reads are
+        # not audited for this.
         possible: dict[tuple[str, str], set[ConditionKind]] = {}
         # Conditions only an offered Retaliation could apply, by subject.
         offer_only: dict[tuple[str, str], set[ConditionKind]] = {}
@@ -3286,6 +3342,22 @@ class RpgAdjudicationPassService:
             if _damaging(proposal):
                 # Bound's 60 feet, stated in its auras_in_range (#231 M1).
                 spatial |= prose_holds.shared_in_range(subjects.values())
+                here = placed[offset]
+                hurt = self._adapter.prose_touched(proposal)
+                seen = {actor_key: sheet, **subjects}
+                # An unread creature is unmeasured: then nothing is judged.
+                if here is not None and hurt <= set(seen):
+                    selected = (
+                        proposal.weapon_attack
+                        or proposal.creature_attack
+                        or proposal.creature_save_effect
+                    )
+                    aura_reach.check_bound(
+                        subjects.values(),
+                        [seen[k] for k in sorted(hurt)],
+                        (selected or proposal).auras_in_range,
+                        here,
+                    )
             effect = proposal.creature_save_effect
             if effect is not None and effect.follows_move:
                 # A committed move's own effect (issue #211): code found its
@@ -4453,6 +4525,36 @@ class RpgAdjudicationPassService:
         )
         return frozenset([*savers, *covered, *rolling, *begun])
 
+    def _placements(
+        self,
+        placement: aura_reach.Placement | None,
+        ahead: list[RollProposal],
+        moves: Mapping[int, CreatureMovePlan],
+        delivered: int,
+    ) -> list[aura_reach.Placement | None]:
+        """By offset, *placement* less the tokens an earlier operation of the
+        Turn can move (a Push, a creature's move, one stopped short), and a
+        committed move's own effect source: what each operation's stated
+        range is checked on (#231 M1, :mod:`.aura_reach`)."""
+        if placement is None:
+            return [None] * len(ahead)
+        out: list[aura_reach.Placement | None] = []
+        moved: set[tuple[str, str]] = set()
+        for offset, proposal in enumerate(ahead):
+            here = set(moved)
+            effect = proposal.creature_save_effect
+            if effect is not None and effect.follows_move:
+                here.add((effect.source.kind, str(effect.source.subject_id)))
+            out.append(placement.without(here))
+            moved |= self._adapter.moved_subjects(proposal)
+            if proposal.creature_move is not None:
+                mover = proposal.creature_move.mover
+                moved.add((mover.kind, str(mover.subject_id)))
+            plan = moves.get(delivered + offset)
+            if plan is not None:
+                moved.add(("creature", str(plan.mover.subject_id)))
+        return out
+
     def _roster_holds(
         self,
         story_id: UUID,
@@ -4461,6 +4563,7 @@ class RpgAdjudicationPassService:
         subjects: dict[tuple[str, str], TurnSubject],
         standing: Encounter | None,
         delivered: int,
+        placed: Sequence[aura_reach.Placement | None] = (),
     ) -> dict[int, set[tuple[str, str]]]:
         """Refuse, before any die, a turn start or roll another combatant's
         held trait can change (#231 M1, WS-D, :func:`.prose_holds.
@@ -4469,7 +4572,12 @@ class RpgAdjudicationPassService:
         are rechecked; outside an encounter only the Turn's subjects are
         seen. A Barbed Hide holder's grappled combatants are added the same
         way for its turn start. Returns, by offset after *delivered*, the
-        holders whose range each operation's ``auras_in_range`` stated."""
+        holders whose range each operation's ``auras_in_range`` stated.
+
+        *placed*: by offset, the map each operation's list is checked on
+        first (:func:`.aura_reach.check_map`); an omission is judged only
+        where every earlier operation is another subject's turn edge, which
+        cannot change the holder."""
         rolls: list[tuple[str | None, set[str]]] = []
         dropped: set[tuple[str, str]] = set()
         for p in proposals:
@@ -4537,6 +4645,27 @@ class RpgAdjudicationPassService:
                 or proposal.creature_attack
                 or proposal.creature_save_effect
             )
+            here = placed[offset] if placed else None
+            if here is not None:
+                earlier = proposals[delivered : delivered + offset]
+                aura_reach.check_map(
+                    holders,
+                    [sheet, *subjects.values()],
+                    starting,
+                    rollers,
+                    (selection or proposal).auras_in_range,
+                    here,
+                    settled=frozenset(
+                        str(h.subject_id)
+                        for h in holders
+                        if all(
+                            p.operation in ("begin_turn", "end_turn")
+                            and p.subject is not None
+                            and p.subject.subject_id != h.subject_id
+                            for p in earlier
+                        )
+                    ),
+                )
             asked = prose_holds.check_covering(
                 holders,
                 starting,
@@ -4557,6 +4686,7 @@ class RpgAdjudicationPassService:
         documents: dict[int, TurnCoordination],
         decisions: bool = False,
         answering: dict[int, tuple[reaction_choices.Answering, ...]] | None = None,
+        placed: Sequence[aura_reach.Placement | None] = (),
     ) -> dict[int, set[tuple[str, str]]]:
         """Refuse, before any die, an ability check or saving throw a Sphinx
         of Wonder's Burst of Ingenuity can answer (#231 M1, :mod:`.burst`),
@@ -4567,7 +4697,9 @@ class RpgAdjudicationPassService:
         revisions are rechecked. Each operation is judged on the turn
         document it will read (*documents*, else *document*). Returns, by
         offset after *delivered*, the holders whose range each operation's
-        ``auras_in_range`` stated."""
+        ``auras_in_range`` stated. *placed*: by offset, the map the stated
+        range and ``reaction_coverage`` are checked on first
+        (:func:`.aura_reach.check_burst`)."""
         answering = {} if answering is None else answering
         rolls: list[set[tuple[str, str]]] = []
         dropped: set[tuple[str, str]] = set()
@@ -4643,6 +4775,17 @@ class RpgAdjudicationPassService:
             covered = burst.coverage(
                 proposal, (str(h.subject_id) for h in holders), rolling
             )
+            here = placed[offset] if placed else None
+            if here is not None:
+                aura_reach.check_burst(
+                    able,
+                    rolling,
+                    in_range,
+                    covered,
+                    {("character", str(sheet.subject_id)): sheet, **subjects},
+                    here,
+                    refused,
+                )
             asked, bearing = burst.bearing_on(able, rolling, in_range, covered)
             covering[offset] = {("creature", i) for i in asked}
             if not bearing:
@@ -4684,8 +4827,10 @@ class RpgAdjudicationPassService:
     ) -> tuple[reaction_choices.Answering, ...] | None:
         """The post-roll choices that replace Burst's hold on *proposal*, or
         ``None`` to keep the hold (#231 M1). Executes only where every part
-        is built: a sheet check, a contest or a creature's save effect (whose
-        totals read the bonus), and for **every** bearing holder the response
+        is built: a sheet check, a contest, a creature's save effect, an
+        encounter's Initiative, and (once certified, :func:`_answerable`)
+        standalone Initiative, first aid's check and a turn start's death save
+        (whose totals read the bonus), and for **every** bearing holder the response
         its own bound typed fact states (:func:`.reaction_choices.
         executable`), one roller (its own, or the one its stated range names)
         or, stated per roller (*covered*: ``reaction_coverage``), each of
@@ -4700,7 +4845,7 @@ class RpgAdjudicationPassService:
         in a fixed order (the GameMaster's holders by id, then the
         Sojourner's own), so a resume asks the same questions; the player's
         question never shows another holder's answer."""
-        if proposal.operation not in _ANSWERABLE:
+        if not _answerable(proposal.operation):
             return None
         plans: list[reaction_choices.Answering] = []
         for holder, rollers in bearing:
@@ -4777,9 +4922,10 @@ class RpgAdjudicationPassService:
         proposals: list[RollProposal],
         subjects: dict[tuple[str, str], TurnSubject],
     ) -> None:
-        """Add every creature of the story holding Bound or Confer Fire
-        Resistance when the Turn can deal damage (#231 M1,
-        :func:`.prose_holds.check_shared_damage`), read like any other
+        """Add every creature of the story holding Bound, Confer Fire
+        Resistance or Protection when the Turn can deal damage (#231 M1,
+        :func:`.prose_holds.check_shared_damage`, :func:`.hit_reactions.
+        refuse`), read like any other
         subject, so its revision is rechecked at commit. Unread, the damage
         it could change fails closed, naming no creature."""
         if self._template_loader is None or not any(map(_damaging, proposals)):
@@ -4821,10 +4967,16 @@ class RpgAdjudicationPassService:
 
     def _shared_holders(self, story_id: UUID) -> list[TurnSubject]:
         """Every creature of the story recording a :data:`.prose_holds.
-        SHARED_DAMAGE` template; an unreadable one fails closed, unnamed."""
+        SHARED_DAMAGE` or :data:`.hit_reactions.BYSTANDER` template (so
+        Protection is found whatever Bound's table holds); an unreadable one
+        fails closed, unnamed."""
         assert self._template_loader is not None  # noqa: S101 - callers check
         try:
-            return self._template_loader(story_id, frozenset(prose_holds.SHARED_DAMAGE))
+            return self._template_loader(
+                story_id,
+                frozenset(prose_holds.SHARED_DAMAGE)
+                | frozenset(hit_reactions.BYSTANDER),
+            )
         except Exception as exc:  # noqa: BLE001 - fail closed, unnamed
             raise AdjudicationRefusal(
                 RefusalKind.MISSING_STATE,

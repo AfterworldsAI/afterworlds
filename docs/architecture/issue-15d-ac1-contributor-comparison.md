@@ -1768,3 +1768,150 @@ do so. The sphinx is on the selected C27.
 `scripts/run_focused_tests.py` (focused diagnostics only). Black and Ruff
 are clean on the file. The runtime files it depends on were byte-identical
 before and after the run.
+
+## C27 Reaction coverage (25 December 2026; `crd-15d/m1-reaction-coverage`)
+
+Base `fa3aab04` (#263 merged), uncommitted, with the peers' uncommitted
+coverage changes in the shared tree. The binding is still C27. The runtime
+reads adapter `15b-d20-31` and manifest `15b-manifest-23` from
+`capability.py`. This section supersedes the "C27 Reaction resolution"
+section for `burst_of_ingenuity`, and the earlier `split` text in the M1
+playability batch section. It also records the row text corrected for
+`creature_attack_reaction` (Protection), `protective_magic`,
+`start_turn_bystander_auras` and `aura_of_authority`. It closes no row and
+activates nothing.
+All results are focused diagnostics only. They are not CI, full gates,
+Codex review or acceptance.
+
+### Rules read (SRD 5.2.1, read for this section)
+
+* Burst (`monsters-A-Z.md`:15976) answers when "the sphinx or another
+  creature within 30 feet makes an ability check or a saving throw".
+* The `initiative` operation is "a Dexterity check"
+  (`playing-the-game.md`:891).
+* First aid is "a successful DC 10 Wisdom (Medicine) check" (:1243, and
+  :1203 for knocking out).
+* A Death Saving Throw is a saving throw (:1231). "When you roll a 1 on
+  the d20 ... two failures. If you roll a 20 on the d20, you regain 1 Hit
+  Point" (:1237), so the naturals read the face. The +2 counts toward "10
+  or higher" (:1233).
+
+None of this is ambiguous, so no Owner tradeoff is flagged.
+
+**ADR text.** ADR-015b's 15b-53 amends only contests and the start and
+join of Initiative, at `-22`/`-30`. The three routes above are covered by
+the proposed amendment 15b-54, which awaits Codex review and Owner
+acceptance.
+
+### Burst: what moved
+
+| Case | Before | Now |
+| --- | --- | --- |
+| 31: a dying Fighter's turn-start death save, the sphinx named, taken | retained hold before any die | executed: asked after the d20, `"moved": 2` against a declined run |
+| 36 (new): the same, declined | not probed | executed: asked by name, `"reactions": [null]` |
+| 37 (new): the `initiative` operation alone, taken | not probed (held in the runtime) | executed: `"moved": 2` |
+| 39 (new): first aid (`stabilize`) on a dying wolf, taken | not probed (held in the runtime) | executed: `"moved": 2` |
+| 32, 38, 40: the same three stated empty | 32 silent | silent: nothing asked |
+
+The service admits these operations only while their certificates govern
+the Reaction-answer rules (`service._ANSWERABLE_ONCE_CERTIFIED`, read
+against `capability._ANSWERING_OPERATIONS`). The probe adds two routes to
+`_burst`: `initiative_check` and `first_aid`. Neither name ends in
+"initiative", so neither is read as an encounter start.
+
+**Retained Burst holds:**
+
+* falls (`burst.fall`), including Relentless Rage's save, not probed here;
+* a GameMaster Burst in a Turn whose move triggers a Reaction, not probed
+  here.
+
+### Controlled negatives (`test_ac1_burst_turn_rolls.py`, new)
+
+* `test_narrowing_the_certified_operations_restores_the_holds`: with
+  `service._ANSWERABLE_ONCE_CERTIFIED` emptied, exactly cases 31, 36, 37 and
+  39 are reported, each with "expected executed, observed refused_naming".
+  The stated-empty pairs and every other case are unchanged. The control
+  narrows the service map, not `_ANSWERING_OPERATIONS`. Narrowing the
+  capability set would move the pins, so the refusal would come from the
+  certificate, not the hold.
+* `test_a_restored_hold_comes_before_any_die` (31, 37, 39): the restored
+  hold draws no die from the refused Turn.
+* `test_a_total_that_ignores_the_take_is_reported`:
+  * the death save, with `lifecycle.request`'s `bonus` zeroed: case 31 is
+    reported as not showing `"moved"`, though its outcome class stays
+    `executed`. This is the silent wrong outcome before `lifecycle.roll`
+    read the take;
+  * `checks.request` zeroed: the same for cases 37 and 39.
+* The existing `test_bypassing_burst_is_reported` (`burst.TEMPLATES`
+  emptied) now also reports the new applicable cases as omissions.
+  `test_a_burst_refusal_rolls_no_die` no longer parametrizes case 31.
+
+### Split: the resolution backstop
+
+`split.after_damage` checks the damage each creature-damage route rolled,
+before anything is written. It covers a weapon hit and its Graze, a creature
+attack and a save effect.
+
+* `test_either_split_guard_alone_keeps_every_case` (new): with either
+  `before_damage` or `after_damage` passed over, `compare("split")` is
+  unchanged. Each guard alone catches every case here.
+* `test_bypassing_split_is_reported` now removes both guards. Only then do
+  cases 0 and 8 become omissions, and case 1 still reads `executed` on the
+  jelly's Slashing Immunity.
+
+An addend that beats the bound is not probed here. It is witnessed per route
+in `test_m1_split_backstop.py` and, on a delivered Turn, in
+`test_split_backstop_on_published_release.py`. Both are now in the row's
+evidence.
+
+### Row text corrected to the tree (no case moved)
+
+* **Protection** (`creature_attack_reaction`). The service now finds a
+  stored guardian through `prose_holds.SHARED_DAMAGE` or
+  `hit_reactions.BYSTANDER`, so it no longer depends on Bound's table. 5 ft
+  is still approximated by 60 ft. The map never lifts a hold: a short-lived
+  map-based lift was withdrawn because C27 types no Protection reach.
+  `hit_reactions.refuse` takes no map, so a named guardian 5–60 ft away
+  stays held.
+* **Protective Magic.** Only a recorded condition rules it out. A projected
+  one no longer silences it.
+* **The map checks.** The production orchestrator now passes the scene's
+  map (`placement`). Against it, `aura_reach.check_map`, `check_burst` and
+  `check_bound` refuse before any die (`INVALID_SELECTION`, naming no
+  creature) a stated range the map contradicts. This includes a `[]`
+  beside an in-reach Gibbering Mouther, or an in-reach Hezrou along a line
+  Total Cover does not block. An unread creature is never treated as
+  beyond reach.
+  * Evidence: seam and pass-level tests in `test_m1_protection_reach.py`,
+    and delivered Turns for Burst in
+    `tests/pipeline/orchestrator/test_m1_aura_map_turn.py` (including a
+    hidden sphinx and a moved hero).
+  * The probes here pass no map, so none of them is probed.
+  * `[]` beside the Ghast, Sea Hag, Pit Fiend, an ally captain or
+    Protection's wearer cannot be falsified by the map.
+
+### Not probed here
+
+These are cited in the row instead:
+
+* a familiar on a death save;
+* a creature under character treatment on a death save;
+* a hidden death save;
+* a familiar's question before a creature's later move (refused,
+  `test_burst_turn_rolls.py`);
+* the retained fall and GameMaster-after-move holds.
+
+Delivered Turns (lane-reported, focused diagnostics; not rerun here):
+* the death save and the `initiative` operation, in
+  `test_burst_turn_rolls_turns.py`, including the third success going
+  Stable after the recovery d4 (that test's assertion is fixed);
+* first aid with a take and a decline after reload, in
+  `test_burst_first_aid_turns.py`.
+
+**Inventory.** The inventory is being rebound to `15b-d20-31` /
+`15b-manifest-23` by the inventory lane. Confirm the counts below against
+that rebind.
+
+**Counts.** There are 9 scans and 361 reviewed hits (230 to rows). There are
+110 rows, 104 with cases, giving 507 probes over 25 probe kinds.
+`burst_of_ingenuity` has 41 cases.

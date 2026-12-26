@@ -364,8 +364,9 @@ EXTRA_OPPORTUNITY = frozenset({"monsters.hydra.hydra"})
 
 
 class ReactorRefusal(AdjudicationRefusal):
-    """A guarded refusal naming one reactor's trait (#231 M1: Reactive,
-    Reactive Heads, a Ready it holds). *token_id* lets the player-facing
+    """A guarded refusal naming one reactor (#231 M1: Reactive, Reactive
+    Heads, a Ready it holds; AC6: its square dark, its distance unmeasurable,
+    or its creature unread). *token_id* lets the player-facing
     boundary withhold the detail when the party doesn't see that token
     (:meth:`.spatial_turn.SpatialTurnService.opportunities`)."""
 
@@ -587,9 +588,10 @@ def opportunity_triggers(
         ):
             continue
         if creature is None:
-            raise AdjudicationRefusal(
-                RefusalKind.MISSING_STATE,
+            raise ReactorRefusal(
+                token_id,
                 f"combatant {token_id} was not read for its Opportunity Attack",
+                RefusalKind.MISSING_STATE,
             )
         typed = not extra and every_turn(creature)
         guarded = (spent and not (typed and reaction_renewable(document, subject))) or (
@@ -624,8 +626,8 @@ def opportunity_triggers(
             if sees is False:
                 continue
             if sees is None:
-                raise AdjudicationRefusal(
-                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                raise ReactorRefusal(
+                    token_id,
                     f"the mover leaves {token_id}'s reach at "
                     f"{coords.label(square)}, which is dark: whether it sees the "
                     "mover there turns on senses the accepted authority leaves "
@@ -794,9 +796,10 @@ def ready_triggers(
             continue
         creature = creatures.get(token_id)
         if creature is None:
-            raise AdjudicationRefusal(
-                RefusalKind.MISSING_STATE,
+            raise ReactorRefusal(
+                token_id,
                 f"combatant {token_id} was not read for its readied attack",
+                RefusalKind.MISSING_STATE,
             )
         if spent and not every_turn(creature):
             continue  # its renewal is no longer typed: it can't fire
@@ -843,8 +846,8 @@ def ready_triggers(
             if sees is False:
                 continue
             if sees is None:
-                raise AdjudicationRefusal(
-                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                raise ReactorRefusal(
+                    token_id,
                     f"the mover enters the squares {token_id} readied an "
                     f"attack for at {coords.label(square)}, which is dark: "
                     "whether it sees the mover there turns on senses the "
@@ -872,8 +875,8 @@ def ready_triggers(
                 continue
             assert fact is not None  # noqa: S101 — an attack names its entry
             if gap is None:
-                raise AdjudicationRefusal(
-                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                raise ReactorRefusal(
+                    token_id,
                     f"how far {token_id} is from the mover at "
                     f"{coords.label(square)} can't be measured",
                 )

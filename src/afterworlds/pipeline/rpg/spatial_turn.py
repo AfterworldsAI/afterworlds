@@ -810,19 +810,42 @@ class SpatialTurnService:
                 "move cannot be checked",
             )
         load = self._subject_loader
-        creatures: dict[str, TurnCreature] = {}
-        for token_id, ref in tokens.items():
-            if ref not in order:
-                continue
-            read = load(
-                story_id, SubjectRef(kind="creature", subject_id=ref.subject_id)
-            )
-            assert isinstance(read, TurnCreature)
-            creatures[token_id] = read
         kind, subject_id = scene.mover.roller
         mover = load(story_id, SubjectRef(kind=kind, subject_id=UUID(subject_id)))  # type: ignore[arg-type]
         opened = opened_doors(w)
         try:
+            creatures: dict[str, TurnCreature] = {}
+            for token_id, ref in tokens.items():
+                if ref not in order:
+                    continue
+                try:
+                    read = load(
+                        story_id, SubjectRef(kind="creature", subject_id=ref.subject_id)
+                    )
+                except (
+                    AdjudicationRefusal,
+                    StateServiceError,
+                    LookupError,
+                    ValueError,
+                ) as exc:
+                    # AC6: the loader's text can name the creature; kept on __cause__.
+                    raise ReactorRefusal(
+                        token_id,
+                        f"combatant {token_id} could not be read for its "
+                        "Opportunity Attack",
+                        (
+                            exc.kind
+                            if isinstance(exc, AdjudicationRefusal)
+                            else RefusalKind.MISSING_STATE
+                        ),
+                    ) from exc
+                if not isinstance(read, TurnCreature):
+                    raise ReactorRefusal(
+                        token_id,
+                        f"combatant {token_id} was not read as a creature",
+                        RefusalKind.MISSING_STATE,
+                    )
+                creatures[token_id] = read
             attacks = opportunity_triggers(
                 scene.truth,
                 mover_token=scene.mover.profile.token_id,
@@ -833,28 +856,29 @@ class SpatialTurnService:
                 creatures=creatures,
                 opened=opened,
             )
+            # Issue #211 M2c: a creature's Ready the move sets off as it
+            # enters the squares readied for, which Disengage doesn't stop.
+            readied = ready_triggers(
+                scene.truth,
+                mover_token=scene.mover.profile.token_id,
+                mover_ref=SubjectReference(kind=kind, subject_id=UUID(subject_id)),  # type: ignore[arg-type]
+                mover=mover,
+                travelled=travelled,
+                document=document,
+                creatures=creatures,
+                opened=opened,
+            )
         except ReactorRefusal as exc:
-            # #231 M1: the refusal reaches the player, so a reactor the party
-            # doesn't see (gamemaster_map's test) isn't named; detail is on
-            # __cause__ for internal evidence.
+            # #231 M1 (AC6): the refusal reaches the player, so a reactor the
+            # party doesn't see (gamemaster_map's test) isn't named, nor where
+            # it is dark, unmeasurable or unread; detail is on __cause__ for
+            # internal evidence. A seen reactor's refusal is unchanged.
             if scene.player.token(exc.token_id) is not None:
                 raise
             raise AdjudicationRefusal(
                 exc.kind,
                 "this move can't be resolved here yet; choose another route",
             ) from exc
-        # Issue #211 M2c: a creature's Ready the move sets off as it enters
-        # the squares readied for, which Disengage doesn't stop.
-        readied = ready_triggers(
-            scene.truth,
-            mover_token=scene.mover.profile.token_id,
-            mover_ref=SubjectReference(kind=kind, subject_id=UUID(subject_id)),  # type: ignore[arg-type]
-            mover=mover,
-            travelled=travelled,
-            document=document,
-            creatures=creatures,
-            opened=opened,
-        )
         if leaving is not travelled:
             # A step through an open way follows the route's last square, so
             # a Ready there can still stop the move (Codex round 3).
@@ -1827,7 +1851,39 @@ class SpatialTurnService:
                 entered=entered,
             )
 
-        return plan
+        def seen_plan(
+            selection: CreatureMoveSelection,
+            creature: TurnCreature,
+            spent_ft: int,
+            document: TurnCoordination,
+            before: tuple[CreatureMovePlan, ...],
+            *,
+            exempt: frozenset[SubjectReference] = frozenset(),
+            carried: tuple[int, int] = (0, 0),
+        ) -> CreatureMovePlan:
+            try:
+                return plan(
+                    selection,
+                    creature,
+                    spent_ft,
+                    document,
+                    before,
+                    exempt=exempt,
+                    carried=carried,
+                )
+            except AdjudicationRefusal as exc:
+                # #231 M1 (AC6): a shown move's refusal reaches the player, so
+                # a creature the party doesn't see isn't named, nor its route;
+                # detail is on __cause__. A seen creature's is unchanged.
+                scene = before[-1].after if before else base
+                token = scene.truth.token_by_ref(f"creature:{creature.subject_id}")
+                if token is not None and scene.player.token(token.token_id) is not None:
+                    raise
+                raise AdjudicationRefusal(
+                    exc.kind, "the GameMaster's creature move can't be resolved here"
+                ) from exc
+
+        return seen_plan
 
     @staticmethod
     def _character_pause(

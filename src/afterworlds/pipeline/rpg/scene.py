@@ -26,11 +26,13 @@ from afterworlds.ingestion.mechanical.representation import (
 )
 from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.pipeline.rpg import (
+    aura_reach,
     burst,
     bystanders,
     creature_clauses,
     creature_effects,
     encounters,
+    fiend,
     prose_holds,
     specialty,
 )
@@ -61,6 +63,17 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
         # #231 M1: its Reaction can change another's check or save (.burst).
         if burst.holds(subject):
             out["check_save_reaction"] = burst.ENTRY
+        # #231 M1: a roster trait changing another's turn start or roll
+        # (prose_holds.check_covering), with its printed reach.
+        reach = aura_reach.REACH.get(out["template"])  # type: ignore[call-overload]
+        if reach is not None:
+            marker = (
+                "start_turn_aura"
+                if out["template"] in prose_holds.START_TURN_AURAS
+                else "aura_of_authority"
+            )
+            out[marker] = reach[0]
+            out["aura_feet"] = reach[1]
         if subject.index is not None:
             facts = facts_of(subject.index, out["template"])  # type: ignore[arg-type]
             out["attack_entries"] = sorted(
@@ -128,6 +141,14 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
         out["specialties"] = list(specialty.specialties(subject))
         # It can change other creatures' saves (an aura, Improve Fate).
         out["save_aura"] = bool(bystanders.aura_holders([subject]))
+        # #231 M1: a drop it is near or makes can give it Temporary Hit
+        # Points (Dark One's Blessing, or a sheet that could hold it).
+        try:
+            rewarded = fiend.holds(subject) or fiend.may_hold(subject)
+        except AdjudicationRefusal:
+            rewarded = True  # an unreadable sheet: the fields cost nothing
+        if rewarded:
+            out["drop_reward"] = True
         out["weapons"] = [
             {"item_id": str(i.item_id), "record": i.record_key, "equipped": i.equipped}
             for i in subject.items

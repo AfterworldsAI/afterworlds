@@ -35,6 +35,16 @@ is the superset of both readings: the conservative M1 trigger, never an
 answer to which reading governs. Lightning and Slashing are Immunities, so
 those hits leave the Hit Points they found and the readings agree.
 
+**Backstop** (:func:`after_damage`, #231 M1). The preflight judges a bound;
+each creature-damage route (a weapon hit and its Graze, a creature attack, a
+save effect) also checks the damage it actually rolled against the same
+trigger, on the holder as the hit found it, before anything is written. A
+damage addend the bound misses therefore refuses instead of Bloodying the
+ooze silently. Execution stays out of reach on C27: the trigger, thresholds,
+division and size step are prose, and nothing carries the GameMaster's
+choice. The copies' Initiative is typed (each acts on the original's count,
+Owner Decision 2026-12-05), but :mod:`.created_turns` keeps it refused.
+
 The 10 Hit Points and the two damage types are the reviewed prose
 (:data:`TERMS`), pinned to the source by the tests. The refusal names the
 Reaction only, never the Hit Points, the bound or which clause held.
@@ -42,7 +52,7 @@ Reaction only, never the Hit Points, the bound or which clause held.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -61,7 +71,7 @@ from afterworlds.pipeline.rpg.defense import facts_of
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
 
-__all__ = ["TERMS", "Terms", "before_damage", "holds", "judging"]
+__all__ = ["TERMS", "Terms", "after_damage", "before_damage", "holds", "judging"]
 
 ENTRY = "Split"
 
@@ -131,6 +141,39 @@ def _reacts(target: TurnCreature, reaction_spent: bool) -> bool:
     return cannot_act(target, ActionCost.REACTION) is None
 
 
+_HELD = (
+    f"the target's {ENTRY} can answer this damage with a Reaction and is not "
+    "executable here"
+)
+
+
+def _armed(target: TurnCreature, reaction_spent: bool) -> Terms | None:
+    """*target*'s reviewed terms where its Split could answer damage as the
+    damage finds it (alive, 10+ Hit Points, a size it may split from, its
+    Reaction available), else ``None``. An unreviewed holder refuses."""
+    template = template_of(target)
+    terms = TERMS.get(template)
+    if terms is None:
+        raise _refuse(
+            f"the target's {ENTRY} can answer this damage with a Reaction and its "
+            "trigger is not reviewed here"
+        )
+    state = target.stored.state
+    hp, death = state.hit_points, state.death_state
+    assert hp is not None  # noqa: S101 - the damage preflight checked
+    if (death is not None and death.dead) or hp.current < terms.minimum_hit_points:
+        return None
+    sizes = {
+        s
+        for f in facts_of(target.index, template)  # type: ignore[arg-type]
+        if isinstance(f, CreatureSizeFact)
+        for s in f.sizes
+    }
+    if sizes and not sizes & terms.sizes:
+        return None
+    return terms if _reacts(target, reaction_spent) else None
+
+
 def before_damage(
     target: TurnSubject,
     damage_type: DamageType,
@@ -148,48 +191,58 @@ def before_damage(
     if judged is not None:
         before = judged.get(key, 0)
         judged[key] = None if before is None or bound is None else max(before, bound)
-    template = template_of(target)
-    terms = TERMS.get(template)
+    terms = _armed(target, reaction_spent)
     if terms is None:
-        raise _refuse(
-            f"the target's {ENTRY} can answer this damage with a Reaction and its "
-            "trigger is not reviewed here"
-        )
-    state = target.stored.state
-    hp, death = state.hit_points, state.death_state
-    assert hp is not None  # noqa: S101 - the damage preflight checked
-    if (death is not None and death.dead) or hp.current < terms.minimum_hit_points:
-        return
-    sizes = {
-        s
-        for f in facts_of(target.index, template)  # type: ignore[arg-type]
-        if isinstance(f, CreatureSizeFact)
-        for s in f.sizes
-    }
-    if sizes and not sizes & terms.sizes:
-        return
-    if not _reacts(target, reaction_spent):
         return
     if damage_type not in terms.damage_types and not _may_bloody(target, bound):
         return
-    raise _refuse(
-        f"the target's {ENTRY} can answer this damage with a Reaction and is not "
-        "executable here"
-    )
+    raise _refuse(_HELD)
 
 
-def _may_bloody(target: TurnCreature, bound: int | None) -> bool:
+def after_damage(
+    target: TurnSubject,
+    damage_types: Iterable[DamageType],
+    taken: int,
+    reaction_spent: bool,
+) -> None:
+    """The resolution backstop (#231 M1): once one hit's damage is known, and
+    before anything is written, refuse where it meets Split's trigger on
+    *target* as the hit found it. *damage_types*: the hit's types; *taken*:
+    its damage after the target's responses (``DamageTaken.taken``);
+    *reaction_spent*: read as :func:`before_damage` reads it. Silent wherever
+    :func:`before_damage` was rightly silent (not armed, or the damage does
+    not Bloody it); it fires only where the preflight's bound was beaten or
+    its state changed within the run (a Reaction a turn start renewed)."""
+    if not holds(target):
+        return
+    assert isinstance(target, TurnCreature)  # noqa: S101 - holds checked
+    terms = _armed(target, reaction_spent)
+    if terms is None:
+        return
+    if set(damage_types) & terms.damage_types or _bloodies(target, taken):
+        raise _refuse(_HELD)
+
+
+def _bloodies(target: TurnCreature, amount: int) -> bool:
+    """Whether *amount* damage, Temporary Hit Points first, leaves *target*
+    at half its maximum or below from above it."""
     from afterworlds.pipeline.rpg.damage import bloodied
 
     if bloodied(target):
         return False  # it cannot become what it is
-    earlier = (_EARLIER.get() or {}).get(str(target.subject_id), 0)
-    if bound is None or earlier is None:
-        return True
     hp = target.stored.state.hit_points
     assert hp is not None  # noqa: S101
-    left = hp.current - max(0, earlier + bound - (hp.temporary or 0))
+    left = hp.current - max(0, amount - (hp.temporary or 0))
     return 2 * left <= hp.maximum - (hp.maximum_reduction or 0)
+
+
+def _may_bloody(target: TurnCreature, bound: int | None) -> bool:
+    earlier = (_EARLIER.get() or {}).get(str(target.subject_id), 0)
+    if bound is None or earlier is None:
+        from afterworlds.pipeline.rpg.damage import bloodied
+
+        return not bloodied(target)
+    return _bloodies(target, earlier + bound)
 
 
 @contextmanager

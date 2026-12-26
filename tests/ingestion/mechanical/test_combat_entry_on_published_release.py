@@ -19,7 +19,7 @@ import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
-from afterworlds.mapper import fixture, store
+from afterworlds.mapper import fixture, store, views
 from afterworlds.mapper.models import (
     CoarsePlacement,
     PlaceCoarse,
@@ -32,6 +32,8 @@ from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import DiceHandling
 from afterworlds.models.rpg import NewCombatant, SubjectRef, TokenBinding
 from afterworlds.pipeline.rpg import encounters
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+from afterworlds.pipeline.rpg.spatial_turn import SpatialTurnService
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.turn import load_turn_character
 from tests.ingestion.mechanical.sequence_stack import scripted_dice
@@ -1077,6 +1079,40 @@ def test_a_coarsely_placed_creature_keeps_its_coarse_place_when_bound(
             },
         ]
     )
+    # Bound, it has no square, so the party's projection (the mapper's alone)
+    # doesn't show it: its refusal names nothing (#231 AC6).
+    assert views.player_snapshot(after).token("snarl") is None
+    raised: list[AdjudicationRefusal] = []
+    real = SpatialTurnService.creature_planner
+
+    def spied(self: SpatialTurnService, base: Any) -> Any:
+        planner = real(self, base)
+
+        def plan(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return planner(*args, **kwargs)
+            except AdjudicationRefusal as exc:
+                raised.append(exc)
+                raise
+
+        return plan
+
+    monkeypatch.setattr(SpatialTurnService, "creature_planner", spied)
+    held = _map(client, yard)
     body = _turn(client, story, "I wait.")
     assert body["disposition"] == "pipeline_error", body
-    assert "has no token placed on the map" in body["pipeline_error_summary"]
+    summary = body["pipeline_error_summary"]
+    assert "the GameMaster's creature move can't be resolved here" in summary
+    for leak in ("snarl", "Snarl", str(creature_id), "E8", "yard-west", "no token"):
+        assert leak not in summary, (leak, summary)
+    # Refused for the reason it always was: no placed square to walk from.
+    [refused] = raised
+    cause = refused.__cause__
+    assert isinstance(cause, AdjudicationRefusal)
+    assert cause.detail == f"creature {creature_id} has no token placed on the map"
+    # Nothing moved: the same token, in the same coarse place, at the same revision.
+    now = _map(client, yard)
+    assert now.revision == held.revision and now.snapshot == held.snapshot
+    assert now.snapshot.token("snarl") == after.token("snarl")
+    assert now.snapshot.coarse == before.coarse
+    assert [c[0] for c in _creatures(client, story)] == [creature_id]
