@@ -63,6 +63,7 @@ from afterworlds.models.dnd5e_state import (
     InitiativeEntry,
     OriginSelection,
     RecordChoice,
+    SubjectReference,
     TurnCoordination,
     TurnSlashing,
     UsageCounter,
@@ -936,9 +937,23 @@ def _choosing(
     if result.sequence is not None:
         snapshot = result.sequence.pause.decision[0]
         out |= {"paused": snapshot.prompt, "chooser": snapshot.chooser}
+    # The totals the consumers read: a check's, each Initiative entry's and
+    # each contest side's (a take the record states but a total ignores is
+    # the defect this catches).
+    out["totals"] = [_totals(r) for r in result.proposals]
     # A take changes the total; a decline or a pause is seen by name.
     out["changed"] = any(out["reactions"])
     return out
+
+
+def _totals(record: Any) -> list[int]:
+    sides = json.loads(record.modifiers_json or "{}")
+    event = record.encounter_event
+    return [
+        *([record.total] if record.total is not None else []),
+        *(p.total for p in (event.order if event is not None else ())),
+        *(sides[s]["total"] for s in ("initiator", "resister") if s in sides),
+    ]
 
 
 def _burst(case: dict[str, Any]) -> dict[str, Any]:
@@ -948,42 +963,111 @@ def _burst(case: dict[str, Any]) -> dict[str, Any]:
     Athletics climb), ``save`` (a wyrmling's Acid Breath on a wolf),
     ``own_save`` (the breath on the sphinx itself, which the Turn names),
     ``own_initiative`` (``start_encounter`` with the sphinx a combatant),
-    ``initiative`` (the Fighter and a wolf start combat beside it) or
-    ``attack`` (the Fighter's Greatclub on a wolf); *holder*: the stored
-    template (the Sphinx of Wonder) at 24 Hit Points, *sphinx*: its further
-    spec (*spent*, *conditions*); *stated*: as ``_shared_damage``. The
-    refusal names nothing, so it is attributed by removal from
-    ``burst.TEMPLATES``."""
+    ``initiative`` (the Fighter and a wolf start combat beside it),
+    ``pack_initiative`` (the Fighter and two wolves, one shared roll),
+    ``join`` (a wolf joins a fight under way, the sphinx in it at 15 with
+    its Reaction ``fight_spent`` or not), ``own_join`` (the sphinx joins),
+    ``contest`` (a Wizard 3 grapples an ape; the S1 contest authority bound
+    in memory, as the contest's own tests bind it) or ``attack`` (the
+    Fighter's Greatclub on a wolf); *holder*: the stored template (the
+    Sphinx of Wonder) at 24 Hit Points, *sphinx*: its further spec (*spent*,
+    *conditions*); *second*: a second sphinx's spec, stored and stated
+    beside the first; *stated*: as ``_shared_damage``; *cover*: the rollers
+    (``fighter``, ``wolf``, ``wolf2``, ``ape``, ``wizard``) the GameMaster
+    places within the first sphinx's 30 feet (top-level
+    ``reaction_coverage``); *answers*: the GameMaster's answers in order
+    (or one *gm_answer*); *baseline*: answers for a second run whose totals
+    are subtracted (``moved``: what the takes added to the totals the order,
+    the comparison or the check read). The refusal names nothing, so it is
+    attributed by removal from ``burst.TEMPLATES``."""
+    from afterworlds.models.rpg import ReactionCoverage
     from afterworlds.pipeline.rpg import burst
     from tests.pipeline.rpg import test_shared_damage as shared
     from tests.pipeline.rpg.test_burst_of_ingenuity import CLIMB
-    from tests.pipeline.rpg.test_encounters import _start
+    from tests.pipeline.rpg.test_encounters import _fight, _join, _start
 
     fighter = shared._fighter()
     sphinx = _creature({"creature": case["holder"], "hp": 24, **case.get("sphinx", {})})
+    second = (
+        (_creature({"creature": case["holder"], "hp": 24, **case["second"]}),)
+        if "second" in case
+        else ()
+    )
     wolf = shared._mob("animals.wolf", hp=40)
+    wolf2 = shared._mob("animals.wolf", hp=40)
     dragon = _wyrmling()
     route = case["route"]
     named: tuple[Any, ...]
+    sheet: TurnCharacter = fighter
     # Initiative: ``start_encounter`` with the sphinx a combatant
     # (``own_initiative``) or the Fighter and the wolf beside it.
-    document = TurnCoordination() if route.endswith("initiative") else None
-    if route == "check":
-        proposal, named = CLIMB, ()
+    document = (
+        TurnCoordination()
+        if route.endswith("initiative") or route in ("contest", "death_save")
+        else None
+    )
+    if route.endswith("join"):
+        # A fight under way; the sphinx in it (``join``) or arriving.
+        fighting = [(fighter, 20)] + ([(sphinx, 15)] if route == "join" else [])
+        document = _fight(*fighting)
+        if case.get("fight_spent"):
+            document, _ = coordination_state.react(
+                document,
+                SubjectReference(kind="creature", subject_id=sphinx.subject_id),
+            )
+    if route == "fight_check":
+        # The climb on the Fighter's own encounter turn, the sphinx in the
+        # fight after it.
+        document, _ = coordination_state.apply_edge(
+            _fight((fighter, 20), (sphinx, 15), (wolf, 10)),
+            "begin",
+            SubjectReference(kind="character", subject_id=fighter.subject_id),
+            begun_this_turn=False,
+        )
+    rollers = {"fighter": fighter, "wolf": wolf, "wolf2": wolf2}
+    if route in ("check", "fight_check"):
+        # In the fight, the wolf is a combatant the Turn reads.
+        proposal, named = CLIMB, ((wolf,) if route == "fight_check" else ())
     elif route == "own_initiative":
         proposal, named = _start([fighter, sphinx]), (sphinx,)
     elif route == "initiative":
         proposal, named = _start([fighter, wolf]), (wolf,)
+    elif route == "pack_initiative":
+        proposal, named = _start([fighter, wolf, wolf2]), (wolf, wolf2)
+    elif route == "join":
+        proposal, named = _join([wolf], [fighter, sphinx, wolf]), (wolf, sphinx)
+    elif route == "own_join":
+        proposal, named = _join([sphinx], [fighter, sphinx]), (sphinx,)
+    elif route == "contest":
+        from tests.pipeline.rpg.test_contests import APE, _contest, _wizard
+        from tests.pipeline.rpg.test_contests import _creature as s1_creature
+
+        sheet, ape = _wizard(), s1_creature(APE)
+        rollers = {"wizard": sheet, "ape": ape}
+        proposal, named = _contest(sheet, ape), (ape,)
     elif route == "attack":
         proposal, named = shared._swing(wolf), (wolf,)
+    elif route == "death_save":
+        # The Fighter dying at its own turn's start (its death save).
+        sheet = _dying(fighter)
+        proposal, named = _edge(sheet), ()
     else:
         victim = sphinx if route == "own_save" else wolf
         proposal, named = _breath(dragon, victim), (dragon, victim)
     if case.get("stated") == "named":
-        proposal = shared._stating(proposal, sphinx)
+        proposal = shared._stating(proposal, sphinx, *second)
     elif case.get("stated") == "empty":
         proposal = shared._stating(proposal)
-    stored = () if route.startswith("own_") else (sphinx,)
+    if "cover" in case:
+        cover = ReactionCoverage.model_validate(
+            {
+                "holder": _ref(sphinx),
+                "rollers": [_ref(rollers[r]) for r in case["cover"]],
+            }
+        )
+        proposal = proposal.model_copy(update={"reaction_coverage": (cover,)})
+    stored = (() if route.startswith("own_") else (sphinx,)) + second
+    answers = case.get("answers", [case["gm_answer"]] if "gm_answer" in case else [])
     if route == "familiar_check":
         # The Sojourner's own familiar in the sphinx's form (Pact of the
         # Chain), present and named in range: the choice is theirs.
@@ -992,28 +1076,52 @@ def _burst(case: dict[str, Any]) -> dict[str, Any]:
 
         sphinx = _familiar(fighter, CreaturePresence.PRESENT)
         proposal, named, stored = shared._stating(CLIMB, sphinx), (), (sphinx,)
+    proposals = [proposal]
+    if case.get("then_begin"):
+        # The same Turn then begins the sphinx's own turn (*then_begin*),
+        # after ending the Fighter's where one is under way.
+        if route == "fight_check":
+            ending = _edge(fighter).model_copy(
+                update={"operation": "end_turn", "check_label": "end_turn"}
+            )
+            proposals.append(ending)
+        proposals.append(_edge(sphinx))
 
     def run() -> dict[str, Any]:
         # Production wiring (a sequence service: sequences on) unless the case
         # probes the sequences-off hold; *gm_answer*: the GameMaster's answer.
         if case.get("sequences", True):
-            return _choosing(
-                fighter,
-                [proposal],
-                named,
-                stored,
-                document,
-                [case["gm_answer"]] if "gm_answer" in case else [],
-            )
+            playing = proposals if not removed else uncovered
+            out = _choosing(sheet, playing, named, stored, document, answers)
+            if "baseline" in case:
+                plain = _choosing(
+                    sheet, playing, named, stored, document, case["baseline"]
+                )
+                out["moved"] = sum(
+                    a - b
+                    for got, base in zip(out["totals"], plain["totals"], strict=True)
+                    for a, b in zip(got, base, strict=True)
+                )
+            return out
         dice = shared._play(
             fighter, [proposal], *named, stored=stored, document=document
         )
         return {"rolled": dice.roll.called}
 
+    # Under removal the GameMaster would state no range for a holder the
+    # story no longer has (a coverage claim for one is refused).
+    removed = False
+    uncovered = [p.model_copy(update={"reaction_coverage": None}) for p in proposals]
+
     @contextmanager
     def without() -> Iterator[None]:
-        with patch.object(burst, "TEMPLATES", frozenset()):
-            yield
+        nonlocal removed
+        removed = True
+        try:
+            with patch.object(burst, "TEMPLATES", frozenset()):
+                yield
+        finally:
+            removed = False
 
     return _attributed(run, without, "Burst of Ingenuity")
 
@@ -2365,15 +2473,113 @@ def test_bypassing_split_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_bypassing_burst_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """With the sphinx's template unread (``burst.TEMPLATES`` emptied), every
-    check and save it could change rolls, named, unstated or its own: each
-    an omission. The inapplicables roll as before."""
+    check, save, contest side and Initiative roll it could change rolls,
+    named, unstated or its own: each an omission. A case stating a per-roller
+    range for the sphinx is refused by that range's own check (reported, not
+    silent). The other inapplicables roll as before, and a case another
+    refusal masks stays masked."""
     from afterworlds.pipeline.rpg import burst
 
     monkeypatch.setattr(burst, "TEMPLATES", frozenset())
-    _expected_only(
+    per_roller = _indices("burst_of_ingenuity", lambda c: "cover" in c)
+    problems = compare("burst_of_ingenuity")
+    omitted = _indices(
         "burst_of_ingenuity",
-        _indices("burst_of_ingenuity", lambda c: c["role"] == "applicable"),
+        lambda c: c["role"] == "applicable" and c["expect"] != "refused_other",
     )
+    differing = {int(p.split("[", 1)[1].split("]", 1)[0]) for p in problems}
+    assert differing == (omitted - per_roller) | per_roller, problems
+    for i in omitted - per_roller:
+        assert _omitted(problems, f"burst_of_ingenuity[{i}] applicable"), problems
+    # A per-roller range stated for a holder the runtime no longer reads
+    # fails closed by its own check (burst.coverage), not silently.
+    for i in per_roller:
+        assert any(
+            p.startswith(f"burst_of_ingenuity[{i}] ")
+            and "observed refused_naming" in p
+            and "cannot answer" in p
+            for p in problems
+        ), problems
+
+
+def _burst_on(operations: tuple[str, ...]) -> set[int]:
+    routes = {
+        "contest": ("contest",),
+        "start_encounter": ("own_initiative", "initiative", "pack_initiative"),
+        "join_encounter": ("join", "own_join"),
+    }
+    wanted = {r for o in operations for r in routes[o]}
+    return _indices(
+        "burst_of_ingenuity",
+        lambda c: c["expect"] == "executed" and c["route"] in wanted,
+    )
+
+
+def test_narrowing_the_answerable_operations_restores_the_holds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With a contest and an encounter's start and join taken out of
+    ``service._ANSWERABLE`` (the binding of this batch), every take or
+    decline the comparison expects on them is reported refused by name
+    before any die. The checks and saves are unchanged."""
+    from afterworlds.pipeline.rpg import service
+
+    dropped = ("contest", "start_encounter", "join_encounter")
+    monkeypatch.setattr(
+        service, "_ANSWERABLE", frozenset(service._ANSWERABLE - set(dropped))
+    )
+    expected = _burst_on(dropped)
+    assert expected, "no contest or Initiative case is expected to execute"
+    problems = compare("burst_of_ingenuity")
+    assert {int(p.split("[", 1)[1].split("]", 1)[0]) for p in problems} == (
+        expected
+    ), problems
+    for i in expected:
+        assert any(
+            p.startswith(f"burst_of_ingenuity[{i}] applicable")
+            and "expected executed, observed refused_naming" in p
+            for p in problems
+        ), problems
+
+
+def test_a_total_that_ignores_the_take_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With Initiative totals reading no post-roll bonus (each die's
+    ``bonus`` zeroed as ``encounters`` draws it, the defect before this
+    batch), the record still states the take but no entry moves: each
+    Initiative take is reported as not showing its movement, though its
+    outcome class (executed) is unchanged. A contest total ignoring the take
+    is caught earlier, by the sequence's own replay check, which fails the
+    Turn closed. The checks are unchanged."""
+    from afterworlds.pipeline.rpg import contests, encounters
+    from afterworlds.pipeline.rpg.models import ActionSequenceIntegrityError
+
+    def zeroed(module: Any) -> None:
+        drawn = module.request
+        monkeypatch.setattr(
+            module,
+            "request",
+            lambda *a, **k: drawn(*a, **k).model_copy(update={"bonus": 0}),
+        )
+
+    zeroed(encounters)
+    expected = {
+        i
+        for i in _burst_on(("start_encounter", "join_encounter"))
+        if "baseline" in _rows()["burst_of_ingenuity"]["cases"][i]
+    }
+    assert expected
+    problems = compare("burst_of_ingenuity")
+    assert {int(p.split("[", 1)[1].split("]", 1)[0]) for p in problems} == (
+        expected
+    ), problems
+    assert all('does not show \'"moved": ' in p for p in problems), problems
+    zeroed(contests)
+    row = _rows()["burst_of_ingenuity"]
+    for i in _burst_on(("contest",)):
+        with pytest.raises(ActionSequenceIntegrityError, match="not reproduced"):
+            observe(row, row["cases"][i])
 
 
 def test_every_conditional_defense_line_is_typed() -> None:
@@ -2764,6 +2970,40 @@ def test_a_precision_refusal_rolls_no_die(
     got, detail = observe(row, row["cases"][index])
     assert got == "refused_naming", detail
     assert rolled == []
+
+
+@pytest.mark.parametrize(
+    "index",
+    sorted(
+        _indices(
+            "burst_of_ingenuity",
+            lambda c: c["expect"] == "refused_naming" and c.get("sequences", True),
+        )
+    ),
+)
+def test_a_burst_refusal_rolls_no_die(
+    monkeypatch: pytest.MonkeyPatch, index: int
+) -> None:
+    """Each Burst refusal the comparison expects (an unstated range, one
+    naming for several rollers, unrecorded uses, the death save) comes
+    before any die of the refused Turn: the
+    first service run's dice draw nothing (the removal run that attributes
+    the refusal rolls its own)."""
+    from tests.pipeline.rpg import test_prose_holds
+
+    made: list[Any] = []
+    low = test_prose_holds._low_dice
+
+    def counting() -> Any:
+        dice = low()
+        made.append(dice)
+        return dice
+
+    monkeypatch.setattr(test_prose_holds, "_low_dice", counting)
+    row = _rows()["burst_of_ingenuity"]
+    got, detail = observe(row, row["cases"][index])
+    assert got == "refused_naming", detail
+    assert made and not made[0].roll.called
 
 
 # ---------------------------------------------------------------------------

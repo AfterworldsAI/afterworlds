@@ -1002,7 +1002,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " join_encounter and dying subject's"
                                 " begin_turn, naming each such creature within"
                                 " 30 feet of any creature rolling a check or"
-                                " save in it, friend or foe, seen or not;"
+                                " save in it, friend or foe, seen or not (on a"
+                                " contest, start_encounter or join_encounter,"
+                                " one within 30 feet of a roller other than"
+                                " itself goes in reaction_coverage instead);"
                                 " while it can answer, the engine asks you"
                                 " after the die (decide_reaction) or, where it"
                                 " cannot yet, refuses its own roll whatever"
@@ -1011,6 +1014,27 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " trait or Reaction. [] is never wrong when no"
                                 " one meets a test; a list the engine needs"
                                 " left null fails the Turn."
+                            )
+                        },
+                        "reaction_coverage": _REACTION_COVERAGE
+                        | {
+                            "description": (
+                                "For contest, start_encounter and"
+                                " join_encounter only: each check_save_reaction"
+                                " creature within 30 feet of a roller other"
+                                " than itself (a contest's two participants;"
+                                " each combatant rolling Initiative, on a join"
+                                " the arrivals only), with"
+                                " exactly those rollers; its own roll is never"
+                                " listed. A holder named here is never in"
+                                " auras_in_range, which is still given. For"
+                                " creatures sharing one Initiative roll, list"
+                                " each member within 30 feet; the answer"
+                                " applies to the group's one roll. Range only:"
+                                " it never uses or declines a Reaction. Null"
+                                " when no holder is within 30 feet of another"
+                                " roller and on every other operation (a"
+                                " creature_save_effect states its own)."
                             )
                         },
                         "riding": {

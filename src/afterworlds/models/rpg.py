@@ -728,6 +728,11 @@ class RollProposal(BaseModel):
     #: whose Aura of Authority covers a roller as its ally (range and ally
     #: evidence, :func:`.prose_holds.check_covering`).
     auras_in_range: tuple[SubjectRef, ...] | None = None
+    #: #231 M1: for a ``contest`` (two rollers, no selection), per-roller
+    #: range of a roll Reaction's holder (:class:`ReactionCoverage`), as a
+    #: save effect's ``reaction_coverage``. Named here or in
+    #: ``auras_in_range``, not both. Null: not stated.
+    reaction_coverage: tuple[ReactionCoverage, ...] | None = None
     #: #231 M1: for ``begin_turn`` of a steed its spell made, whether anyone
     #: rides it now (:class:`SteedRiding`); not needed while its creator is
     #: Incapacitated.

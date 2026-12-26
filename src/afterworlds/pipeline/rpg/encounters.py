@@ -149,6 +149,7 @@ from afterworlds.models.rpg import (
     NewCombatant,
     ResolvedAdjudicationRecord,
     RollProposal,
+    SheetEffect,
     SubjectRef,
     SunlightCall,
     SunlightFound,
@@ -311,7 +312,8 @@ class PreparedStart:
 class RolledStart:
     prepared: PreparedStart
     encounter_id: UUID
-    #: ``(group, raw_rolls, chosen, total)`` in group order.
+    #: ``(group, raw_rolls, chosen, total)`` in group order. *total* includes
+    #: a post-roll Reaction's bonus (:attr:`reactions`).
     rolls: tuple[tuple[InitiativeGroup, tuple[int, ...], int, int], ...]
     order: tuple[InitiativePlace, ...]
     #: Each sunlight finding this entry settled, and each coin it flipped.
@@ -319,6 +321,9 @@ class RolledStart:
     coins: tuple[dict[str, object], ...] = ()
     #: Each placed creature's key, with its creator's.
     creators: tuple[tuple[tuple[str, str], tuple[str, str]], ...] = ()
+    #: The post-roll Reaction bonus each roll's total includes, in group
+    #: order (#231 M1, Burst of Ingenuity; 0 where none was taken).
+    reactions: tuple[int, ...] = ()
 
     @property
     def raw_rolls(self) -> tuple[int, ...]:
@@ -393,8 +398,15 @@ class RolledStart:
                         "unseen": group.hidden,
                         "total": total,
                         "templates": group.templates,
+                        # A taken Reaction's bonus (total = chosen + modifier
+                        # + reaction); absent when none, as logged before.
+                        **({"reaction": bonus} if bonus else {}),
                     }
-                    for group, raw, chosen, total in self.rolls
+                    for (group, raw, chosen, total), bonus in zip(
+                        self.rolls,
+                        self.reactions or (0,) * len(self.rolls),
+                        strict=True,
+                    )
                 ],
                 "tie_order": [
                     s.model_dump(mode="json") for s in self.prepared.precedence
@@ -1347,12 +1359,16 @@ def roll_start(
             )
         creators[_key(entry.member)] = creator
     groups, found, coins = _settle(prepared, known, dice)
+    bonuses: list[int] = []
     for group in groups:
         result = request(
             dice, group.expression, _described(group, prepared.certificate)
         )
-        total = result.chosen + group.modifier
+        # A post-roll Reaction (Burst of Ingenuity: "adds 2 to the roll") is
+        # on the result; a shared roll's members keep one total (:891).
+        total = result.chosen + group.modifier + result.bonus
         rolls.append((group, result.raw_rolls, result.chosen, total))
+        bonuses.append(result.bonus)
         for member in group.members:
             totals[_key(member)] = total
     for created, by in creators.items():
@@ -1382,6 +1398,7 @@ def roll_start(
         sunlight=found,
         coins=coins,
         creators=tuple(creators.items()),
+        reactions=tuple(bonuses),
     )
 
 
@@ -1631,6 +1648,26 @@ def newcomer(story_id: UUID, new: NewCombatant, actor: TurnCharacter) -> TurnCre
     return TurnCreature(stored, (), (), index)
 
 
+def entering(
+    records: Iterable[ResolvedAdjudicationRecord], subjects: Iterable[object]
+) -> dict[UUID, TurnCreature]:
+    """Each newcomer (an unstored instance) that the delivered *records* put
+    in the Initiative order, by id: :func:`admit` creates them."""
+    placed = {
+        place.subject.subject_id
+        for record in records
+        if record.encounter_event is not None
+        for place in record.encounter_event.order
+    }
+    return {
+        s.subject_id: s
+        for s in subjects
+        if isinstance(s, TurnCreature)
+        and s.stored.revision == 0
+        and s.subject_id in placed
+    }
+
+
 def admit(
     session: Session,
     story_id: UUID,
@@ -1638,31 +1675,34 @@ def admit(
     subjects: Iterable[object],
     *,
     now: str,
+    effects: Iterable[SheetEffect] = (),
 ) -> None:
     """Create, in the delivered Turn's transaction, the instance of every
     newcomer that the delivered *records* put in the Initiative order,
     through the 2b state service under the id the Turn named. A newcomer
     whose operation is not delivered yet (a paused Turn) is left unmade.
+    *effects*: the Turn's effects; those addressed to a newcomer (#231 M1:
+    a Reaction it took on its own entry spends a use) are applied to the
+    state it is created with, since it has no stored row to update yet.
     Raises when the instance exists or the story's binding moved since the
     stat block was read, so the whole Turn rolls back."""
-    entering = {
-        place.subject.subject_id
-        for record in records
-        if record.encounter_event is not None
-        for place in record.encounter_event.order
-    }
-    for subject in subjects:
-        if not isinstance(subject, TurnCreature) or subject.stored.revision != 0:
-            continue
-        if subject.subject_id not in entering:
-            continue
+    from afterworlds.services.dnd5e_state.effects import apply_effects
+
+    records = list(records)
+    effects = tuple(effects)
+    for subject in entering(records, subjects).values():
         stored = subject.stored
+        own = tuple(
+            e
+            for e in effects
+            if e.subject_kind == "creature" and e.subject_id == subject.subject_id
+        )
         created = state_service.create_creature(
             session,
             story_id,
             stored.display_name,
             stored.binding.package_uuid,
-            stored.state,
+            apply_effects(stored.state, own) if own else stored.state,
             now=now,
             creature_id=stored.creature_id,
         )

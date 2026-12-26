@@ -384,6 +384,115 @@ def test_stale_state_refuses_before_the_question(
         rig.orch.close()
 
 
+class _TwoSphinxes(_Asking):
+    """:class:`_Asking` with a second GameMaster sphinx stored in the story
+    (``self.wild``), found by template and by id like the first."""
+
+    wild: Any
+
+    def _templates(self, _story: Any, keys: frozenset[str]) -> list[Any]:
+        from afterworlds.pipeline.rpg import burst
+
+        if burst.SPHINX_OF_WONDER not in keys:
+            return []
+        found = []
+        with self._factory() as s:
+            for holder in (self.goblin, self.wild):
+                stored = state_store.get_creature(s, holder.subject_id)
+                assert stored is not None
+                found.append(type(holder)(stored, (), (), holder.index))
+        return found
+
+    def _subject(self, story: Any, ref: Any) -> Any:
+        if ref.kind == "creature" and ref.subject_id == self.wild.subject_id:
+            return self.wild
+        return super()._subject(story, ref)
+
+
+@pytest.mark.parametrize("script", [("take", "take"), ("decline", "take")])
+def test_two_gamemaster_sphinxes_are_asked_by_the_delivery_turn(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch, script: tuple[str, str]
+) -> None:
+    """Two GameMaster sphinxes in range of a player-rolled climb. After the
+    Fighter's die the delivery Turn asks each in turn (by id), two questions
+    on one roll (the budget counts holders, ``gamemaster_per_roll``), and
+    delivers once: the audited total is the face plus its stated modifiers,
+    each take spends that sphinx's use alone. A replayed resume asks and
+    changes nothing."""
+    from afterworlds.pipeline.rpg import burst
+    from tests.pipeline.rpg.test_ac1_contributor_comparison import _creature
+
+    rig, adjudication, sphinx, sequences, gm = _rig(
+        session_factory, monkeypatch, list(script)
+    )
+    wild = turns._c27(  # noqa: SLF001
+        _creature(
+            {
+                "creature": burst.SPHINX_OF_WONDER,
+                "hp": 24,
+                "spent": {f"{burst.SPHINX_OF_WONDER}/{burst.ENTRY}": [0, 2]},
+            }
+        )
+    )
+    with monkeypatch.context() as m, session_factory() as s:
+        m.setattr(state_store, "uuid4", lambda: wild.subject_id)
+        state_store.create_creature(
+            s,
+            rig.story_id,
+            "Riddle",
+            wild.stored.state,
+            rig.sheet.stored.binding,
+            now="t",
+        )
+        s.commit()
+    adjudication.__class__ = _TwoSphinxes
+    adjudication.goblin, adjudication.wild = sphinx, wild
+    try:
+        both = [
+            {"kind": "creature", "subject_id": str(h.subject_id)}
+            for h in (sphinx, wild)
+        ]
+        adjudication.rolls = [{**bursts.CLIMB, "auras_in_range": both}]
+        announced = rig.turn("I climb the crumbling wall.")
+        assert (
+            announced.disposition is PipelineDisposition.DELIVERED
+        ), announced.pipeline_error_summary
+        ready = _report(sequences, rig)
+        assert gm.asked == []
+        resumed = turns._resume(rig, ready)  # noqa: SLF001
+        assert (
+            resumed.disposition is PipelineDisposition.DELIVERED
+        ), resumed.pipeline_error_summary
+        order = sorted((sphinx, wild), key=lambda h: str(h.subject_id))
+        assert len(gm.asked) == 2
+        for asked, holder in zip(gm.asked, order, strict=True):
+            question = json.loads(asked.rendered_blocks[-1].text.split("\n")[1])[0]
+            assert question["holder"]["subject_id"] == str(holder.subject_id)
+            assert question["roll"]["d20"] == [_FACE]
+        for holder, answer in zip(order, script, strict=True):
+            assert turns._expended(session_factory, holder) == (  # noqa: SLF001
+                answer == "take"
+            )
+        [row] = turns._audits(session_factory, rig)  # noqa: SLF001
+        assert json.loads(row.raw_rolls_json) == [_FACE]
+        turns._explained(row, _FACE)  # noqa: SLF001
+        assert sorted(turns._reaction_modifiers(row)) == [
+            2
+        ] * script.count(  # noqa: SLF001
+            "take"
+        )
+        decided = _decisions(session_factory, rig)
+        assert [d["decision_snapshot"]["chooser"] for d in decided] == [
+            "gamemaster",
+            "gamemaster",
+        ]
+        again = turns._resume(rig, ready)  # noqa: SLF001
+        assert again.disposition is PipelineDisposition.PIPELINE_ERROR
+        assert len(gm.asked) == 2 and len(turns._audits(session_factory, rig)) == 1
+    finally:
+        rig.orch.close()
+
+
 def test_the_answer_leading_to_another_die_is_delivered_before_it(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -426,5 +535,67 @@ def test_the_answer_leading_to_another_die_is_delivered_before_it(
         ), final.pipeline_error_summary
         assert len(gm.asked) == 1 and sequences.current(rig.story_id) is None
         assert len(turns._audits(session_factory, rig)) == 2  # noqa: SLF001
+    finally:
+        rig.orch.close()
+
+
+def test_the_sphinxs_own_turn_start_renews_burst_within_a_delivered_turn(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In a tracked fight (the Fighter, then the sphinx), one backend-dice
+    Turn holds a climb, the Fighter's end, the sphinx's own turn start and a
+    second climb. The GameMaster takes Burst on both: SRD 5.2.1 gives its
+    Reaction back at the start of its next turn, so the commit accepts both
+    takes, both daily uses are spent, and its Reaction is stored as spent
+    (the second take, in its own turn)."""
+    from uuid import uuid4
+
+    from afterworlds.models.dnd5e_state import InitiativeEntry, SubjectReference
+    from afterworlds.services.dnd5e_state import coordination
+    from tests.pipeline.orchestrator.test_m1_contributor_turns import _me
+    from tests.pipeline.orchestrator.test_rage_turn import _edge
+
+    rig, adjudication, sphinx, provider = turns._rig(  # noqa: SLF001
+        session_factory, monkeypatch, ["take", "take"]
+    )
+    ref = SubjectReference(kind="creature", subject_id=sphinx.subject_id)
+    with session_factory() as s:
+        read = coordination.read(s, rig.story_id)
+        order = (
+            InitiativeEntry(subject=_me(rig), total=20),
+            InitiativeEntry(subject=ref, total=10),
+        )
+        doc, start = coordination.start_encounter(
+            read.document, order, encounter_id=uuid4()
+        )
+        doc, begin = coordination.apply_edge(
+            doc, "begin", _me(rig), begun_this_turn=False
+        )
+        coordination.commit(s, read, doc, (start, begin), turn_id=uuid4(), now="t")
+        s.commit()
+    try:
+        adjudication.rolls = [
+            turns._named(sphinx),  # noqa: SLF001
+            _edge("end_turn", _me(rig)),
+            _edge("begin_turn", ref),
+            turns._named(sphinx),  # noqa: SLF001
+        ]
+        delivered = rig.turn("I climb the wall, then the tower beside it.")
+        assert (
+            delivered.disposition is PipelineDisposition.DELIVERED
+        ), delivered.pipeline_error_summary
+        assert len(provider.asked) == 2
+        assert turns._expended(session_factory, sphinx) == 2  # noqa: SLF001
+        climbs = [
+            r
+            for r in turns._audits(session_factory, rig)  # noqa: SLF001
+            if r.check_label == bursts.CLIMB["check_label"]
+        ]
+        assert len(climbs) == 2
+        for row in climbs:
+            assert turns._reaction_modifiers(row) == [2]  # noqa: SLF001
+        with session_factory() as s:
+            document = coordination.read(s, rig.story_id).document
+        assert coordination.reaction_spent(document, ref)
     finally:
         rig.orch.close()

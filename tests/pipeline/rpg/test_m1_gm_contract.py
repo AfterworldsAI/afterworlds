@@ -137,8 +137,8 @@ def test_reaction_coverage_is_the_save_effects_per_roller_range() -> None:
     for text in (
         "a `check_save_reaction` holder within 30 feet of another target is "
         "named in `reaction_coverage`",
-        "`{holder, rollers}` with exactly the other targets within 30 feet of it",
-        "Never list its own save",
+        "`{holder, rollers}` with exactly the other rollers within 30 feet of it",
+        "Never list its own roll",
         "A holder is in `reaction_coverage` or `auras_in_range`, never both",
         "never `aura_coverage`'s allies",
     ):

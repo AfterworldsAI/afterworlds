@@ -269,8 +269,18 @@ __all__ = [
 #: govern the Reaction timing rule and the Ready a take ends or keeps, their
 #: fingerprints move, and :data:`EXCLUSIONS` names what stays held
 #: (``review-15d-m1/m1-c27-cert/``); both versions move.
-MANIFEST_VERSION = "15b-manifest-21"
-ADAPTER_VERSION = "15b-d20-29"
+#: CRD Issue 15d (#231) M1 Reaction resolution, still on C27: ``-21`` and
+#: ``-29`` are on ``main``. Burst of Ingenuity now answers a contest's and an
+#: Initiative roll's dice too, so ``contest``, ``start_encounter`` and
+#: ``join_encounter`` join :data:`_ANSWERING_OPERATIONS` and their
+#: fingerprints move; several holders in range may each answer one roll and
+#: a turn start inside one delivery renews a Reaction there (``begin_turn``
+#: governs that rule already; no pin moves), so :data:`EXCLUSIONS` moves; the
+#: GameMaster states a contest's or an
+#: Initiative roll's range per roller (``reaction_coverage``, prompt v52)
+#: (``review-15d-m1/m1-reaction-resolution-cert/``); both versions move.
+MANIFEST_VERSION = "15b-manifest-22"
+ADAPTER_VERSION = "15b-d20-30"
 
 
 class RefusalKind(StrEnum):
@@ -500,7 +510,9 @@ _ROLL_REACTION_OPERATIONS: frozenset[Operation] = frozenset(
 #: Ready would use, ending that Ready or, for a typed per-turn holder, keeping
 #: it until the start of its next turn (``glossary.ready/readied_reaction``,
 #: ``coordination.react``). Berserker Retaliation, also decided at that
-#: timing, rides on the two attack routes and the save effect.
+#: timing, rides on the two attack routes and the save effect. A contest's
+#: and an Initiative roll's dice are answered the same way (``-30``).
+#: ``service._ANSWERABLE`` must stay within this set (pinned by test).
 _REACTION_ANSWER: tuple[tuple[str, str], ...] = (
     ("play.actions", "reaction_timing"),
     ("glossary.ready", "readied_reaction"),
@@ -513,6 +525,9 @@ _ANSWERING_OPERATIONS: frozenset[Operation] = frozenset(
         Operation.DIFFICULTY_CHECK,
         Operation.TOOL_CHECK,
         Operation.CREATURE_SAVE_EFFECT,
+        Operation.CONTEST,
+        Operation.START_ENCOUNTER,
+        Operation.JOIN_ENCOUNTER,
     }
 )
 #: The typed ammunition supplies a weapon attack fires (C7 ``ammunition_supply``).
@@ -1153,9 +1168,12 @@ MANIFEST: dict[Operation, Capability] = {
             "a winner (the higher total) or a tie (equal totals: the prior "
             "situation is unchanged), and nothing else: no sheet, condition, "
             "damage, movement, attitude or resource change. The initiator's one "
-            "action in an active turn; none outside one"
+            "action in an active turn; none outside one. A typed Burst of "
+            "Ingenuity in its stated range of a participant may add 2 to that "
+            "participant's total once the die shows (C27, -30), spending its "
+            "Reaction and a use"
         ),
-        fingerprint="eff11c52b9c9bc32274a3a7e5d0cff1c73068fef2f97a5b489780e8f5d963551",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="4138635e39d488262e0c2c817668db8c17f0ffc4a93aae3f988319b8f5246243",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.START_ENCOUNTER: Capability(
         Operation.START_ENCOUNTER,
@@ -1201,9 +1219,12 @@ MANIFEST: dict[Operation, Capability] = {
             "order says, and recorded as the encounter's order (an appended "
             "event); each "
             "newcomer's instance created with it through the 2b state service; "
-            "a turn then begins only for the next combatant, in a later Turn"
+            "a turn then begins only for the next combatant, in a later Turn. "
+            "A typed Burst of Ingenuity on its own roll or in its stated range "
+            "of a roller may add 2 to that roll once the die shows (C27, -30; "
+            "a shared roll's whole group), spending its Reaction and a use"
         ),
-        fingerprint="0695640df09de896cab1947763494c89fc315b7b1991ab60efe4bbc69d9996c2",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="ca2d37837bd2a430647a399baccfc461ed3c97bc3894f535ca94c234b966236e",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.JOIN_ENCOUNTER: Capability(
         Operation.JOIN_ENCOUNTER,
@@ -1229,9 +1250,11 @@ MANIFEST: dict[Operation, Capability] = {
             "the round runs from the top of the new order; a placed arrival "
             "takes its creator's standing total with no die, immediately "
             "behind its creator; a creature placed behind its creator earlier "
-            "stays there, and an arrival tied with that creator goes after it"
+            "stays there, and an arrival tied with that creator goes after it; "
+            "Burst of Ingenuity as at a start, a holder whose Reaction is "
+            "spent in the fight not asked"
         ),
-        fingerprint="0695640df09de896cab1947763494c89fc315b7b1991ab60efe4bbc69d9996c2",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="ca2d37837bd2a430647a399baccfc461ed3c97bc3894f535ca94c234b966236e",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_ENCOUNTER: Capability(
         Operation.END_ENCOUNTER,
@@ -1450,17 +1473,21 @@ EXCLUSIONS: tuple[str, ...] = (
     # M2b3c1 moves GameMaster creatures but refuses a move that provokes.
     # M2b3c2 offers the Sojourner's own Opportunity Attack; M2c1 their Ready
     # (an attack or a door shut) on a GameMaster creature's move.
-    # #231 M1 (C27): a typed creature Reaction answering a roll executes.
+    # #231 M1 (C27): a typed creature Reaction answering a roll executes;
+    # -30: several holders on one roll, a contest and Initiative at a start
+    # or join too.
     "Reactions other than Opportunity Attacks and the Sojourner's Ready on "
     "a GameMaster creature's move (a GameMaster creature's Ready, readied "
     "spells, movement and other responses, spell Reactions, feature "
     "Reactions other than Berserker Retaliation and Slow Fall, and creature "
     "Reactions other than Parry chosen by the GameMaster against a melee "
-    "attack roll that hits, Burst of Ingenuity on a check or a creature's "
-    "save effect only it can answer, and a Marilith's Reactive, each where "
+    "attack roll that hits, Burst of Ingenuity on a check, a contest, an "
+    "Initiative roll at a start or join or a creature's save effect, each "
+    "holder in range asked in turn, and a Marilith's Reactive, each where "
     "the bound release types it; Slow Fall where the Turn's other records "
-    "take the mover's Reaction; Burst of Ingenuity on Initiative, a contest "
-    "or a fall's save; a GameMaster creature's choice in a Turn whose move "
+    "take the mover's Reaction; Burst of Ingenuity on the initiative "
+    "operation's roll, a first-aid check, a death save or a fall's save; "
+    "Burst of Ingenuity chosen by the GameMaster in a Turn whose move "
     "triggers a Reaction), and acting after an interrupted move in the same "
     "Turn",
     "a GameMaster creature's move that would draw an Opportunity Attack, and "

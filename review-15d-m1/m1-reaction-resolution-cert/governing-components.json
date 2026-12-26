@@ -1,0 +1,276 @@
+{
+ "award_rules": {
+  "base_pin": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da",
+  "fingerprint": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da",
+  "pin": "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da"
+ },
+ "base": "87864fde",
+ "binding": {
+  "override_set_uuid": "521a6242-e6bc-5e76-9564-323c4c0deacb",
+  "package_uuid": "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+  "projection_uuid": "25e1654b-2db5-5d8a-b340-f0a060407f29",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b"
+ },
+ "fall_rules": {
+  "fall": {
+   "base_pin": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355",
+   "fingerprint": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355",
+   "pin": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355"
+  },
+  "fall_damage": {
+   "base_pin": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1",
+   "fingerprint": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1",
+   "pin": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1"
+  },
+  "slow_fall_reaction": {
+   "base_pin": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b",
+   "fingerprint": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b",
+   "pin": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b"
+  }
+ },
+ "fingerprints_moved_from_base": [
+  "contest",
+  "join_encounter",
+  "start_encounter"
+ ],
+ "operations": {
+  "begin_turn": {
+   "added": [],
+   "base_fingerprint": "4e35f368ae781fc55fc12a1309c06652c181c5cc0615188fdd9a782b5bf8eaa4",
+   "fingerprint": "4e35f368ae781fc55fc12a1309c06652c181c5cc0615188fdd9a782b5bf8eaa4",
+   "manifest_fingerprint": "4e35f368ae781fc55fc12a1309c06652c181c5cc0615188fdd9a782b5bf8eaa4",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "close_door": {
+   "added": [],
+   "base_fingerprint": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",
+   "fingerprint": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",
+   "manifest_fingerprint": "0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "contest": {
+   "added": [
+    [
+     "glossary.ready",
+     "readied_reaction"
+    ],
+    [
+     "play.actions",
+     "reaction_timing"
+    ]
+   ],
+   "base_fingerprint": "eff11c52b9c9bc32274a3a7e5d0cff1c73068fef2f97a5b489780e8f5d963551",
+   "fingerprint": "4138635e39d488262e0c2c817668db8c17f0ffc4a93aae3f988319b8f5246243",
+   "manifest_fingerprint": "4138635e39d488262e0c2c817668db8c17f0ffc4a93aae3f988319b8f5246243",
+   "removed": [],
+   "with_s1_override_in_memory": true
+  },
+  "creature_attack": {
+   "added": [],
+   "base_fingerprint": "c4af5e094071161bfcc52c315e9705f106caa41e35f6977df1251e26657454a5",
+   "fingerprint": "c4af5e094071161bfcc52c315e9705f106caa41e35f6977df1251e26657454a5",
+   "manifest_fingerprint": "c4af5e094071161bfcc52c315e9705f106caa41e35f6977df1251e26657454a5",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "creature_move": {
+   "added": [],
+   "base_fingerprint": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",
+   "fingerprint": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",
+   "manifest_fingerprint": "05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "creature_save_effect": {
+   "added": [],
+   "base_fingerprint": "611b48c78c36f5519b847803f7a1deeec7f3e566a4855c2441dcbd73768c4999",
+   "fingerprint": "611b48c78c36f5519b847803f7a1deeec7f3e566a4855c2441dcbd73768c4999",
+   "manifest_fingerprint": "611b48c78c36f5519b847803f7a1deeec7f3e566a4855c2441dcbd73768c4999",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "creature_species": {
+   "added": [],
+   "base_fingerprint": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",
+   "fingerprint": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",
+   "manifest_fingerprint": "6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "death_saving_throw": {
+   "added": [],
+   "base_fingerprint": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",
+   "fingerprint": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",
+   "manifest_fingerprint": "c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "decline_reaction": {
+   "added": [],
+   "base_fingerprint": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",
+   "fingerprint": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",
+   "manifest_fingerprint": "5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "difficulty_check": {
+   "added": [],
+   "base_fingerprint": "370189899ebe438126acf39b0ede7f582cc156c93b6e41c5e3377d7d0a02e513",
+   "fingerprint": "370189899ebe438126acf39b0ede7f582cc156c93b6e41c5e3377d7d0a02e513",
+   "manifest_fingerprint": "370189899ebe438126acf39b0ede7f582cc156c93b6e41c5e3377d7d0a02e513",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "end_encounter": {
+   "added": [],
+   "base_fingerprint": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "fingerprint": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "manifest_fingerprint": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "end_turn": {
+   "added": [],
+   "base_fingerprint": "a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f",
+   "fingerprint": "a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f",
+   "manifest_fingerprint": "a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "fixed_dc_check": {
+   "added": [],
+   "base_fingerprint": "aee3e0fadac1002f998e5e101164df859d4715a1605d56c8aac612b9e81c2e74",
+   "fingerprint": "aee3e0fadac1002f998e5e101164df859d4715a1605d56c8aac612b9e81c2e74",
+   "manifest_fingerprint": "aee3e0fadac1002f998e5e101164df859d4715a1605d56c8aac612b9e81c2e74",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "initiative": {
+   "added": [],
+   "base_fingerprint": "35a4a433f0188e61cf1b7d4f8b8a15644ee4053f06a828f8b5ae476f4fcb9c60",
+   "fingerprint": "35a4a433f0188e61cf1b7d4f8b8a15644ee4053f06a828f8b5ae476f4fcb9c60",
+   "manifest_fingerprint": "35a4a433f0188e61cf1b7d4f8b8a15644ee4053f06a828f8b5ae476f4fcb9c60",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "join_encounter": {
+   "added": [
+    [
+     "glossary.ready",
+     "readied_reaction"
+    ],
+    [
+     "play.actions",
+     "reaction_timing"
+    ]
+   ],
+   "base_fingerprint": "0695640df09de896cab1947763494c89fc315b7b1991ab60efe4bbc69d9996c2",
+   "fingerprint": "ca2d37837bd2a430647a399baccfc461ed3c97bc3894f535ca94c234b966236e",
+   "manifest_fingerprint": "ca2d37837bd2a430647a399baccfc461ed3c97bc3894f535ca94c234b966236e",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "knockout_recovery": {
+   "added": [],
+   "base_fingerprint": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "fingerprint": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "manifest_fingerprint": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "leave_encounter": {
+   "added": [],
+   "base_fingerprint": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "fingerprint": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "manifest_fingerprint": "9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "rage": {
+   "added": [],
+   "base_fingerprint": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",
+   "fingerprint": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",
+   "manifest_fingerprint": "456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "ready": {
+   "added": [],
+   "base_fingerprint": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",
+   "fingerprint": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",
+   "manifest_fingerprint": "dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "rest": {
+   "added": [],
+   "base_fingerprint": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",
+   "fingerprint": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",
+   "manifest_fingerprint": "ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "stabilize": {
+   "added": [],
+   "base_fingerprint": "2ceba044d6fafb10e59a940352f48117adf04f1dd399aa90f233d43b2faae36c",
+   "fingerprint": "2ceba044d6fafb10e59a940352f48117adf04f1dd399aa90f233d43b2faae36c",
+   "manifest_fingerprint": "2ceba044d6fafb10e59a940352f48117adf04f1dd399aa90f233d43b2faae36c",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "stable_recovery": {
+   "added": [],
+   "base_fingerprint": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "fingerprint": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "manifest_fingerprint": "a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "start_encounter": {
+   "added": [
+    [
+     "glossary.ready",
+     "readied_reaction"
+    ],
+    [
+     "play.actions",
+     "reaction_timing"
+    ]
+   ],
+   "base_fingerprint": "0695640df09de896cab1947763494c89fc315b7b1991ab60efe4bbc69d9996c2",
+   "fingerprint": "ca2d37837bd2a430647a399baccfc461ed3c97bc3894f535ca94c234b966236e",
+   "manifest_fingerprint": "ca2d37837bd2a430647a399baccfc461ed3c97bc3894f535ca94c234b966236e",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "tool_check": {
+   "added": [],
+   "base_fingerprint": "9096ba8eae2a32cec394b0282e35299b4bcf23b078ee5e1edf1ccb0c0a7d0f56",
+   "fingerprint": "9096ba8eae2a32cec394b0282e35299b4bcf23b078ee5e1edf1ccb0c0a7d0f56",
+   "manifest_fingerprint": "9096ba8eae2a32cec394b0282e35299b4bcf23b078ee5e1edf1ccb0c0a7d0f56",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  },
+  "weapon_attack": {
+   "added": [],
+   "base_fingerprint": "2ac5f84e1ddc6427137647ae129f1826a3ee9a39122fe07b2ae8dfc5aaa13107",
+   "fingerprint": "2ac5f84e1ddc6427137647ae129f1826a3ee9a39122fe07b2ae8dfc5aaa13107",
+   "manifest_fingerprint": "2ac5f84e1ddc6427137647ae129f1826a3ee9a39122fe07b2ae8dfc5aaa13107",
+   "removed": [],
+   "with_s1_override_in_memory": false
+  }
+ },
+ "pins_differing_from_evidence": [],
+ "versions": {
+  "base": {
+   "adapter": "15b-d20-29",
+   "manifest": "15b-manifest-21"
+  },
+  "head": {
+   "adapter": "15b-d20-30",
+   "manifest": "15b-manifest-22"
+  }
+ }
+}

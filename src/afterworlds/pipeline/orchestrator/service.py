@@ -3427,9 +3427,21 @@ class OrchestratorService:
                         rpg_sheet = self._apply_rpg_sheet_effects(
                             session, own, rpg_sheet
                         )
+                    # #231 M1: a newcomer has no row yet; its effects are
+                    # folded into its creation (encounters.admit, below).
+                    unmade = encounters.entering(
+                        adj_result.proposals, adj_result.subjects
+                    )
                     self._apply_subject_effects(
                         session,
-                        tuple(e for e in all_effects if not _own(e)),
+                        tuple(
+                            e
+                            for e in all_effects
+                            if not _own(e)
+                            and not (
+                                e.subject_kind == "creature" and e.subject_id in unmade
+                            )
+                        ),
                         rpg_sheet,
                         adj_result.subjects,
                     )
@@ -3456,6 +3468,7 @@ class OrchestratorService:
                     adj_result.proposals,
                     adj_result.subjects,
                     now=datetime.now(tz=UTC).isoformat(),
+                    effects=all_effects,
                 )
                 # A severed Troll Limb is created with the turn's end that
                 # severed it (CRD Issue 15d).
@@ -4175,23 +4188,31 @@ class OrchestratorService:
             MechanicalDecisionEventPayload,
             RollEventPayload,
         )
-        from afterworlds.pipeline.rpg.service import gamemaster_question_due
+        from afterworlds.pipeline.rpg.service import (
+            gamemaster_per_roll,
+            gamemaster_question_due,
+        )
 
         asked: AdjudicationPassResult | None = None
         # Bounded by the sequence's rolls (gamemaster_question_due), not the
         # proposal limit: one operation can roll for many savers.
         while delivery.gamemaster is not None:
+            gm_asked = [
+                e.payload.decision_snapshot
+                for e in delivery.events
+                if isinstance(e.payload, MechanicalDecisionEventPayload)
+                and e.payload.decision_snapshot.chooser == "gamemaster"
+            ]
             try:
                 gamemaster_question_due(
                     delivery.gamemaster[0],
-                    {
-                        e.payload.decision_snapshot.decision_id
-                        for e in delivery.events
-                        if isinstance(e.payload, MechanicalDecisionEventPayload)
-                        and e.payload.decision_snapshot.chooser == "gamemaster"
-                    },
+                    {s.decision_id for s in gm_asked},
                     sum(
                         isinstance(e.payload, RollEventPayload) for e in delivery.events
+                    ),
+                    # Every holder answered for, applied operations included.
+                    gamemaster_per_roll(
+                        delivery.prepared, (*gm_asked, delivery.gamemaster[0])
                     ),
                 )
             except AdjudicationPassError as exc:

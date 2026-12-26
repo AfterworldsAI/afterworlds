@@ -439,8 +439,14 @@ def _refusal(call: Any, kind: Any) -> Any:
     return refused.value
 
 
+#: A contest's check (``CONTESTED``) is an ability check too.
 _EVERY_ROLL = frozenset(
-    {RollPurpose.ABILITY_CHECK, RollPurpose.SKILL_CHECK, RollPurpose.SAVING_THROW}
+    {
+        RollPurpose.ABILITY_CHECK,
+        RollPurpose.SKILL_CHECK,
+        RollPurpose.CONTESTED,
+        RollPurpose.SAVING_THROW,
+    }
 )
 #: The printed Parry bonuses (``monsters-A-Z.md`` :1091, :5882, :7171,
 #: :10280, :11165, :12409, :17976).

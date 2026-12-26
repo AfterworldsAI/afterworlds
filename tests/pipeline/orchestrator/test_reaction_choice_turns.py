@@ -610,6 +610,136 @@ def test_a_blocked_resume_rolls_back_then_delivers_once(
         rig.orch.close()
 
 
+# ---------------------------------------------------------------------------
+# Two responders on one die: the GameMaster's sphinx and the familiar.
+# ---------------------------------------------------------------------------
+
+
+class _Both(_Familiar):
+    """:class:`_Familiar` with a second, GameMaster-controlled sphinx stored
+    in the story (``self.wild``): both are found by template and by id."""
+
+    wild: Any
+
+    def _templates(self, _story: UUID, keys: frozenset[str]) -> list[Any]:
+        if burst.SPHINX_OF_WONDER not in keys:
+            return []
+        found = []
+        with self._factory() as s:
+            for holder in (self.wild, self.goblin):
+                stored = state_store.get_creature(s, holder.subject_id)
+                assert stored is not None
+                found.append(type(holder)(stored, (), (), holder.index))
+        return found
+
+    def _subject(self, story: UUID, ref: Any) -> Any:
+        if ref.kind == "creature" and ref.subject_id == self.wild.subject_id:
+            return self.wild
+        return super()._subject(story, ref)
+
+
+def test_a_gamemasters_and_the_familiars_takes_on_one_die_deliver_and_conceal(
+    session_factory: Any, monkeypatch: pytest.MonkeyPatch, rolled: list[str]
+) -> None:
+    """Shown check, backend dice, one d20 (15 - 1 = 14 against DC 15). The
+    GameMaster's sphinx is asked in the pass and takes (+2); the Sojourner
+    is then asked about their familiar with faces and label only (no
+    GameMaster answer, holder or total) and takes (+2). Delivered: 18, both
+    uses spent. OOC evidence shows the Sojourner what they saw (14 + their
+    own 2), never the GameMaster's take, its holder or the final 18; a
+    replayed resume changes nothing, the evidence included."""
+    from afterworlds.pipeline.rpg.roll_evidence import RollEvidenceState
+    from tests.pipeline.rpg.test_ac1_contributor_comparison import _creature
+
+    rig, adjudication, familiar, sequences = _familiar_rig(session_factory, monkeypatch)
+    wild = _c27(
+        _creature(
+            {"creature": burst.SPHINX_OF_WONDER, "hp": 24, "spent": {_COUNTER: [0, 2]}}
+        )
+    )
+    with monkeypatch.context() as m, session_factory() as s:
+        m.setattr(state_store, "uuid4", lambda: wild.subject_id)
+        state_store.create_creature(
+            s,
+            rig.story_id,
+            "Riddle",
+            wild.stored.state,
+            rig.sheet.stored.binding,
+            now="t",
+        )
+        s.commit()
+    adjudication.__class__ = _Both
+    adjudication.wild = wild
+    provider = _Answering([], ["take", "take"])
+    real = _Both.adjudicate
+
+    def adjudicate(self: Any, ctx: Any, state: Any, sheet: Any, dice: Any, **kw: Any):  # type: ignore[no-untyped-def]
+        provider._proposals = self.rolls  # noqa: SLF001
+        monkeypatch.setattr(bursts, "_FakeProvider", lambda _rolls: provider)
+        return real(self, ctx, state, sheet, dice, **kw)
+
+    monkeypatch.setattr(_Both, "adjudicate", adjudicate)
+    try:
+        adjudication.rolls = [
+            {
+                **bursts.CLIMB,
+                "auras_in_range": [
+                    {"kind": "creature", "subject_id": str(wild.subject_id)},
+                    {"kind": "creature", "subject_id": str(familiar.subject_id)},
+                ],
+            }
+        ]
+        paused = rig.turn("I climb the crumbling wall.")
+        assert (
+            paused.disposition is PipelineDisposition.DELIVERED
+        ), paused.pipeline_error_summary
+        assert rolled == ["1d20"] and len(provider.asked) == 1
+        pending = sequences.current(rig.story_id).pending_decision
+        assert pending is not None
+        assert [o.option_id for o in pending.options] == [
+            f"take:{familiar.subject_id}",
+            reaction_choices.DECLINE,
+        ]
+        shown = pending.model_dump_json()
+        assert str(wild.subject_id) not in shown and "Riddle" not in shown
+        assert "total" not in pending.prompt.lower() and "DC" not in pending.prompt
+
+        ready = sequences.submit_decision(
+            _answer(pending, f"take:{familiar.subject_id}")
+        )
+        resumed = _resume(rig, ready)
+        assert (
+            resumed.disposition is PipelineDisposition.DELIVERED
+        ), resumed.pipeline_error_summary
+        assert rolled == ["1d20"]
+        assert _expended(session_factory, wild) == 1
+        assert _expended(session_factory, familiar) == 1
+        [row] = _audits(session_factory, rig)
+        assert json.loads(row.raw_rolls_json) == [_D20]
+        _explained(row, _D20)
+        assert sorted(_reaction_modifiers(row)) == [2, 2]
+        assert row.outcome == "success"
+
+        [proof] = _evidence(session_factory, rig, resumed.turn_id)
+        dumped = proof.model_dump_json()
+        for hidden in (str(wild.subject_id), str(familiar.subject_id), burst.ENTRY):
+            assert hidden not in dumped
+        assert proof.state is RollEvidenceState.INTENDED_HIDDEN, proof
+        assert proof.facts is not None
+        assert proof.facts.added == 2, proof
+        assert proof.facts.total is None  # a shown roll states no total
+        assert proof.facts.outcome == row.outcome
+
+        again = _resume(rig, ready)
+        assert again.disposition is PipelineDisposition.PIPELINE_ERROR
+        assert rolled == ["1d20"]
+        assert _expended(session_factory, wild) == 1
+        assert _expended(session_factory, familiar) == 1
+        assert _evidence(session_factory, rig, resumed.turn_id) == (proof,)
+    finally:
+        rig.orch.close()
+
+
 def test_a_familiar_with_no_uses_left_asks_nothing(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch, rolled: list[str]
 ) -> None:

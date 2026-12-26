@@ -107,8 +107,8 @@ class PublicRollFacts(BaseModel):
     Sojourner's own roll only (their submitted dice; dice plus visible
     modifiers). ``dc`` is the public target, never an attack's (a target's
     Armor Class is not public). ``outcome`` is the delivered outcome.
-    ``added``: what the Sojourner's own post-roll Reaction added, already in
-    ``total``."""
+    ``added``: what the Sojourner's own post-roll Reactions added, already in
+    ``total``; a GameMaster's take on the same die is never in either."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -280,6 +280,9 @@ class _Reaction:
     record: ResolvedAdjudicationRecord
     #: The delivered audit row's ``(total, outcome)``.
     delivered: tuple[int, str] | None = None
+    #: What the Sojourner's own takes added (they chose and saw these), within
+    #: ``added``; the rest is the GameMaster's.
+    own: int = 0
 
 
 #: A take answered the die, but its record does not prove the final result.
@@ -346,6 +349,7 @@ def _reaction(
         kind=kinds.pop(),
         gamemaster="gamemaster" in choosers,
         record=record,
+        own=sum(r["added"] for r in entries if r.get("chooser") == "player"),
     )
 
 
@@ -600,11 +604,17 @@ def _after_reaction(
     ):
         return _unverified(EvidenceBasis.UNPROVABLE_SHAPE)
     player = player_dice is not None  # raw values are complete (own above)
-    shown_bonus = reaction.kind == "roll_bonus" and not reaction.gamemaster
-    seen = public_sum + (reaction.added if shown_bonus else 0)
-    if not shown_bonus or (player and seen != total):
-        # A GameMaster's take (its holder may be unperceived), a raised AC
-        # (never public), or a hidden modifier: intended, never explained.
+    # The Sojourner saw what their own takes added, never a GameMaster's.
+    mine = reaction.own if reaction.kind == "roll_bonus" else 0
+    seen = public_sum + mine
+    if (
+        reaction.kind != "roll_bonus"
+        or reaction.gamemaster
+        or (player and seen != total)
+    ):
+        # A GameMaster's take (its holder may be unperceived; with several
+        # takes, neither its amount nor how many), a raised AC (never
+        # public), or a hidden modifier: intended, never explained.
         return (
             RollEvidenceState.INTENDED_HIDDEN,
             EvidenceBasis.CONCEALED_CONTEXT,
@@ -612,6 +622,7 @@ def _after_reaction(
                 outcome=outcome,
                 player_dice=player_dice,
                 total=seen if player else None,
+                added=mine,
             ),
         )
     # The Sojourner's own take: they chose it, shown the amount it adds.

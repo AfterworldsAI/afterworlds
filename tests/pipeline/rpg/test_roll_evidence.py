@@ -885,12 +885,16 @@ def _decide(
     options: tuple[str, ...] = ("take", "decline"),
     order: int = 2,
     carry: bool = True,
+    earlier: tuple[tuple[str, str], ...] = (),
 ) -> None:
     """A Reaction's answer to the story's one roll as production writes it:
     the decision ``steps.build_decision`` freezes with ``reaction_choices``'
     own ids, on the event completing the operation, carrying its record as
     ``SequenceDice.claim_reactions`` claims it (``sequence._write_steps``).
-    ``"take"`` stands for the take's id; *total*/*outcome* are the record's."""
+    ``"take"`` stands for the take's id; *total*/*outcome* are the record's.
+    *earlier*: other holders' ``(chooser, accepted)`` answers to the same die,
+    asked first (``SequenceDice._reactions`` plan order), each its own
+    decision event; the record carries every take."""
     from afterworlds.models.enums import RollVisibility
     from afterworlds.models.rpg import ResolvedAdjudicationRecord
     from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest
@@ -903,45 +907,48 @@ def _decide(
     from afterworlds.pipeline.rpg.steps import SequenceDice, build_decision
 
     sequence_id, mine = _sequence_id(s, story), ("character", str(story.character_id))
-    gamemaster = chooser == "gamemaster"
-    responder = Responder(
-        holder=("creature", str(uuid4())),
-        name="Sphinx of Wonder",
-        response=Response(
-            "monsters.sphinxes.sphinx_of_wonder",
-            "Burst of Ingenuity",
-            amount,
-            kind=kind,  # type: ignore[arg-type]
-        ),
-        rollers=frozenset(),
-        chooser=None if gamemaster else mine,
-        left=None,
-        spend=(),
-    )
-
-    def named(o: str) -> str:
-        return option_id(responder) if o == "take" else o
-
-    decision = build_decision(
-        DecisionRequest(
-            decider=("gamemaster", "") if gamemaster else mine,
-            prompt="Stealth: the d20 shows 12.",
-            options=tuple(DecisionOption(named(o), o, ()) for o in options),
-            source_refs=(responder.response.source_ref,),
-        ),
-        sequence_id=sequence_id,
-        operation=0,
-        index=0,
-        gamemaster=gamemaster,
-    )
     dice_source = SequenceDice(
         backend=None,  # type: ignore[arg-type]
         sequence_id=sequence_id,
         actor=mine,
         player_rolls=True,
     )
-    if accepted == "take":
-        dice_source.taken[0] = [Taken(responder, die, amount)]
+    asked = []
+    for index, (who, answer) in enumerate((*earlier, (chooser, accepted))):
+        gamemaster = who == "gamemaster"
+        responder = Responder(
+            holder=("creature", str(uuid4())),
+            name="Sphinx of Wonder",
+            response=Response(
+                "monsters.sphinxes.sphinx_of_wonder",
+                "Burst of Ingenuity",
+                amount,
+                kind=kind,  # type: ignore[arg-type]
+            ),
+            rollers=frozenset(),
+            chooser=None if gamemaster else mine,
+            left=None,
+            spend=(),
+        )
+
+        def named(o: str, responder: Any = responder) -> str:
+            return option_id(responder) if o == "take" else o
+
+        decision = build_decision(
+            DecisionRequest(
+                decider=("gamemaster", "") if gamemaster else mine,
+                prompt="Stealth: the d20 shows 12.",
+                options=tuple(DecisionOption(named(o), o, ()) for o in options),
+                source_refs=(responder.response.source_ref,),
+            ),
+            sequence_id=sequence_id,
+            operation=0,
+            index=index,
+            gamemaster=gamemaster,
+        )
+        asked.append((decision, named(answer)))
+        if answer == "take":
+            dice_source.taken.setdefault(0, []).append(Taken(responder, die, amount))
     record = dice_source.claim_reactions(
         ResolvedAdjudicationRecord(
             check_label="Stealth",
@@ -958,30 +965,35 @@ def _decide(
         ),
         0,
     )
-    carried = {
-        "records": [{"operation_index": 0, "record": record.model_dump(mode="json")}],
-        "operation_index": 0,
-        "decision_index": 0,
-    }
-    payload = MechanicalDecisionEventPayload(
-        decision_snapshot=decision, accepted_decision_option_id=named(accepted)
-    )
-    s.add(
-        ActionResolutionEventORM(
-            event_id=str(uuid4()),
-            sequence_id=str(sequence_id),
-            step_id=str(decision.step_id),
-            story_id=str(story.story_id),
-            session_id=str(story.session_id),
-            character_id=str(story.character_id),
-            event_order=order,
-            kind=ResolvedStepKind.MECHANICAL_DECISION.value,
-            mechanical_provenance=json.dumps(carried if carry else {}),
-            provisional_effects_json="[]",
-            created_at=_NOW.isoformat(),
-            payload_json=payload.model_dump_json(),
+    for index, (decision, option) in enumerate(asked):
+        last = index == len(asked) - 1
+        carried = {
+            "records": [
+                {"operation_index": 0, "record": record.model_dump(mode="json")}
+            ],
+            "operation_index": 0,
+            "decision_index": index,
+        }
+        payload = MechanicalDecisionEventPayload(
+            decision_snapshot=decision, accepted_decision_option_id=option
         )
-    )
+        s.add(
+            ActionResolutionEventORM(
+                event_id=str(uuid4()),
+                sequence_id=str(sequence_id),
+                step_id=str(decision.step_id),
+                story_id=str(story.story_id),
+                session_id=str(story.session_id),
+                character_id=str(story.character_id),
+                event_order=order + index,
+                kind=ResolvedStepKind.MECHANICAL_DECISION.value,
+                # The record rides on the step completing the operation.
+                mechanical_provenance=json.dumps(carried if carry and last else {}),
+                provisional_effects_json="[]",
+                created_at=_NOW.isoformat(),
+                payload_json=payload.model_dump_json(),
+            )
+        )
     s.flush()
     _reproject(s, sequence_id, story)
 
@@ -1286,4 +1298,158 @@ def test_an_audit_row_edited_after_a_take_is_a_mismatch(
 
     assert evidence.state is RollEvidenceState.CONFIRMED_INCONSISTENCY
     assert evidence.basis is EvidenceBasis.LEDGER_MISMATCH
+    assert evidence.facts is None
+
+
+# --- several responders on one die (C27, #231 M1) ---------------------------
+#
+# Two Sphinxes of Wonder (or one beside the Sojourner's familiar) may each
+# answer the same check with Burst of Ingenuity: each adds 2 (no same-name
+# rule for creature features; SRD 5.2.1 ``spells.md``:252 is spells only).
+# The die shows 12 + 2 = 14 against DC 15.
+
+
+def test_two_gamemaster_takes_on_one_die_are_intended_and_never_counted(
+    session: Session,
+) -> None:
+    """+4 from two GameMaster holders made 14 an 18: only the delivered
+    outcome and what the Sojourner saw; neither amount, nor how many."""
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(session, story, total=18, earlier=(("gamemaster", "take"),))
+
+    (evidence,) = _read(session, story)
+
+    assert _delivered(session) == (18, "success")
+    assert evidence.state is RollEvidenceState.INTENDED_HIDDEN
+    assert evidence.basis is EvidenceBasis.CONCEALED_CONTEXT
+    assert evidence.facts is not None
+    assert evidence.facts.model_dump() == {
+        "outcome": "success",
+        "player_dice": (12,),
+        "total": 14,
+        "dc": None,
+        "added": 0,
+    }
+
+
+def test_the_sojourners_take_beside_a_gamemasters_shows_only_their_own(
+    session: Session,
+) -> None:
+    """The GameMaster's sphinx then the familiar (plan order): 14 + 2 + 2.
+    The Sojourner saw 16 (their dice, visible modifier and their own +2);
+    the GameMaster's +2 and the final 18 never leave the reader."""
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(
+        session,
+        story,
+        chooser="sojourner",
+        total=18,
+        earlier=(("gamemaster", "take"),),
+    )
+
+    (evidence,) = _read(session, story)
+
+    assert _delivered(session) == (18, "success")
+    assert evidence.state is RollEvidenceState.INTENDED_HIDDEN
+    assert evidence.facts is not None
+    assert evidence.facts.model_dump() == {
+        "outcome": "success",
+        "player_dice": (12,),
+        "total": 16,
+        "dc": None,
+        "added": 2,
+    }
+
+
+@pytest.mark.parametrize(
+    ("earlier", "chooser", "state", "seen", "added"),
+    [
+        # The GameMaster declined; only the Sojourner's own take stands.
+        ((("gamemaster", "decline"),), "sojourner", RollEvidenceState.PUBLIC, 16, 2),
+        # The familiar declined; the GameMaster's take stays concealed.
+        (
+            (("sojourner", "decline"),),
+            "gamemaster",
+            RollEvidenceState.INTENDED_HIDDEN,
+            14,
+            0,
+        ),
+    ],
+)
+def test_a_decline_beside_a_take_counts_only_the_take(
+    session: Session,
+    earlier: tuple[tuple[str, str], ...],
+    chooser: str,
+    state: RollEvidenceState,
+    seen: int,
+    added: int,
+) -> None:
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(session, story, chooser=chooser, earlier=earlier)
+
+    (evidence,) = _read(session, story)
+
+    assert _delivered(session) == (16, "success")
+    assert evidence.state is state
+    assert evidence.facts is not None
+    assert (evidence.facts.outcome, evidence.facts.total) == ("success", seen)
+    assert evidence.facts.added == added
+
+
+@pytest.mark.parametrize("chooser", ["gamemaster", "sojourner"])
+def test_a_take_on_initiative_proves_nothing_from_the_encounter_record(
+    session: Session, chooser: str
+) -> None:
+    """Initiative is a Dexterity check Burst may answer; its start/join
+    record states every combatant's dice with no per-die total (``total=0``,
+    ``undetermined``, ``adapter._resolve_encounter``), so neither the raw die
+    nor an invented final total is reported."""
+    story = _Story()
+    _write(
+        session,
+        story,
+        kind=ResolvedStepKind.PLAYER_ROLL,
+        mods=(_mod(2),),
+        dc=None,
+        purpose=RollPurpose.ABILITY_CHECK,
+    )
+    _decide(session, story, chooser=chooser, total=0, outcome="undetermined")
+
+    (evidence,) = _read(session, story)
+
+    assert _delivered(session)[0] == 16  # the row states the take
+    assert evidence.state is RollEvidenceState.UNVERIFIED
+    assert evidence.facts is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        # Two takes, but the record states only one's amount.
+        {"total": 16},
+        # A several-roller operation's record (a save effect, Initiative)
+        # states every roller's dice, not this die's alone: unproved.
+        {"raw": (12, 7)},
+    ],
+)
+def test_several_takes_the_record_does_not_prove_prove_nothing(
+    session: Session, change: dict[str, Any]
+) -> None:
+    story = _Story()
+    _write(session, story, kind=ResolvedStepKind.PLAYER_ROLL, mods=(_mod(2),))
+    _decide(
+        session,
+        story,
+        chooser="sojourner",
+        earlier=(("gamemaster", "take"),),
+        **{"total": 18, **change},
+    )
+
+    (evidence,) = _read(session, story)
+
+    assert evidence.state is RollEvidenceState.UNVERIFIED
+    assert evidence.basis is EvidenceBasis.UNPROVABLE_SHAPE
     assert evidence.facts is None

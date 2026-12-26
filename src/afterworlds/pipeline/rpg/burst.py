@@ -14,11 +14,13 @@ own bound fact (:func:`.reaction_choices.executable`).
 
 Whether the sphinx spends its Reaction and a use is the choice of whoever
 controls it. Where the pass can ask it after the die (the service's
-``_answering``: sequences on, a settled sheet check or a creature's save
-effect, one holder, answering one roller by the list or several per roller),
-it is asked there. Any other roll it can answer is refused before any die (the precise
-refusal: Initiative, contests and a fall's save, whose totals or routes do
-not read the bonus yet), and every case it cannot answer rolls as before:
+``_answering``: sequences on, a settled sheet check, a creature's save
+effect, a contest or an encounter's Initiative, every bearing holder
+executable, each answering one roller by the list or several per roller),
+each is asked there in turn. Any other roll it can answer is refused before
+any die (the precise refusal: a turn start's death save and a fall's save,
+whose routes do not ask it yet), and every case it cannot answer rolls as
+before:
 
 * it is dead, a familiar recorded away (dismissed), or unable to take
   Reactions (its own conditions: :func:`.conditions.cannot_act`);
@@ -33,14 +35,16 @@ Range is the GameMaster's spatial fact, stated in the operation's
 ``auras_in_range`` as for another combatant's covering trait
 (:func:`.prose_holds.check_covering`): unstated while a holder could answer,
 it is asked; an empty list runs; a named holder refuses. The sphinx's own roll
-needs no range. One naming cannot say which of several rollers is near, so a
-creature's save effect states it per roller in ``reaction_coverage``
-(:func:`coverage`): the holder bears on exactly the targets named and its own
-save, each asked in turn until it takes, and a list naming it where it could
+needs no range. One naming cannot say which of several rollers is near, so an
+operation with several rollers (a creature's save effect, a contest, an
+encounter's Initiative) states it per roller in ``reaction_coverage``
+(:func:`coverage`): the holder bears on exactly the rollers named and its own
+roll, each asked in turn until it takes, and a list naming it where it could
 answer two or more refuses; another holder's range left unstated there is
-asked before any die. A fall's save has no GameMaster answer, so the map decides
-(:func:`fall`). Details name no holder or trait: the story may hold a sphinx
-the player has not met.
+asked before any die. A shared Initiative roll is one roll: answering any
+member answers its whole group (:func:`shared_rolls`). A fall's save has no
+GameMaster answer, so the map decides (:func:`fall`). Details name no holder
+or trait: the story may hold a sphinx the player has not met.
 """
 
 from __future__ import annotations
@@ -104,7 +108,8 @@ _ENTRY_OPS = frozenset(
 
 _ASKED = (
     "another creature's trait may change this ability check or saving throw; "
-    "state auras_in_range (an empty list if none covers it)"
+    "state auras_in_range (an empty list if none covers it), or, where the "
+    "operation has several rollers, reaction_coverage per roller"
 )
 _HELD = (
     "a creature's Reaction can change this ability check or saving throw and "
@@ -169,6 +174,51 @@ def rollers(
             return out  # the operation's own preflight refuses it, in order
         out |= {(m.kind, str(m.subject_id)) for g in prepared.groups for m in g.members}
     return out
+
+
+def shared_rolls(
+    proposal: RollProposal,
+    sheet: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+) -> dict[tuple[str, str], frozenset[tuple[str, str]]]:
+    """Each combatant rolling Initiative in *proposal* with every member of
+    its group: "the GM makes a single roll, so each member of the group has
+    the same Initiative" (``playing-the-game.md``:891). A Reaction answering
+    one member's Initiative answers that one roll, the whole group's. Empty
+    for any other operation, or one its own preflight refuses."""
+    if proposal.operation not in _ENTRY_OPS:
+        return {}
+    from afterworlds.pipeline.rpg import encounters
+
+    try:
+        prepared = encounters.prepare_start(proposal, sheet, subjects)
+    except AdjudicationRefusal:
+        return {}  # the operation's own preflight refuses it, in order
+    out: dict[tuple[str, str], frozenset[tuple[str, str]]] = {}
+    for group in prepared.groups:
+        keys = frozenset((m.kind, str(m.subject_id)) for m in group.members)
+        out.update(dict.fromkeys(keys, keys))
+    return out
+
+
+def grouped(
+    bearing: list[tuple[TurnSubject, frozenset[tuple[str, str]]]],
+    groups: Mapping[tuple[str, str], frozenset[tuple[str, str]]],
+) -> tuple[list[tuple[TurnSubject, frozenset[tuple[str, str]]]], set[str]]:
+    """*bearing* with each holder's rollers widened to the whole of every
+    shared roll it answers (:func:`shared_rolls`), and the ids of holders so
+    widened whose rollers are now exactly one roll each (its own group's, or
+    the groups the GameMaster's per-roller range names)."""
+    if not groups:
+        return bearing, set()
+    out: list[tuple[TurnSubject, frozenset[tuple[str, str]]]] = []
+    exact: set[str] = set()
+    for holder, rollers in bearing:
+        wide = frozenset().union(*(groups.get(r, frozenset({r})) for r in rollers))
+        out.append((holder, wide))
+        if wide != rollers:
+            exact.add(str(holder.subject_id))
+    return out, exact
 
 
 def answers(
@@ -276,21 +326,52 @@ def check(
 
 
 def coverage(
-    selection: CreatureSaveEffectSelection, holders: Iterable[str]
-) -> dict[str, frozenset[tuple[str, str]]]:
-    """*selection*'s ``reaction_coverage``: each holder id with exactly the
-    other targets the GameMaster places within its range. Refused before any
-    die: a holder that is no Burst holder of the story (*holders*, by id),
-    one named twice or also in ``auras_in_range``, and rollers that repeat,
-    name the holder itself (its own save needs no range) or are not the
-    effect's targets. Details name no holder (it may be unmet)."""
+    proposal: RollProposal,
+    holders: Iterable[str],
+    rolling: Iterable[tuple[str, str]] = (),
+) -> dict[str, frozenset[tuple[str, str]]] | None:
+    """*proposal*'s per-roller range (``reaction_coverage``) where it has
+    several rollers and states range per roller: a creature's save effect
+    (its targets), a contest (both participants) or an encounter's start or
+    join (*rolling*: every combatant rolling Initiative, :func:`rollers`).
+    ``None`` for any other operation (one ``auras_in_range`` naming).
+
+    Each holder id maps to exactly the other rollers the GameMaster places
+    within its range. Refused before any die: a holder that is no Burst
+    holder of the story (*holders*, by id), one named twice or also in
+    ``auras_in_range``, and rollers that repeat, name the holder itself (its
+    own roll needs no range) or are not the operation's rollers. Details
+    name no holder (it may be unmet)."""
+    selection: CreatureSaveEffectSelection | RollProposal
+    targets: set[tuple[str, str]]
+    entry = proposal.operation in _ENTRY_OPS
+    if proposal.reaction_coverage and proposal.contest is None and not entry:
+        # Never silently dropped: only a contest and an encounter's
+        # Initiative read it at this level.
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            "reaction_coverage is stated on an operation that does not read it",
+        )
+    if proposal.creature_save_effect is not None:
+        selection = proposal.creature_save_effect
+        targets = {(t.kind, str(t.subject_id)) for t in selection.targets}
+    elif proposal.contest is not None:
+        selection = proposal
+        targets = {
+            (p.subject.kind, str(p.subject.subject_id))
+            for p in (proposal.contest.initiator, proposal.contest.resister)
+        }
+    elif entry:
+        selection = proposal
+        targets = set(rolling)
+    else:
+        return None
     known = set(holders)
     named = {
         str(r.subject_id)
         for r in selection.auras_in_range or ()
         if r.kind == "creature"
     }
-    targets = {(t.kind, str(t.subject_id)) for t in selection.targets}
     out: dict[str, frozenset[tuple[str, str]]] = {}
     for c in selection.reaction_coverage or ():
         holder = str(c.holder.subject_id)
@@ -306,7 +387,7 @@ def coverage(
         elif ("creature", holder) in rollers:
             detail = "lists a holder's own save, which needs no range"
         elif set(rollers) - targets:
-            detail = "names a roller that is not a target of this effect"
+            detail = "names a roller that is not a roller of this operation"
         else:
             out[holder] = frozenset(rollers)
             continue
@@ -384,8 +465,8 @@ def bearing_on(
         raise AdjudicationRefusal(
             RefusalKind.INVALID_SELECTION,
             "auras_in_range names a creature whose Reaction could answer "
-            "several of this effect's saves, and one list cannot say which; "
-            "name the targets within its range in reaction_coverage instead",
+            "several of this operation's rolls, and one list cannot say which; "
+            "name the rollers within its range in reaction_coverage instead",
         )
     return asked, out
 

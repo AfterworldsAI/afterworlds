@@ -459,8 +459,10 @@ def roll(
         replace(first_request, counterpart=(second.expression, second_request)),
     )
     second_dice = request(dice, second.expression, second_request)
-    first_total = first_dice.chosen + first.modifier
-    second_total = second_dice.chosen + second.modifier
+    # ``bonus``: a post-roll Reaction's (Burst of Ingenuity, #231 M1), stated
+    # on the record's ``reactions`` by the sequence that asked it.
+    first_total = first_dice.chosen + first.modifier + first_dice.bonus
+    second_total = second_dice.chosen + second.modifier + second_dice.bonus
     resolution = compare(
         contest_id,
         (first.ref, uuid5(contest_id, "first"), first_total),

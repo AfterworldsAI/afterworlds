@@ -23,7 +23,7 @@ decision options and effects.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -618,8 +618,8 @@ class SequenceDice:
         asked on a shown roll only; a hidden one keeps the use (standing
         default, as hidden Initiative never asks). The GameMaster is asked
         in the same adjudication (:meth:`decide_gm`)."""
-        if snapshot.contest is not None:
-            return result, last  # a contest total reads no bonus: held earlier
+        # A contest participant's die is answered before the contest is
+        # compared (``roll_described``), so its resolution reads the bonus.
         faces = tuple(result.raw_rolls) or (result.chosen,)
         self._last = (snapshot, result, hidden)
         for responder in self.responders:
@@ -774,6 +774,13 @@ class SequenceDice:
             Taken(responder, index, responder.response.amount)
         )
         return True
+
+    def renew(self, holders: Iterable[tuple[str, str]]) -> None:
+        """*holders* may react again in this run: a turn start renewed their
+        Reaction ("until the start of your next turn"; a typed per-turn
+        holder's on every turn). The caller walks the Turn's records in
+        order, so a take after the renewal is seen again from its record."""
+        self._reacted.difference_update(holders)
 
     def claim_reactions(self, record: Any, operation: int) -> Any:
         """*record* (a ``ResolvedAdjudicationRecord``) carrying *operation*'s
@@ -1006,6 +1013,11 @@ class SequenceDice:
                 raise ActionSequenceIntegrityError(
                     "an accepted decision is not reproduced by the current state"
                 )
+            # A contest's resolution rides on its last step, which may be
+            # this answer (Burst on a participant's die), as in :meth:`decide`.
+            accepted = done[index].contest_resolution
+            if accepted is not None:
+                self._resolutions[accepted.contest_id] = accepted
             return done[index].option_id
         accept = self.accept
         if isinstance(accept, AcceptedDecision) and (

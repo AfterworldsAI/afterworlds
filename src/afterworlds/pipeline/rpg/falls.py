@@ -558,7 +558,13 @@ def relentless_asked(fall: FallRoll, mover: TurnCharacter) -> bool:
     """Whether *fall* would offer *mover* Relentless Rage's save: it is
     raging with the feature and the fall's damage drops it to 0 without
     killing it (:func:`.damage.with_relentless_rage`). A worn Ring leaves no
-    damage; Slow Fall's answer is not known yet, so either amount counts."""
+    damage; Slow Fall's answer is not known yet, so either amount counts.
+
+    #231 M1: nor is a reroll's. The mover's post-roll reroll of the fall's
+    die (Heroic Inspiration: one die, :func:`.rerolls.choices`) is asked
+    before the damage, and the save a resumed sequence reaches is never
+    scanned again (``sequence._replay``), so every total one reroll of an
+    eligible die can leave counts too."""
     from afterworlds.pipeline.rpg import rage
 
     index = mover.index
@@ -567,10 +573,10 @@ def relentless_asked(fall: FallRoll, mover: TurnCharacter) -> bool:
     assert index is not None  # noqa: S101 — a holder's authority is resolved
     if fall.expression and _descent(mover, index) is not None:
         return False
-    amounts = {fall.total}
+    amounts = {fall.total, *(_rerolled(fall, mover) if fall.expression else ())}
     slow = _slow_fall(mover, index) if fall.expression else None
     if slow is not None:  # either answer may be the one that drops it to 0
-        amounts.add(max(0, fall.total - slow[0]))
+        amounts |= {max(0, a - slow[0]) for a in amounts}
     return any(
         take_damage(
             mover, amount, DamageType.BLUDGEONING, critical=False, relentless=True
@@ -579,6 +585,28 @@ def relentless_asked(fall: FallRoll, mover: TurnCharacter) -> bool:
         for amount in amounts
         if amount > 0
     )
+
+
+def _rerolled(fall: FallRoll, mover: TurnCharacter) -> set[int]:
+    """The fall's totals after the mover rerolls one die of its pool
+    (:func:`.rerolls.choices`: a die whose face a held reroll applies to; a
+    second ability rerolls only that same die, so no other total is
+    reachable)."""
+    from afterworlds.pipeline.rpg import rerolls
+
+    holder = rerolls.holder_of(mover)
+    if holder is None:
+        return set()
+    _, sides, _, _ = parse_expression(fall.expression)
+    purpose = fall_request(fall.depth_ft, ("character", str(mover.sheet_id))).purpose
+    return {
+        fall.total - face + k
+        for source in (holder.luck, holder.heroic)
+        if source is not None
+        for face in set(fall.raw_rolls)
+        if source.applies(purpose, sides, face)
+        for k in range(1, sides + 1)
+    }
 
 
 def fall_record(

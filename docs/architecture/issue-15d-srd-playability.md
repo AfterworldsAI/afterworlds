@@ -7,7 +7,8 @@ Inspiration, auras and the four M1 regression fixes) is merged at
 #258 at `ee8e56a7`. The current branch and evidence status is in "M1 current
 status (combat styles on C26, 22 December 2026)". It supersedes every
 earlier status section where they differ; earlier sections stay as dated
-records.
+records. The latest status is "M1 current status (Reaction resolution on
+C27, 25 December 2026)".
 
 ## Evidence binding
 
@@ -4130,6 +4131,176 @@ guarded or open as above.
 * publication or activation.
 
 Graphify was not run for this update.
+
+## M1 current status (Reaction resolution on C27, 25 December 2026; `crd-15d/m1-reaction-resolution`)
+
+This supersedes the 24 December list where they differ. It describes the
+integrated branch on `87864fde`. Merged #262 includes 15b-52, and this PR
+proposes its amendment 15b-53; both await Owner review. No row closes, M1 is not
+claimed met, and nothing is published or activated. The test results cited
+are focused diagnostics only, not full gates, CI or review results.
+
+### Binding
+
+* Release C27, unchanged (no new oracle).
+* Versions `15b-manifest-22` / `15b-d20-30`. `contest`, `start_encounter`
+  and `join_encounter` join the Reaction-answer operations; their pins move
+  (contest `4138635e…`, start/join `ca2d3783…`), and no other pin moves.
+  A test pins that every runtime-answerable operation is certified for it.
+* Prompt v52: the top-level `reaction_coverage` for a contest and for
+  Initiative; several holders asked in turn.
+* Inventory: the header binds C27 with `15b-d20-30` / `15b-manifest-22`
+  and the current Reactions exclusion. It closes **0 rows**.
+
+### Resolution rules (SRD 5.2.1 first; no Owner tradeoff found)
+
+* **Several holders add.** No same-name rule covers creature traits, so two
+  Bursts on one roll each add 2. Under Simultaneous Effects the turn's
+  owner orders simultaneous effects; identical +2s commute, so nothing is
+  offered. Each holder decides independently, asked in a fixed order
+  (GameMaster holders by id, then the Sojourner's own), which replays
+  identically.
+* **Contests and Initiative** read the bonus. Range per roller is the
+  GameMaster's stated fact; a shared Initiative roll is answered for its
+  whole group; ties follow the answered totals and then `tie_order`.
+* **Windows.** A take spends the holder's Reaction for the rest of the
+  resolution; a turn start in the run renews it as the commit does (own
+  turn; a typed per-turn holder every turn). A decline spends nothing. A
+  later attack on a Knight that already parried lands with no question. A
+  Burst holder whose own turn starts later in the same Turn is asked
+  again after that turn start (AC1 `burst_of_ingenuity` case 34, formerly
+  an over-hold).
+* **Eligibility at binding.** Each Burst holder is judged again on the
+  state the die is rolled in. Before this fix, a holder with a timed
+  Incapacitated condition, such as Stunned, counted as able at preflight
+  because the condition might lapse at a turn edge, and it was then bound
+  without a second check. A Stunned sphinx could be asked about a check
+  before its stun lapsed, or after an unrelated edge that left it Stunned.
+  Now it is asked only once the condition has actually lapsed, and a holder
+  with no daily use left is not asked
+  (`tests/pipeline/rpg/test_burst_eligibility.py`).
+* **Falls.** A fall is scanned at announce for any total one eligible
+  reroll could leave. Before this, a reroll that dropped a raging Barbarian
+  to 0 HP rolled Relentless Rage's save beside an able sphinx unscanned.
+  Where only the reroll could reach the save, this now over-holds.
+* **New entrant.** A newcomer sphinx's take on its own entry Initiative is
+  applied to the state it is created with in the same Turn (before, the Turn
+  failed after the GameMaster was asked). Its Reaction is spent until its
+  first turn. The same holds when the start pauses for the Sojourner's own
+  Initiative die and is reloaded. The delivering Turn asks the GameMaster
+  once per holder and roll, then creates the sphinx once, under the id the
+  announcing Turn minted.
+
+### Visibility
+
+| Who | Sees |
+| --- | --- |
+| GameMaster | Each question: the holder, Reaction, amount and roll facts; the total includes earlier takes on that die, but not which holder took them. |
+| Sojourner, own familiar, shown roll | The faces and the roll's label only. Never another holder's answer, an amount, a total, a DC or an AC. |
+| Sojourner, hidden roll | Not asked; the use is kept. A GameMaster sphinx is still asked on a hidden Initiative start (backend only). |
+| Out-of-character evidence | GameMaster takes are `INTENDED_HIDDEN`. Beside a GameMaster take, only the Sojourner's own +2 is shown. A take on a several-roller operation is `UNVERIFIED`. |
+| Player's Initiative line (`adapter.initiative_line`) | Each seen roll's total and the seen acting order. The total is truthful: a GameMaster +2 is in it, unexplained, a numerical anomaly the Owner accepts. It never shows the record's `reaction` key, the holder, its trait or its id. An unseen roll or combatant is left out entirely, so hidden plot and ambushes stay protected. |
+
+### Still held (precise, before any die)
+
+* Burst on the `initiative` operation, a first-aid check, a death save or
+  a fall's Relentless Rage save.
+* Burst chosen by the GameMaster in a Turn whose move triggered
+  Opportunity Attacks. The guard is vacuous for Parry, because on an
+  interrupted move every attack targets the mover, a character.
+* A fall where only an eligible reroll could reach Relentless Rage's save
+  beside a bearing holder: an over-hold (see Falls).
+* Every 24 December hold not listed as lifted below.
+
+Lifted:
+* contests;
+* Initiative at a start or join;
+* several holders on one roll;
+* Parry after a turn start that followed an earlier attack;
+* Burst by a holder whose own turn starts later in the same Turn.
+
+### Evidence (focused diagnostics, 25 December 2026)
+
+These runs were made before final integration and were not repeated on the
+integrated tree. A focused run passed 256 tests:
+* `test_burst_of_ingenuity.py` (two sphinxes take/take +4, take/decline,
+  decline/take; per-roller coverage);
+* `test_initiative_burst.py` and the delivered `test_initiative_burst_turn.py`
+  (newcomer fold with its negative control);
+* `test_burst_contests.py` and `test_reaction_question_budget.py`;
+* `test_reaction_choice_turns.py` (a GameMaster and a familiar take on one
+  die; the player question carries no GameMaster holder, total or DC;
+  unchanged on a replayed resume);
+* `test_roll_evidence.py`, `test_c27_certification.py`,
+  `test_m1_reaction_prompt.py`, `test_gamemaster_resume.py`; and
+* `test_fall_reroll_burst_turn.py`.
+
+A separate pytest run without coverage passed the 5 Parry-window tests:
+`tests/pipeline/rpg/test_m1_parry_windows.py` and the delivered
+`tests/pipeline/orchestrator/test_parry_window_turns.py`. They cover a take,
+after which the next attack lands unasked; a decline, after which the
+holder is asked again; and a Marilith renewed at another creature's turn
+start.
+
+Added on the integrated branch, and not counted in the runs above:
+* `tests/pipeline/orchestrator/test_newcomer_burst_resume.py`. It runs four
+  delivered cases: a newcomer or a stored bystander sphinx as the holder,
+  each with a take or a decline. Each case uses a player-rolled Initiative
+  die, a reload, the GameMaster's question on the delivering Turn, and the
+  Writer's Initiative line. The stored bystander is one the player does not
+  see.
+* AC1 `burst_of_ingenuity` case 34 for the lifted later-own-turn hold, with
+  its pair, case 35.
+* `tests/pipeline/rpg/test_burst_eligibility.py` (3 cases). A stun lapses at
+  the sphinx's own turn start, so only the later check asks it. A stun that
+  survives an unrelated edge means no check asks it, even with a take
+  scripted.
+
+Limits:
+* **Hidden entrant.** A newcomer that is unseen (a hidden map token) is not
+  exercised on the resume path.
+* **A Parry holder spending its Reaction again in one window is
+  unreachable.**
+  * The preflight's action economy refuses an attack on a holder inside
+    its own turn before any die, so "Parry, then its own Ready" never
+    reaches the dice.
+  * A creature's own Reaction-spending operation (its Opportunity Attack,
+    a Ready firing) exists only as a trigger decision. Triggers are
+    admitted only on an interrupted Sojourner move, whose Turn holds no
+    attack on a creature.
+  * Within a run, a second post-roll take by one holder is refused.
+* **Not witnessed end to end:** a delivered own-turn Parry renewal. It
+  exceeds the five-proposal limit, and the knockout projection blocks it.
+  The renewal is covered at run level.
+* **Parry against a moving holder.** No rig witnesses end to end the
+  GameMaster's Parry on the Sojourner's Opportunity Attack against a moving
+  holder. A Knight cannot move at all (a pre-existing #211 gap).
+* **The GameMaster's question** shows a total that includes earlier takes
+  on that die, but not which holder took them. A shared Initiative roll
+  names one member as its roller, and the prompt says it stands for the
+  group.
+* Familiars are seeded state; no route acquires one (M3).
+* Distance is never measured.
+* A contest take's `UNVERIFIED` result follows from code order and is not
+  pinned by a test.
+
+### M1: remaining besides the Owner playtest (supersedes the 24 December list)
+
+1. **Owner review** of this PR, 15b-52 and 15b-53, and the M1 playtest.
+2. **The holds above**, and the 24 December items not lifted here. The
+   carried "paused Relentless Rage save not rechecking the sphinx" is fixed
+   on the reroll path, with the over-hold above.
+3. **Open:**
+   * Falls (unverified): when the Sojourner's move triggers Opportunity
+     Attacks, the fall scan reads the landed map without the Turn's creature
+     moves. If those moves come before the fall in the fiction, it reads a
+     stale sphinx position. This needs a fiction-order decision or #211
+     work.
+   * Per-die final totals, if several-roller takes should be proved rather
+     than `UNVERIFIED` (optional).
+
+**Not claimed:** row closure, the M1 exit, Owner acceptance, CI or review
+results, closure of #231, or publication or activation.
 
 ## Surfaced for the Owner
 
