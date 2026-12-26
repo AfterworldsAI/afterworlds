@@ -40,7 +40,7 @@ def _commit(ref: str) -> str:
 def test_each_pin_is_the_reviewed_commits_blob() -> None:
     """Read independently, one path at a time (``rev-parse <commit>:<path>``)."""
     paths = sorted({*rf.d.REVIEWED_FILES, rf.m.AC1_JSON})
-    assert len(paths) == 20
+    assert len(paths) == 21
     got = rf.pins(REV, paths)
     for path in paths:
         assert got[path] == rf.ev._git("rev-parse", f"{REV}:{path}").strip()

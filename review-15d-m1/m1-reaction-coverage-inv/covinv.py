@@ -95,6 +95,7 @@ TT = "tests/pipeline/orchestrator/test_burst_turn_rolls_turns.py::"
 FA = "tests/pipeline/orchestrator/test_burst_first_aid_turns.py::"
 AB = "tests/pipeline/rpg/test_ac1_burst_turn_rolls.py::"
 AM = "tests/pipeline/orchestrator/test_m1_aura_map_turn.py::"
+APT = "tests/pipeline/orchestrator/test_m1_aura_projection_turn.py::"
 PR = "tests/pipeline/rpg/test_m1_protection_reach.py::"
 FB = "tests/pipeline/orchestrator/test_fall_bound_holder_turn.py::"
 FM = "tests/pipeline/rpg/test_fall29_move_order.py::"
@@ -143,16 +144,21 @@ _MAP_NOW = (
     "Where the scene's map is passed (never in a Turn whose move is "
     "interrupted for a Reaction, nor on a resume, and less the tokens an "
     "earlier operation can move), a stated range the map contradicts "
-    "refuses before any die (invalid_selection; generic where a token is "
-    "hidden from the party): a sphinx named beyond 30 feet of every other "
+    "refuses before any die (invalid_selection; generic, with no place, "
+    "where a token is outside the party's projection, flagged hidden or "
+    "unflagged but out of sight, as behind a wall; precise only where the "
+    "party sees every token it judges): a sphinx named beyond 30 feet of every other "
     "roller, one stated per roller beyond 30 feet of a claimed roller or "
     "within 30 of an unclaimed one, or one left out within 30 feet of a "
     "roller; its own roll needs no range, an unmeasured or stale placement "
     "is never judged, and a holder an override changed is left to its "
     "certification. Delivered: [] with the sphinx 20 feet away fails the "
-    "Turn with no die, map revision or audit row; 50 feet away it is "
-    "delivered, and named there it is refused; after a step to 35 feet the "
-    "same [] is delivered; a paused check resumes without reading the map. "
+    "Turn with no die, map revision or audit row, the precise detail where "
+    "the party sees it and the generic one behind a wall; 50 feet away it "
+    "is delivered, and named there (in the mill, out of the party's "
+    "projection) it is refused with the generic detail; after a step to 35 "
+    "feet the same [] is delivered; a paused check resumes without reading "
+    "the map. "
     "Open (#231 M1): those holds; where the map cannot measure, the range "
     "rests on the GameMaster's statement;"
 )
@@ -266,8 +272,11 @@ BURST_MAP = (
             "test_per_roller_coverage_is_checked_roller_by_roller",
             "test_an_overridden_sphinx_is_left_to_its_certification",
             "test_a_hidden_sphinx_refuses_without_disclosing_its_place",
+            "test_an_unflagged_sphinx_or_roller_out_of_sight_is_not_disclosed",
         )
     ),
+    APT + "test_an_omitted_sphinx_behind_a_wall_refuses_without_its_place",
+    APT + "test_an_omitted_sphinx_in_sight_keeps_the_precise_feedback",
     *(
         AM + t
         for t in (
@@ -588,12 +597,18 @@ REVIEWED_FILES: dict[str, str] = {
     _O + "test_burst_first_aid_turns.py": _NEW,
     _O + "test_burst_turn_rolls_turns.py": _NEW,
     _O + "test_fall_bound_holder_turn.py": _NEW,
-    _O + "test_m1_aura_map_turn.py": _NEW,
+    _O
+    + "test_m1_aura_map_turn.py": _NEW
+    + "; the reviewed commit's diff read (the 50 ft naming refuses generically)",
+    _O + "test_m1_aura_projection_turn.py": _NEW,
     _O + "test_m1_roster_markers_turn.py": _NEW,
     _R + "test_ac1_burst_turn_rolls.py": _NEW,
     _R + "test_burst_turn_rolls.py": _NEW,
     _R + "test_fall29_move_order.py": _NEW,
-    _R + "test_m1_protection_reach.py": _NEW,
+    _R
+    + "test_m1_protection_reach.py": _NEW
+    + "; the reviewed commit's diff read (the party's projection decides"
+    + " disclosure)",
     _R + "test_m1_roster_markers.py": _NEW,
     _R + "test_m1_split_backstop.py": _NEW,
 }
@@ -643,6 +658,7 @@ UNLINKED_NODES: dict[str, str] = {
             "test_an_omission_is_judged_only_for_a_settled_holder",
             "test_unstated_is_check_coverings_question",
             "test_a_hidden_holder_refuses_without_disclosing_its_place",
+            "test_an_unflagged_combatant_the_party_cannot_see_is_not_disclosed",
             "test_the_tables_are_what_catch_the_omission",
             "test_a_turn_start_beside_a_mouther_reads_the_map",
             "test_a_turn_start_beside_a_hezrou_reads_walls",

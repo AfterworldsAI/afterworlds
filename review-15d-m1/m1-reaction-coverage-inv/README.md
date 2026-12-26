@@ -38,7 +38,7 @@ venv/Scripts/python.exe review-15d-m1/m1-reaction-coverage-inv/refresh.py       
 
 ## Review pins are one commit reference
 
-**Reviewed commit:** <https://github.com/AfterworldsAI/afterworlds/commit/cb33e3b6baa3582823a382aebfec822ee834422f>
+**Reviewed commit:** <https://github.com/AfterworldsAI/afterworlds/commit/503c8323dbbca11e6b60d69532220e1eb45ededc>
 
 That is Codex's commit of the reviewed software, tests and AC1 catalogue.
 **The line above is the authority.** The tool reads it from this file and
@@ -91,5 +91,24 @@ unchanged.
   it beyond 5 ft" now says a named guardian stays held wherever a map
   places it). It credits no test; keep the marker until CI's full linked
   proof and `check --baseline` pass on the same head.
+* **Third candidate** (authorized for the party-projection fix). The
+  reviewed commit moved to the link above. Since the previous one, only
+  `test_m1_aura_map_turn.py`, `test_m1_protection_reach.py` and the new
+  `test_m1_aura_projection_turn.py` changed among the evidence (their diffs
+  read; `aura_reach.Placement.hidden` now reads the party's projection).
+  The second candidate (`6761452d…`) was confirmed against the marker and
+  reset to `fa3aab04`'s bytes, then `--candidate` re-run:
+  `inventory.json` sha256 `e89f1647…765756`, as in the marker.
+  * **What changed against the second:** one row,
+    `monsters.sphinxes.sphinx_of_wonder/reactions`. Its note now says a
+    contradiction is generic wherever a token is outside the party's
+    projection, flagged or behind a wall, and that the 50 ft naming refuses
+    generically. Three tests were added: the two in
+    `test_m1_aura_projection_turn.py` and
+    `test_an_unflagged_sphinx_or_roller_out_of_sight_is_not_disclosed`.
+  * **Unlinked:** the roster twin
+    (`test_an_unflagged_combatant_the_party_cannot_see_is_not_disclosed`)
+    stays unlinked under the roster reason.
+  * **Unchanged:** the header, the row ids and everything else.
 * **The bound check.** `test_refresh.py` fails if any working file stops
   matching its blob at the reviewed commit.
