@@ -45,7 +45,7 @@ def _roll_properties() -> dict[str, Any]:
 
 def test_prompt_v52_names_every_operation_with_several_rollers() -> None:
     prompt = _flat(load_adjudication_prompt())
-    assert "*Version: v52 (CRD Issue 15d, #231 M1 Reaction resolution" in prompt
+    assert "v52 (CRD Issue 15d, #231 M1 Reaction resolution" in prompt
     for text in (
         "a `contest` (its two participants), and a `start_encounter` or"
         " `join_encounter` (each combatant rolling Initiative in it",

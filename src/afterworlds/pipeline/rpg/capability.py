@@ -279,8 +279,16 @@ __all__ = [
 #: GameMaster states a contest's or an
 #: Initiative roll's range per roller (``reaction_coverage``, prompt v52)
 #: (``review-15d-m1/m1-reaction-resolution-cert/``); both versions move.
-MANIFEST_VERSION = "15b-manifest-22"
-ADAPTER_VERSION = "15b-d20-30"
+#: CRD Issue 15d (#231) M1 Reaction coverage, still on C27: ``-22`` and
+#: ``-30`` are on ``main``. Burst of Ingenuity now answers the ``initiative``
+#: operation's roll, first aid's check and a turn start's death save (its
+#: +2 counts toward the 10; a natural 1 or 20 stays the face), so
+#: ``initiative``, ``stabilize``, ``begin_turn`` and ``death_saving_throw``
+#: join :data:`_ANSWERING_OPERATIONS` and their fingerprints move, and
+#: :data:`EXCLUSIONS` moves (``review-15d-m1/m1-reaction-coverage-cert/``);
+#: both versions move.
+MANIFEST_VERSION = "15b-manifest-23"
+ADAPTER_VERSION = "15b-d20-31"
 
 
 class RefusalKind(StrEnum):
@@ -511,8 +519,11 @@ _ROLL_REACTION_OPERATIONS: frozenset[Operation] = frozenset(
 #: it until the start of its next turn (``glossary.ready/readied_reaction``,
 #: ``coordination.react``). Berserker Retaliation, also decided at that
 #: timing, rides on the two attack routes and the save effect. A contest's
-#: and an Initiative roll's dice are answered the same way (``-30``).
-#: ``service._ANSWERABLE`` must stay within this set (pinned by test).
+#: and an Initiative roll's dice are answered the same way (``-30``), and
+#: standalone Initiative's, first aid's and a turn start's death save
+#: (``-31``). ``service._ANSWERABLE`` and every certificate
+#: ``service._ANSWERABLE_ONCE_CERTIFIED`` rests on must stay within this set
+#: (pinned by test).
 _REACTION_ANSWER: tuple[tuple[str, str], ...] = (
     ("play.actions", "reaction_timing"),
     ("glossary.ready", "readied_reaction"),
@@ -528,6 +539,13 @@ _ANSWERING_OPERATIONS: frozenset[Operation] = frozenset(
         Operation.CONTEST,
         Operation.START_ENCOUNTER,
         Operation.JOIN_ENCOUNTER,
+        # -31: standalone Initiative (a Dexterity check), first aid's Wisdom
+        # (Medicine) check and a turn start's death save (a saving throw,
+        # :1231), whose record carries the death save's certificate.
+        Operation.INITIATIVE,
+        Operation.STABILIZE,
+        Operation.BEGIN_TURN,
+        Operation.DEATH_SAVING_THROW,
     }
 )
 #: The typed ammunition supplies a weapon attack fires (C7 ``ammunition_supply``).
@@ -917,10 +935,11 @@ MANIFEST: dict[Operation, Capability] = {
             "the typed Initiative roll (a Dexterity check); Advantage/"
             "Disadvantage from typed condition facts, including Initiative's "
             "own; a Champion's Remarkable Athlete Advantage (C24); Exhaustion's "
-            "typed D20 Test reduction, a character's or a creature's"
+            "typed D20 Test reduction, a character's or a creature's; a typed "
+            "Burst of Ingenuity in range, asked after the die (-31)"
         ),
         effects="an Initiative total with outcome `undetermined`; no order",
-        fingerprint="35a4a433f0188e61cf1b7d4f8b8a15644ee4053f06a828f8b5ae476f4fcb9c60",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="314a497762693ccaf2728f1ccaf717c36efa03a9f0b8207b74eef40c70514524",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.WEAPON_ATTACK: Capability(
         Operation.WEAPON_ATTACK,
@@ -973,14 +992,15 @@ MANIFEST: dict[Operation, Capability] = {
             "made by begin_turn, never named alone: a dying subject (0 Hit "
             "Points, not Stable, not dead) whose turn begins; Advantage/"
             "Disadvantage from typed condition facts; Exhaustion's typed "
-            "reduction of the total (the natural 1 and 20 stay the die's)"
+            "reduction of the total and a typed Burst of Ingenuity's +2, asked "
+            "after the die (-31) (the natural 1 and 20 stay the die's)"
         ),
         effects=(
             "a success or failure (a natural 1 two failures); three successes "
             "Stable with a rolled recovery interval; three failures death; a "
             "natural 20 regains 1 Hit Point, ending Unconscious and leaving Prone"
         ),
-        fingerprint="c951dd61e82a8368ad24319a5b2f771da9766f34990db423975cfad2cf264210",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="3cd44d1ba721495b776b6c5a62ce465217d1dcf2c050b194c8172172628757cf",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.STABILIZE: Capability(
         Operation.STABILIZE,
@@ -988,13 +1008,14 @@ MANIFEST: dict[Operation, Capability] = {
         inputs=(
             "the Help action's first aid: the acting character's typed Wisdom "
             "(Medicine) check against a dying subject (stabilizing) or a "
-            "knocked-out one (knocking_out); the same character inputs as a check"
+            "knocked-out one (knocking_out); the same character inputs as a "
+            "check, a typed Burst of Ingenuity in range among them (-31)"
         ),
         effects=(
             "on a success, a dying subject becomes Stable with a rolled recovery "
             "interval, or a knockout's Unconscious ends, leaving it Prone"
         ),
-        fingerprint="2ceba044d6fafb10e59a940352f48117adf04f1dd399aa90f233d43b2faae36c",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="9a8fbffeffd382394af65530a05912d5b81e5a62448483c0eeb5a3e9b9e435b9",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.STABLE_RECOVERY: Capability(
         Operation.STABLE_RECOVERY,
@@ -1044,7 +1065,7 @@ MANIFEST: dict[Operation, Capability] = {
             "turn records why it is its own (creator Incapacitated, or "
             "unridden) in its provenance"
         ),
-        fingerprint="4e35f368ae781fc55fc12a1309c06652c181c5cc0615188fdd9a782b5bf8eaa4",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="59a123ccc51256890cd8d57d6e201342074c92bd6a4effa6ef179b62d2a030aa",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_TURN: Capability(
         Operation.END_TURN,
@@ -1475,18 +1496,19 @@ EXCLUSIONS: tuple[str, ...] = (
     # (an attack or a door shut) on a GameMaster creature's move.
     # #231 M1 (C27): a typed creature Reaction answering a roll executes;
     # -30: several holders on one roll, a contest and Initiative at a start
-    # or join too.
+    # or join too; -31: standalone Initiative, first aid and a death save.
     "Reactions other than Opportunity Attacks and the Sojourner's Ready on "
     "a GameMaster creature's move (a GameMaster creature's Ready, readied "
     "spells, movement and other responses, spell Reactions, feature "
     "Reactions other than Berserker Retaliation and Slow Fall, and creature "
     "Reactions other than Parry chosen by the GameMaster against a melee "
-    "attack roll that hits, Burst of Ingenuity on a check, a contest, an "
-    "Initiative roll at a start or join or a creature's save effect, each "
-    "holder in range asked in turn, and a Marilith's Reactive, each where "
-    "the bound release types it; Slow Fall where the Turn's other records "
-    "take the mover's Reaction; Burst of Ingenuity on the initiative "
-    "operation's roll, a first-aid check, a death save or a fall's save; "
+    "attack roll that hits, Burst of Ingenuity on a check (first aid's and "
+    "the initiative operation's among them), a contest, an Initiative roll "
+    "at a start or join, a turn start's death save or a creature's save "
+    "effect, each holder in range asked in turn, and a Marilith's Reactive, "
+    "each where the bound release types it; Slow Fall where the Turn's "
+    "other records take the mover's Reaction; Burst of Ingenuity on a "
+    "fall's save; "
     "Burst of Ingenuity chosen by the GameMaster in a Turn whose move "
     "triggers a Reaction), and acting after an interrupted move in the same "
     "Turn",

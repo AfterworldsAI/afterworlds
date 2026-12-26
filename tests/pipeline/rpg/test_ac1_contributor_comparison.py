@@ -968,8 +968,11 @@ def _burst(case: dict[str, Any]) -> dict[str, Any]:
     ``join`` (a wolf joins a fight under way, the sphinx in it at 15 with
     its Reaction ``fight_spent`` or not), ``own_join`` (the sphinx joins),
     ``contest`` (a Wizard 3 grapples an ape; the S1 contest authority bound
-    in memory, as the contest's own tests bind it) or ``attack`` (the
-    Fighter's Greatclub on a wolf); *holder*: the stored template (the
+    in memory, as the contest's own tests bind it), ``attack`` (the
+    Fighter's Greatclub on a wolf), ``death_save`` (the Fighter dying at
+    its turn start), ``initiative_check`` (the ``initiative`` operation
+    alone) or ``first_aid`` (the Fighter's ``stabilize`` on a dying wolf);
+    *holder*: the stored template (the
     Sphinx of Wonder) at 24 Hit Points, *sphinx*: its further spec (*spent*,
     *conditions*); *second*: a second sphinx's spec, stored and stated
     beside the first; *stated*: as ``_shared_damage``; *cover*: the rollers
@@ -1051,6 +1054,28 @@ def _burst(case: dict[str, Any]) -> dict[str, Any]:
         # The Fighter dying at its own turn's start (its death save).
         sheet = _dying(fighter)
         proposal, named = _edge(sheet), ()
+    elif route == "initiative_check":
+        # The ``initiative`` operation alone (a Dexterity check, no order set).
+        proposal = RollProposal(
+            check_label="Initiative",
+            subsystem_tag="check",
+            visibility=RollVisibility.SHOWN,
+            operation="initiative",
+        )
+        named = ()
+    elif route == "first_aid":
+        # The Fighter's first aid (``stabilize``, a Medicine check) on a dying wolf.
+        from tests.pipeline.rpg.test_actor_turns import _dying as dying_creature
+
+        patient = dying_creature()
+        proposal = RollProposal(
+            check_label="First aid",
+            subsystem_tag="help",
+            visibility=RollVisibility.SHOWN,
+            operation="stabilize",
+            subject=_ref(patient),
+        )
+        named = (patient,)
     else:
         victim = sphinx if route == "own_save" else wolf
         proposal, named = _breath(dragon, victim), (dragon, victim)
@@ -2447,15 +2472,29 @@ def test_bypassing_reactive_heads_is_reported(
     assert compare("reactive") == []
 
 
+@pytest.mark.parametrize("passed_over", ["before_damage", "after_damage"])
+def test_either_split_guard_alone_keeps_every_case(
+    monkeypatch: pytest.MonkeyPatch, passed_over: str
+) -> None:
+    """The preflight and the resolution backstop each catch every case on
+    their own (#231 M1): with either passed over, the comparison is
+    unchanged, so the pair below must remove both to see the omission."""
+    from afterworlds.pipeline.rpg import split
+
+    monkeypatch.setattr(split, passed_over, lambda *_a, **_k: None)
+    assert compare("split") == []
+
+
 def test_bypassing_split_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With ``split.before_damage`` passed over, damage that could Bloody
-    the Ochre Jelly and the pudding's Lightning land (omissions). The
-    jelly's Slashing lands on its Immunity, so it reads as the Immunity's
-    change, not as silent: still reported. The Corrosive Form mask and the
-    inapplicables stay."""
+    """With ``split.before_damage`` and its backstop ``split.after_damage``
+    passed over, damage that could Bloody the Ochre Jelly and the pudding's
+    Lightning land (omissions). The jelly's Slashing lands on its Immunity,
+    so it reads as the Immunity's change, not as silent: still reported. The
+    Corrosive Form mask and the inapplicables stay."""
     from afterworlds.pipeline.rpg import split
 
     monkeypatch.setattr(split, "before_damage", lambda *_a, **_k: None)
+    monkeypatch.setattr(split, "after_damage", lambda *_a, **_k: None)
     problems = compare("split")
     assert {int(p.split("[", 1)[1].split("]", 1)[0]) for p in problems} == {
         0,
@@ -2985,7 +3024,7 @@ def test_a_burst_refusal_rolls_no_die(
     monkeypatch: pytest.MonkeyPatch, index: int
 ) -> None:
     """Each Burst refusal the comparison expects (an unstated range, one
-    naming for several rollers, unrecorded uses, the death save) comes
+    naming for several rollers, unrecorded uses) comes
     before any die of the refused Turn: the
     first service run's dice draw nothing (the removal run that attributes
     the refusal rolls its own)."""

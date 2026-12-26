@@ -1652,6 +1652,53 @@ governs; 15b-52 otherwise stands.
   own take on one die, the reader shows only their own take and total, and the GameMaster's amount
   stays hidden.
 
+**Decision (15b-54): Reaction coverage of the remaining check and save rolls, and stated ranges
+against the map (#231 M1; proposed amendment to 15b-52 and 15b-53, 2026-12-25; awaiting Codex review
+and Owner acceptance).** Release stays C27; versions `15b-manifest-23` / `15b-d20-31`; prompt v53.
+Where this text differs from 15b-52 or 15b-53, this governs; they otherwise stand.
+
+- **Initiative, first aid and the death save (amends 15b-53's held bullet).** Burst of Ingenuity's
+  trigger is "an ability check or a saving throw". The `initiative` operation's roll is a Dexterity
+  check, first aid's is a Wisdom (Medicine) check, and a turn start's death save (`begin_turn`) is a
+  saving throw. Each now reads a take's bonus. The bonus counts toward the death save's 10. A natural
+  1 (two failures) and a natural 20 (regain 1 Hit Point) are read on the die's face, and the holder is
+  still asked on either. Each route is answerable only while every certificate it rests on governs the
+  Reaction-answer rules (the death save's record carries the death save's certificate). Otherwise
+  the hold stands. These are single-roller routes, so a top-level `reaction_coverage` there still
+  refuses. Burst on a fall's save, and a GameMaster's Burst in a Turn whose move triggered
+  Opportunity Attacks, stay held.
+- **A Sojourner's question before a later creature move (applies 15b-50).** A creature-move Turn may
+  pause only after its last move. So a Sojourner-chosen (familiar) Reaction on a shown roll in a Turn
+  where a creature moves later is refused before any die. A hidden roll never asks, so it is not
+  affected.
+- **Stated ranges against the map (amends 15b-52's range bullet).** Range stays the GameMaster's
+  stated spatial fact. Code still never measures it to lift a hold or to run an effect. Where the
+  landed map places the creatures on detailed squares, code refuses (`INVALID_SELECTION`, before any
+  die) a stated range that the map contradicts:
+  - a holder named beyond its printed reach of every creature it is named for;
+  - a Sphinx of Wonder left out within 30 feet of a roller, or placed in range of a roller the map
+    puts beyond 30 feet;
+  - an omitted distance-only trait in reach, or an omitted "any creature" Emanation in reach along a
+    line that Total Cover does not block. An Emanation is an area, and Total Cover on every line
+    excludes a creature. A plain distance is not an area.
+
+  Nothing is judged on a coarse or missing placement, on an unread creature (never counted as beyond
+  reach), on a token an earlier operation of the Turn can move, or on a Turn interrupted for
+  Opportunity Attacks or a triggered Ready. A resumed sequence rests on the check made at announce
+  and does not read the map again; nothing new is persisted. An omission is judged only for a
+  holder that surely works and that no earlier operation can change. Protection's 5 feet is not
+  typed, so the map never narrows its hold. Predicates the map
+  cannot settle remain the GameMaster's statement: ally, enemy, sight, kind, immunity and the
+  wearer. The Turn fails, and nothing asks again. A refusal involving a token hidden from the party
+  is generic, so the precise refusal is only its cause.
+- **Visibility (the Owner's hidden-information decision applied).** The visible numerical result is
+  reported truthfully, and its secret source is withheld. A GameMaster's hidden +2 shows in the
+  total and outcome of the `initiative` operation, first aid and the death save, as on the
+  Initiative line (15b-53), unexplained. No player surface, roll evidence or Writer view names the
+  holder, the trait or the amount. As before, a Turn with a hidden roll proposal fails without
+  detail. A shown GameMaster creature move refused for a creature the party cannot see is refused
+  generically, with the precise refusal kept as its cause.
+
 **Parity.** Given the same inputs and dice seeds, play with the map view open and closed produces
 identical revisions, ledger events and outcomes. Opening the view reads the player view only.
 

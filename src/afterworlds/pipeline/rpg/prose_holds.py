@@ -285,12 +285,17 @@ def refuse_hit_reaction(target: TurnSubject, reaction_spent: bool) -> None:
     Reaction (:data:`HIT_REACTIONS`) can answer. Silent where none can: its
     Reaction is spent (*reaction_spent*), a condition keeps it from taking
     Reactions, it is dead, or its printed uses are spent. The detail names
-    neither the template nor what is left."""
+    neither the template nor what is left. Only a recorded condition rules
+    it out: one an earlier operation of the Turn only might apply (the
+    preflight's projection) may never land (#231 M1, as
+    :func:`.hit_reactions.refuse` reads it)."""
+    from afterworlds.pipeline.rpg.hit_reactions import _settled
+
     template = _template(target)
     entry = HIT_REACTIONS.get(template or "")
     if entry is None or reaction_spent or _dead(target):
         return
-    if cannot_act(target, ActionCost.REACTION) is not None:
+    if cannot_act(_settled(target), ActionCost.REACTION) is not None:
         return
     from afterworlds.pipeline.rpg import creature_effects
 
@@ -481,12 +486,17 @@ def refuse_authority(roller: TurnSubject) -> None:
 def roster_holder(subject: TurnSubject) -> bool:
     """Whether *subject* holds a trait that changes another combatant's turn
     start or roll (:func:`check_covering`), or the damage another takes
-    (:func:`check_shared_damage`)."""
+    (:func:`check_shared_damage`), or answers a hit on another with its
+    Reaction (Protection, :data:`.hit_reactions.BYSTANDER`, whatever Bound's
+    table holds)."""
+    from afterworlds.pipeline.rpg.hit_reactions import BYSTANDER
+
     template = _template(subject) or ""
     return (
         template in START_TURN_AURAS
         or template in AURA_OF_AUTHORITY
         or template in SHARED_DAMAGE
+        or template in BYSTANDER
     )
 
 
@@ -591,15 +601,20 @@ def fall_shared(
 
 
 def shared_in_range(subjects: Iterable[TurnSubject]) -> set[tuple[str, str]]:
-    """The :data:`SHARED_IN_RANGE` holders among *subjects*: a damaging
-    operation's ``auras_in_range`` states their range, so an earlier
-    operation moving one makes it stale."""
+    """The :data:`SHARED_IN_RANGE` holders among *subjects*, and the
+    Protection holders (:data:`.hit_reactions.BYSTANDER`, its 5 feet,
+    whatever Bound's table holds): a damaging operation's ``auras_in_range``
+    states their range, so an earlier operation moving one makes it stale."""
+    from afterworlds.pipeline.rpg.hit_reactions import BYSTANDER, _recorded
+
     return {
         ("creature", str(s.subject_id))
         for s in subjects
         if isinstance(s, TurnCreature)
-        and shares_damage(s)
-        and s.stored.state.template_record_key in SHARED_IN_RANGE
+        and (
+            (shares_damage(s) and s.stored.state.template_record_key in SHARED_IN_RANGE)
+            or _recorded(s, BYSTANDER) is not None
+        )
     }
 
 
