@@ -1,0 +1,9 @@
+{
+ "governing": {
+  "begin_turn": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]],
+  "death_saving_throw": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]],
+  "initiative": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]],
+  "stabilize": [["glossary.ready", "readied_reaction"], ["play.actions", "reaction_timing"]]
+ },
+ "exclusions_move": true
+}

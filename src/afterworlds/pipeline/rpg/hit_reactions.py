@@ -23,7 +23,9 @@ out, the attack runs. Read from ``monsters-A-Z.md`` (line per entry):
   the guardian". No state records the wearer; the GameMaster's
   ``auras_in_range`` naming the guardian (Bound: within 60 feet of the
   wearer, ``prose_holds.SHARED_DAMAGE``) is the only evidence, and 5 feet is
-  inside it, so an unnamed guardian cannot protect this target.
+  inside it, so an unnamed guardian cannot protect this target. A named one
+  stays held wherever a map places it (no typed reach); a map placing it
+  beyond Bound's 60 feet contradicts the naming (:mod:`.aura_reach`).
 
 Any holder is ruled out when dead, kept from Reactions by a condition, or its
 Reaction is spent in the Turn's encounter, except the **Marilith**, whose
@@ -243,10 +245,13 @@ def refuse(
     *damage_types*: what its hit deals (``None``: chosen at use); *subjects*:
     every subject read for the Turn; *in_range*: the GameMaster's
     ``auras_in_range``; *actor_id*: the acting character, whose familiar's
-    choice would be theirs. The target's own Reaction is named; a
-    bystander's is not (the holder may be a creature the player has not
-    met). Returns the target's Parry where it executes (:func:`parried`
-    asks it after the die), else ``None``."""
+    choice would be theirs. A guardian named in *in_range* (Bound's 60 feet)
+    is held even where a map places it beyond Protection's 5 feet: only a
+    typed reach may lift a hold (the map only refuses a contradiction,
+    :mod:`.aura_reach`). The target's
+    own Reaction is named; a bystander's is not (the holder may be a
+    creature the player has not met). Returns the target's Parry where it
+    executes (:func:`parried` asks it after the die), else ``None``."""
     types = tuple(damage_types)
     plan = None
     template = _recorded(target, OWN)

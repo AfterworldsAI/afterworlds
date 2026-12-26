@@ -162,17 +162,21 @@ class RolledDeathSave:
     outcome: str
     effects: tuple[SheetEffect, ...]
     recovery_rolls: tuple[int, ...] = field(default=())
+    #: Added by a post-roll Reaction (#231 M1, :mod:`.reaction_choices`):
+    #: Burst of Ingenuity's +2 on the total; natural 1 and 20 stay the face.
+    reaction_bonus: int = 0
 
     @property
     def total(self) -> int:
-        """The face plus any Aura of Protection bonus and Exhaustion
-        reduction: what was compared against the success minimum (``chosen``
-        stays the natural face)."""
+        """The face plus any Aura of Protection bonus, Exhaustion reduction
+        and Reaction bonus: what was compared against the success minimum
+        (``chosen`` stays the natural face)."""
         aura = self.prepared.aura
         return (
             self.chosen
             + (aura[0] if aura is not None else 0)
             + self.prepared.exhaustion
+            + self.reaction_bonus
         )
 
     def provenance_json(self) -> str:
@@ -207,6 +211,8 @@ class RolledDeathSave:
                     if p.exhaustion
                     else {}
                 ),
+                # Only a death save a Reaction answered carries the total here.
+                **({"total": self.total} if self.reaction_bonus else {}),
             },
             sort_keys=True,
         )
@@ -446,16 +452,25 @@ def roll(prepared: PreparedDeathSave, dice: DiceService) -> RolledDeathSave:
         ),
     )
     face = result.chosen
+    # "When you roll a 1 on the d20 ... If you roll a 20 on the d20"
+    # (playing-the-game.md:1237) reads the face, so a Reaction's bonus (Burst
+    # of Ingenuity) never changes a natural 1 or 20; it counts toward the 10.
+    reacted = result.bonus
     natural = prepared.naturals.get(face)
     if natural is not None and natural.regain_hit_points:
         effects = _regain(subject, natural.regain_hit_points)
         return RolledDeathSave(
-            prepared, result.raw_rolls, face, "regained_hit_points", tuple(effects)
+            prepared,
+            result.raw_rolls,
+            face,
+            "regained_hit_points",
+            tuple(effects),
+            reaction_bonus=reacted,
         )
     successes, failures = death.successes, death.failures
     if natural is not None and natural.failures:
         failures += natural.failures
-    elif face + bonus >= rule.success_minimum:
+    elif face + bonus + reacted >= rule.success_minimum:
         successes += 1
     else:
         failures += 1
@@ -473,7 +488,13 @@ def roll(prepared: PreparedDeathSave, dice: DiceService) -> RolledDeathSave:
         outcome = "success" if successes > death.successes else "failure"
     final = (_effect(subject, "death_state", "set", after.model_dump(mode="json")),)
     return RolledDeathSave(
-        prepared, result.raw_rolls, face, outcome, final, recovery_rolls
+        prepared,
+        result.raw_rolls,
+        face,
+        outcome,
+        final,
+        recovery_rolls,
+        reaction_bonus=reacted,
     )
 
 

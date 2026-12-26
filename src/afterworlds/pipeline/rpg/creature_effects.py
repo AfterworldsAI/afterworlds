@@ -916,6 +916,15 @@ def roll(
                 more=tuple(rest),
                 relentless=True,
             )
+            from afterworlds.pipeline.rpg import split
+
+            # Split's resolution backstop on the damage as rolled (#231 M1).
+            split.after_damage(
+                target,
+                [t for _, t in own],
+                hit.taken,
+                reaction_gone(coordination, target),
+            )
             # At a drop to 0, Relentless Rage's save before any rider (the
             # preflight refused a route that cannot offer it).
             hit = with_relentless_rage(target, hit, dice)
