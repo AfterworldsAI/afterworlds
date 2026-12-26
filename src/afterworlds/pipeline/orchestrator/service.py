@@ -1627,7 +1627,7 @@ class OrchestratorService:
                         ),
                     )
                     # #231 M1: stated ranges are checked on the landed map.
-                    _placement = aura_reach.Placement(_base.truth)
+                    _placement = aura_reach.Placement(_base.truth, _base.player)
                 _route = _scene.route_choice if _scene is not None else None
                 # CRD Issue 15d (Owner ruling of 2026-12-07): a sheet
                 # correction held for the GameMaster is settled first, in a

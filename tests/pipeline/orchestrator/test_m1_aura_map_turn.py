@@ -8,7 +8,8 @@ states ``auras_in_range``:
 * ``[]`` with the sphinx 20 feet away contradicts the map: refused before
   any die, nothing written, the summary naming no creature or trait;
 * ``[]`` with it 50 feet away is delivered with its one d20;
-* naming it 50 feet away contradicts the map too;
+* naming it 50 feet away, in the mill and so out of the party's
+  projection, contradicts the map too, refused without its place;
 * a hidden sphinx refuses with no hint of where it stands;
 * a paused Turn's resume reads no map: it rests on the announce Turn's
   reads, which the map never joins.
@@ -22,7 +23,8 @@ from uuid import UUID
 import pytest
 
 from afterworlds.mapper import fixture, store
-from afterworlds.mapper.models import Token
+from afterworlds.mapper.models import Snapshot, Token
+from afterworlds.mapper.views import player_snapshot
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg import aura_reach, burst
 from afterworlds.services.dnd5e_state import store as state_store
@@ -43,6 +45,21 @@ _GENERIC = "this action can't be resolved here yet"
 def _scene(rig: Any, sphinx_id: UUID, square: tuple[int, int], hidden: bool) -> None:
     """Make the mill yard, with the hero and the sphinx placed, the story's
     active scene (the hero stands on (1, 4))."""
+    with rig.session_factory() as s:
+        store.begin_scene(
+            s,
+            story_id=rig.story_id,
+            place_key="aura-yard",
+            label="The aura yard",
+            snapshot=_yard(rig, sphinx_id, square, hidden),
+            seed=fixture.SEED,
+            now=spatial.NOW,
+        )
+        s.commit()
+
+
+def _yard(rig: Any, sphinx_id: UUID, square: tuple[int, int], hidden: bool) -> Snapshot:
+    """The mill yard's truth, the sphinx on *square*."""
     snap = fixture.build(
         fixture.FixtureRefs(hero_ref=f"character:{rig.sheet.sheet_id}")
     )
@@ -54,17 +71,7 @@ def _scene(rig: Any, sphinx_id: UUID, square: tuple[int, int], hidden: bool) -> 
         square=square,
         hidden=hidden,
     )
-    with rig.session_factory() as s:
-        store.begin_scene(
-            s,
-            story_id=rig.story_id,
-            place_key="aura-yard",
-            label="The aura yard",
-            snapshot=snap.model_copy(update={"tokens": (*snap.tokens, placed)}),
-            seed=fixture.SEED,
-            now=spatial.NOW,
-        )
-        s.commit()
+    return snap.model_copy(update={"tokens": (*snap.tokens, placed)})
 
 
 def _turn(
@@ -104,6 +111,9 @@ def test_an_empty_list_beside_a_sphinx_within_30_feet_is_refused(
 ) -> None:
     rig, held, result = _turn(session_factory, monkeypatch, (5, 4))
     try:
+        # Seen by the party: the precise feedback stands.
+        truth = _yard(rig, held[1].subject_id, (5, 4), False)
+        assert player_snapshot(truth).token("sphinx") is not None
         assert _PRECISE in _refused(rig, held, result)
     finally:
         rig.orch.close()
@@ -125,9 +135,15 @@ def test_an_empty_list_with_the_sphinx_50_feet_away_is_delivered(
 def test_naming_the_sphinx_50_feet_away_is_refused(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """At (11, 4) the sphinx stands in the mill, out of the party's
+    projection though unflagged: refused, its place undisclosed."""
     rig, held, result = _turn(session_factory, monkeypatch, (11, 4), named=True)
     try:
-        assert _PRECISE in _refused(rig, held, result)
+        truth = _yard(rig, held[1].subject_id, (11, 4), False)
+        assert truth.token("sphinx") is not None
+        assert player_snapshot(truth).token("sphinx") is None
+        summary = _refused(rig, held, result)
+        assert _GENERIC in summary and _PRECISE not in summary
     finally:
         rig.orch.close()
 

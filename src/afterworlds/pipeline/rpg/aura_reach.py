@@ -94,15 +94,18 @@ _GENERIC = "this action can't be resolved here yet"
 @dataclass(frozen=True)
 class Placement:
     """The scene's map as the Turn's move left it (the orchestrator's
-    landed truth), less the tokens of *stale* refs."""
+    landed truth), less the tokens of *stale* refs. *party*: that truth as
+    the party is shown it (the Turn's ``player_snapshot``), which alone
+    decides whose place a refusal may reveal."""
 
     snapshot: Snapshot
+    party: Snapshot
     stale: frozenset[str] = field(default=frozenset())
 
     def without(self, keys: Iterable[tuple[str, str]]) -> Placement:
         """This placement with the tokens of *keys* (kind, subject id) unread."""
         refs = {f"{kind}:{subject_id}" for kind, subject_id in keys}
-        return Placement(self.snapshot, self.stale | refs)
+        return Placement(self.snapshot, self.party, self.stale | refs)
 
     def token(self, subject: TurnSubject) -> Token | None:
         ref = token_ref(subject)
@@ -117,9 +120,16 @@ class Placement:
         return _feet(one, other)
 
     def hidden(self, subjects: Iterable[TurnSubject]) -> bool:
-        """Whether any of *subjects* has a token the party is not shown."""
-        tokens = [self.token(s) for s in subjects]
-        return any(t is not None and t.hidden and t.side != "party" for t in tokens)
+        """Whether any of *subjects* has a token the party's projection
+        leaves out: flagged hidden, or simply out of sight (behind a wall)."""
+        tokens = [t for s in subjects if (t := self._placed(s)) is not None]
+        # As gamemaster_map: a token the projection lacks is unseen.
+        return any(self.party.token(t.token_id) is None for t in tokens)
+
+    def _placed(self, subject: TurnSubject) -> Token | None:
+        """*subject*'s token on the truth, stale or not."""
+        ref = token_ref(subject)
+        return next((t for t in self.snapshot.tokens if t.ref == ref), None)
 
     def open_within(self, a: TurnSubject, b: TurnSubject, feet: int) -> bool:
         """Whether some square of *a* is within *feet* of some square of *b*

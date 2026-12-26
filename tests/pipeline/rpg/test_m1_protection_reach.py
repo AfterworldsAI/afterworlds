@@ -107,10 +107,19 @@ def _snap(*tokens: Token, wall: int | None = None) -> Snapshot:
     )
 
 
+def _placement(
+    truth: Snapshot, unseen: frozenset[str] = frozenset()
+) -> aura_reach.Placement:
+    """*truth* with the party's projection stated outright: shown every
+    token but the flagged-hidden ones and those of *unseen* refs."""
+    shown = tuple(t for t in truth.tokens if not t.hidden and t.ref not in unseen)
+    return aura_reach.Placement(truth, truth.model_copy(update={"tokens": shown}))
+
+
 def _placed(
     *placed: tuple[TurnSubject, tuple[int, int] | None], wall: int | None = None
 ) -> aura_reach.Placement:
-    return aura_reach.Placement(_snap(*(_token(s, q) for s, q in placed), wall=wall))
+    return _placement(_snap(*(_token(s, q) for s, q in placed), wall=wall))
 
 
 def _ref(subject: TurnSubject) -> SubjectRef:
@@ -239,7 +248,7 @@ def test_an_open_line_needs_no_wall_and_reach() -> None:
     unmapped = _snap(_token(a, (0, 0)), _token(b, (2, 0))).model_copy(
         update={"terrain": tuple(" " * 20 for _ in range(3))}
     )
-    assert not aura_reach.Placement(unmapped).open_within(a, b, 10)
+    assert not _placement(unmapped).open_within(a, b, 10)
 
 
 # ---------------------------------------------------------------------------
@@ -257,6 +266,7 @@ def _check(
     wall: int | None = None,
     settled: bool = True,
     hidden: bool = False,
+    unseen: frozenset[str] = frozenset(),
 ) -> None:
     square = None if feet is None else (feet // 5, 0)
     tokens = (_token(holder, (0, 0), hidden=hidden), _token(other, square))
@@ -266,7 +276,7 @@ def _check(
         str(other.subject_id) if start else None,
         set() if start else {str(other.subject_id)},
         (_ref(holder),) if named else (),
-        aura_reach.Placement(_snap(*tokens, wall=wall)),
+        _placement(_snap(*tokens, wall=wall), unseen),
         settled=frozenset({str(holder.subject_id)} if settled else ()),
     )
 
@@ -324,7 +334,7 @@ def test_aura_of_authoritys_own_roll_needs_no_range() -> None:
             None,
             {str(captain.subject_id)},
             named,
-            aura_reach.Placement(_snap(*tokens)),
+            _placement(_snap(*tokens)),
             settled=frozenset({str(captain.subject_id)}),
         )
 
@@ -370,6 +380,18 @@ def test_a_hidden_holder_refuses_without_disclosing_its_place() -> None:
     _contradicted(
         lambda: _check(holder, wolf, 20, named=False, hidden=True), hidden=True
     )
+
+
+def test_an_unflagged_combatant_the_party_cannot_see_is_not_disclosed() -> None:
+    """Out of the party's projection (behind a wall, say) with no hidden
+    flag: the projection, not the flag, keeps the place undisclosed."""
+    holder, wolf = _mob(MOUTHER, hp=100), _mob(WOLF)
+    for subject in (holder, wolf):
+        unseen = frozenset({aura_reach.token_ref(subject)})
+        _contradicted(
+            lambda unseen=unseen: _check(holder, wolf, 20, named=False, unseen=unseen),
+            hidden=True,
+        )
 
 
 def test_the_tables_are_what_catch_the_omission(
@@ -565,6 +587,7 @@ def _burst(
     *,
     refused: tuple[str, ...] = (),
     hidden: bool = False,
+    unseen: frozenset[str] = frozenset(),
 ) -> None:
     tokens = (
         _token(holder, (0, 0), hidden=hidden),
@@ -576,7 +599,7 @@ def _burst(
         None if in_range is None else tuple(_ref(s) for s in in_range),
         covered,
         {_key(s): s for s in (holder, *(s for s, _ in rollers))},
-        aura_reach.Placement(_snap(*tokens)),
+        _placement(_snap(*tokens), unseen),
         refused,
     )
 
@@ -626,6 +649,16 @@ def test_a_hidden_sphinx_refuses_without_disclosing_its_place() -> None:
     _contradicted(
         lambda: _burst(sphinx, [(wolf, (6, 0))], (), hidden=True), hidden=True
     )
+
+
+def test_an_unflagged_sphinx_or_roller_out_of_sight_is_not_disclosed() -> None:
+    sphinx, wolf = _sphinx(), _mob(WOLF)
+    for subject in (sphinx, wolf):
+        unseen = frozenset({aura_reach.token_ref(subject)})
+        _contradicted(
+            lambda unseen=unseen: _burst(sphinx, [(wolf, (6, 0))], (), unseen=unseen),
+            hidden=True,
+        )
 
 
 # ---------------------------------------------------------------------------
