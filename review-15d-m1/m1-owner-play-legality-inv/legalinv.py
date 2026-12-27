@@ -69,6 +69,8 @@ OICT = _O + "test_m1_open_increase_cap_turn.py::"
 FBD = _O + "test_m1_fall_beside_damage_turn.py::"
 FCR = _S + "dnd5e_state/test_m1_feat_combined_repair.py::"
 DOA = _S + "dnd5e_state/test_m1_duplicate_origin_feat_advance.py::"
+OMR = _R + "test_m1_open_maximum_responses.py::"
+DBR = _R + "test_m1_damage_bound_responses.py::"
 FPO = _S + "dnd5e_state/test_m1_feat_prerequisite_order.py::"
 FPT = _O + "test_m1_feat_prerequisite_turn.py::"
 DGT = _O + "test_m1_delivered_gap_turns.py::"
@@ -304,13 +306,38 @@ _OPEN_MAXIMUM = (
     "kept (removal alone clamps them). A pick on the removed selection, or a "
     "feat increase key the sheet did not offer, is refused with nothing "
     "written, never moved onto another selection; with no removal, picks are "
-    "judged as before. Open: the Bloodied, "
-    "missing-Hit-Points and Long Rest "
-    "refusals are witnessed at the seam only; a second damaging operation of "
-    "one Turn waits for a later turn whatever its size; the bound is judged "
-    "whole, before Resistance, conservatively, since one bound can mix damage "
-    "types; an unrecorded duplicate is projected twice (never narrower than "
-    "the legal sheet; the duplicate is sheet legality's to refuse)."
+    "judged as before. The death bound is what the target can take after "
+    "each type's response, every type of a mix judged with the whole bound: "
+    "a Dwarf at 7 of 7 resisting Poison plays 14, 15 and 27 (7 and 13 taken) "
+    "and refuses 28, 29 or an unknown bound; Piercing 14 beside it refuses, "
+    "so the mix does; at 0, 13 plays and 14 refuses; Immunity bounds nothing "
+    "and Vulnerability doubles (7 refuses, 6 plays); recorded, nothing is "
+    "held. Open: the Bloodied, missing-Hit-Points and Long Rest refusals and "
+    "the resisted bound are witnessed at the seam only; a second damaging "
+    "operation of one Turn waits for a later turn whatever its size; an "
+    "unrecorded duplicate is projected twice (never narrower than the legal "
+    "sheet; the duplicate is sheet legality's to refuse)."
+)
+#: resistance31: the open maximum's bound after the target's response.
+RESPONSES = (
+    OMR + "test_the_dwarf_resists_poison_through_its_grant",
+    *_each(
+        OMR,
+        "test_resisted_poison_is_bounded_by_what_can_be_taken",
+        ("14-False", "15-False", "27-False", "28-True", "29-True", "None-True"),
+    ),
+    OMR + "test_mixed_types_are_not_under_bounded",
+    *_each(
+        OMR,
+        "test_at_zero_hit_points_the_halved_bound_is_judged",
+        ("13-False", "14-True"),
+    ),
+    *_each(
+        OMR,
+        "test_immunity_and_vulnerability",
+        ("immunity-100-False", "vulnerability-6-False", "vulnerability-7-True"),
+    ),
+    OMR + "test_control_a_recorded_increase_is_not_held",
 )
 _MAXIMUM_WAS = _once(
     iv._SHEET_RESTATE[  # noqa: SLF001
@@ -397,6 +424,67 @@ _FALL = (
 )
 _FALLING = "glossary.falling/fall_damage"
 _ORC = "character_origins.orc/relentless_endurance"
+
+# --- resistance31: drop bounds after the target's response (PR #266) ---------
+ORC_RESPONSES = (
+    DBR + "test_the_raging_orc_resists_bludgeoning_not_fire",
+    *_each(
+        DBR,
+        "test_an_orcs_drop_is_judged_on_what_it_can_take",
+        (
+            "bludgeoning-9-False",
+            "bludgeoning-10-True",
+            "bludgeoning-11-True",
+            "bludgeoning-None-True",
+            "fire-9-True",
+        ),
+    ),
+    *_each(
+        DBR,
+        "test_an_orcs_vulnerability_doubles_and_immunity_bounds_nothing",
+        ("vulnerability-2-False", "vulnerability-3-True", "immunity-100-False"),
+    ),
+    *_each(
+        DBR,
+        "test_an_orcs_turn_sums_the_bounds_it_can_take",
+        ("12-True-True", "11-True-False", "12-False-False"),
+    ),
+)
+_ORC_RESPONSES = (
+    " The bound is what the Orc can take after each type's response: a raging "
+    "Orc Barbarian 3 at 5 resisting Bludgeoning lets 9 through (4 taken) and "
+    "refuses 10, 11 or an unknown bound, while Fire 9 refuses; Vulnerability "
+    "doubles and Immunity bounds nothing. A Turn's sum is of the taken bounds: "
+    "a Club then a Bite on an Orc Wizard resisting both rolls at 12 and "
+    "refuses at 11, and unresisted refuses at 12, before any die (a raging "
+    "Orc's second hit in a Turn is held first, a separate conservative hold)."
+)
+GIFT = "classes.warlock.eldritch_invocation_options.gift_of_the_protectors/" + (
+    "gift_of_the_protectors"
+)
+GIFT_RESPONSES = _each(
+    DBR,
+    "test_gift_of_the_protectors_is_judged_on_what_its_holder_can_take",
+    ("poison-11-False", "poison-12-True", "cold-6-True", "cold-5-False"),
+)
+_GIFT = (
+    f"{SINCE}the drop is judged on what the holder can take after each type's "
+    "response: a Dwarf Warlock at 6 resisting Poison lets Poison 11 through "
+    "(5 taken) and refuses 12; unresisted Cold refuses 6 and lets 5 through."
+)
+BLESSING = "classes.warlock.fiend_patron.dark_ones_blessing/dark_ones_blessing"
+BLESSING_RESPONSES = (
+    DBR + "test_a_resisted_club_that_cannot_drop_needs_no_enemy_fact",
+    DBR + "test_the_blessings_bound_takes_the_largest_type_and_doubles_a_chosen_one",
+)
+_BLESSING = (
+    f"{SINCE}whether the damage can drop is judged after the target's "
+    "response, the largest over the types dealt, a type chosen at use "
+    "doubled: a Club on an Awakened Tree resisting Bludgeoning at half its "
+    "bound plus 1 resolves without the enemy fact, and at half the fact is "
+    "asked before any die; with Fire (Vulnerable), a chosen type or an "
+    "unknown bound it may drop."
+)
 _CC, _CO = iv._CC, iv._CO  # noqa: SLF001
 
 # --- assembled ----------------------------------------------------------------
@@ -411,14 +499,23 @@ RESTATE: dict[str, list[tuple[str, str]]] = {
 APPENDS: dict[str, str] = {
     f"{_CC}level_advancement/ability_modifiers": _OPEN_MAXIMUM,
     "glossary.ready/readied_reaction": _DOORS,
-    _ORC: _MULTIATTACK,
+    _ORC: _MULTIATTACK + _ORC_RESPONSES,
     _FALLING: _FALL,
+    GIFT: _GIFT,
+    BLESSING: _BLESSING,
 }
 ADDED: dict[str, tuple[str, ...]] = {
-    f"{_CC}level_advancement/ability_modifiers": (*OPEN_MAXIMUM, *CAPS, *COMBINED),
+    f"{_CC}level_advancement/ability_modifiers": (
+        *OPEN_MAXIMUM,
+        *CAPS,
+        *COMBINED,
+        *RESPONSES,
+    ),
     "glossary.ready/readied_reaction": DOORS,
-    _ORC: MULTIATTACK,
+    _ORC: (*MULTIATTACK, *ORC_RESPONSES),
     _FALLING: FALL,
+    GIFT: GIFT_RESPONSES,
+    BLESSING: BLESSING_RESPONSES,
 }
 #: Base-linked IDs that no longer collect, and why.
 RETIRED: dict[str, str] = {}
@@ -436,13 +533,16 @@ AC1_CONTROLS: dict[str, tuple[str, ...]] = {
 }
 AC1_EXPECT_MOVED: tuple[str, ...] = ()
 #: How the AC1 catalogue was reviewed (pinned at the reviewed commit, so a
-#: later edit is detected): its whole diff against BASE read on 26 Dec.
+#: later edit is detected): its whole diff against BASE read (26-27 Dec).
 AC1_CATALOGUE_REVIEWED: str | None = (
-    "one key moved, carried by the chain's AC1 step (inv31_ac1.py: no row's "
-    "sentence or IDs move): night_spirit gains cases [9] (a most of 14 on 7 of "
-    "7 refuses naming the Boon, open_maximum) and [10] (recorded, it "
-    "executes); case [8] states its most (6) and still takes Resistance; the "
-    "guard text and case [0]'s note name open_maximum"
+    "one key moved, carried by the chain's AC1 step (no row's sentence or IDs "
+    "move): night_spirit gains cases [9] (a most of 28, 14 after Resistance, "
+    "on 7 of 7 refuses naming the Boon, open_maximum) and [10] (recorded, it "
+    "executes); case [8] states its most (6) and still takes Resistance; "
+    "case [7] refuses through open_increases only (its 14 takes 7 in Dim "
+    "Light and cannot reach the maximum); the guard text says so. Each "
+    "control is independent: the open-increase bypass reports only [7], the "
+    "open-maximum bypass only [9]"
 )
 
 # --- detection ----------------------------------------------------------------
@@ -460,8 +560,9 @@ REVIEWED_FILES: dict[str, str] = {
     _O + "test_order_bonus_turn.py": _PIN,
     _R
     + "test_ac1_contributor_comparison.py": _DIFF
-    + " (the open-increase control also bypasses open_maximum and expects [9];"
-    " a new open-maximum control reports only [9])",
+    + " (independent controls: the open-increase bypass reports only [7],"
+    " leaving open_maximum in place; a new open-maximum control reports only"
+    " [9])",
     _R + "test_item_creature_binding.py": _PIN,
     _M
     + "test_m1_playtest_on_published_release.py": _DIFF
@@ -482,6 +583,7 @@ REVIEWED_FILES: dict[str, str] = {
         p.partition("::")[0]: _NEW
         for p in (OM, OMS, OMT, OMC, OIP, OICT, FPO, FPT, FBD, FCR, DOA, DGT)
     },
+    **{p.partition("::")[0]: _NEW for p in (OMR, DBR)},
 }
 UNLINKED_FILES: dict[str, str] = {}
 _CHARGE = (
@@ -501,4 +603,29 @@ UNLINKED_NODES: dict[str, str] = {
             ("stated0", "stated1"),
         )
     },
+    **{
+        n: (
+            "Death Burst's drop bound after the holder's response (resistance31):"
+            " no row claims Death Burst today (the Balor and Magma Mephit trait"
+            " rows cite none of it), so it is not linked; for the owner"
+        )
+        for n in _each(
+            DBR,
+            "test_death_burst_is_judged_on_what_its_holder_can_take",
+            (
+                "balor.balor-cold-19-False",
+                "balor.balor-cold-20-True",
+                "balor.balor-piercing-10-True",
+                "balor.balor-fire-500-False",
+                "mephits.magma_mephit-cold-5-True",
+                "mephits.magma_mephit-cold-4-False",
+            ),
+        )
+    },
+    DBR
+    + "test_the_hydra_and_the_troll_type_no_response_to_narrow": (
+        "asserts the Hydra and Troll type no damage response, so Multiple Heads"
+        " and Loathsome Limbs keep the bound their rows already cite: no row"
+        " claim changes"
+    ),
 }

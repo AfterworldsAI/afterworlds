@@ -26,29 +26,38 @@ venv/Scripts/python.exe review-15d-m1/m1-owner-play-legality-inv/refresh.py --ca
 
 ## Review pins are one commit reference
 
-**Reviewed commit:** <https://github.com/AfterworldsAI/afterworlds/commit/7993af6b6dc2d1523d3bf5964088b5e4d2efffce>
+**Reviewed commit:** <https://github.com/AfterworldsAI/afterworlds/commit/3c9082704bcfd34b1073f693c23697fa22060155>
 
 The line above is the authority, read as in m1-reaction-coverage-inv: the
 bold marker followed by the one canonical commit permalink in this file, in
 angle brackets. Every file this data reviews, and the AC1 catalogue, is
 pinned to its blob there; a later change refuses at the pins.
 
-## State (26 December 2026)
+## State (27 December 2026)
 
-At the reviewed commit, on the accepted base (focused diagnostics,
+At the reviewed commit (the PR #266 correction `3c908270`, which supersedes
+`7993af6b`), on the accepted base `08caa06a` (focused diagnostics,
 `--no-cov`; not CI):
 
-* `--dry`: pending 0. Of 5,529 collected tests, 3,742 are linked; 365 rows
-  are touched. The stale control holds: BASE's proofs fail on the new
-  binding (88 errors, `adapter_version`). No row has a generated move.
-  Dispositions are unchanged: 5,715 open and 88 guarded_refusal, 5,803 rows.
-* One `--candidate` write of `inventory.json`. Every proof is bound to
-  `15b-d20-33`, with the manifest at `-24` and dispositions unchanged.
-  `CANDIDATE-UNVERIFIED.txt` marks it: no linked test was run, pending
-  the full CI linked proof.
-* `tests/pipeline/rpg/test_srd_inventory.py`, without the CI-only
-  `test_the_checked_in_inventory_passes_the_development_check`: 66 passed,
-  1 deselected. The self-test: 13 passed.
+* **The working inventory.** It was restored to `08caa06a`'s exact content.
+  The earlier candidate is kept in `d3c49762`.
+* **One `--candidate` write of `inventory.json`.**
+  * Pending 0. Of 5,568 collected tests, 3,774 are linked; 367 rows are
+    touched.
+  * The stale control holds: BASE's proofs fail on the new binding
+    (88 errors, `adapter_version`). No row has a generated move.
+  * Dispositions are unchanged: 5,715 open and 88 guarded_refusal, 5,803
+    rows.
+  * Every proof is bound to `15b-d20-33`, and the manifest stays at `-24`.
+  * `CANDIDATE-UNVERIFIED.txt` marks it: no linked test was run, pending the
+    full CI linked proof.
+  * The earlier `--dry` at `7993af6b` passed. The candidate run repeats
+    collection and detection, so no second `--dry` was run.
+* **`tests/pipeline/rpg/test_srd_inventory.py`**, without the CI-only
+  `test_the_checked_in_inventory_passes_the_development_check`:
+  66 passed, 1 deselected.
+* **The self-test:** 13 passed.
+* **AC1:** `night_spirit` and both bypass controls, 3 passed.
 
 **This batch's data (bound at the reviewed commit; no `DRAFTS`).**
 
@@ -66,8 +75,9 @@ At the reviewed commit, on the accepted base (focused diagnostics,
   (`test_m1_open_maximum_turn.py`); the Bloodied, missing-Hit-Points and
   Long Rest refusals are seam only. The same row gains the typed caps an
   open increase is read below (`feats.md`:65, :117): the shared projection,
-  the rise, and a delivered Constitution check at 20. A Resistant target's
-  bound is judged whole, conservatively. One repair may remove an over-taken
+  the rise, and a delivered Constitution check at 20. The death bound is
+  what the target can take after each type's response
+  (`test_m1_open_maximum_responses.py`). One repair may remove an over-taken
   feat selection and pick a kept one's increase
   (`test_m1_feat_combined_repair.py`). `create_your_character/adjust_scores`
   restates its "a stored maximum reads low" clause to point there.
@@ -78,6 +88,13 @@ At the reviewed commit, on the accepted base (focused diagnostics,
   `character_origins.orc/relentless_endurance` gain their delivered-Turn
   witnesses (`test_m1_delivered_gap_turns.py`). The door row's "no delivered
   Turn" clause is restated.
+* Drop bounds after the target's response (PR #266,
+  `test_m1_damage_bound_responses.py`):
+  * Relentless Endurance (one hit and a Turn's sum), Gift of the Protectors
+    and Dark One's Blessing append them.
+  * The Death Burst nodes are listed unlinked, because no row claims Death
+    Burst; that is an owner decision.
+  * The Hydra/Troll node is listed unlinked; it changes no claim.
 * The contradicted charge's tests are AC6 disclosure (`UNLINKED_NODES`).
 
 **The version move** (integration-owned `capability.py`, at the reviewed commit):
@@ -89,5 +106,9 @@ shows every other word and every witness kept.
 
 **AC1.** The catalogue change is reviewed: only the Night Spirit row gains
 the open-maximum control.
+* Cases [9] and [10] use a most of 28, which is 14 after Resistance.
+* Case [7] refuses through `open_increases` alone.
+* The controls are independent: the open-increase bypass reports only [7],
+  and the open-maximum bypass only [9].
 
 Every linked test body was read at the reviewed commit.
