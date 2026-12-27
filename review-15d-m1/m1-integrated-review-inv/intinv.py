@@ -98,6 +98,7 @@ IDS = _D + "test_m1_feat_choice_ids.py::"
 OIS = _D + "test_m1_open_increase_sheet.py::"
 SFI = _D + "test_m1_setup_feat_increase.py::"
 OIT = _O + "test_m1_open_increase_turn.py::"
+HA = _O + "test_m1_heavy_armor_open_increase.py::"
 E2E = _M + "test_e2e_gm_led_setup_on_published_release.py::"
 REPAIRS = _D + "test_m1_sheet_legality_repairs.py::"
 
@@ -318,6 +319,44 @@ _PLAY = (
     OIT + "test_the_guard_names_only_abilities_the_increase_may_raise",
     OIS + "test_the_sheet_offers_and_records_the_increase_play_asks_for",
 )
+#: armor30 (PR #265): a background's open increase blocks only an Armor Class
+#: that reads the ability it may raise (13 cases, seam and delivered Turns).
+ARMOR = (
+    HA + "test_heavy_armor_reads_no_dexterity_an_open_increase_may_raise",
+    *_each(
+        HA,
+        "test_an_armor_class_adding_dexterity_still_refuses",
+        ("medium", "unarmored"),
+    ),
+    HA + "test_the_adapter_resolves_against_heavy_armor_and_refuses_medium_first",
+    *_each(
+        HA,
+        "test_a_scimitar_against_a_soldier_with_an_open_increase",
+        ("heavy-open", "medium-open", "unarmored-open", "medium-recorded"),
+    ),
+    HA + "test_a_recorded_ordinary_base_reads_no_unchosen_alternative",
+    *_each(
+        HA,
+        "test_a_base_reading_constitution_still_refuses",
+        ("chosen-alternative", "unmade-choice"),
+    ),
+    *_each(
+        HA,
+        "test_a_scimitar_against_a_barbarian_with_an_open_sage_increase",
+        ("ordinary-plays", "alternative-refuses"),
+    ),
+)
+_ARMOR = (
+    f"{SINCE}an open background increase blocks only an Armor Class that "
+    "reads an ability it may raise: with the Soldier's increase open, Chain "
+    "Mail (Heavy, 16, no Dexterity) is read and a Goblin Warrior's Scimitar is "
+    "resolved against it on a delivered Turn, while Scale Mail and the "
+    "unarmored base fail the Turn closed before any die naming the Soldier, "
+    "nothing written (recorded, Scale Mail plays); an unarmored Barbarian 1 "
+    "with the Sage's increase open that records the ordinary base plays at "
+    "10 + Dex without reading Unarmored Defense's Constitution, while "
+    "Unarmored Defense recorded, or no base choice, refuses naming the Sage."
+)
 #: A held feat's open increase at play (Grappler's), and recorded (control).
 _PLAY_FEAT = (
     *(OIT + f"{t}[held-feat]" for t in (_REFUSED, _PLAYS, _LIFTS)),
@@ -417,11 +456,13 @@ _SHEET_RESTATE: dict[str, list[tuple[str, str]]] = {
             "raise plays; the sheet's pick lifts it). A revision never adds an "
             "off-list increase, and a stored fault never changes into another "
             "wrong value (a stored +3 cannot become +4, nothing written). "
+            "An Armor Class is refused only where it reads an ability the "
+            "increase may raise (Heavy armor, which adds no Dexterity, plays). "
             "Open: +1/+1/+1 and the cap of 20 are not "
-            "witnessed at setup; at play only checks are witnessed (saves, "
-            "attacks, Armor Class and the other readers take the same guard, "
-            "unwitnessed); a stored maximum reads low while an open increase "
-            "may raise Constitution.",
+            "witnessed at setup; at play only checks and Armor Class are "
+            "witnessed (saves, attacks and the other readers take the same "
+            "guard, unwitnessed); a stored maximum reads low while an open "
+            "increase may raise Constitution.",
         )
     ],
     f"{_CO}backgrounds/ability_scores": [
@@ -433,8 +474,9 @@ _SHEET_RESTATE: dict[str, list[tuple[str, str]]] = {
             "proposal records the Sojourner's pick (through the published "
             "setup turn route the scripted GameMaster asks, and Accept stores "
             "the stated pick); on a stored sheet it is chosen on the sheet, "
-            "play refusing before any die a check of an ability it may raise "
-            "until then. Open: no test refuses a score over 20 at setup.",
+            "play refusing before any die a check of an ability it may raise, "
+            "or an Armor Class reading one (Heavy armor plays), until then. "
+            "Open: no test refuses a score over 20 at setup.",
         )
     ],
     f"{_CC}create_your_character/write_level": [
@@ -488,11 +530,14 @@ _SHEET_ADDED: dict[str, tuple[str, ...]] = {
         *(_SETUP, _INCREASE, _REVISION, _ONLY, _ASKED, _WAITS, _DELIVERED_SETUP),
         *_PLAY,
         _FAULTS[1],
+        *ARMOR,
     ),
     f"{_CO}backgrounds/ability_scores": (
         *(_SETUP, _INCREASE, _ONLY, _ASKED, _DELIVERED_SETUP),
         *_PLAY,
+        *ARMOR,
     ),
+    f"{_CC}create_your_character/armor_class": ARMOR,
     f"{_CC}create_your_character/write_level": (_XP,),
     f"{_CC}starting_at_higher_levels/creating_your_character": (_XP,),
     f"{_CC}starting_at_higher_levels/higher_starting_level": (
@@ -527,6 +572,7 @@ APPENDS: dict[str, str] = {
     "classes.barbarian.path_of_the_berserker.retaliation/retaliation": _RETALIATION,
     "monsters.troll.troll/traits": _TROLL,
     "play.d20_tests/only_one_heroic_inspiration": _HEROIC,
+    f"{_CC}create_your_character/armor_class": _ARMOR,
 }
 ADDED: dict[str, tuple[str, ...]] = {
     "classes.fighter.champion.improved_critical/improved_critical": IMPROVED_CRITICAL,
@@ -676,6 +722,7 @@ REVIEWED_FILES: dict[str, str] = {
     _M + "test_e2e_gm_led_setup_on_published_release.py": _NEW,
     _O + "test_item_creature_binding_turn.py": _PROFILE_NEW,
     _O + "test_m1_open_increase_turn.py": _NEW,
+    _O + "test_m1_heavy_armor_open_increase.py": _NEW + " (armor30, PR #265)",
     _R + "test_item_creature_binding.py": _PROFILE_NEW,
     _S + "dnd5e_state/test_m1_build_choice_guards.py": _NEW,
     _S + "dnd5e_state/test_m1_feat_choice_ids.py": _NEW,
@@ -717,6 +764,12 @@ UNLINKED_FILES: dict[str, str] = {
         "historical recording rebuilds moved verbatim from "
         "test_animals_proposal.py for CI sharding (CRD Issue 5d), not row "
         "evidence"
+    ),
+    _M
+    + "test_recording_chain_reference_routes.py": (
+        "four historical recording rebuilds moved verbatim from "
+        "test_recording_chain_after_animals.py (5 + 4, measured shard "
+        "timings) for CI sharding (CRD Issue 5d), not row evidence"
     ),
     _S
     + "dnd5e_state/test_setup_prompt_v4.py": (

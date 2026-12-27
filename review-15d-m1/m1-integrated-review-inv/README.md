@@ -40,7 +40,7 @@ venv/Scripts/python.exe review-15d-m1/m1-integrated-review-inv/refresh.py       
 
 ## Review pins are one commit reference
 
-**Reviewed commit:** <https://github.com/AfterworldsAI/afterworlds/commit/b0248609b2ef28e5d51238e549fbab70d9691dca>
+**Reviewed commit:** <https://github.com/AfterworldsAI/afterworlds/commit/932eae367d09e566f987eea147918c17ff6ecda4>
 
 The line above is the authority, read as in m1-reaction-coverage-inv. It
 is the bold marker followed by the one canonical commit permalink in this
@@ -52,26 +52,57 @@ before any collection; a missing, duplicated or malformed link fails closed.
 Bound to the Codex-reviewed software commit above. The accepted base stays
 `cb0f884b`. `DRAFTS` is empty.
 
-* **Validation and write.** One `--dry` ran, then the one authorized
-  `--candidate`, from a single collection.
-  * `--dry`: 3636 distinct linked IDs, 5421 collected, 0 pending. The stale
-    control fails as it must: BASE's proofs give 176 errors against the new
-    versions.
-  * `--candidate`: wrote `inventory.json` as a **LOCAL UNVERIFIED
-    candidate** and stamped `CANDIDATE-UNVERIFIED.txt` (untracked).
-* **The candidate against BASE.**
-  * 5803 rows: no row was added or dropped, and no disposition moved
-    (88 `guarded_refusal`, 5715 open).
-  * 587 rows' proofs and 364 rows' notes changed.
-* **Proof tests.**
-  * There are 155 new row-test associations. They cover 119 newly linked
-    unique nodes, since a node may prove more than one row.
-  * One retired node leaves its row: a Fly parametrization of
-    `test_every_other_recorded_placement_still_refuses`, because the unridden
-    Fly is now placed.
-  * The distinct linked IDs therefore go from 3518 to 3636 (3518 + 119 − 1).
-* **`test_srd_inventory.py`**, with the nested linked proof deselected:
-  66 passed.
+**This commit's data (PR #265 review and CI).** Thirteen new cases in
+`test_m1_heavy_armor_open_increase.py` show that an open background increase
+blocks only an Armor Class that reads an ability it may raise. They are
+linked to three rows, each keeping its earlier evidence:
+
+* `character_creation.create_your_character/adjust_scores` and
+  `character_origins.backgrounds/ability_scores`: their restated notes now
+  include the Armor Class guard (Heavy armor plays);
+* `character_creation.create_your_character/armor_class`: one sentence is
+  appended.
+
+Other changes in this commit:
+
+* The Champion fixture fix touches no linked file.
+* The recording-test rebalance moves four functions verbatim from
+  `test_recording_chain_after_animals.py` (which keeps five) to the new
+  `test_recording_chain_reference_routes.py`. These are historical recording
+  rebuilds for CI sharding, explained here as not row evidence.
+
+**Validation and write.** One `--dry` ran, then the one authorized
+`--candidate`, from a single collection.
+
+* `--dry`:
+  * 3649 distinct linked IDs, 5434 collected, 0 pending, 385 rows touched;
+  * the stale control fails as it must: BASE's proofs give 176 errors
+    against the new versions.
+* `--candidate`: wrote `inventory.json` as a **LOCAL UNVERIFIED candidate**
+  and replaced `CANDIDATE-UNVERIFIED.txt` (untracked) with a stamp of it.
+
+**Against the previous candidate** (committed at `db242efc`):
+
+* The header and 5800 rows are identical.
+* Exactly the three rows above changed. Each gained the 13 armor IDs and
+  lost none, and each note changed.
+
+**Against BASE (`cb0f884b`):**
+
+* 5803 rows: no row was added or dropped, and no disposition moved
+  (88 `guarded_refusal`, 5715 open).
+* 587 rows' proofs changed, and 365 rows' notes.
+* There are 194 new row-test associations (155 + 13 × 3). They cover 132
+  newly linked unique nodes (119 + 13), since a node may prove more than one
+  row.
+* One retired node leaves its row: a Fly parametrization of
+  `test_every_other_recorded_placement_still_refuses`, because the unridden
+  Fly is now placed.
+* The distinct linked IDs therefore go from 3518 to 3649 (3518 + 132 − 1).
+
+**Tests.** `test_srd_inventory.py`, with the nested linked proof deselected:
+66 passed. The tool's self-tests passed, including the check that the
+marker stamps the working inventory.
 
 All of this is subject to CI. Credit waits on the full CI linked proof on
 this head.
