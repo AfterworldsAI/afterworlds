@@ -90,10 +90,23 @@ enforced fact is that `rpg_session_states` is unique per story and holds a
 single `character_sheet_id`, which is the character every Turn loads
 (`pipeline_wiring.py`:319–322).
 
-`dnd5e_character_states.story_id` is indexed, not unique, so nothing shown
-stops a second sheet row from existing. No Turn reads one, though, so play has
-no second player character. The give-away is therefore inapplicable, and
-"lost" is the SRD outcome.
+*Corrected 26 Dec 2026.* What stops a second player character is the
+creation route, not the reader. The only production writer of a character
+identity row is `story_bootstrap.ensure_mode_session_state`, the one caller
+of `create_rpg_base_sheet`. It makes one row per story and returns early
+once the story's session state exists (`uq_rpg_session_states_story_id`).
+The Turn's subject loader (`_make_rpg_subject_loader`) would load a second
+sheet of the same story if one existed.
+
+`tests/ingestion/mechanical/test_created_profiles_on_published_release.py::test_no_story_route_makes_a_second_player_character`
+pins this. It scans `src` for every call, by name, of the writer and of the
+row's ORM constructor, plus raw-SQL inserts. A repeated bootstrap keeps one
+row. Its control is a second sheet seeded below every route, which the
+loader reads. Limit: a call through an alias is not seen.
+
+The give-away therefore has no recipient on any current route, and "lost" is
+the SRD outcome. As first written, this said "No Turn reads one", which was
+the wrong mechanism.
 
 **Each gain source** (SRD grep) has a duplicate witness that names no other
 subject:

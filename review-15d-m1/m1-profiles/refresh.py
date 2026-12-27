@@ -6,8 +6,9 @@
 
 Input is the working inventory, so the refresh composes with peers' refreshes.
 Each profile row (``kind == "creature"``, no component) must be ``open`` with
-no ``proof`` and no ``note``, or hold exactly what this script would write
-(idempotent). It gains:
+no ``proof`` and no ``note``, or hold this script's own earlier output (its
+note begins with ``PRIOR``), which is replaced; a rerun is idempotent. It
+gains:
 
 * ``proof``: the header's binding, the row's own ``digest`` and the linked
   node IDs. The IDs are selected from pytest's own collection of ``FILES``,
@@ -57,9 +58,39 @@ STAND = "tests/pipeline/rpg/test_standing_invisible.py::"
 HTTP_STAND = (
     "tests/ingestion/mechanical/test_standing_invisible_on_published_release.py::"
 )
+ITEM = "tests/pipeline/rpg/test_item_created_creature_turns.py::"
+ITEM_TURN = "tests/pipeline/orchestrator/test_item_created_creature_turn.py::"
+HTTP_MADE = "tests/ingestion/mechanical/test_created_profiles_on_published_release.py::"
+BINDING = "tests/pipeline/rpg/test_item_creature_binding.py::"
+BINDING_TURN = "tests/pipeline/orchestrator/test_item_creature_binding_turn.py::"
+BUILDS = "tests/ingestion/mechanical/test_created_profile_builds.py::"
+#: Later batches' witnesses on two profile rows, kept with their clauses.
+ATTACKS = "tests/pipeline/rpg/test_m1_standing_attacks.py::"
+BURST_TURN = "tests/pipeline/orchestrator/test_initiative_burst_turn.py::"
+BURST = "tests/pipeline/rpg/test_burst_of_ingenuity.py::"
+BURST_ORDER = "tests/pipeline/rpg/test_initiative_burst.py::"
 FILES = tuple(
     t.removesuffix("::")
-    for t in (E, P, CREATED, SUN, HTTP, HTTP_SUN, STAND, HTTP_STAND)
+    for t in (
+        E,
+        P,
+        CREATED,
+        SUN,
+        HTTP,
+        HTTP_SUN,
+        STAND,
+        HTTP_STAND,
+        ITEM,
+        ITEM_TURN,
+        HTTP_MADE,
+        BINDING,
+        BINDING_TURN,
+        BUILDS,
+        ATTACKS,
+        BURST_TURN,
+        BURST,
+        BURST_ORDER,
+    )
 )
 
 STALKER = "monsters.invisible_stalker.invisible_stalker"
@@ -70,8 +101,10 @@ SHADOW = "monsters.shadow.shadow"
 GIANT_INSECT = "spells.giant_insect.giant_insect"
 STEED = "spells.find_steed.otherworldly_steed"
 SPIRIT = "spells.summon_dragon.draconic_spirit"
+ANIMATED = "spells.animate_objects.animated_object"
 AVATAR = "magic_items.mysterious_deck.avatar_of_death"
 GIANT_FLY = "magic_items.figurine_of_wondrous_power.giant_fly"
+SPHINX = "monsters.sphinxes.sphinx_of_wonder"
 PROFILES = 336
 COUNTS = {"admitted": 324, "sunlight": 8, "unprinted": 4}
 
@@ -119,6 +152,51 @@ DELIVERED: dict[str, tuple[str, ...]] = {
     ),
 }
 
+
+def _made(spell: str) -> tuple[str, ...]:
+    """A concentration spell's creature on delivered Turns: it joins behind
+    its legal creator across a reload; the creator cannot start a fight."""
+    return tuple(
+        HTTP_MADE + t + f"[{spell}]"
+        for t in (
+            "test_a_sustained_creature_joins_behind_its_creator_and_keeps_it_on_"
+            "reload",
+            "test_a_concentrating_creator_cannot_start_a_fight_yet",
+        )
+    )
+
+
+DELIVERED[GIANT_INSECT] += (
+    *_made("spells.giant_insect"),
+    *(
+        HTTP_MADE + "test_a_join_without_an_established_creation_refuses_before_"
+        f"any_die[{case}]"
+        for case in (
+            "another_component",
+            "another_spell",
+            "concentration_ended",
+            "no_creator",
+            "no_origin",
+        )
+    ),
+)
+DELIVERED |= {
+    ANIMATED: _made("spells.animate_objects"),
+    SPIRIT: _made("spells.summon_dragon"),
+    STEED: (
+        HTTP_MADE + "test_a_steed_in_play_shares_its_paladins_count_across_a_reload",
+        HTTP_MADE + "test_a_ridden_steed_refuses_before_any_die",
+    ),
+    AVATAR: (
+        HTTP_MADE
+        + "test_the_avatar_of_death_rolls_its_printed_initiative_across_a_reload",
+    ),
+    GIANT_FLY: tuple(
+        HTTP_MADE + f"test_a_figurines_giant_fly_{t}_its_creator_only_stated_unridden"
+        for t in ("follows", "joins_behind")
+    ),
+}
+
 #: Witnesses whose IDs do not carry the template key: test function names,
 #: every collected parametrization of each linked (``P``/``CREATED``).
 EXTRAS: dict[str, tuple[str, ...]] = {
@@ -136,6 +214,49 @@ EXTRAS: dict[str, tuple[str, ...]] = {
     ),
     SPIRIT: (CREATED + "test_an_unseen_spirit_is_recorded_unseen_and_rolls_nothing",),
     AVATAR: (P + "test_the_avatar_of_death_is_no_newcomer_for_want_of_hit_points",),
+    GIANT_FLY: (
+        *(
+            ITEM + t
+            for t in (
+                "test_an_unridden_fly_takes_its_turn_immediately_after_its_creator",
+                "test_an_unridden_fly_joins_behind_its_creators_standing_count",
+                "test_an_incapacitated_creators_fly_still_needs_its_riding_stated",
+                "test_a_fly_ridden_or_unstated_refuses_before_any_die",
+                "test_a_fly_whose_creation_is_not_established_refuses",
+                "test_an_overridden_figurine_is_not_executed",
+                "test_an_unridden_flys_turn_begins_with_its_basis_kept",
+                "test_a_fly_mounted_or_unstated_gets_no_turn",
+                "test_the_scene_marks_only_a_recorded_mount_as_needing_riding",
+                "test_the_prompt_never_leaves_a_giant_fly_out_and_its_figurine_"
+                "fly_never_rolls",
+                # Not summoned: the printed +1, no placement, no riding.
+                "test_a_fly_with_no_origin_or_an_absent_one_rolls_its_printed_"
+                "initiative",
+            )
+        ),
+        # The stated figurine origin's binding to its item record.
+        *(
+            BINDING + t
+            for t in (
+                "test_the_versions_moved_with_the_item_creature",
+                "test_the_figurine_is_certified_per_read_in_no_governing_set",
+                "test_the_item_creature_pin_is_exactly_the_certified_releases",
+                "test_a_disabled_figurine_refuses_its_fly_before_any_die",
+            )
+        ),
+        # ... and on a production Turn (cert30), with its control.
+        BINDING_TURN + "test_a_fly_whose_figurine_is_disabled_fails_the_turn_closed",
+        BINDING_TURN + "test_the_same_rig_still_starts_a_fight_without_it",
+        *(
+            ITEM_TURN + t
+            for t in (
+                "test_an_unridden_fly_enters_after_its_creator_and_its_turns_"
+                "restate_riding",
+                "test_a_fly_ridden_or_unstated_fails_the_turn_closed",
+                "test_an_unridden_fly_joins_behind_its_creator_with_no_die",
+            )
+        ),
+    ),
     STALKER: (
         E + "test_the_invisible_stalker_rolls_with_advantage_at_both_doors",
         E + "test_reading_no_standing_condition_is_detected",
@@ -157,18 +278,103 @@ EXTRAS: dict[str, tuple[str, ...]] = {
                 "test_only_the_stalker_has_a_standing_condition_in_c26",
             )
         ),
+        # Since the M1 playability evidence: attacks read its standing Invisible.
+        *(
+            ATTACKS + t
+            for t in (
+                "test_a_creatures_attack_on_the_stalker_refuses_the_same_way",
+                "test_a_recorded_invisible_on_the_stalker_is_not_doubled",
+                "test_a_weapon_attack_on_the_stalker_refuses_on_its_standing_invisible",
+                "test_creatures_with_no_standing_condition_are_unaffected",
+                "test_the_stalker_attacking_is_read_by_the_same_reader",
+                "test_without_the_grant_the_stalker_was_silently_hit",
+            )
+        ),
+    ),
+    # Since the C27 Reaction resolution: Burst of Ingenuity on its Initiative.
+    SPHINX: (
+        BURST_TURN
+        + "test_a_delivered_start_reads_the_gamemasters_burst_on_the_sphinxs_"
+        "initiative",
+        BURST_TURN + "test_a_newcomer_sphinx_takes_burst_on_its_own_entry_initiative",
+        BURST + "test_a_newcomer_sphinx_entering_combat_holds_its_initiative",
+        BURST + "test_a_sphinx_entering_combat_holds_its_own_initiative",
+        BURST + "test_a_sphinx_joining_a_fight_holds_its_initiative",
+        BURST_ORDER + "test_a_sphinx_whose_reaction_is_spent_in_the_fight_is_not_able",
+        BURST_ORDER + "test_an_arriving_sphinx_is_ranked_on_its_answered_total",
+        BURST_ORDER
+        + "test_the_sphinxs_own_initiative_is_decided_and_the_order_reads_it",
     ),
 }
 
-TAG = f"M1 profile Initiative on the selected C26 (adapter {ADAPTER_VERSION})"
+#: The Giant Insect's controls: riding is the item's rail, not every
+#: after-creator placement's; a disabled figurine leaves the spell path alone.
+EXTRAS[GIANT_INSECT] = (
+    ITEM + "test_a_spell_creature_after_its_creator_still_needs_no_riding",
+    BINDING + "test_the_spell_path_is_unaffected_and_still_governed",
+)
+#: The legal creators the delivered Turns seed, judged by setup's own
+#: validation: each created profile links its creator's build (the Avatar's
+#: and the Fly's creator is the Wizard 9 of Summon Dragon) and the controls.
+_BUILT = {
+    ANIMATED: "spells.animate_objects",
+    GIANT_INSECT: "spells.giant_insect",
+    SPIRIT: "spells.summon_dragon",
+    STEED: "spells.find_steed",
+    AVATAR: "spells.summon_dragon",
+    GIANT_FLY: "spells.summon_dragon",
+}
+for _key, _spell in _BUILT.items():
+    EXTRAS[_key] = (
+        *EXTRAS.get(_key, ()),
+        BUILDS + "test_each_creator_passes_setup_with_its_spell_and_nothing_to_"
+        f"choose[{_spell}]",
+        BUILDS + "test_a_wrong_maximum_and_a_new_characters_missing_xp_are_problems",
+        BUILDS + "test_an_unmade_background_increase_is_a_setup_problem",
+    )
+
+#: This script's own earlier notes begin so, and are replaced, not refused.
+PRIOR = "Evidence for the M1 profile Initiative on the selected C"
+TAG = f"M1 profile Initiative on the selected C27 (adapter {ADAPTER_VERSION})"
 _DELIVERY = (
     "Delivered Turns witness the shape only for the Archmage, Gray Ooze, "
-    "Kobold Warrior, Shadow, Invisible Stalker and the Giant Insect refusal"
+    "Kobold Warrior, Shadow, Invisible Stalker and the six created profiles"
 )
-NOTES = {
+#: What the created profiles' delivered Turns stand on.
+_SEEDED = (
+    "on the published C27 store, the creator a legal sheet the setup's own "
+    "validation passes and the creature already in play (its stored origin "
+    "stands in for the cast or activation, which is not executed)"
+)
+#: Later batches' clauses on two profile rows, verbatim with their own
+#: adapter stamps (``m1-integrated-review-inv``'s ``kept`` refuses a drop).
+_STALKER_SINCE = (
+    "Since the M1 playability evidence, adapter 15b-d20-27: attacks by and "
+    "against it read its standing Invisible through the attacks' shared "
+    "condition reader: a character's weapon attack or a creature's attack on "
+    "it refuses before any die exactly as a recorded Invisible does (sight "
+    "that depends on a sense's range is not executable here), recorded "
+    "Invisible is not doubled, nothing is stored, and with the standing view "
+    "removed the Club rolls as if it were seen (the control); its own attacks "
+    "are refused by the same reader, witnessed at the reader only, since its "
+    "Wind Swipe refuses earlier on its own unexecuted mechanics."
+)
+_SPHINX_SINCE = (
+    "Since the C27 Reaction resolution, adapter 15b-d20-30: in the "
+    "adjudication service its own Initiative at combat start, on joining a "
+    "fight or as a newcomer is rolled once and then its Burst of Ingenuity is "
+    "asked (a use and its Reaction left): a take adds 2 to the total the "
+    "order reads, a decline leaves it as rolled, and a take on a start leaves "
+    "it beginning the fight with its Reaction spent until its own turn (its "
+    "Reactions row); where no decision can be asked (no action-resolution "
+    "sequence), beside another roller its range is asked first, and once "
+    "stated it still refuses before any die while it can answer; the "
+    "adapter-level roll above is unchanged."
+)
+NOTES: dict[str, str] = {
     "ordinary": (
         f"Evidence for the {TAG}: the printed Initiative parsed from this "
-        "stat block in the pinned SRD 5.2.1 text equals C26's fact, and the "
+        "stat block in the pinned SRD 5.2.1 text equals C27's fact, and the "
         "production adapter rolls one d20 plus exactly that modifier at "
         "Initiative and on joining (a newcomer made as production makes one); "
         "a scan of the block for prose that could change its own roll is "
@@ -194,55 +400,70 @@ NOTES = {
         "surprise cancels it to one d20; an override or an active effect "
         "refuses before any die; nothing is recorded (a delivered Turn "
         "witnesses this). Supersedes issue-15d-srd-playability.md:396's "
-        "one-d20 reading. Open: attacks by and against it do not read the "
-        "standing condition (peer-owned; held unapplied_defense); the stat "
-        "block's other traits and entries are M4. Not playable: M1 closes no "
-        "row."
+        f"one-d20 reading. {_STALKER_SINCE} Open: no attack by or on it plays "
+        "(Invisible's sight is not executable here); the stat block's other "
+        "traits and entries are M4. Not playable: M1 closes no row."
     ),
     "unprinted": (
         f"Evidence for the {TAG}: the stat block prints no Initiative entry "
         "and its creating spell states its turn on the creator's count "
-        "(source and C26's null pair); as an ordinary combatant it is refused "
+        "(source and C27's null pair); as an ordinary combatant it is refused "
         "at both doors before any die; with its origin and creator recorded "
-        "it is placed on the creator's count with no die. Open: seam-only; no "
-        "cast route creates it (Find Steed M3; Giant Insect, Animate Objects, "
-        "Summon Dragon M4), so no legal encounter reaches it in play. Not "
-        "playable: M1 closes no row."
+        "it is placed on the creator's count with no die. Delivered Turns "
+        f"{_SEEDED}: it joins behind its concentrating creator with no die and "
+        "keeps that place across a reload; a join whose creation is not "
+        "established refuses before any die. Open: a creator concentrating on "
+        "the spell cannot start a fight (the active effect is refused, an "
+        "over-hold; it can only join); no cast route creates it (M4); the stat "
+        "block's other traits and entries are M4. Not playable: M1 closes no "
+        "row."
     ),
 }
 _ITEM_OPEN = (
-    "Open: adapter-level only; the item that creates it is not executed, and "
-    "with that origin recorded its placement refuses (an adapter exclusion), "
-    "so no legal encounter reaches it in play from its printed route; the "
-    "stat block's other traits and entries are M4. Not playable: M1 closes no "
-    "row."
+    "Open: the item that creates it is not executed; the stat block's other "
+    "traits and entries are M4. Not playable: M1 closes no row."
 )
 #: Rows whose class note would say something untrue of them.
-ROW_NOTES = {
+ROW_NOTES: dict[str, str] = {
     GIANT_FLY: (
-        f"Evidence for the {TAG}: the source-printed +1 equals C26's fact and "
-        "a narrated Giant Fly (no origin recorded) rolls one d20 plus it at "
-        "both doors. Its only printed route is the Ebony Fly figurine, whose "
-        "creature 'takes its turn immediately after you on your Initiative "
-        f"count' (magic-items.md:2094). {_ITEM_OPEN}"
+        f"Evidence for the {TAG}, in two cases kept apart. Not summoned (no "
+        "origin recorded, as narrated, or one naming a record the binding "
+        "lacks, which the store refuses): the source-printed +1 equals C27's "
+        "fact and it rolls one d20 plus it at both doors, places nothing and "
+        "takes no riding fact (adapter level). Stated as the Ebony Fly "
+        "figurine's creature, whose creature 'takes its turn immediately "
+        "after you on your Initiative count' (magic-items.md:2094): it never "
+        "rolls its +1; with its creator recorded and riding stated unridden it "
+        "takes its turn right after its creator with no die at both doors, "
+        "and ridden (not typed) or riding unstated it refuses before any die; "
+        "the figurine record, its placing component or fact disabled by an "
+        "override refuses it before any die (its binding is pinned and "
+        f"checked against C27). Delivered Turns {_SEEDED} witness the stated "
+        f"origin only, at both doors and across a reload. {_ITEM_OPEN}"
     ),
     AVATAR: (
-        f"Evidence for the {TAG}: the source-printed +3 equals C26's fact and a "
+        f"Evidence for the {TAG}: the source-printed +3 equals C27's fact and a "
         "continuing Avatar with recorded Hit Points rolls one d20 plus it at "
         "both doors; a narrated one refuses before any die, since its Hit "
         "Points are half its summoner's maximum (magic-items.md:2954). Its "
-        f"only printed route is the Mysterious Deck's Skull card. {_ITEM_OPEN}"
+        "only printed route is the Mysterious Deck's Skull card, which states "
+        "no turn placement: a delivered Turn "
+        f"{_SEEDED} rolls its printed +3 and keeps the order across a reload. "
+        f"{_ITEM_OPEN}"
     ),
     STEED: (
         f"Evidence for the {TAG}: the stat block prints no Initiative entry and "
-        "Find Steed states its turn (source and C26's null pair); as an "
+        "Find Steed states its turn (source and C27's null pair); as an "
         "ordinary combatant it is refused at both doors before any die; with "
         "its origin and creator recorded, an unridden steed shares its "
         "creator's count and one with an Incapacitated creator acts right "
         "after it, with no die; a ridden or unstated steed refuses before any "
-        "die. Open: seam-only; no cast route creates it (Find Steed M3), so no "
-        "legal encounter reaches it in play. Not playable: M1 closes no row."
+        f"die. Delivered Turns {_SEEDED}: unridden, it shares its Paladin's "
+        "count across a reload; ridden, it refuses before any die. Open: no "
+        "cast route creates it (Find Steed M3); the stat block's other traits "
+        "and entries are M4. Not playable: M1 closes no row."
     ),
+    SPHINX: f"{NOTES['ordinary']} {_SPHINX_SINCE}",
 }
 
 
@@ -294,8 +515,6 @@ def links(row: Mapping[str, Any], collected: set[str]) -> list[str]:
         own.append(
             E + "test_only_the_stalker_prints_a_score_its_traits_explain_as_advantage"
         )
-    if key == GIANT_FLY:  # its item's placement, recorded, refuses
-        own += _matching(collected, CREATED, key)
     for name in EXTRAS.get(key, ()):
         found = [t for t in collected if t == name or t.startswith(name + "[")]
         own += found or [name]  # an uncollected extra is refused by plan()
@@ -336,7 +555,9 @@ def plan(
         new = {"proof": proof, "note": note(row)}
         if row["disposition"] != "open":
             raise SystemExit(f"{row['id']} is {row['disposition']}, not open")
-        if any(k in row for k in new) and {k: row.get(k) for k in new} != new:
+        ours = str(row.get("note", "")).startswith(PRIOR)
+        held = {k: row.get(k) for k in new}
+        if any(k in row for k in new) and held != new and not ours:
             raise SystemExit(f"{row['id']} already holds another proof or note")
         planned[row["id"]] = new
     return planned

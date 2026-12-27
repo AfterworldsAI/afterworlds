@@ -31,6 +31,7 @@ from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
     g1_store,
     gm,
 )
+from tests.services.dnd5e_state.builders import with_totals
 from tests.services.dnd5e_state.test_sheet_revision import FIXED, LEVEL_1, fighter
 
 __all__ = ["client", "g1_store", "gm"]  # fixtures used by pytest
@@ -299,15 +300,11 @@ def _fighter_at_300(client: TestClient, story: str, wisdom: int) -> None:
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
         assert found.binding.mechanical_projection_uuid == C27_PROJECTION
-        state = fighter((LEVEL_1,), 11)
-        assert state.ability_scores is not None
-        scores = state.ability_scores.model_copy(update={"wisdom": wisdom})
+        state = with_totals(fighter((LEVEL_1,), 11), wisdom=wisdom)
         service.update_character(
             s,
             rpg.character_sheet_id,
-            state.model_copy(
-                update={"experience_points": 300, "ability_scores": scores}
-            ),
+            state.model_copy(update={"experience_points": 300}),
             expected_revision=found.revision,
             now=NOW,
         )

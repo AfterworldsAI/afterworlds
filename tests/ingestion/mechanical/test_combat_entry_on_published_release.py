@@ -31,7 +31,7 @@ from afterworlds.mapper.updates import UpdateRefused
 from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.enums import DiceHandling
 from afterworlds.models.rpg import NewCombatant, SubjectRef, TokenBinding
-from afterworlds.pipeline.rpg import encounters
+from afterworlds.pipeline.rpg import disclosure, encounters
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
 from afterworlds.pipeline.rpg.spatial_turn import SpatialTurnService
 from afterworlds.services.dnd5e_state import coordination
@@ -617,7 +617,9 @@ def test_a_wounded_individual_returns_as_itself(
     gm.append([_entry("join_encounter", [_ref(wolf)], back, (again,))])
     body = _turn(client, story, "It comes back.")
     assert body["disposition"] == "pipeline_error", body
-    assert "already has a mechanical instance" in body["pipeline_error_summary"]
+    # #231 M1 (AC6): no map shows the party the wolf, so its uuid's refusal
+    # reads generically.
+    assert disclosure.GENERIC in body["pipeline_error_summary"]
 
     gm.append([_entry("join_encounter", [_ref(wolf)], back)])
     body = _turn(client, story, "It comes back.")
@@ -796,9 +798,10 @@ def test_a_token_already_bound_is_never_bound_or_made_again(
     _start_mapped(gm, hero, _new("Grik again"), "goblin", "join_encounter")
     body = _turn(client, story, "Another one?")
     assert body["disposition"] == "pipeline_error", body
-    assert f"already stands for creature:{creature_id}" in (
-        body["pipeline_error_summary"]
-    )
+    # #231 M1 (AC6): the seen creature by the party's name, not its uuid.
+    summary = body["pipeline_error_summary"]
+    assert "token goblin already stands for goblin warrior:" in summary, summary
+    assert str(creature_id) not in summary
     assert len(_creatures(client, story)) == 1
     assert _map(client, yard).revision == revisions
     # And at the store, whatever path redelivers it: the swap fails.
@@ -973,9 +976,11 @@ def test_a_stored_creature_takes_the_token_the_story_gave_it(
     assert _token(client, yard, "goblin").ref == f"creature:{wolf}"
     assert [c for c, *_ in _creatures(client, story)] == [wolf]
 
+    # #231 M1 (AC6): the seen wolf by the party's name; a refusal naming the
+    # hidden lurker's token reads generically (the precise one is logged).
     for token, subject, why in (
-        ("lurker", _ref(wolf), "already has a token on this map"),
-        ("lurker", _ref(str(uuid4())), "among the combatants"),
+        ("lurker", _ref(wolf), "goblin warrior already has a token on this map"),
+        ("lurker", _ref(str(uuid4())), disclosure.GENERIC),
     ):
         entry = _entry("join_encounter", refs, refs)
         entry["encounter"]["tokens"] = [_bound(subject, token)]

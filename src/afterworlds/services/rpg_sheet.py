@@ -101,6 +101,7 @@ from afterworlds.pipeline.rpg import (
     advancement,
     armor_class_legality,
     encounter_rewards,
+    feat_legality,
     fighting_style,
     mastery_legality,
     order_roles,
@@ -203,6 +204,7 @@ def _judge_revision(
         + order_roles.revision_failures(index, stored, state)
         + mastery_legality.revision_failures(index, stored, state)
         + fighting_style.revision_failures(index, stored, state)
+        + feat_legality.revision_failures(index, stored, state)
     )
     if failures:
         raise InvalidStateError(failures)
@@ -528,6 +530,11 @@ class SheetReview:
     #: ``fighting_style`` key.
     style_choices: tuple[fighting_style.Choice, ...] = ()
     style_findings: tuple[fighting_style.Finding, ...] = ()
+    #: A feat or ability score increase a held source gives and the sheet
+    #: omits (repair ``choose``), and a recorded feat or increase to remove
+    #: (repair ``remove``), by ``feat_legality`` key.
+    build_choices: tuple[mastery_legality.Choice, ...] = ()
+    build_findings: tuple[mastery_legality.Finding, ...] = ()
     #: Recorded subclasses not gained yet or not the class's: the player
     #: removes each (repair ``remove`` by ``SubclassFinding.key``) or keeps it.
     subclass_findings: tuple[advancement.SubclassFinding, ...] = ()
@@ -739,6 +746,24 @@ def _blocking(
             "hit_points.maximum",
             "The Hit Point maximum must match this build before a level is "
             "gained: repair it first.",
+        )
+    # A wrong or unmade increase or feat would change what the level is
+    # judged on (a Constitution increase, the gain's maximum): put right or
+    # chosen first, on the sheet.
+    if wrong := feat_legality.blocking(index, state):
+        return fail(
+            FailureCode.INCONSISTENT,
+            "ability_adjustments",
+            "Repair this sheet's feats and ability scores before a level is "
+            "gained: " + wrong[0].detail,
+        )
+    if unmade := feat_legality.choices(index, state):
+        return fail(
+            FailureCode.MISSING_STATE,
+            "ability_adjustments",
+            "Choose this sheet's open "
+            + " and ".join(dict.fromkeys(f"{c.kind} ({c.source})" for c in unmade))
+            + " before a level is gained.",
         )
     return ()
 
@@ -978,6 +1003,18 @@ def _full_repair(
     picks = tuple(k for k in choose if k.startswith(advancement.SUBCLASS_PREFIXES))
     choose = tuple(k for k in choose if k not in picks)
     subclassed, chose, _ = advancement.subclass_chosen(index, stored, picks)
+    # Feats and ability score increases, before the maximum is put right: a
+    # Constitution increase changes it (``feat_legality``).
+    built_picks = tuple(k for k in choose if k.startswith(feat_legality.PREFIX))
+    built_drops = tuple(k for k in remove if k.startswith(feat_legality.PREFIX))
+    choose = tuple(k for k in choose if k not in built_picks)
+    remove = tuple(k for k in remove if k not in built_drops)
+    subclassed, built = feat_legality.edited(
+        index, subclassed, built_picks, built_drops
+    )
+    subclassed, built_added = feat_legality.repaired(index, subclassed)
+    chose += built + built_added
+    picks += built_picks + built_drops
     try:
         state, held = _repaired(index, subclassed, evidence)
     except InvalidStateError as exc:
@@ -1380,6 +1417,12 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         for f in fighting_style.failures(index, state)
         if f.code is not FailureCode.MISSING_STATE
     )
+    # Likewise an unchosen feat or increase (``build_choices``).
+    trait_problems += tuple(
+        f
+        for f in feat_legality.failures(index, state)
+        if f.code is not FailureCode.MISSING_STATE
+    )
     # An established sheet's class entries are never judged again on today's
     # scores (``advancement.entry_failures`` is for setup and new entries).
     # A missing subclass is named: the review offers the pick.
@@ -1452,6 +1495,8 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         mastery_findings=() if closed else mastery_legality.findings(index, state),
         style_choices=() if closed else fighting_style.choices(index, state),
         style_findings=() if closed else fighting_style.findings(index, state),
+        build_choices=() if closed else feat_legality.choices(index, state),
+        build_findings=() if closed else feat_legality.findings(index, state),
         subclass_findings=(
             () if closed else advancement.subclass_findings(index, state)
         ),

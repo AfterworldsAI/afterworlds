@@ -15,8 +15,10 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 from afterworlds.ingestion.mechanical.oracle import (
@@ -36,6 +38,7 @@ from afterworlds.ingestion.mechanical.representation import (
     WeaponCategory,
 )
 from afterworlds.models.dnd5e_state import (
+    AbilityAdjustment,
     BaseArmorClass,
     ChoiceRecord,
     ClassLevel,
@@ -114,6 +117,16 @@ CLASSES: tuple[tuple[str, str, DieSize], ...] = (
 
 ELF = "character_origins.elf"
 SAGE = "character_origins.sage"
+#: The Sage's background increase ("Ability Scores: Constitution,
+#: Intelligence, Wisdom"; +2/+1), recorded by every built character.
+SAGE_INCREASE = tuple(
+    AbilityAdjustment(
+        ability=a,
+        amount=n,
+        source=GrantSource(record_key=SAGE, component_key="ability_scores"),
+    )
+    for a, n in ((AbilityScore.INTELLIGENCE, 2), (AbilityScore.WISDOM, 1))
+)
 
 
 @lru_cache(maxsize=1)
@@ -298,15 +311,17 @@ def complete_character(
         ),
         level_history=(class_key,) * level,
         experience_points=0,
+        # Base scores before the Sage's increase (+2 Intelligence, +1 Wisdom,
+        # ``SAGE_INCREASE``): totals stay 8/14/13/15/12/10.
         ability_scores=Dnd5eAbilityScores(
             strength=8,
             dexterity=14,
             constitution=13,
-            intelligence=15,
-            wisdom=12,
+            intelligence=13,
+            wisdom=11,
             charisma=10,
         ),
-        ability_adjustments=(),
+        ability_adjustments=SAGE_INCREASE,
         choices=(
             choice(
                 index,
@@ -389,6 +404,21 @@ def complete_character(
         base_armor_class=BaseArmorClass(),  # recorded: the default calculation
         hazards=(),
     )
+
+
+def with_totals(state: Dnd5eCharacterState, **totals: int) -> Dnd5eCharacterState:
+    """*state* with each named ability's total (base plus its recorded
+    increases, e.g. the Sage's) set to the given value by moving the base."""
+    scores = state.ability_scores
+    assert scores is not None
+    raised = {
+        name: total
+        - sum(
+            a.amount for a in state.ability_adjustments or () if a.ability.value == name
+        )
+        for name, total in totals.items()
+    }
+    return state.model_copy(update={"ability_scores": scores.model_copy(update=raised)})
 
 
 def with_legal_grants(
@@ -483,6 +513,43 @@ def with_mastery(
     return ml.edited(index, state, picks, ())[0]
 
 
+def with_feat_picks(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> Dnd5eCharacterState:
+    """*state* with each open feat choice (a class's Ability Score
+    Improvement, Human Versatile) taken with its first offered feat (by key:
+    Ability Score Improvement), through the sheet's pick path, then each
+    open increase with its first legal option (by key) that leaves
+    Constitution alone, so the builder's maximum stands. Opt-in, for setup
+    tests: setup asks both before Accept (asi30)."""
+    from afterworlds.pipeline.rpg import feat_legality as fl
+
+    for _ in range(40):  # one feat or increase per pass; bounded
+        choices = fl.choices(index, state)
+        feat = next(
+            (
+                min(o.key for o in c.options)
+                for c in choices
+                if c.kind == "feat" and c.options
+            ),
+            None,
+        )
+        if feat is not None:
+            state = fl.edited(index, state, (feat,), ())[0]
+            continue
+        trials = (
+            fl.edited(index, state, (o.key,), ())[0]
+            for c in [c for c in choices if c.kind != "feat"][:1]
+            for o in sorted(c.options, key=lambda o: o.key)
+            if "constitution" not in o.key
+        )
+        raised = next((t for t in trials if not fl.blocking(index, t)), None)
+        if raised is None:
+            return state
+        state = raised
+    return state
+
+
 def with_expertise(
     index: AuthorityIndex,
     state: Dnd5eCharacterState,
@@ -519,6 +586,82 @@ def legal_character(
 ) -> Dnd5eCharacterState:
     """:func:`complete_character` with its legal proficiency cohort."""
     return with_legal_grants(index, complete_character(index, class_key, level, **kw))  # type: ignore[arg-type]
+
+
+def rebackgrounded(
+    index: AuthorityIndex, state: Dnd5eCharacterState, background: str
+) -> Dnd5eCharacterState:
+    """*state* with *background* in place of its own, the old background's
+    fixed feat replaced by the new one's (``FeatGrantFact``) and its increase
+    by the new one's (+2 and +1 to the two listed abilities with the highest
+    totals), base scores moved so every total stays the same."""
+    from afterworlds.ingestion.mechanical.representation import (
+        AbilityIncreaseChoiceFact,
+        FeatGrantFact,
+    )
+
+    old = state.background.record_key if state.background is not None else None
+    record = index.record(background)
+    components = record.components if record is not None else ()
+    granted = tuple(
+        FeatSelection(
+            feat_record_key=f.fact.feat,
+            source=GrantSource(record_key=background, component_key=c.semantic_key),
+        )
+        for c in components
+        for f in c.facts
+        if isinstance(f.fact, FeatGrantFact)
+    )
+    adjustments = state.ability_adjustments or ()
+    scores = state.ability_scores
+    if scores is not None:
+        totals = scores.model_dump()
+        for a in adjustments:
+            totals[a.ability.value] += a.amount
+        increase: list[AbilityAdjustment] = []
+        for c in components:
+            for f in c.facts:
+                if isinstance(f.fact, AbilityIncreaseChoiceFact):
+                    ranked = sorted(f.fact.abilities, key=lambda a: -totals[a.value])
+                    increase += [
+                        AbilityAdjustment(
+                            ability=a,
+                            amount=n,
+                            source=GrantSource(
+                                record_key=background, component_key=c.semantic_key
+                            ),
+                        )
+                        for a, n in zip(ranked, (2, 1), strict=False)
+                    ]
+        kept = tuple(a for a in adjustments if a.source.record_key != old)
+        for a in (*kept, *increase):
+            totals[a.ability.value] -= a.amount
+        state = state.model_copy(
+            update={
+                "ability_scores": Dnd5eAbilityScores(**totals),
+                "ability_adjustments": (*kept, *increase),
+            }
+        )
+    return state.model_copy(
+        update={
+            "background": OriginSelection(record_key=background),
+            "feats": (
+                *(f for f in state.feats or () if f.source.record_key != old),
+                *granted,
+            ),
+        }
+    )
+
+
+def other_choices(choices: Iterable[Any]) -> list[Any]:
+    """A view's grant choices without the feat and ability score increase
+    choices (``feat_legality``), e.g. a level 4 Ability Score Improvement
+    the builders leave open; ``test_m1_feat_legality`` covers those."""
+    return [
+        c
+        for c in choices
+        if not any(o.key.startswith("feat_legality:") for o in c.options)
+    ]
 
 
 def _casts(index: AuthorityIndex, class_key: str, level: int) -> bool:

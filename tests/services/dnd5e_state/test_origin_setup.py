@@ -142,6 +142,8 @@ def test_an_unmade_ancestry_is_offered_whole_and_the_players_pick_recorded(
         # C26: the unchosen Fighting Style is asked for, never blocking Accept.
         "classes.fighter.fighting_style/fighting_style: choose a Fighting Style "
         "feat; the Sojourner chooses them on the character sheet after setup",
+        # #231 AC2: the builders record the Sage increase, so none is asked
+        # (an omitted one is: ``test_m1_feat_legality``).
     ]
     proposal = _proposal(table, node)
     assert proposal.damage_responses == (_fire(DRAGONBORN, "damage_resistance"),)
@@ -551,7 +553,7 @@ def test_setup_names_the_unchosen_role_through_the_real_judge(
 
 def test_the_setup_prompt_v2_asks_for_the_players_own_choices() -> None:
     prompt = RpgSetupWriterService()._system_prompt
-    assert "*Version: v3*" in prompt
+    assert "*Version: v4*" in prompt
     assert "Never work one out from an effect they want" in prompt
     assert "classes.cleric.divine_order" in prompt and "cantrip_known" in prompt
     assert "A cantrip cited to the class itself does not choose a role" in prompt

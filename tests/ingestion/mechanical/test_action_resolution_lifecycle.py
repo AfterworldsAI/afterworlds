@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import logging
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -27,6 +28,7 @@ from afterworlds.models.rpg import (
 )
 from afterworlds.pipeline.orchestrator.models import PipelineDisposition
 from afterworlds.pipeline.rpg import sequence as sequence_module
+from afterworlds.pipeline.rpg.disclosure import GENERIC
 from afterworlds.pipeline.rpg.models import (
     ActionAdjustmentNotAllowedError,
     ActionSequenceStateConflictError,
@@ -362,7 +364,11 @@ def _hurt(stack: Stack, creature: UUID) -> None:
 
 @pytest.mark.parametrize("target", ["record", "event"])
 def test_a_tampered_contest_resolution_refuses_delivery(
-    stack: Stack, gm: GM, monkeypatch: pytest.MonkeyPatch, target: str
+    stack: Stack,
+    gm: GM,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    target: str,
 ) -> None:
     """The record's copy and the completing event's resolution are one: a
     copy that disagrees, or a resolution its participant events do not
@@ -399,11 +405,28 @@ def test_a_tampered_contest_resolution_refuses_delivery(
             },
         )
         s.commit()
+    contest_id = payload["contest_resolution"]["contest_id"]
     before = (_state(stack, story), stack.turns())
-    result = stack.resume(story)
+    with caplog.at_level(logging.WARNING, logger="afterworlds.pipeline.rpg.disclosure"):
+        result = stack.resume(story)
     assert result.disposition is PipelineDisposition.PIPELINE_ERROR
     assert result.action_sequence_error == "ACTION_SEQUENCE_STATE_CONFLICT"
-    assert "contest" in (result.pipeline_error_summary or "")
+    # AC6: the party reads the generic refusal; the contest's id is private.
+    summary = result.pipeline_error_summary or ""
+    assert summary == f"[ACTION_SEQUENCE_STATE_CONFLICT] {GENERIC}"
+    assert contest_id not in summary and "contest" not in summary
+    reason = {
+        "record": "'s record disagrees with its completing event",
+        "event": "'s resolution is not reproduced by its events",
+    }[target]
+    assert [
+        r.getMessage()
+        for r in caplog.records
+        if r.name == "afterworlds.pipeline.rpg.disclosure"
+    ] == [
+        f"a refusal was reworded for the party: contest {contest_id}{reason}"
+        " (cause: None)"
+    ]
     assert (_state(stack, story), stack.turns()) == before
     assert stack.audit(story) == []
 

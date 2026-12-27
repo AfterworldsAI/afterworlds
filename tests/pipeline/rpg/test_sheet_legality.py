@@ -544,9 +544,12 @@ def test_a_revision_that_drops_an_increases_source_is_judged(
     ):
         proposed = stored.model_copy(update=unrelated)
         assert revision_failures(index, stored, proposed) == ()
-    # A sheet with no sourced increase is not judged for a feat it changes.
-    plain = sheet(FIGHTER, DieSize.D10, None, 15, level=2)
+    # A sheet with no sourced increase (explicitly unrecorded here) is not
+    # judged for a feat it changes; with the builders' Sage increase it is.
+    plain = sheet(FIGHTER, DieSize.D10, None, 15, level=2, ability_adjustments=())
     assert revision_failures(index, plain, plain.model_copy(update={"feats": ()})) == ()
+    sourced = sheet(FIGHTER, DieSize.D10, None, 15, level=2)
+    assert revision_failures(index, sourced, sourced.model_copy(update={"feats": ()}))
 
 
 def test_a_sheet_without_evidence_is_repaired_by_supplying_it(

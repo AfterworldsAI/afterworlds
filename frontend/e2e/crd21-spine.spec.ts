@@ -315,7 +315,8 @@ async function rpgStartup(
     const asked = await narration(page).count();
     await say(
       "Ability scores: standard array, Str 8 Dex 14 Con 13 Int 15 Wis 12 " +
-        "Cha 10. Cantrip: fire bolt. Equipment: 15 gp. Backstory hooks: " +
+        "Cha 10. Background increase: +2 intelligence and +1 wisdom. " +
+        "Cantrip: fire bolt. Equipment: 15 gp. Backstory hooks: " +
         "owes the Lamplighters a debt, hunts a drowned library.",
     );
     // Proficiency picks are the Sojourner's: asked for, never filled. (The

@@ -163,8 +163,9 @@ _RIDING_SCHEMA: dict[str, Any] = {
 _RIDING_TEXT = (
     " riding: for each steed a spell made (template"
     " spells.find_steed.otherworldly_steed) whose creator is not"
-    " Incapacitated, {steed, ridden}: whether anyone rides it, as the story"
-    " has established; never guessed."
+    " Incapacitated, and for each other creature the scene marks"
+    " needs_riding (a magic item's own creature), {steed, ridden}: whether"
+    " anyone rides it, as the story has established; never guessed."
 )
 _LIGHT = ["bright", "dim", "darkness", "magical_darkness", "heavily_obscured"]
 #: The GameMaster's judgment whether the character knows of a defeat or a
@@ -1068,8 +1069,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                             "oneOf": [_RIDING_SCHEMA, {"type": "null"}],
                             "description": (
                                 "For begin_turn of a steed a spell made, unless"
-                                " its creator is Incapacitated: the steed's"
-                                f" riding now.{_RIDING_TEXT} Null otherwise."
+                                " its creator is Incapacitated, or of another"
+                                " creature the scene marks needs_riding: its"
+                                " riding now."
+                                f"{_RIDING_TEXT} Null otherwise."
                             ),
                         },
                         "reaction_to": {

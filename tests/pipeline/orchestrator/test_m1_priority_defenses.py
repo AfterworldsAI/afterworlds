@@ -27,6 +27,7 @@ from afterworlds.ingestion.mechanical.representation import (
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg import defense
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+from afterworlds.pipeline.rpg.spatial_turn import MOVE_REFUSED
 from afterworlds.services.dnd5e_state import validation
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
 from tests.pipeline.orchestrator import test_spatial_turn as spatial
@@ -102,8 +103,17 @@ def _hit(audited: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _night_spirit() -> TurnCharacter:
-    """A Wizard 19 (an Epic Boon's level) holding Boon of the Night Spirit."""
-    return _character({"cls": "classes.wizard", "level": 19, "feat": NIGHT_SPIRIT})
+    """A Wizard 19 holding Boon of the Night Spirit through its Epic Boon, the
+    Boon's own +1 (feats.md:169) recorded on Charisma, which nothing here reads."""
+    return _character(
+        {
+            "cls": "classes.wizard",
+            "level": 19,
+            "feat": NIGHT_SPIRIT,
+            "feat_source": ["classes.wizard.epic_boon", "epic_boon"],
+            "increase": "charisma",
+        }
+    )
 
 
 @pytest.mark.parametrize(
@@ -242,7 +252,7 @@ def test_a_pit_fall_with_no_light_on_a_night_spirit(
         if boon:
             assert result.disposition is PipelineDisposition.PIPELINE_ERROR
             summary = result.pipeline_error_summary or ""
-            assert "nothing was rolled" in summary and "pit" not in summary
+            assert MOVE_REFUSED in summary and "pit" not in summary
             assert sequences.current(rig.story_id) is None
             assert rig.revisions() == before
             assert _hp(_stored(rig)) == hp

@@ -102,6 +102,7 @@ def _fighter_barbarian(strength: int) -> Dnd5eCharacterState:
                 ClassLevel(class_record_key=BARBARIAN, level=1, hit_die=D12),
             ),
             "level_history": (FIGHTER, BARBARIAN),
+            "experience_points": 300,  # a new level 2 character's (#231 AC2)
             "hit_point_gains": (LEVEL_1, HitPointGain(method="fixed")),
             "hit_point_dice": (
                 HitPointDicePool(die=D10, total=1, expended=0),

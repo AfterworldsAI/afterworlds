@@ -81,12 +81,12 @@ from afterworlds.pipeline.rpg.capability import (
 )
 from afterworlds.pipeline.rpg.grants import (
     DEFENSE,
-    ability_score,
     fighting_style,
     gained_by,
     refuse_unchosen_subclass,
 )
 from afterworlds.pipeline.rpg.mastery import other_effects
+from afterworlds.pipeline.rpg.open_increases import ability_score
 from afterworlds.pipeline.rpg.proficiency_legality import armor_training
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import (

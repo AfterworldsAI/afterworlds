@@ -179,7 +179,8 @@ def test_the_source_lines_the_prompt_restates() -> None:
 
 def test_the_prompt_gives_each_roster_marker_its_own_test() -> None:
     prompt = _prompt()
-    assert "*Version: v53 (CRD Issue 15d, #231 M1 roster markers" in prompt
+    # v53 introduced them; it stays in the history under v54.
+    assert "; v53 (CRD Issue 15d, #231 M1 roster markers" in prompt
     for marker in ("start_turn_aura", "aura_of_authority", "aura_feet", "drop_reward"):
         assert f"`{marker}`" in prompt, marker
     for entry, _ in aura_reach.REACH.values():

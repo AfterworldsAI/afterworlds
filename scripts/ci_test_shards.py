@@ -3,11 +3,15 @@
 usage: ci_test_shards.py COUNT INDEX
        ci_test_shards.py --weights outcomes-shard-*.json   # refresh WEIGHTS
 
-The files are the ones pytest itself collects under the configured discovery,
-each assigned to exactly one of COUNT shards; ``WEIGHTS`` only balances them.
-Exits nonzero, printing nothing, if collection fails or the shard is empty. CI
-also compares every shard's collected nodes with a full collection, and combines
-the shards' coverage before enforcing the configured threshold once.
+The files are the tracked test modules under ``TESTPATHS`` that pytest's
+default discovery names (``test_*.py``, ``*_test.py``), each assigned to exactly
+one of COUNT shards; ``WEIGHTS`` only balances them. Listing them from git
+instead of a full ``pytest --collect-only`` saves each shard about six minutes
+(job 159355561459, shard 4 of 8: 6 min 2 s). Nothing is trusted to the listing: the
+gate job still collects the whole suite itself and fails unless the shards' own
+recorded collections equal it exactly, and a module that fails to import fails
+its shard. Exits nonzero, printing nothing, if the shard is empty. The gate
+also combines the shards' coverage before enforcing the threshold once.
 """
 
 from __future__ import annotations
@@ -45,8 +49,12 @@ WEIGHTS: dict[str, float] = {
     # test alone took 73 s).
     "tests/pipeline/rpg/test_srd_inventory.py": 200,
     "tests/ingestion/mechanical/test_accepted_release_publication.py": 2098,  # r51
-    # Its own shard: no other file can share one without passing it.
-    "tests/ingestion/mechanical/test_animals_proposal.py": 4992,  # r51
+    # Run 51918506348 (#264): the module took 5,388 s; its nine framing-to-
+    # final-ten recording tests (3,784 s) moved to the module below, which
+    # also rebuilds the chain prefix the Animals tests used to warm (at most
+    # 747 s, the whole chain's cost in that run's shard 8).
+    "tests/ingestion/mechanical/test_animals_proposal.py": 1604,
+    "tests/ingestion/mechanical/test_recording_chain_after_animals.py": 4531,
     "tests/ingestion/mechanical/test_equipment_spell_references_candidate.py": 1850,
     "tests/ingestion/mechanical/test_magic_items_proposal.py": 2708,  # r51
     "tests/ingestion/mechanical/test_classes_proposal.py": 854,  # r51
@@ -162,16 +170,16 @@ WEIGHTS: dict[str, float] = {
     "tests/test_installed_remote_runtime.py": 670,  # r51
     "tests/ingestion/mechanical/test_m1_playtest_on_published_release.py": 354,  # r51
     "tests/ingestion/mechanical/test_armor_speed_on_published_release.py": 450,  # r51
-    # Provisional, not CI-observed: local Windows runs of new modules that build
-    # the module-scoped published-release store (g1_store) themselves.
+    # Provisional, not CI-observed: local Windows runs of new modules, each
+    # building the published-release store (g1_store) itself, as then.
     # Cold local runs, each module alone: 2 tests in 492 s, 4 tests in 476 s.
     "tests/ingestion/mechanical/test_heroic_inspiration_award_on_published_release.py": 492,  # noqa: E501
     "tests/ingestion/mechanical/test_heroic_inspiration_sheet_on_published_release.py": 476,  # noqa: E501
     # 1 test (the served app over its own g1_store). #258 CI: call 487 s, setup
     # under the 47 s floor of that job's --durations=25 (cold local: 645 s).
     "tests/ingestion/mechanical/test_m1_owner_play.py": 520,
-    # Each builds its own g1_store. They were unlisted and counted as 5 s, which
-    # overloaded shard 7 (job 159248516801, 2h10m of tests before the runner was
+    # Each built its own g1_store when observed. Unlisted, they counted as 5 s,
+    # which overloaded shard 7 (job 159248516801, 2h10m of tests before the runner was
     # lost). Figures are from that job's progress-line gaps (the first two) and
     # run 51475827418's outcomes (the other three).
     "tests/ingestion/mechanical/test_standing_invisible_on_published_release.py": 528,
@@ -184,6 +192,11 @@ WEIGHTS: dict[str, float] = {
     "tests/ingestion/mechanical/test_pending_roll_old_snapshot.py": 391,  # r51
     "tests/ingestion/corpus/test_source_completeness.py": 158,  # r51 >=
     "tests/ingestion/mechanical/test_accept_across_schema_succession.py": 115,
+    # Provisional, not yet in tests/: the created-profile module moving in from
+    # review-15d-m1/m1-integrated-profiles (15 delivered app-turn nodes). One
+    # store build (STORE_SECONDS) plus about 20 s a node, by analogy with the
+    # other app-turn modules.
+    "tests/ingestion/mechanical/test_created_profiles_on_published_release.py": 680,
 }
 
 #: Files that run before the rest of their shard. The installed-artifact
@@ -193,51 +206,102 @@ WEIGHTS: dict[str, float] = {
 FIRST: tuple[str, ...] = ("tests/test_installed_remote_runtime.py",)
 
 
+#: pyproject's ``testpaths`` (a test holds the two equal).
+TESTPATHS: tuple[str, ...] = ("tests",)
+
+
 def collected_files(root: Path) -> list[str]:
-    """Every file holding a test pytest collects from *root*, in order."""
+    """Every tracked test module under ``TESTPATHS``, in pytest's module order
+    (directory entries by name, path component by component)."""
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "--collect-only", "-q", "--no-cov"]
-        + ["-p", "no:cacheprovider"],
+        ["git", "ls-files", "-z", "--", *TESTPATHS],
         cwd=root,
         capture_output=True,
         text=True,
         check=False,
     )
     if result.returncode:
-        raise SystemExit(f"pytest collection failed:\n{result.stdout}{result.stderr}")
-    nodes = [line for line in result.stdout.splitlines() if "::" in line]
-    return list(dict.fromkeys(node.split("::", 1)[0] for node in nodes))
+        raise SystemExit(f"git ls-files failed:\n{result.stderr}")
+    files = [
+        path
+        for path in result.stdout.split("\0")
+        if path.endswith(".py")
+        and (path.rsplit("/", 1)[-1].startswith("test_") or path.endswith("_test.py"))
+    ]
+    return sorted(files, key=lambda path: path.split("/"))
 
 
-def shards(files: list[str], count: int) -> list[list[str]]:
+#: The published-release store (``g1_seed``, tests/ingestion/mechanical/
+#: conftest.py) is built once per pytest session, so a shard pays it once,
+#: whichever of its files first asks for ``g1_store``. Before that, every such
+#: module built its own, and ``WEIGHTS`` keeps that unit: a figure for a file
+#: naming ``g1_store`` includes one build. Job 160475334839 (shard 11): three
+#: such module setups took 377.0-381.6 s.
+STORE_SECONDS = 378.0
+STORE_MARK = "g1_store"
+
+
+def store_users(root: Path, files: list[str]) -> set[str]:
+    """The files that name ``g1_store`` (over-inclusion only skews balance)."""
+    return {f for f in files if STORE_MARK in (root / f).read_text(encoding="utf-8")}
+
+
+def shards(
+    files: list[str], count: int, users: frozenset[str] | set[str] = frozenset()
+) -> list[list[str]]:
     loads = [0.0] * count
+    built = [False] * count
     groups: list[list[str]] = [[] for _ in range(count)]
-    # Heaviest first, each to the lightest shard so far.
-    for name in sorted(files, key=lambda name: (-WEIGHTS.get(name, 5.0), name)):
-        lightest = loads.index(min(loads))
-        loads[lightest] += WEIGHTS.get(name, 5.0)
-        groups[lightest].append(name)
+
+    def own(name: str) -> float:
+        """A file's cost once its shard has built the store."""
+        weight = WEIGHTS.get(name, 5.0)
+        return max(weight - STORE_SECONDS, 5.0) if name in users else weight
+
+    # Heaviest first, each to the shard it would finish soonest in.
+    for name in sorted(files, key=lambda name: (-own(name), name)):
+        needs = name in users
+        cost = [
+            loads[i] + own(name) + (STORE_SECONDS if needs and not built[i] else 0.0)
+            for i in range(count)
+        ]
+        chosen = cost.index(min(cost))
+        loads[chosen] = cost[chosen]
+        built[chosen] = built[chosen] or needs
+        groups[chosen].append(name)
     # Each shard keeps the serial run's module order, FIRST files leading.
     order = {name: (name not in FIRST, position) for position, name in enumerate(files)}
     return [sorted(group, key=order.__getitem__) for group in groups]
 
 
-def weights(paths: list[str]) -> dict[str, float]:
-    """Observed seconds per test file, summed from shard outcome files."""
+def weights(
+    paths: list[str], users: frozenset[str] | set[str] = frozenset()
+) -> dict[str, float]:
+    """Observed seconds per test file, summed from shard outcome files, in
+    ``WEIGHTS``' unit: a store user that ran after its shard's first one (so
+    did not build) is credited the build it would pay alone."""
     seconds: dict[str, float] = {}
     for path in paths:
         durations = json.loads(Path(path).read_text(encoding="utf-8"))["durations"]
-        for node, spent in durations.items():
+        first: str | None = None
+        for node, spent in durations.items():  # recorded in execution order
             name = node.split("::", 1)[0]
+            if name in users and first is None:
+                first = name
+            if name not in seconds and name in users and name != first:
+                spent += STORE_SECONDS
             seconds[name] = seconds.get(name, 0.0) + spent
     return dict(sorted(seconds.items(), key=lambda item: -item[1]))
 
 
 def main(argv: list[str], root: Path = ROOT) -> str:
     if argv[:1] == ["--weights"]:
-        return "\n".join(f'    "{n}": {s:.0f},' for n, s in weights(argv[1:]).items())
+        present = [f for f in weights(argv[1:]) if (root / f).is_file()]
+        found = weights(argv[1:], store_users(root, present))
+        return "\n".join(f'    "{n}": {s:.0f},' for n, s in found.items())
     count, index = int(argv[0]), int(argv[1])
-    selected = shards(collected_files(root), count)[index]
+    files = collected_files(root)
+    selected = shards(files, count, store_users(root, files))[index]
     if not selected:
         raise SystemExit(f"shard {index} of {count} is empty")
     return "\n".join(selected)

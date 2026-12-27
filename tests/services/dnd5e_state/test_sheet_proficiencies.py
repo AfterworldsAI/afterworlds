@@ -40,7 +40,6 @@ from afterworlds.models.dnd5e_state import (
     GrantSource,
     HitPointDicePool,
     HitPointGain,
-    OriginSelection,
     SkillGrant,
 )
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
@@ -72,6 +71,7 @@ from tests.services.dnd5e_state.builders import (
     complete_character,
     legal_character,
     real_index,
+    rebackgrounded,
     with_expertise,
     with_legal_grants,
 )
@@ -105,11 +105,14 @@ CORE = GrantSource(record_key=FIGHTER, component_key="core_traits")
 
 def _grant_choices(view: Any) -> list[Any]:
     """The view's proficiency choices, without a Fighter's unchosen style
-    (C26 offers it beside them; ``test_fighting_style`` covers it)."""
+    (C26 offers it beside them; ``test_fighting_style`` covers it) or the
+    builders' unrecorded background increase (``test_m1_feat_legality``)."""
     return [
         c
         for c in view.grant_choices
-        if not any(o.key.startswith("fighting_style:") for o in c.options)
+        if not any(
+            o.key.startswith(("fighting_style:", "feat_legality:")) for o in c.options
+        )
     ]
 
 
@@ -282,8 +285,12 @@ def test_a_sage_fighter_sees_a_repeated_history_choice_and_keeps_or_changes_it(
         "option for Fighter."
     )
 
-    def notes(found: Any) -> list[str]:  # the unchosen style is its own note
-        return [n for n in found.notes if "fighting_style" not in n]
+    def notes(found: Any) -> list[str]:  # the unchosen style and increase too
+        return [
+            n
+            for n in found.notes
+            if "fighting_style" not in n and "ability score increase" not in n
+        ]
 
     shown = _propose(table, story, node, history)
     assert (shown.problems, notes(shown)) == ([], [note])
@@ -599,8 +606,10 @@ def test_a_proficiency_two_sources_give_is_repaired_and_accepted(
     through the owner path, and setup accepts the sheet holding both
     (nothing refuses a proficiency recorded once per source)."""
     index = real_index()
-    criminal = complete_character(index, ROGUE, 1, hit_die=DieSize.D8).model_copy(
-        update={"background": OriginSelection(record_key="character_origins.criminal")}
+    criminal = rebackgrounded(
+        index,
+        complete_character(index, ROGUE, 1, hit_die=DieSize.D8),
+        "character_origins.criminal",
     )
     assert criminal.hit_points is not None
     legal = with_legal_grants(index, criminal).model_copy(

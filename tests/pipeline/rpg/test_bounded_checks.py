@@ -52,7 +52,14 @@ from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.holdings import Holder, HolderKind, ItemInstance
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
 from tests.rpg_characters import item, srd_character
-from tests.services.dnd5e_state.builders import choice, complete_character, real_index
+from tests.services.dnd5e_state.builders import (
+    SAGE_INCREASE,
+    choice,
+    complete_character,
+    real_index,
+    rebackgrounded,
+    with_totals,
+)
 
 CLIMB = "glossary.climbing/difficult_climb"
 
@@ -164,9 +171,7 @@ def _athletics(source: GrantSource, expertise: bool = False) -> SkillGrant:
 
 
 def _soldier(**update: object) -> Dnd5eCharacterState:
-    return _state(
-        background=OriginSelection(record_key="character_origins.soldier"), **update
-    )
+    return rebackgrounded(real_index(), _state(**update), "character_origins.soldier")
 
 
 def _rogue(level: int, *grants: SkillGrant) -> Dnd5eCharacterState:
@@ -286,8 +291,12 @@ def _asi_state(level: int, *amounts: tuple[AbilityScore, int]) -> Dnd5eCharacter
                 ),
             ),
             "choices": (*(base.choices or ()), choice(index, "asi-4", *ASI, *selected)),
-            "ability_adjustments": tuple(
-                AbilityAdjustment(ability=a, amount=n, source=asi) for a, n in amounts
+            "ability_adjustments": (
+                *(base.ability_adjustments or ()),
+                *(
+                    AbilityAdjustment(ability=a, amount=n, source=asi)
+                    for a, n in amounts
+                ),
             ),
         }
     )
@@ -327,7 +336,7 @@ def test_an_adjustment_from_a_source_with_no_typed_increase_is_refused() -> None
     )
     refusal = _refused(
         RefusalKind.MISSING_AUTHORITY,
-        srd_character(_state(ability_adjustments=(alert,))),
+        srd_character(_state(ability_adjustments=(*SAGE_INCREASE, alert))),
     )
     assert "feats.alert" in refusal.detail
 
@@ -409,8 +418,8 @@ def test_the_certificate_binds_the_exact_release_and_versions() -> None:
     cert = json.loads(record.modifiers_json)["certificate"]
     binding = real_index().binding
     assert cert == {
-        "manifest_version": "15b-manifest-23",
-        "adapter_version": "15b-d20-31",
+        "manifest_version": "15b-manifest-24",
+        "adapter_version": "15b-d20-32",
         "operation": "fixed_dc_check",
         "package_uuid": str(binding.package_uuid),
         "release_version": binding.release_version,
@@ -732,7 +741,12 @@ def _acolyte_increases(*choice_ids: str) -> Dnd5eCharacterState:
         for cid in choice_ids
         for a, n in ((AbilityScore.INTELLIGENCE, 2), (AbilityScore.WISDOM, 1))
     )
-    base = _state(background=OriginSelection(record_key=ACOLYTE))
+    # The Sage's increase gone with the Sage; its totals kept as the base.
+    base = with_totals(
+        _state(background=OriginSelection(record_key=ACOLYTE), ability_adjustments=()),
+        intelligence=15,
+        wisdom=12,
+    )
     return base.model_copy(
         update={
             "choices": (*(base.choices or ()), *choices),
@@ -792,7 +806,7 @@ def _wizard_with_feat(
     base = _state(
         classes=(ClassLevel(class_record_key="classes.wizard", level=4, hit_die="d6"),),
         level_history=("classes.wizard",) * 4,
-        ability_adjustments=adjustments,
+        ability_adjustments=(*SAGE_INCREASE, *adjustments),
     )
     return base.model_copy(
         update={
@@ -903,7 +917,11 @@ def test_an_increase_to_an_ability_its_choice_did_not_select_is_refused() -> Non
     is not the increase that choice made."""
     state = _asi_state(4, (AbilityScore.STRENGTH, 2))
     moved = tuple(
-        a.model_copy(update={"ability": AbilityScore.DEXTERITY})
+        (
+            a.model_copy(update={"ability": AbilityScore.DEXTERITY})
+            if a.source.record_key == ASI[0]
+            else a
+        )
         for a in state.ability_adjustments or ()
     )
     _refused(
@@ -1373,7 +1391,9 @@ def test_a_feat_without_typed_repeatability_cannot_be_counted_twice() -> None:
             record_key="feats.grappler", component_key="ability_score_increase"
         ),
     )
-    state = _wizard(8, grappler, grappler, ability_adjustments=(increase,))
+    state = _wizard(
+        8, grappler, grappler, ability_adjustments=(*SAGE_INCREASE, increase)
+    )
     with pytest.raises(AdjudicationRefusal) as caught:
         grants.ability_score(real_index(), state, AbilityScore.DEXTERITY)
     assert caught.value.kind is RefusalKind.MISSING_AUTHORITY
@@ -1402,6 +1422,7 @@ def test_a_feat_selection_must_be_the_feat_its_choice_selected() -> None:
             _with(
                 state,
                 ability_adjustments=(
+                    *SAGE_INCREASE,
                     AbilityAdjustment(
                         ability=AbilityScore.STRENGTH,
                         amount=2,
@@ -1428,7 +1449,7 @@ def test_the_epic_boon_alternative_admits_a_qualifying_feat_of_any_category() ->
         amount=2,
         source=GrantSource(record_key=ASI[0], component_key=ASI[1]),
     )
-    state = _wizard(19, boon, ability_adjustments=(increase,))
+    state = _wizard(19, boon, ability_adjustments=(*SAGE_INCREASE, increase))
     assert grants.ability_score(real_index(), state, AbilityScore.STRENGTH)[0] == 10
 
 

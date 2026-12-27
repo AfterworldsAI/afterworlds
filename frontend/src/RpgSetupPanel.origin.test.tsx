@@ -186,6 +186,109 @@ describe("RpgSetupPanel origin choice (#231 AC2)", () => {
     );
   });
 
+  it("offers a higher-level start's feat increase one revision at a time, never carrying a pick forward", async () => {
+    // asi30: a Wizard 4 whose two Ability Score Improvements are taken
+    // without their increases. Each is offered in turn under one source.
+    const ASI = "feats.ability_score_improvement/ability_score_improvement";
+    const OPEN = `missing_state at ability_adjustments: ${ASI} leaves the Sojourner to choose the ability score increase (+2 Constitution; +2 Intelligence): the Sojourner picks it on the setup screen; leave it out of the proposal`;
+    const HP =
+      "inconsistent at hit_points.maximum: maximum 22 is not the 26 this build states";
+    const increase = {
+      source: ASI,
+      kind: "ability score increase",
+      remaining: 1,
+      options: [
+        { key: "feat-increase-0", label: "+2 Constitution", schema_version: 1 },
+        { key: "feat-increase-1", label: "+2 Intelligence", schema_version: 1 },
+      ],
+      schema_version: 1,
+    } as const;
+    const wizard = (revision: number, more: object) =>
+      candidateView(revision, {
+        sheet: [
+          { label: "Classes", value: '[{"level":4}]', schema_version: 1 },
+        ],
+        ...more,
+      });
+    mocks.getRpgSetup.mockResolvedValue(
+      wizard(3, { problems: [OPEN], origin_choices: [increase] }),
+    );
+    mocks.chooseOrigin
+      .mockResolvedValueOnce(
+        wizard(4, {
+          problems: [OPEN, HP],
+          origin_choices: [increase],
+          notes: [
+            `Chosen by the Sojourner: +2 Constitution from ${ASI.split("/")[0]} recorded`,
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(wizard(5, {}));
+    mocks.acceptCharacter.mockResolvedValue(wizard(5, {}));
+    renderPanel();
+
+    expect(await screen.findByText(OPEN)).toBeTruthy();
+    const legend = screen.getByText(/Choose your ability score increase/);
+    expect(legend.textContent).toBe(
+      `Choose your ability score increase (${ASI})`,
+    );
+    expect(legend.textContent).not.toMatch(/Speed|resistance/);
+    expect(
+      screen.getByRole("button", { name: "Accept character" }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "+2 Constitution" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record my choice" }));
+    await waitFor(() =>
+      expect(mocks.chooseOrigin).toHaveBeenLastCalledWith(STORY, 3, [
+        "feat-increase-0",
+      ]),
+    );
+
+    // Revision 4: the second increase, same source and keys. The earlier
+    // pick is not carried over, and Accept waits for it and the maximum.
+    expect(await screen.findByText(HP)).toBeTruthy();
+    expect(screen.getByText(/revision 4/)).toBeTruthy();
+    expect(
+      screen.getByRole("radio", { name: "+2 Constitution" }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Record my choice" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Accept character" }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "+2 Intelligence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record my choice" }));
+    await waitFor(() =>
+      expect(mocks.chooseOrigin).toHaveBeenLastCalledWith(STORY, 4, [
+        "feat-increase-1",
+      ]),
+    );
+
+    // Revision 5: complete; Accept binds to it.
+    await screen.findByText(/revision 5/);
+    expect(
+      screen.queryByRole("button", { name: "Record my choice" }),
+    ).toBeNull();
+    expect(mocks.acceptCharacter).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 5, {
+        primal_strength: [],
+      }),
+    );
+  });
+
+  it("keeps the Speed or resistance explanation for a species choice", async () => {
+    mocks.getRpgSetup.mockResolvedValue(UNPICKED);
+    renderPanel();
+    expect(
+      (await screen.findByText(/Choose your draconic ancestor/)).textContent,
+    ).toBe(
+      `Choose your draconic ancestor (${SOURCE}); it decides this character's Speed or resistances`,
+    );
+  });
+
   it("shows a refused pick and keeps the displayed candidate", async () => {
     mocks.getRpgSetup.mockResolvedValue(UNPICKED);
     mocks.chooseOrigin.mockRejectedValue(

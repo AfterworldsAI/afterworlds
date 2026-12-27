@@ -29,6 +29,7 @@ from afterworlds.pipeline.rpg import (
     aura_reach,
     burst,
     bystanders,
+    created_turns,
     creature_clauses,
     creature_effects,
     encounters,
@@ -63,6 +64,10 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
         # #231 M1: its Reaction can change another's check or save (.burst).
         if burst.holds(subject):
             out["check_save_reaction"] = burst.ENTRY
+        # #231 M1: its recorded origin makes it a mount whose riding the
+        # GameMaster states as it enters and as its turns begin.
+        if created_turns.ridable(subject):
+            out["needs_riding"] = True
         # #231 M1: a roster trait changing another's turn start or roll
         # (prose_holds.check_covering), with its printed reach.
         reach = aura_reach.REACH.get(out["template"])  # type: ignore[call-overload]

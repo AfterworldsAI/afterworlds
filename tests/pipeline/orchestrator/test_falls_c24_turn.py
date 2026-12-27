@@ -46,6 +46,7 @@ from afterworlds.pipeline.rpg.models import (
     AdjudicationPassResult,
 )
 from afterworlds.pipeline.rpg.sequence import ActionResolutionService
+from afterworlds.pipeline.rpg.spatial_turn import MOVE_REFUSED
 from afterworlds.pipeline.rpg.steps import AcceptedDecision, SequenceDice
 from afterworlds.services.dnd5e_state import store as character_store
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
@@ -227,7 +228,7 @@ def test_the_turn_refuses_slow_fall_where_its_reaction_is_not_handled(
         result = rig.turn("I walk over to the mill door.")
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
         summary = result.pipeline_error_summary or ""
-        assert "nothing was rolled" in summary, summary
+        assert MOVE_REFUSED in summary, summary
         assert "fall" not in summary.lower() and falls.SLOW_FALL not in summary
         assert falls.SLOW_FALL in caplog.text and says in caplog.text
         assert rolled == []

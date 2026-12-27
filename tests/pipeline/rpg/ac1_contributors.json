@@ -2120,8 +2120,10 @@
      "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
-      "level": 3,
-      "feat": "feats.boon_of_the_night_spirit"
+      "level": 19,
+      "feat": "feats.boon_of_the_night_spirit",
+      "feat_source": ["classes.wizard.epic_boon", "epic_boon"],
+      "increase": "charisma"
      },
      "attacker": "animals.wolf",
      "entry": "Bite",
@@ -2134,8 +2136,10 @@
      "expect": "silent",
      "subject": {
       "cls": "classes.wizard",
-      "level": 3,
-      "feat": "feats.boon_of_the_night_spirit"
+      "level": 19,
+      "feat": "feats.boon_of_the_night_spirit",
+      "feat_source": ["classes.wizard.epic_boon", "epic_boon"],
+      "increase": "charisma"
      },
      "attacker": "animals.wolf",
      "entry": "Bite",
@@ -2147,8 +2151,10 @@
      "expect": "refused_naming",
      "subject": {
       "cls": "classes.wizard",
-      "level": 3,
-      "feat": "feats.boon_of_the_night_spirit"
+      "level": 19,
+      "feat": "feats.boon_of_the_night_spirit",
+      "feat_source": ["classes.wizard.epic_boon", "epic_boon"],
+      "increase": "charisma"
      },
      "damage_type": "fire",
      "amount": 6,
@@ -2160,8 +2166,10 @@
      "expect": "silent",
      "subject": {
       "cls": "classes.wizard",
-      "level": 3,
-      "feat": "feats.boon_of_the_night_spirit"
+      "level": 19,
+      "feat": "feats.boon_of_the_night_spirit",
+      "feat_source": ["classes.wizard.epic_boon", "epic_boon"],
+      "increase": "charisma"
      },
      "damage_type": "psychic",
      "amount": 6
@@ -2172,8 +2180,10 @@
      "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
-      "level": 3,
-      "feat": "feats.boon_of_the_night_spirit"
+      "level": 19,
+      "feat": "feats.boon_of_the_night_spirit",
+      "feat_source": ["classes.wizard.epic_boon", "epic_boon"],
+      "increase": "charisma"
      },
      "damage_type": "fire",
      "amount": 6,
@@ -2189,8 +2199,10 @@
      "expect": "silent",
      "subject": {
       "cls": "classes.wizard",
-      "level": 3,
-      "feat": "feats.boon_of_the_night_spirit"
+      "level": 19,
+      "feat": "feats.boon_of_the_night_spirit",
+      "feat_source": ["classes.wizard.epic_boon", "epic_boon"],
+      "increase": "charisma"
      },
      "damage_type": "fire",
      "amount": 6,
@@ -2202,16 +2214,53 @@
      "expect": "refused_naming",
      "subject": {
       "cls": "classes.wizard",
-      "level": 3,
-      "feat": "feats.boon_of_the_night_spirit"
+      "level": 19,
+      "feat": "feats.boon_of_the_night_spirit",
+      "feat_source": ["classes.wizard.epic_boon", "epic_boon"],
+      "increase": "charisma"
      },
      "damage_type": "fire",
      "amount": 6,
      "light": "heavily_obscured",
      "note": "obscurement states no light: refused, never guessed"
+    },
+    {
+     "role": "applicable",
+     "kind": "creature_attack",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 19,
+      "feat": "feats.boon_of_the_night_spirit",
+      "feat_source": ["classes.wizard.epic_boon", "epic_boon"]
+     },
+     "attacker": "animals.wolf",
+     "entry": "Bite",
+     "target_light": "dim",
+     "shows": "make the choice on the sheet first",
+     "note": "case [0] with the Boon's own +1 (feats.md:169) unrecorded: the Bite reads the target's AC (Dexterity), which the open increase may raise, so it refuses before any die naming the Boon (open_increases)"
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 19,
+      "feat": "feats.boon_of_the_night_spirit",
+      "feat_source": ["classes.wizard.epic_boon", "epic_boon"]
+     },
+     "damage_type": "fire",
+     "amount": 6,
+     "light": "darkness",
+     "shows": [
+      "\"taken\": 3",
+      "resistance"
+     ],
+     "note": "case [4] with the increase unrecorded: damage reads no ability score, so the open increase does not hold it"
     }
    ],
-   "guard": "Runs on the C22 conditional grant (#231 M1): within Dim Light or Darkness (Magical Darkness is Darkness) damage other than Psychic or Radiant takes Resistance; in Bright Light it does not. Where the route carries no light (a save effect or a fall) or only obscurement (Heavily Obscured states no light), the damage refuses before any die, never guessed."
+   "guard": "Runs on the C22 conditional grant (#231 M1): within Dim Light or Darkness (Magical Darkness is Darkness) damage other than Psychic or Radiant takes Resistance; in Bright Light it does not. Where the route carries no light (a save effect or a fall) or only obscurement (Heavily Obscured states no light), the damage refuses before any die, never guessed. Every case records the Boon's own +1 (feats.md:169) on Charisma, which no case reads, except [7] and [8]: there it is unrecorded, so the Bite (target AC, Dexterity) refuses before any die naming the Boon (open_increases, #231 M1 AC2), while damage, which reads no score, still takes Resistance."
   },
   "dragonborn_resistance": {
    "source": "character-origins.md:156",
@@ -6630,10 +6679,11 @@
     "tests/pipeline/rpg/test_reaction_choices.py",
     "tests/pipeline/orchestrator/test_reaction_choice_turns.py",
     "tests/pipeline/rpg/test_burst_turn_rolls.py",
-    "tests/pipeline/orchestrator/test_burst_turn_rolls_turns.py"
+    "tests/pipeline/orchestrator/test_burst_turn_rolls_turns.py",
+    "tests/pipeline/orchestrator/test_burst_first_aid_turns.py"
    ],
    "guard": "service._burst in prepare_turn. On C27 (creature_roll_bonus_reaction on the holder's own bound template, read by reaction_choices.executable; no code table) service._answering binds the post-roll choice for every bearing holder of a fixed-DC, difficulty or tool check, a creature's save effect, a contest and an encounter's start or join (service._ANSWERABLE), and the initiative operation, first aid (stabilize) and a turn start's death save (begin_turn) once their certificates govern the Reaction-answer rules (service._ANSWERABLE_ONCE_CERTIFIED, read against capability._ANSWERING_OPERATIONS), each with uses recorded and a Reaction left, asked one by one in a fixed order (GameMaster holders by id, then the Sojourner's): the GameMaster's in the same adjudication (forced decide_reaction, 15b-44), the Sojourner's familiar pauses the Turn; each take adds 2 to the total its consumer reads (the check, the contest side, the Initiative entry and every member of a shared roll, the death save's success minimum through lifecycle.roll, its naturals on the face) and spends that holder's use. Range per roller for several rollers: reaction_coverage (the save effect's, or top-level for a contest and Initiative; burst.coverage, widened to shared Initiative rolls by burst.grouped). Everything else keeps burst.check's hold before any die (the detail names nothing): falls (burst.fall), any bearing holder with unrecorded uses (holds the whole roll), sequences off; MISSING_STATE when range is unstated; INVALID_SELECTION when one auras_in_range naming covers several rollers.",
-   "finding": "Open in M1. Probed here on C27 through the service (production wiring): GameMaster take/decline on a check, one bystander's save and its own save, the Sojourner's familiar choice pausing the Turn (cases 0, 2, 3, 13); its own Initiative taken and declined (17, 18); another's Initiative per roller (19), a shared roll answered through a non-first member (21), a join by another and by itself (22, 24); a contest side (25); two holders on one check adding 4, and an Incapacitated second (28, 29); a take before the holder's own turn starts later in the same Turn (34; pair 35); a dying Fighter's turn-start death save taken and declined (31, 36), the initiative operation alone (37; empty 38) and first aid (39; empty 40), each formerly held before any die; each take pinned by the movement of the total its consumer reads against a declined run. Precise refusals before any die: an unstated range (1, 9), one auras_in_range naming for several rollers (11, 27), a second holder with unrecorded uses holding the whole roll (30), unrecorded uses (14), sequences off (15). Retained holds, not probed here: falls (burst.fall, including Relentless Rage's save; a sphinx entering combat in the same Turn within range now holds it too); a GameMaster Burst in a Turn whose move triggers Opportunity Attacks (service._gamemaster_answers). A familiar's question before a creature's later move in the same Turn is refused before any die (service._moves_alone; test_burst_turn_rolls.py, not probed here). Where the scene's map is passed, a stated range or reaction_coverage the map contradicts refuses INVALID_SELECTION before any die (aura_reach.check_burst; seam-tested in test_m1_protection_reach.py, not probed here). Controls (test_ac1_burst_turn_rolls.py): narrowing service._ANSWERABLE_ONCE_CERTIFIED restores the begin_turn, initiative and stabilize holds (cases 31, 36, 37, 39 reported refused), before any die of the refused Turn (31, 37, 39); a death save whose total ignores the take is reported (31), and so are checks ignoring it (37, 39). Not probed here: a familiar or a creature under character treatment on a death save, a hidden death save (a familiar never asked) and first aid on a delivered Turn (service level only; the death save and the initiative operation are delivered in test_burst_turn_rolls_turns.py). Masked: its own Initiative followed by its own turn start in one Turn, by the later-Turn sequencing rule (33). Not probed here: the 336-profile Initiative exit (the playability document's owners). Proven in test_burst_of_ingenuity.py, not probed here: a save effect with several savers states its range per saver (CreatureSaveEffectSelection.reaction_coverage); one holder answers each covered save in order, so decline then take asks both and spends on the second, a first take asks nothing more, and decline-decline spends nothing (test_a_holder_answers_each_roller_it_covers_until_it_takes, test_two_savers_with_only_one_in_range_asks_for_that_one_alone); auras_in_range naming the holder once for several savers is refused as ambiguous (INVALID_SELECTION, pointing to reaction_coverage) and each forbidden coverage claim is refused before any die; two holders per roller on one breath (test_two_holders_per_roller_each_answer_their_own_rollers). The hold is service-only: adapter-seam check and save probes still roll.",
+   "finding": "Open in M1. Probed here on C27 through the service (production wiring): GameMaster take/decline on a check, one bystander's save and its own save, the Sojourner's familiar choice pausing the Turn (cases 0, 2, 3, 13); its own Initiative taken and declined (17, 18); another's Initiative per roller (19), a shared roll answered through a non-first member (21), a join by another and by itself (22, 24); a contest side (25); two holders on one check adding 4, and an Incapacitated second (28, 29); a take before the holder's own turn starts later in the same Turn (34; pair 35); a dying Fighter's turn-start death save taken and declined (31, 36), the initiative operation alone (37; empty 38) and first aid (39; empty 40), each formerly held before any die; each take pinned by the movement of the total its consumer reads against a declined run. Precise refusals before any die: an unstated range (1, 9), one auras_in_range naming for several rollers (11, 27), a second holder with unrecorded uses holding the whole roll (30), unrecorded uses (14), sequences off (15). Retained holds, not probed here: falls (burst.fall, including Relentless Rage's save; a sphinx entering combat in the same Turn within range now holds it too); a GameMaster Burst in a Turn whose move triggers Opportunity Attacks (service._gamemaster_answers). A familiar's question before a creature's later move in the same Turn is refused before any die (service._moves_alone; test_burst_turn_rolls.py, not probed here). Where the scene's map is passed, a stated range or reaction_coverage the map contradicts refuses INVALID_SELECTION before any die (aura_reach.check_burst; seam-tested in test_m1_protection_reach.py, not probed here). Controls (test_ac1_burst_turn_rolls.py): narrowing service._ANSWERABLE_ONCE_CERTIFIED restores the begin_turn, initiative and stabilize holds (cases 31, 36, 37, 39 reported refused), before any die of the refused Turn (31, 37, 39); a death save whose total ignores the take is reported (31), and so are checks ignoring it (37, 39). Not probed here: a familiar or a creature under character treatment on a death save, a hidden death save (a familiar never asked) (the death save and the initiative operation are delivered in test_burst_turn_rolls_turns.py; first aid, taken and declined on a reloaded delivering Turn, in test_burst_first_aid_turns.py). Masked: its own Initiative followed by its own turn start in one Turn, by the later-Turn sequencing rule (33). Not probed here: the 336-profile Initiative exit (the playability document's owners). Proven in test_burst_of_ingenuity.py, not probed here: a save effect with several savers states its range per saver (CreatureSaveEffectSelection.reaction_coverage); one holder answers each covered save in order, so decline then take asks both and spends on the second, a first take asks nothing more, and decline-decline spends nothing (test_a_holder_answers_each_roller_it_covers_until_it_takes, test_two_savers_with_only_one_in_range_asks_for_that_one_alone); auras_in_range naming the holder once for several savers is refused as ambiguous (INVALID_SELECTION, pointing to reaction_coverage) and each forbidden coverage claim is refused before any die; two holders per roller on one breath (test_two_holders_per_roller_each_answer_their_own_rollers). The hold is service-only: adapter-seam check and save probes still roll.",
    "owner": "#231 M1 (checks, save effects, contests, Initiative start, join and the initiative operation, first aid, turn-start death saves and several holders executed on C27; falls held; row open), family: Roll alterations, bystanders and turn triggers; seam: service._burst/_answering, steps.SequenceDice._reactions"
   },
   "conditional_creature_defense": {
@@ -6694,12 +6744,12 @@
      "condition": "prone"
     },
     {
-     "role": "inapplicable",
+     "role": "applicable",
      "kind": "condition",
      "expect": "refused_naming",
      "subject": {"creature": "monsters.mages.archmage", "hp": 99},
      "condition": "charmed",
-     "note": "an over-hold: no Mind Blank is in effect on this Archmage (no active effect), yet Charmed refuses by name"
+     "note": "a correct hold: the Archmage casts Mind Blank before combat (monsters-A-Z.md:10900) and no route records a spell effect on a creature, so an empty effect record cannot show Mind Blank absent; Charmed refuses by name"
     },
     {
      "role": "inapplicable",
@@ -6746,7 +6796,7 @@
     "tests/pipeline/rpg/test_m1_playability.py"
    ],
    "guard": "Every conditional defense line (the creature_defense_lines scan: Half-Dragon, Archmage, Rakshasa, Vampire Familiar) is typed (CreatureConditionalDefenseFact) and read where it can apply: damage of a type it may cover, and the condition it names, refuse before any die by name; damage and conditions it cannot cover play.",
-   "finding": "Over-holds (no wrong result or mutation): the typed qualifiers are not read, so the Archmage's Charmed refuses with no Mind Blank in effect (case 6), and the Rakshasa's Piercing Vulnerability refuses for a wielder not under Bless and for Piercing from no weapon (cases 8-9). The applicable Rakshasa case (a Blessed wielder) is not probed: no route casts Bless (M3). The Vampire Familiar's exception (its master's charm) is likewise unread; case 4 refuses correctly because the source is unestablished.",
+   "finding": "The Archmage's Charmed (case 6) is a correct hold, not an over-hold: its Mind Blank is cast before combat (monsters-A-Z.md:10900) and no route records a spell effect on a creature, so its absence cannot be shown. Over-holds (no wrong result or mutation): the typed qualifiers are not read, so the Rakshasa's Piercing Vulnerability refuses for a wielder not under Bless and for Piercing from no weapon (cases 8-9). The applicable Rakshasa case (a Blessed wielder) is not probed: no route casts Bless (M3). The Vampire Familiar's exception (its master's charm) is likewise unread; case 4 refuses correctly because the source is unestablished.",
    "owner": "#231 M1 (precision, proposed), family: Damage, falls and zero-HP triggers; seam: defense.damage_responses and defense.condition_immune (while_active_effect, attack, attacker_active_effect, unless_source_is)"
   }
  },

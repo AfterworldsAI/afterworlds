@@ -1915,3 +1915,118 @@ that rebind.
 **Counts.** There are 9 scans and 361 reviewed hits (230 to rows). There are
 110 rows, 104 with cases, giving 507 probes over 25 probe kinds.
 `burst_of_ingenuity` has 41 cases.
+
+## M1 integrated review (26 December 2026; `crd-15d/m1-integrated-review`)
+
+This section describes the uncommitted tree from `cb0f884b` (#264 merged),
+at `15b-manifest-24` / `15b-d20-32` on C27. The catalogue
+(`ac1_contributors.json`) and the comparison test are unchanged from
+`cb0f884b`. The section edits no case and closes no row. Its results are
+focused diagnostics on a moving tree, not CI.
+
+### What the comparison sees now
+
+* **The open-increase guard** (`pipeline/rpg/open_increases.py`).
+  * **What it does.** Attacks, AC, checks, saves, auras, Champion, Fiend and
+    the spatial turn now read ability scores through it. While a
+    background's or feat's increase is unrecorded, any roll or value that
+    reads an ability the increase may raise is refused (`MISSING_STATE`)
+    before any die.
+  * **What it is not.** It refuses before any contributor applies, so it is
+    not a contributor itself. It does change applicable cases whose probe
+    character holds such a feat without recording its increase.
+* **The run.** `test_ac1_contributor_comparison.py`, with the new M1
+  focused files: 429 passed, 1 failed. The failure is
+  `test_the_code_matches_the_reviewed_outcome[night_spirit]`.
+  * **Why.** Its probe character holds Boon of the Night Spirit and records
+    no increase. The feat gives "Increase one ability score of your choice by
+    1" (`feats.md`:169), so the target's AC (Dexterity) and every other read
+    refuse.
+  * **The verdict.** The guard is correct per the SRD. The probe is
+    incomplete.
+  * **The same cause outside AC1:**
+    * `tests/pipeline/rpg/test_c22_grant_runtime.py::test_a_weapon_attack_reads_a_night_spirit_targets_light`
+      (2 cases);
+    * the Shadowy Form priority-finding witness,
+      `tests/pipeline/orchestrator/test_m1_priority_defenses.py::test_shadowy_form_halves_by_light_but_never_psychic_or_radiant`
+      (4 cases).
+* **Disclosure, the readied-door ledger and the Giant Fly.** None of these
+  moves a case.
+  * The comparison calls `adjudicate` directly, so it still reads the precise
+    refusal. The party-facing rewording happens only in the orchestrator.
+  * No contributor changed.
+
+### Text that no longer matches the implementation (edits needed; not made here)
+
+These are edits for the AC1 catalogue and test owner.
+
+1. **`night_spirit` probe.** Record the Boon's +1, on an ability that changes
+   no case (for example Charisma), so the row still tests Shadowy Form.
+   Make the same fixture change in the two sibling tests above.
+2. **New controlled negative.** One case should hold an increase-bearing
+   feat with the increase unrecorded and expect `refused_naming`. Its pair
+   should record the increase and expect the row's outcome. Without it,
+   removing the guard is not detected.
+3. **The Archmage's Charmed** (`ac1_contributors.json`:6702, and the
+   `conditional_creature_defense` row in "M1 playability batch" above). The
+   case calls it "an over-hold: no Mind Blank is in effect". The stat block
+   casts Mind Blank "before combat" (`monsters-A-Z.md`:10900), and no
+   production route records a spell effect on a creature. So an empty effect
+   record cannot show that Mind Blank is absent, and the hold is the correct
+   answer. Relabel the note. The outcome is unchanged.
+4. **Charmed reachability.** The Sprite's Enchanting Bow
+   (`monsters-A-Z.md`:16330) imposes Charmed. The case could be added to
+   `conditional_creature_defense`, refused by name on the Archmage and the
+   Familiar and silent on a goblin. Its evidence is
+   `tests/pipeline/rpg/test_m1_combat30.py`. This is optional.
+5. **`burst_of_ingenuity` finding** (`ac1_contributors.json`:6636). It
+   still says first aid is "service level only". First aid is delivered,
+   with a take and a decline after reload, in
+   `tests/pipeline/orchestrator/test_burst_first_aid_turns.py`.
+
+The 25 December follow-up on the `creature_attack_reaction` Protection
+wording no longer applies. The catalogue no longer contains "no attack
+route passes tokens".
+
+### AC1 catalogue and test edits since made (26 December 2026, same tree)
+
+These edits supersede "edits needed; not made here" for items 1, 2, 3 and 5,
+and for the catalogue-unchanged statement at the top of this section. No
+contributor, refusal or `src` file changed. No case outcome changed except
+the two new cases and the Archmage's role.
+
+1. **`night_spirit` probe.** The subject is now a Wizard 19 that takes the
+   Boon through `classes.wizard.epic_boon` (the Epic Boon level). The old
+   Wizard 3 had a class source with no component, and a recorded increase
+   cannot bind to that (`grants._facts`). Cases 0–6 record the Boon's +1 on
+   Charisma, which no case reads. The probe records it through the sheet's
+   own pick path (`feat_legality.edited`, the new `increase` key of
+   `_character`). Their outcomes are unchanged.
+2. **Open-increase negative and its pair.**
+   * Case 7 is case 0 with the increase unrecorded. It is refused by name
+     before any die and shows "make the choice on the sheet first".
+   * Case 8 is case 4 with the increase unrecorded. It is the nonbearing
+     control: damage reads no score, so it still takes Resistance (taken 3).
+   * `test_bypassing_the_open_increase_guard_is_reported` makes
+     `open_increases.refuse_open_increase` a no-op. Exactly one difference
+     is reported: case 7 executes.
+3. **The Archmage's Charmed** (`conditional_creature_defense[6]`). The case
+   is now `applicable`, and its note and the row's finding call it a correct
+   hold (`monsters-A-Z.md`:10900). The outcome (`refused_naming`) is
+   unchanged. `test_bypassing_the_conditional_defenses_is_reported` now
+   also requires case 6 to be reported as an omission.
+4. **The Sprite's Enchanting Bow case** (optional) was not added.
+5. **`burst_of_ingenuity`.** The finding no longer says first aid is
+   "service level only". It cites `test_burst_first_aid_turns.py` (taken and
+   declined on a reloaded, delivering Turn), which is added to the row's
+   evidence.
+
+Run (focused diagnostics, `--no-cov`):
+`test_ac1_contributor_comparison.py` and `test_ac1_burst_turn_rolls.py`,
+315 passed. This is not CI or full-gate evidence.
+
+The two sibling witnesses outside AC1 (`test_c22_grant_runtime.py`,
+`test_m1_priority_defenses.py`) are not edited here.
+`test_m1_priority_defenses.py` already builds a Wizard 19 through the shared
+`_character`, so it can pass `"increase": "charisma"` with
+`"feat_source": ["classes.wizard.epic_boon", "epic_boon"]`.

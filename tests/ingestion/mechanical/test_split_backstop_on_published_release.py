@@ -15,7 +15,7 @@ import pytest
 
 from afterworlds.models.enums import DiceHandling
 from afterworlds.pipeline.orchestrator.models import PipelineDisposition
-from afterworlds.pipeline.rpg import split
+from afterworlds.pipeline.rpg import disclosure, split
 from tests.ingestion.mechanical.sequence_stack import Stack, Story_, scripted_dice
 from tests.ingestion.mechanical.test_action_resolution_on_published_release import (
     begin,
@@ -80,8 +80,11 @@ def test_a_bloodying_hit_past_the_bound_refuses_and_changes_nothing(
     fight(play, gm, monkeypatch, story, (jelly,), kill=throw)
     result = seen["result"]  # type: ignore[index]
     why = result.pipeline_error_summary or ""
-    assert "[unsupported_capability] the target's Split can answer" in why
-    assert "12" not in why  # no Hit Point band disclosed
+    # #231 M1 (AC6): neither the trait, its Reaction nor a Hit Point band.
+    # The backstop's PreflightGapError carries no kind.
+    assert why == f"adjudication pass failed: {disclosure.GENERIC}", why
+    assert "Split" not in why and "Reaction" not in why
+    assert "12" not in why
     assert play.hp(jelly)[1] == 12
 
 

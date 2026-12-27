@@ -31,6 +31,7 @@ entries are proved against a Barbarian 1, which has no Danger Sense.
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 from uuid import UUID
 
@@ -39,6 +40,7 @@ import pytest
 from afterworlds.ingestion.mechanical.representation import ConditionKind
 from afterworlds.models.dnd5e_state import ConditionInstance
 from afterworlds.models.enums import ConditionVisibility
+from afterworlds.pipeline.rpg import disclosure
 from afterworlds.services.dnd5e_state import coordination, store
 from tests.api._spine import Spine
 from tests.ingestion.mechanical.sequence_stack import scripted_dice
@@ -74,8 +76,10 @@ CENTAUR = "monsters.centaur.centaur_trooper"
 CHARGE = "Trampling Charge"
 DANGER_SENSE = "classes.barbarian.danger_sense"
 #: The Turn's own refusal of a spent limited entry, before any die
-#: (``RpgAdjudicationPassService._limited_uses``).
-_NONE_LEFT = "{entry} is used 1 times this turn; 0 use(s) left"
+#: (``RpgAdjudicationPassService._limited_uses``), as the party reads it: a
+#: creature's remaining uses are withheld (#231 M1, AC6; the precise
+#: "{entry} is used 1 times this turn; 0 use(s) left" is logged).
+_NONE_LEFT = "[invalid_selection] this action can't be resolved here yet"
 
 
 # ---------------------------------------------------------------------------
@@ -201,7 +205,9 @@ def _fight(
 
 
 def test_a_recharge_entry_is_spent_refused_until_its_d6_and_recharged(
-    rpg_spine: Spine, monkeypatch: pytest.MonkeyPatch
+    rpg_spine: Spine,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A Hell Hound minted by ``start_encounter`` records no use spent. Its
     Fire Breath spends the entry; a second breath before it recharges is
@@ -238,8 +244,11 @@ def test_a_recharge_entry_is_spent_refused_until_its_d6_and_recharged(
     assert rolled[before:] == ["1d6"], rolled
     assert _spent(s, hound, counter) == (1, 1)
     revision, thrown = _revision(s, hound), len(rolled)
-    summary = _failed(s, story, _effect(hound, BREATH, sheet))
-    assert _NONE_LEFT.format(entry=BREATH) in summary, summary
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger=disclosure.__name__):
+        summary = _failed(s, story, _effect(hound, BREATH, sheet))
+    assert _NONE_LEFT in summary and "use(s) left" not in summary, summary
+    assert f"{BREATH} is used 1 times this turn; 0 use(s) left" in caplog.text
     assert (_revision(s, hound), len(rolled)) == (revision, thrown)
     assert _spent(s, hound, counter) == (1, 1)
     _delivered(s, story, _edge_roll("end_turn", hound))
@@ -327,7 +336,7 @@ def test_a_daily_entry_stays_spent_into_a_later_fight(
     s = rpg_spine
     story, sheet = _set_up(s, 1)
     counter = f"{VROCK}/{SCREECH}"
-    spent = _NONE_LEFT.format(entry=SCREECH)
+    spent = _NONE_LEFT
     # Initiative: the Barbarian's 1, the vrock's 20; the Constitution save 20.
     _dice(monkeypatch, (1, 20, 20, 1, 20))
     vrock = _fight(s, story, sheet, VROCK, "Skreel")

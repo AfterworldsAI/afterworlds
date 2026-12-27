@@ -29,6 +29,8 @@ from collections.abc import Callable
 import pytest
 
 from afterworlds.api import rpg_sheet as seam
+from afterworlds.api.dto import RpgHitPointEvidenceDTO
+from afterworlds.api.errors import ApiErrorResponse
 from afterworlds.ingestion.mechanical.oracle import COMMITTED_ORACLE_DIR
 from afterworlds.ingestion.mechanical.representation import DieSize
 from afterworlds.models.dnd5e_state import (
@@ -59,6 +61,7 @@ from tests.services.dnd5e_state.test_fighting_style import (
     paladin,
     with_,
 )
+from tests.services.dnd5e_state.test_m1_feat_legality import _wizard
 from tests.services.dnd5e_state.test_mastery_legality import (
     FIGHTER_WM,
     GREATAXE,
@@ -633,9 +636,10 @@ def test_setup_refuses_the_invented_route_and_accepts_the_legal_one(
 def test_the_sheet_removes_an_invented_asi_style_feat_and_reloads(
     table: Table, srd_content: Seeder
 ) -> None:
-    state = _four(
-        "classes.wizard", _feat(ARCHERY, _asi("classes.wizard")), die=DieSize.D6
-    )
+    # With Hit Point evidence: the recorded Sage increase makes the feats an
+    # input of the maximum, which a sheet recording no evidence cannot
+    # establish (``sheet_legality._inputs``).
+    state = with_(_wizard(4), _feat(ARCHERY, _asi("classes.wizard")))
     story, sheet = in_story(table, srd_content, state)
     view = seam.read_sheet_view(table.factory, story)
     (finding,) = [f for f in view.grant_findings if f.key.endswith(f":drop:{ARCHERY}")]
@@ -648,6 +652,39 @@ def test_the_sheet_removes_an_invented_asi_style_feat_and_reloads(
         f.feat_record_key for f in state.feats or () if f.feat_record_key != ARCHERY
     ]
     assert not [f for f in fs.failures(selected_index(), after) if ARCHERY in f.detail]
+
+
+def test_a_feat_removal_on_a_sheet_without_evidence_needs_its_evidence(
+    table: Table, srd_content: Seeder
+) -> None:
+    """Surfaced limit (``sheet_legality._inputs``, unchanged): with an
+    increase recorded, feats are an input of the maximum, so a sheet that
+    records no Hit Point evidence cannot drop one alone (nothing written);
+    the same removal with the evidence is made in one request."""
+    state = _four(
+        "classes.wizard", _feat(ARCHERY, _asi("classes.wizard")), die=DieSize.D6
+    )
+    assert state.ability_adjustments and state.hit_point_gains is None
+    story, sheet = in_story(table, srd_content, state)
+    view = seam.read_sheet_view(table.factory, story)
+    (finding,) = [f for f in view.grant_findings if f.key.endswith(f":drop:{ARCHERY}")]
+    alone = _request(1, True, []).model_copy(update={"remove": [finding.key]})
+    with pytest.raises(ApiErrorResponse):
+        seam.run_sheet_repair(table.factory, story, alone)
+    assert reloaded(table, sheet) == (1, state)
+    evidence = [
+        RpgHitPointEvidenceDTO(method="level_1"),
+        *(RpgHitPointEvidenceDTO(method="fixed") for _ in range(3)),
+    ]
+    done = seam.run_sheet_repair(
+        table.factory,
+        story,
+        alone.model_copy(update={"hit_point_evidence": evidence}),
+    )
+    assert done.sheet_revision == 2
+    _, after = reloaded(table, sheet)
+    assert ARCHERY not in {f.feat_record_key for f in after.feats or ()}
+    assert after.hit_point_gains is not None and len(after.hit_point_gains) == 4
 
 
 def test_a_feat_choice_never_gained_stays_mastery_legalitys_finding() -> None:

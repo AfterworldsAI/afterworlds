@@ -18,7 +18,11 @@ import pytest
 
 from afterworlds.ingestion.mechanical.representation import DieSize
 from afterworlds.models.dnd5e_state import Dnd5eCharacterState
-from tests.services.dnd5e_state.builders import legal_character, real_index
+from tests.services.dnd5e_state.builders import (
+    legal_character,
+    real_index,
+    with_feat_picks,
+)
 from tests.services.dnd5e_state.conftest import Table
 from tests.services.dnd5e_state.test_setup_acquisition_preferences import (
     _accept,
@@ -31,12 +35,17 @@ Seeder = Callable[..., None]
 
 
 def _champion(level: int) -> Dnd5eCharacterState:
-    return legal_character(
-        real_index(),
-        "classes.fighter",
-        level,
-        hit_die=DieSize.D10,
-        subclass="classes.fighter.champion",
+    # Its Ability Score Improvement feats taken: setup asks them before Accept.
+    index = real_index()
+    return with_feat_picks(
+        index,
+        legal_character(
+            index,
+            "classes.fighter",
+            level,
+            hit_die=DieSize.D10,
+            subclass="classes.fighter.champion",
+        ),
     )
 
 

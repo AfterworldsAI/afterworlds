@@ -25,7 +25,6 @@ from afterworlds.ingestion.mechanical.representation import (
 from afterworlds.models.dnd5e_state import (
     ConditionInstance,
     DamageResponseGrant,
-    FeatSelection,
     GrantSource,
     HitPoints,
     InitiativeEntry,
@@ -368,18 +367,21 @@ def test_a_target_that_cannot_take_reactions_is_not_held(condition: str) -> None
 def test_a_weapon_attack_reads_a_night_spirit_targets_light(
     light: str, taken: int
 ) -> None:
-    """A character's Club (1d4 - 1: 3 on a 4) hits a Night Spirit character:
-    in Dim Light its Resistance halves the damage; in Bright Light it takes
-    all of it (the selection's ``target_light`` reaches the damage)."""
-    target = _sheet(
-        "classes.wizard",
-        3,
-        feats=(
-            FeatSelection(
-                feat_record_key="feats.boon_of_the_night_spirit",
-                source=GrantSource(record_key="classes.wizard"),
-            ),
-        ),
+    """A character's Club (1d4 - 1: 3 on a 4) hits a Night Spirit character
+    (a Wizard 19 holding it through its Epic Boon, the Boon's own +1 recorded
+    on Charisma): in Dim Light its Resistance halves the damage; in Bright
+    Light it takes all of it (the selection's ``target_light`` reaches the
+    damage)."""
+    from tests.pipeline.rpg.test_ac1_contributor_comparison import _character
+
+    target = _character(
+        {
+            "cls": "classes.wizard",
+            "level": 19,
+            "feat": "feats.boon_of_the_night_spirit",
+            "feat_source": ["classes.wizard.epic_boon", "epic_boon"],
+            "increase": "charisma",
+        }
     )
     proposal = _proposal(target, target_light=light)
     record = _run(_attacker(CLUB), target, proposal, _dice((15,), (4,)))

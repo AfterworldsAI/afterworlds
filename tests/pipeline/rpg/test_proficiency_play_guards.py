@@ -30,7 +30,6 @@ from afterworlds.models.dnd5e_state import (
     ClassLevel,
     Dnd5eCharacterState,
     HitPointGain,
-    OriginSelection,
 )
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
 from afterworlds.models.enums import RollVisibility
@@ -46,6 +45,7 @@ from tests.services.dnd5e_state.builders import (
     complete_character,
     legal_character,
     real_index,
+    rebackgrounded,
     with_legal_grants,
 )
 
@@ -290,12 +290,7 @@ def _soldier() -> Dnd5eCharacterState:
     index = real_index()
     base = complete_character(index, FIGHTER, 1, hit_die=DieSize.D10)
     return with_legal_grants(
-        index,
-        base.model_copy(
-            update={
-                "background": OriginSelection(record_key="character_origins.soldier")
-            }
-        ),
+        index, rebackgrounded(index, base, "character_origins.soldier")
     )
 
 

@@ -56,6 +56,7 @@ from afterworlds.models.dnd5e_state import (
     ConditionInstance,
     CreatureState,
     DeathState,
+    Dnd5eCharacterState,
     Encounter,
     FeatSelection,
     GrantSource,
@@ -83,9 +84,11 @@ from afterworlds.pipeline.rpg import (
     damage,
     defense,
     falls,
+    feat_legality,
     grants,
     lifecycle,
     mastery,
+    open_increases,
     prose_holds,
     rerolls,
     retaliation,
@@ -371,7 +374,10 @@ def _character(spec: dict[str, Any]) -> TurnCharacter:
     if "hidden_reroll" in spec:
         update["heroic_inspiration_hidden_reroll"] = spec["hidden_reroll"]
     items = tuple(_wielded(k) for k in spec.get("items", ()))
-    character = srd_character(state.model_copy(update=update), items=items, index=index)
+    state = state.model_copy(update=update)
+    if "increase" in spec:  # every open increase recorded on this ability
+        state = _increased(state, spec["increase"])
+    character = srd_character(state, items=items, index=index)
     if "attuned" in spec:  # equipped items attuned to this character
         attuned = tuple(
             dataclasses.replace(_wielded(k), attuned_subject_id=character.subject_id)
@@ -381,6 +387,21 @@ def _character(spec: dict[str, Any]) -> TurnCharacter:
     if spec.get("raging"):
         character = _with_state(character, active_effects=(_rage_effect(character),))
     return character
+
+
+def _increased(state: Dnd5eCharacterState, ability: str) -> Dnd5eCharacterState:
+    """*state* with each open ability score increase recorded on *ability*,
+    through the sheet's own pick path (``feat_legality.edited``)."""
+    index = selected_index()
+    kind = "ability score increase"
+    open_ = [c for c in feat_legality.choices(index, state) if c.kind == kind]
+    assert open_, "no open increase to record"
+    picks = tuple(
+        next(o.key for o in c.options if f"{ability}=" in o.key) for c in open_
+    )
+    made, _ = feat_legality.edited(index, state, picks, ())
+    assert not [c for c in feat_legality.choices(index, made) if c.kind == kind]
+    return made
 
 
 def _conditions(spec: dict[str, Any]) -> tuple[ConditionInstance, ...]:
@@ -1880,6 +1901,19 @@ def test_bypassing_a_typed_damage_grant_is_reported(
     assert _omitted(compare("night_spirit"), "night_spirit[4] applicable damage")
 
 
+def test_bypassing_the_open_increase_guard_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unguarded, the Bite on a holder whose Boon increase is unrecorded plays
+    on the unraised score; the recorded and the no-score cases are unmoved."""
+    monkeypatch.setattr(open_increases, "refuse_open_increase", lambda *_: None)
+    [problem] = compare("night_spirit")
+    assert problem.startswith(
+        "night_spirit[7] applicable creature_attack: expected refused_naming, "
+        "observed executed"
+    ), problem
+
+
 def test_dropping_an_attack_contributor_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -2223,12 +2257,14 @@ def test_bypassing_the_conditional_defenses_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """With the typed conditional defenses unread on damage and conditions,
-    the Half-Dragon takes Fire in full and the Familiar is Charmed: each an
-    omission. The over-holds go too (reported as changed outcomes)."""
+    the Half-Dragon takes Fire in full and the Familiar and the Archmage are
+    Charmed: each an omission. The over-holds go too (reported as changed
+    outcomes)."""
     monkeypatch.setattr(defense, "CreatureConditionalDefenseFact", _Unread)
     problems = compare("conditional_creature_defense")
-    assert _omitted(problems, "conditional_creature_defense[0] applicable"), problems
-    assert _omitted(problems, "conditional_creature_defense[4] applicable"), problems
+    for i in (0, 4, 6):
+        where = f"conditional_creature_defense[{i}] applicable"
+        assert _omitted(problems, where), problems
     assert {p.split(":")[0].split()[0] for p in problems} == {
         f"conditional_creature_defense[{i}]" for i in (0, 4, 6, 8, 9)
     }, problems

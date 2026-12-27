@@ -15,15 +15,28 @@ their spells place them:
   and acts independently", which governs over riding (C11).
 
 Executed here is the placement of a creature whose creation is established:
-its recorded origin is the spell that prints it (its stat block nested under
-that spell, as :mod:`.creature_types` reads Find Steed's), the spell types
-one placement on the recorded component, and its creator is recorded and not
-dismissed; where its origin records the creator's active effect that
-sustains it, the creator as read still has it. Its count is its creator's
-total, never a die. Every other
-recorded placement refuses as before (an item, a trait, Simulacrum's turn, a
-split ooze's count), and so does an origin naming a component that does not
-carry its effect's placement.
+its recorded origin is the spell or magic item that prints it (its stat block
+nested under that record, as :mod:`.creature_types` reads Find Steed's), the
+record types one placement on the recorded component, and its creator is
+recorded and not dismissed; where its origin records the creator's active
+effect that sustains it, the creator as read still has it. Its count is its
+creator's total, never a die. Every other recorded placement refuses as
+before (a trait, Simulacrum's turn, a split ooze's count, an item's creature
+whose stat block is not the item's own), and so does an origin naming a
+component that does not carry its effect's placement.
+
+A magic item's own creature (on C27 only the Figurine of Wondrous Power's
+Giant Fly, ``magic-items.md``:2094) "takes its turn immediately after you on
+your Initiative count". The Ebony Fly "can be ridden as a mount" (:2100), and
+nothing typed says how a ridden one takes its turn (a controlled mount has
+none of its own, ``playing-the-game.md``:1112), so every such item creature
+takes its placement only on the GameMaster's riding fact that nobody rides
+it, as it enters and as each of its turns begins; ridden, or not stated, it
+is refused. The item record is certified per read (no override executes),
+and the stat block's dependency on it is pinned
+(:data:`.capability.ITEM_CREATURES`): with its recorded origin the item and
+the item disabled or touched, the creature is refused, never rolled. A fly
+with no or another origin is not its item's creation and rolls as before.
 
 *Find Steed* (Owner Decision 2026-12-05 D2 a): while its creator has the
 Incapacitated condition, the steed takes its turn immediately after its
@@ -56,7 +69,12 @@ from afterworlds.ingestion.mechanical.representation import (
 )
 from afterworlds.models.rpg import SteedRiding, SubjectRef
 from afterworlds.pipeline.rpg import conditions
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.capability import (
+    ITEM_CREATURES,
+    AdjudicationRefusal,
+    RefusalKind,
+    certify_template,
+)
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.services.dnd5e_state.authority import component_schema_id
 from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
@@ -89,6 +107,19 @@ class Placement:
     authority: dict[str, str]
     #: The creator's active effect its origin records as sustaining it.
     sustained_by: str | None = None
+    #: A magic item's own creature: placed only when stated unridden.
+    item: bool = False
+
+
+def _item_creature(creature: TurnSubject) -> bool:
+    """Whether *creature*'s recorded origin is the magic item whose own
+    nested stat block it is (:data:`.capability.ITEM_CREATURES`, the Giant
+    Fly), read from the pin so an override cannot unmark it."""
+    summon = getattr(creature.stored.state, "summon", None)
+    if not isinstance(creature, TurnCreature) or summon is None:
+        return False
+    item = ITEM_CREATURES.get(template_of(creature))
+    return item is not None and item[0] == summon.source.record_key
 
 
 def placement(creature: TurnCreature) -> Placement | None:
@@ -100,7 +131,15 @@ def placement(creature: TurnCreature) -> Placement | None:
     index = creature.index
     if summon is None or index is None:
         return None
+    who = f"creature {creature.subject_id}"
+    template = template_of(creature)
     source = summon.source
+    pinned = ITEM_CREATURES.get(template) if _item_creature(creature) else None
+    if pinned is not None:
+        # Made by its item: the item record (in no governing set) is
+        # certified per read, by the pin rather than by the record, so a
+        # disabled item (absent) or a touched one refuses; never a roll.
+        certify_template(index, pinned[0])
     record = index.record(source.record_key)
     anywhere = [
         (c, f.fact)
@@ -111,7 +150,6 @@ def placement(creature: TurnCreature) -> Placement | None:
     printed = [
         (c, f) for c, f in anywhere if source.component_key in (None, c.semantic_key)
     ]
-    who = f"creature {creature.subject_id}"
     if anywhere and not printed:
         # An origin naming another component of an effect that places its
         # creature never falls back to an ordinary roll.
@@ -130,19 +168,20 @@ def placement(creature: TurnCreature) -> Placement | None:
             f"{source.record_key} states no single turn placement",
         )
     component, fact = printed[0]
-    template = template_of(creature)
+    kind = index.kind(source.record_key)
+    item = pinned is not None and fact.turn is CreatedCreatureTurn.AFTER_CREATOR
     if (
         fact.turn not in _EXECUTED
-        or index.kind(source.record_key) is not RecordKind.SPELL
+        or not (kind is RecordKind.SPELL or item)
         or not template.startswith(f"{source.record_key}.")
     ):
         raise AdjudicationRefusal(
             RefusalKind.UNSUPPORTED_CAPABILITY,
             f"{who} was created by {source.record_key}, which places its turn "
             f"({fact.turn.value}); that placement is executed only for the "
-            "stat block a spell prints for its own creature, not for "
-            f"{template}, and it does not roll Initiative as an ordinary "
-            "combatant",
+            "stat block a spell prints for its own creature (or a magic item "
+            f"for its own), not for {template}, and it does not roll Initiative "
+            "as an ordinary combatant",
         )
     if summon.dismissed_marker is not None:
         raise AdjudicationRefusal(
@@ -166,6 +205,7 @@ def placement(creature: TurnCreature) -> Placement | None:
             )
         },
         sustained_by=summon.effect_instance_id,
+        item=item,
     )
 
 
@@ -206,6 +246,8 @@ def follows(
     it."""
     fact = placed.fact
     if fact.turn is CreatedCreatureTurn.AFTER_CREATOR:
+        if placed.item:
+            _unridden(placed, ridden)
         return True
     if not fact.independent_after_incapacitated_creator:
         return False
@@ -255,9 +297,30 @@ def follows(
     return False
 
 
+def _unridden(placed: Placement, ridden: bool | None) -> None:
+    """Refuses (typed) a magic item's creature unless *ridden* (the
+    GameMaster's fact) says nobody rides it: how a ridden one takes its turn
+    is not typed."""
+    if ridden is None:
+        raise AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            f"whether anyone rides the {placed.source} creature is not stated: "
+            "name it in riding, ridden or not, as the story has established",
+        )
+    if ridden:
+        raise AdjudicationRefusal(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"the {placed.source} creature is ridden: how a mount an item makes "
+            "takes its turn while ridden is not typed, and mount movement is "
+            "not executed",
+        )
+
+
 def ridable(creature: TurnSubject) -> bool:
-    """Whether *creature*'s recorded origin makes it a mount its creator can
-    ride (Find Steed's steed)."""
+    """Whether *creature*'s recorded origin makes it a mount whose riding the
+    GameMaster states (Find Steed's steed, or a magic item's own creature)."""
+    if _item_creature(creature):
+        return True
     summon = getattr(creature.stored.state, "summon", None)
     index = creature.index
     if summon is None or index is None:
@@ -322,6 +385,11 @@ def own_turn(
     return {
         "source": placed.source,
         "creator": str(placed.creator),
-        "creator_incapacitated": after,
+        # An item's creature follows its creator whatever its condition.
+        **(
+            {"immediately_after_creator": after}
+            if placed.item
+            else {"creator_incapacitated": after}
+        ),
         "ridden": ridden,
     }

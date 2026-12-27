@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import logging
 from typing import Any
 from uuid import UUID
 
@@ -19,6 +20,7 @@ import sqlalchemy as sa
 from afterworlds.models.dnd5e_state import SubjectReference
 from afterworlds.models.rpg import SubjectRef
 from afterworlds.pipeline.orchestrator import PipelineDisposition
+from afterworlds.pipeline.rpg import disclosure
 from afterworlds.services.dnd5e_state import store as state_store
 from afterworlds.services.dnd5e_state.turn import TurnCreature
 from tests.pipeline.orchestrator.test_creature_move_turn import _Pass
@@ -455,13 +457,16 @@ def _short_finish(vrock: TurnCreature, **over: Any) -> dict[str, Any]:
 
 
 def test_a_refused_hidden_creature_rest_names_nothing_hidden(
-    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Hidden, a rest naming a creature that is not of the story, and a
     rest that meets a use its stat block does not print, are each refused,
     and the player is told neither the creature, the use, nor that a rest
-    was asked: only the refusal's kind. Shown, the same refusal still
-    tells the player what to correct."""
+    was asked: only the refusal's kind. Shown, both keep their kind and
+    read generically: the stranger by uuid, the use by the vrock's
+    template key (#231 M1, AC6)."""
     vrock = _sentinel_vrock()
     story = _story(session_factory, monkeypatch, vrock)
     stranger = {"subject": {"kind": "creature", "subject_id": str(SENTINEL_ID)}}
@@ -478,11 +483,21 @@ def test_a_refused_hidden_creature_rest_names_nothing_hidden(
             assert secret not in told, secret
         assert told.startswith('["adjudication pass failed: [')  # its kind kept
 
-        # Shown alone, the same refusals keep their actionable detail.
-        assert str(SENTINEL_ID) in _refused_turn(
-            story, _rest("start", rest="short", **stranger)
-        )
-        assert "shriek" in _refused_turn(story, _short_finish(vrock))
+        # Shown alone, a creature the party's view doesn't hold is never
+        # named by uuid (#231 M1, AC6); the precise refusal, which does name
+        # it, is logged (the control: the secret is reachable).
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger=disclosure.__name__):
+            shown = _refused_turn(story, _rest("start", rest="short", **stranger))
+        assert str(SENTINEL_ID) not in shown and "can't be resolved here" in shown
+        assert str(SENTINEL_ID) in caplog.text
+        # Its use refusal names the vrock's template key, so it reads
+        # generically too; the precise one names the use.
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger=disclosure.__name__):
+            shown = _refused_turn(story, _short_finish(vrock))
+        assert "shriek" not in shown and "can't be resolved here yet" in shown
+        assert SENTINEL_USE in caplog.text
     finally:
         story.rig.orch.close()
 
@@ -510,12 +525,14 @@ def test_a_mixed_turn_with_a_hidden_refusal_names_nothing_hidden(
 
 
 def test_a_refused_hidden_creature_effect_names_nothing_hidden(
-    session_factory: Any, monkeypatch: pytest.MonkeyPatch
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A sibling hidden adjudication: on its turn, the Vrock's hidden
     Stunning Screech, its one use already spent, is refused before any die,
-    and the player learns neither the entry nor its uses. Shown, the
-    refusal still says how many uses are left."""
+    and the player learns neither the entry nor its uses. Shown, the uses
+    are withheld too and logged (#231 M1, AC6)."""
     vrock = _vrock("Stunning Screech")
     story = _story(session_factory, monkeypatch, vrock)
     me, it = story.me, _ref(vrock)
@@ -538,6 +555,12 @@ def test_a_refused_hidden_creature_effect_names_nothing_hidden(
         told = _refused_turn(story, screech | {"visibility": "hidden"})
         for secret in (str(vrock.subject_id), "screech", "use(s) left", "vrock"):
             assert secret not in told, secret
-        assert "use(s) left" in _refused_turn(story, screech)
+        # #231 M1 (AC6): shown, the creature's remaining uses are withheld
+        # too; the precise count is logged.
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger=disclosure.__name__):
+            shown = _refused_turn(story, screech)
+        assert "use(s) left" not in shown and "can't be resolved here yet" in shown
+        assert "0 use(s) left" in caplog.text
     finally:
         story.rig.orch.close()

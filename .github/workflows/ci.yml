@@ -46,7 +46,7 @@ jobs:
 
   tests:
     # The backend suite outgrew one hosted job's six-hour limit, so it runs as
-    # shards of the files pytest collects (scripts/ci_test_shards.py). Each
+    # shards of the tracked test modules (scripts/ci_test_shards.py). Each
     # shard records the tests it collects and its coverage without a threshold;
     # the gate job below requires the shards' tests to be exactly the full
     # collection, then combines their coverage and enforces the threshold once.
@@ -87,7 +87,10 @@ jobs:
         # wall-clock failure threshold). addopts (pyproject) has no --durations.
         # The evidence plugin sits alone on PYTHONPATH, so nothing else in
         # scripts/ becomes importable; it records every node's outcome and
-        # duration, stamped with this commit, run and shard.
+        # duration, stamped with this commit, run and shard. Its record of the
+        # nodes this session collected becomes nodes-shard-N.txt, replacing a
+        # separate collect-only pass (3.5 min per shard) with the run's own
+        # collection; the gate still compares them with its full collection.
         # tmp_path_retention_policy=failed deletes a passed test's tmp_path at its
         # teardown. pytest otherwise keeps every one until the session ends, and
         # each published-release test copies a ~66 MB store into its own (several
@@ -101,9 +104,6 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           files=$(python scripts/ci_test_shards.py 12 ${{ matrix.shard }})
           test -n "$files"
-          pytest --collect-only -q --no-cov -p no:cacheprovider \
-            --deselect "$DEV_CHECK" $files \
-            | grep '::' > nodes-shard-${{ matrix.shard }}.txt
           mkdir -p "$RUNNER_TEMP/srd-evidence"
           cp scripts/srd_evidence_plugin.py "$RUNNER_TEMP/srd-evidence/"
           # Disk and memory every 5 minutes, so a lost runner's log shows which ran out.
@@ -117,11 +117,14 @@ jobs:
             --cov=src --cov-fail-under=0 --cov-report= --durations=25 \
             -o tmp_path_retention_policy=failed \
             --deselect "$DEV_CHECK" $files
+          python -c "import json, sys; print(''.join(n + '\n' for n in json.load(open(sys.argv[1]))['collected']), end='')" \
+            "$SRD_EVIDENCE_OUT" > nodes-shard-${{ matrix.shard }}.txt
 
       - name: Require this shard's coverage data and outcomes
         run: |
           test -s "$COVERAGE_FILE"
           test -s outcomes-shard-${{ matrix.shard }}.json
+          test -s nodes-shard-${{ matrix.shard }}.txt
 
       # Uploaded only when the shard passed, so a failed shard's outcomes can
       # never be read; a re-run of failed jobs replaces it in the same run.

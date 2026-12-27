@@ -54,6 +54,7 @@ from afterworlds.ingestion.corpus.persistence import (
     _persist_package_and_source,
     _persist_release_record,
 )
+from afterworlds.ingestion.corpus.pipeline import CandidateRelease
 from afterworlds.ingestion.corpus.policy import (
     FROZEN_POLICY,
     policy_hash,
@@ -146,6 +147,7 @@ from afterworlds.services.rules_authority.application import (
     EffectiveRecord,
     _base_records,
 )
+from tests.ingestion.mechanical.shared_seed import Seed, checked, session_seed
 
 NOW = "2026-07-31T00:00:00Z"
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -1035,3 +1037,22 @@ def session(tmp_path: Path) -> Iterator[Session]:
     with factory() as s:
         _seed_bound_release(s)
         yield s
+
+
+@pytest.fixture(scope="session")
+def g1_seed(
+    tmp_path_factory: pytest.TempPathFactory, source_candidate: CandidateRelease
+) -> Iterator[Seed]:
+    """The published-release store, built and published once per session.
+
+    Defined only here and never imported: a module importing it would get a
+    cache of its own. Modules ask for ``g1_store`` (the bounded-d20 module's
+    module-scoped view), whose tests copy it (``shared_seed``).
+    """
+    from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
+        build_g1_store,
+    )
+
+    seed = session_seed(tmp_path_factory, source_candidate, build_g1_store)
+    yield seed
+    checked(seed)

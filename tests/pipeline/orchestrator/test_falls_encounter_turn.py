@@ -35,7 +35,7 @@ from afterworlds.pipeline.rpg import falls
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.models import ActionResolutionError
-from afterworlds.pipeline.rpg.spatial_turn import DrawnRoute
+from afterworlds.pipeline.rpg.spatial_turn import MOVE_REFUSED, DrawnRoute
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
 from tests.pipeline.orchestrator import test_falls_c24_turn as falls_turn
@@ -385,7 +385,11 @@ def test_an_uncertified_fall_refuses_before_the_die_on_the_plain_move(
         before = rig.revisions()
         result = rig.turn("I walk over to the mill door.")
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
-        assert "nothing was rolled" in (result.pipeline_error_summary or "")
+        # #231 M1 (AC6): exactly an unseen reactor's summary.
+        from tests.pipeline.orchestrator.test_m1_refusal_disclosure_turn import HELD
+
+        assert result.pipeline_error_summary == HELD
+        assert MOVE_REFUSED in HELD
         assert rolled == [] and rig.revisions() == before
         assert sequences.current(rig.story_id) is None
     # The control: the same mover on the accepted rule lands.
@@ -499,7 +503,7 @@ def test_a_triggered_move_refuses_a_droppable_gift_holders_fall_before_its_die(
         assert reacting.triggers, "the move must trigger the Opportunity Attack"
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
         if guarded:
-            assert "nothing was rolled" in (result.pipeline_error_summary or "")
+            assert MOVE_REFUSED in (result.pipeline_error_summary or "")
         assert rolled == ([] if guarded else ["1d6"])
         assert rig.revisions() == before and _hp(_stored(rig)) == 3
         assert sequences.current(rig.story_id) is None
@@ -550,7 +554,7 @@ def test_a_triggered_move_whose_record_takes_the_movers_reaction_refuses_first(
         before = rig.revisions()
         result = _past(rig)
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
-        assert "nothing was rolled" in (result.pipeline_error_summary or "")
+        assert MOVE_REFUSED in (result.pipeline_error_summary or "")
         assert rolled == [] and rig.revisions() == before
         assert _reactions(rig) == [] and sequences.current(rig.story_id) is None
 
@@ -569,6 +573,6 @@ def test_a_triggered_move_refuses_an_uncertified_fall_before_its_die(
         result = _past(rig)
         assert reacting.triggers
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
-        assert "nothing was rolled" in (result.pipeline_error_summary or "")
+        assert MOVE_REFUSED in (result.pipeline_error_summary or "")
         assert rolled == [] and rig.revisions() == before
         assert sequences.current(rig.story_id) is None

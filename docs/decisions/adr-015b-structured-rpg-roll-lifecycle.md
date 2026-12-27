@@ -1699,6 +1699,42 @@ Where this text differs from 15b-52 or 15b-53, this governs; they otherwise stan
   detail. A shown GameMaster creature move refused for a creature the party cannot see is refused
   generically, with the precise refusal kept as its cause.
 
+**Decision (15b-55): the party's refusal text, and a readied door's Reaction (#231 M1; proposed
+amendment to 15b-54, 2026-12-26; awaiting Codex review and Owner acceptance).** Release stays C27;
+versions `15b-manifest-24` / `15b-d20-32`; prompt v54. Where this text differs from 15b-54, this
+governs; it otherwise stands.
+
+- **One boundary for the party's refusal text (amends 15b-54's visibility bullet).**
+  - **Where it applies.** A refused Turn's summary is converted once, where the orchestrator writes
+    `pipeline_error_summary` (`pipeline/rpg/disclosure.py`). That covers the main Turn, the
+    GameMaster-question resume and the resume's preparation. The refusal kind is kept.
+  - **What becomes generic.** A summary becomes "this action can't be resolved here yet; choose
+    another action" if it names any of these:
+    - another creature's trait, state, remaining Reaction or use;
+    - a creature template key;
+    - a uuid other than the acting sheet or a token the party sees;
+    - a hidden token's id.
+
+    This now applies to a seen reactor's protected refusal too. A seen creature's remaining
+    Reaction is the same secret as an unseen one's.
+  - **What stays readable.** The character's own features. A seen token reads as its party label.
+  - **The precise refusal.** It stays the error's cause and is logged. Seams, certificates and
+    the AC1 comparison read it unchanged.
+  - **The resume API.** It already returns only an `ActionResolutionError`'s predefined code
+    (`api/rpg_actions.py`:200).
+- **Moves and falls share one text.** "This move can't be resolved here yet; choose another route"
+  (`spatial_turn.MOVE_REFUSED`) is used for:
+  - an unseen reactor's move refusal;
+  - a fall refused before its die;
+  - a fall refused after its die.
+
+  So a summary cannot mark a hidden pit. A charge the map contradicts, or an unreadable route,
+  keeps the attacker's feet and squares on the cause only.
+- **A creature's readied door spends its Reaction in preflight (applies 15b-50).** A
+  creature's `close_door` that answers its own readied door is counted against that creature's
+  Reaction when the Turn is checked, before any die, as delivery already spent it. A resume past
+  the delivery checkpoint does not spend it again.
+
 **Parity.** Given the same inputs and dice seeds, play with the map view open and closed produces
 identical revisions, ledger events and outcomes. Opening the view reads the player view only.
 

@@ -444,7 +444,11 @@ def test_an_entry_that_moves_no_one_is_refused(charge: Any) -> None:
     adjudication.rolls = [_move(centaur, "F2", entry="Pike")]
     result = rig.turn("I stand my ground.")
     assert result.disposition is PipelineDisposition.PIPELINE_ERROR
-    assert "no committed movement" in (result.pipeline_error_summary or "")
+    # #231 M1 (AC6): the refusal names the centaur's template (its stat
+    # block), so the party reads it generically; the seam keeps it.
+    from afterworlds.pipeline.rpg import disclosure
+
+    assert disclosure.GENERIC in (result.pipeline_error_summary or "")
 
 
 def test_it_cannot_charge_through_a_large_creature(

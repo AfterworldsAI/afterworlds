@@ -34,7 +34,8 @@ from afterworlds.pipeline.rpg.capability import (
     certify_template,
 )
 from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest, decide
-from afterworlds.pipeline.rpg.grants import ability_score, refuse_unchosen_subclass
+from afterworlds.pipeline.rpg.grants import refuse_unchosen_subclass
+from afterworlds.pipeline.rpg.open_increases import ability_score
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
 
 __all__ = [

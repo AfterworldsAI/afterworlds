@@ -222,7 +222,7 @@ def _view(
                     RpgGrantOptionDTO(key=o.key, label=o.label) for o in c.options
                 ],
             )
-            for c in review.mastery_choices
+            for c in (*review.mastery_choices, *review.build_choices)
         ]
         + [
             RpgGrantChoiceDTO(
@@ -321,7 +321,7 @@ def _view(
                 evidence=f.evidence,
                 removable=True,
             )
-            for f in review.mastery_findings
+            for f in (*review.mastery_findings, *review.build_findings)
         ]
         + [
             RpgGrantFindingDTO(

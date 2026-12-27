@@ -453,15 +453,32 @@ def _ledger(
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION, str(exc)
                 ) from exc
-        if (creature is not None and proposal.reaction_to is not None) or offered:
-            reactor = (
-                SubjectReference(kind="character", subject_id=actor.subject_id)
-                if offered or creature is None
-                else SubjectReference(
-                    kind=creature.attacker.kind,
-                    subject_id=creature.attacker.subject_id,
+        # #231 M1: a creature's readied door spends its Reaction here too, as
+        # delivery's record does, so later operations see it spent.
+        door = (
+            proposal.operation == Operation.CLOSE_DOOR.value
+            and proposal.reaction_to is not None
+            and proposal.subject is not None
+        )
+        if (
+            (creature is not None and proposal.reaction_to is not None)
+            or offered
+            or door
+        ):
+            if door:
+                assert proposal.subject is not None  # noqa: S101 — door
+                reactor = SubjectReference(
+                    kind=proposal.subject.kind, subject_id=proposal.subject.subject_id
                 )
-            )
+            else:
+                reactor = (
+                    SubjectReference(kind="character", subject_id=actor.subject_id)
+                    if offered or creature is None
+                    else SubjectReference(
+                        kind=creature.attacker.kind,
+                        subject_id=creature.attacker.subject_id,
+                    )
+                )
             try:
                 # #231 M1: a typed per-turn Reaction renews and keeps a Ready.
                 document, _ = react(
@@ -973,12 +990,17 @@ def _charge(
     moved = feet >= printed
     stated = sel.moved_straight_toward_target
     if stated is not None and stated != moved:
+        # #231 M1 (AC6): a shown refusal reaches the party, and the attacker
+        # can be unseen: the distance it moved stays on the cause.
         raise AdjudicationRefusal(
             RefusalKind.INVALID_SELECTION,
-            f"{proposal.check_label!r}: on the map the attacker moved {feet} feet "
-            f"straight toward the target just before it, so it "
-            f"{'did' if moved else 'did not'} charge {printed}+ feet; leave "
-            "moved_straight_toward_target out and the map decides",
+            f"{proposal.check_label!r}: moved_straight_toward_target differs from "
+            "the route the map records; leave it out and the map decides",
+        ) from AdjudicationRefusal(
+            RefusalKind.INVALID_SELECTION,
+            f"on the map the attacker moved {feet} feet straight toward the target "
+            f"just before it, so it {'did' if moved else 'did not'} charge "
+            f"{printed}+ feet",
         )
     return proposal.model_copy(
         update={

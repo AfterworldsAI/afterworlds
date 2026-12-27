@@ -112,7 +112,10 @@ def test_an_opportunity_attack_refusal_names_only_a_seen_reactor(
     summary = _refused(rig, yard.PAST_GOBLIN)
     assert reacting.triggers is None  # never offered: refused before any die
     if hidden:
-        assert GENERIC in summary, summary
+        # #231 M1 (AC6): exactly a hidden pit's fall summary.
+        from tests.pipeline.orchestrator.test_m1_refusal_disclosure_turn import HELD
+
+        assert summary == HELD, summary
         for leak in (fixture.GOBLIN, str(goblin.subject_id), precise):
             assert leak not in summary, (leak, summary)
     else:

@@ -36,7 +36,11 @@ from afterworlds.models.enums import RpgSetupPhase
 from afterworlds.persistence.crud.session_state import get_rpg_session_state_by_story
 from afterworlds.services import rpg_setup
 from afterworlds.services.dnd5e_state import store as character_store
-from tests.services.dnd5e_state.builders import legal_character, real_index
+from tests.services.dnd5e_state.builders import (
+    legal_character,
+    real_index,
+    with_feat_picks,
+)
 from tests.services.dnd5e_state.conftest import NOW, Table
 from tests.services.dnd5e_state.test_sheet_proficiencies import _propose, _setup_story
 from tests.services.dnd5e_state.test_sheet_revision import NO_RULE, seeded
@@ -52,8 +56,13 @@ BASE_AC = {"base_armor_class": "default"}
 def _barbarian(level: int) -> Dnd5eCharacterState:
     # A Barbarian gains its subclass at level 3 (classes.md).
     berserker = "classes.barbarian.path_of_the_berserker" if level >= 3 else None
-    return legal_character(
-        real_index(), BARBARIAN, level, hit_die=DieSize.D12, subclass=berserker
+    # Its Ability Score Improvement feats taken: setup asks them before Accept.
+    index = real_index()
+    return with_feat_picks(
+        index,
+        legal_character(
+            index, BARBARIAN, level, hit_die=DieSize.D12, subclass=berserker
+        ),
     )
 
 

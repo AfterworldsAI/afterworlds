@@ -1,5 +1,5 @@
 """CRD Issue 15d (#231) M1 Reaction choices and resolution: what an executed
-creature Reaction rests on is certified, under manifest ``15b-manifest-23``
+creature Reaction rests on is certified, set under manifest ``15b-manifest-23``
 and adapter ``15b-d20-31`` (``review-15d-m1/m1-c27-cert/``,
 ``review-15d-m1/m1-reaction-resolution-cert/``,
 ``review-15d-m1/m1-reaction-coverage-cert/``).
@@ -69,9 +69,8 @@ def _governs(operation: Operation, key: tuple[str, str]) -> bool:
     return key in set(capability._governing(_index(operation), operation))
 
 
-def test_the_versions_moved_with_the_reaction_resolution() -> None:
-    assert capability.MANIFEST_VERSION == "15b-manifest-23"
-    assert capability.ADAPTER_VERSION == "15b-d20-31"
+# The versions are pinned with the item creature binding (``-24``/``-32``,
+# ``test_item_creature_binding``); none of this module's sets moved since.
 
 
 def test_every_answerable_operation_is_governed_by_the_reaction_answer() -> None:

@@ -3,12 +3,11 @@
 Status: milestone 1 in progress. Nothing is published or activated, and no
 milestone is accepted. Only the Owner closes #231. #255 (C25, Heroic
 Inspiration, auras and the four M1 regression fixes) is merged at
-`0f8a5830`, #256 (M1 integrated play) at `5d2d3a96`, #257 at `0eecdc10` and
-#258 at `ee8e56a7`. The current branch and evidence status is in "M1 current
-status (combat styles on C26, 22 December 2026)". It supersedes every
-earlier status section where they differ; earlier sections stay as dated
-records. The latest status is "M1 current status (Reaction resolution on
-C27, 25 December 2026)".
+`0f8a5830`, #256 (M1 integrated play) at `5d2d3a96`, #257 at `0eecdc10`,
+#258 at `ee8e56a7`, and #259–#264 through `cb0f884b`. The current status is
+"M1 current status (integrated review on C27, 26 December 2026)". It
+supersedes every earlier status section where they differ; earlier sections
+stay as dated records.
 
 ## Evidence binding
 
@@ -4609,6 +4608,482 @@ execution never reads a name table or a prose constant.
 * **Protection and Protective Magic responses.** Neither has a typed
   response. Protection's 5 ft reach has no typed fact either.
 * **Shield, Counterspell and familiar acquisition** (M3).
+
+Graphify was not run for this update.
+
+## M1 current status (integrated review on C27, 26 December 2026; `crd-15d/m1-integrated-review`)
+
+This section is the current M1 status. It supersedes the 25 December
+"Remaining M1 commitments" and the carried 23 December list where they
+differ. Earlier sections stay as dated records. It describes the
+uncommitted working tree from `cb0f884b` (#264 merged). It proposes
+ADR-015b amendment 15b-55 and an ADR-015c amendment for the setup-screen
+increase pick.
+* Nothing is claimed for review or acceptance. No row closes, M1 is not
+  claimed met, and nothing is recorded, published or activated.
+* No gate, CI or Codex result is claimed. Every result below is a focused
+  diagnostic (`--no-cov`) on a moving tree.
+
+### Binding
+
+* **Release.** C27, unchanged: projection
+  `25e1654b-2db5-5d8a-b340-f0a060407f29`, override set `521a6242-…`. There
+  is no new oracle, fact or override.
+* **Versions.** `15b-manifest-24` / `15b-d20-32`, one bump for this PR
+  (`capability.py`). No fingerprint moves. One `EXCLUSIONS` line moves (the
+  created-creature placement line), and one certified pin is added
+  (`capability.ITEM_CREATURES`).
+* **Prompts.**
+  * `rpg_adjudication.md` is v54.
+  * `rpg_setup_writer.md` is v4. Proposal `ability_scores` are the
+    generated scores before any increase (`character-creation.md`:483).
+  * A background's increase is asked and recorded as `ability_adjustments`
+    citing the background. It is never also added to the scores.
+  * A feat's own increase is the Sojourner's pick on the setup screen.
+* **Inventory.** Not rebound. The tooling in
+  `review-15d-m1/m1-integrated-review-inv/` refuses every write until the
+  reviewed software commit is pinned in its README. It closes **0 rows**.
+
+### What changed (SRD 5.2.1 first; no new rule semantics)
+
+**Sheet legality (AC2): feats, increases, base scores and starting XP.**
+The new `pipeline/rpg/feat_legality.py` reuses the certified readers play
+already uses (`grants.ability_score`, `grants._feat_entitled`,
+`grants.feat_grant_identity`, `fighting_style`).
+* **Setup** (`services/rpg_setup.py::_judge`). These are refused before
+  Accept:
+  * an invented feat, or an omitted fixed background feat;
+  * a base score outside 3–18 (`character-creation.md`:298–351);
+  * an increase off its pattern or list;
+  * starting XP other than the level's minimum (`character-creation.md`:112,
+    :839).
+
+  An increase or feat still to choose is a `candidate_problem` that names
+  every option, and Accept waits for it. The maximum and every check are
+  judged with the pick applied. How the pick is made:
+  * **A background's increase, or a feat.** The GameMaster asks the
+    Sojourner and records the stated pick in the proposal.
+  * **A held feat's own increase** (for example, a level-4 start's Ability
+    Score Improvement). The Sojourner picks it on the setup screen. It is
+    offered one at a time under short `feat-increase-N` keys, through the
+    existing origin-choice route (`rpg_setup.feat_increase_offers`). The
+    setup panel shows it as "Choose your ability score increase". The pick
+    is recorded by the sheet's own repair path and the candidate is judged
+    again. A maximum the pick makes wrong is a candidate problem for the
+    GameMaster to restate. See ADR-015c, Decision 2, proposed 26 December.
+* **Sheet** (`services/rpg_sheet.py`). Review offers the open feat and
+  increase choices, and removal of invalid ones, through the existing
+  generic `grant_choices` / `grant_findings`. No DTO or frontend schema
+  changes.
+  * Repair applies picks and removals before the maximum is put right, so a
+    Constitution increase raises the maximum and leaves current HP alone.
+  * Revision refuses a newly wrong entry. A stored fault may shrink but never
+    change or grow.
+  * Removing one selection of a repeatable feat takes its own increases and
+    records. New choice ids never collide with kept ones.
+* **Advancement** (`rpg_sheet._blocking`). A level is refused, with nothing
+  written, while a feat or increase is wrong (`INCONSISTENT`) or still open
+  (`MISSING_STATE`).
+* **Play** (`pipeline/rpg/open_increases.py`).
+  * **The rule.** An operation that reads an ability that an unrecorded
+    mandatory increase may raise is refused before any die, naming the
+    choice. Other abilities read as usual.
+  * **Where it applies.** Attacks, auras, Champion, checks, defense, Fiend,
+    saves and the spatial turn read scores through it.
+  * **Scope.** Setup now requires every increase before Accept. What
+    reaches the guard is a stored legacy sheet with an increase still
+    unrecorded.
+  * **Not guarded.** Two cases on legacy sheets only:
+    * An earned Ability Score Improvement with no feat taken yet. Its
+      increase is not a choice until the feat is chosen.
+    * A stored maximum that is low while a Constitution increase stays open.
+      Guarding it would refuse all damage and healing to that sheet. The
+      sheet repair raises the maximum when the pick is made.
+
+**Created creatures: the Figurine's Giant Fly** (`created_turns.py`,
+`scene.py`, `caller.py`, prompt v54).
+* **When it follows its creator.** "Takes its turn immediately after you
+  on your Initiative count" (`magic-items.md`:2094) is executed only when
+  both of these hold:
+  * the Fly's stored origin is the Figurine of Wondrous Power;
+  * the GameMaster states that nobody rides it.
+
+  The check runs at start, at join and as each of its turns begins. A
+  ridden Fly, or one whose riding is not stated, is refused before any die.
+  "Can be ridden as a mount" (:2100) types no ridden turn, so it is not
+  executed. The scene marks such a creature `needs_riding`.
+* **The pin.** `capability.ITEM_CREATURES` is a certification association.
+  * **What it binds.** It ties the Fly's stat block to the item it nests
+    under, so the figurine record is certified on every read. A test proves
+    it against C27: the pin equals every magic-item nested stat block whose
+    entry types `after_creator`.
+  * **What it does not supply.** No rule text. The placement executed is
+    the release's own typed `CreatedCreatureTurnFact`.
+  * **Overrides.** With the figurine origin, a disabled figurine is refused
+    (`MISSING_AUTHORITY`), and so is an overridden one
+    (`INCOMPATIBLE_CERTIFICATION`). The Fly is never rolled instead.
+* **Narrated or other origins.** Without the named figurine origin, a
+  Giant Fly is a normal creature and rolls its printed Initiative. No
+  decision is needed.
+* **Still refused.** The other figurine creatures and the other seven
+  `after_creator` items, whose stat blocks are not nested under their item.
+
+**Created profiles in a legal encounter (M1 Initiative exit).**
+* **Delivered on the production app** with legal, setup-validated
+  creators. The join door is delivered for the Animated Object, Giant Insect
+  and Draconic Spirit. The start door and later turns, across a reload, are
+  delivered for the Otherworldly Steed, Giant Fly and Avatar of Death.
+* **Creators.** `tests/ingestion/mechanical/created_profile_builds.py`
+  builds them, and `test_created_profile_builds.py` validates them.
+* **Correction.** The Avatar of Death rolls its printed +3 at both doors.
+  Earlier notes said its placement refuses.
+
+**Readied door in the preflight ledger** (`rpg/service._ledger`). A
+creature's `close_door` that answers its own readied door now spends that
+creature's Reaction in preflight, as delivery already did. A later
+operation of the Turn is judged with the Reaction spent. A resume past the
+15b-50 checkpoint does not spend it again.
+
+**Party-facing refusals (AC6)** (`pipeline/rpg/disclosure.py`).
+* **Where it applies.** The orchestrator runs `disclosure.public_error`
+  wherever a refused Turn becomes `pipeline_error_summary`. That covers:
+  * the main Turn;
+  * the GameMaster-question resume loop;
+  * the resume's `prepare_delivery`.
+
+  Seams, certificates and the AC1 comparison still read the precise refusal,
+  and the precise text is logged.
+* **What becomes generic.** The text becomes generic: "this action can't be
+  resolved here yet; choose another action", with the kind kept. This
+  happens when the text names any of these:
+  * another creature's trait, state, remaining Reaction or use;
+  * a creature template key;
+  * a uuid that is neither the acting sheet nor a token the party sees;
+  * a hidden token's id.
+
+  Otherwise the acting sheet reads "your character", and a seen token reads
+  as its party label.
+* **Falls and moves.** Both fall summaries and an unseen reactor's move
+  refusal now share `spatial_turn.MOVE_REFUSED`: "this move can't be
+  resolved here yet; choose another route". So nothing marks a pit.
+* **Reactors.** A seen reactor's protected refusal is reworded too. This
+  supersedes the 25 December "a seen reactor's refusal is unchanged".
+* **Charges.** A charge the map contradicts no longer states the attacker's
+  feet. An unreadable route no longer echoes its squares.
+* **The resume API.** `api/rpg_actions.py`:200 maps an
+  `ActionResolutionError` to its predefined code only, through the
+  `ACTION_ERRORS` table, so its message never reaches the player.
+
+**Combat witnesses.** These add delivered-Turn witnesses only; none changes
+a result.
+* **Held before any die, shown and hidden, with no audit row** (no
+  Champion 3+ or Fighter 3+ attack can be made while Improved Critical is
+  held):
+  * Improved Critical;
+  * the Invisible Stalker;
+  * a Dagger on the Rakshasa;
+  * Legendary Resistance on a Topple.
+* **Exhaustion.** Delivered at levels 0, 1 and 2 (no term, −2 and −4).
+* **Uncovered weapon.** An Opportunity Attack or Retaliation with an
+  uncovered weapon pick is held precisely: the Opportunity Attack before the
+  move is staged, and Retaliation before the triggering die.
+* **Charmed.** The Sprite's Enchanting Bow (`monsters-A-Z.md`:16330) makes
+  the Archmage's and the Vampire Familiar's conditional Charmed Immunity
+  reachable. Each refuses by name.
+* **Tests.** `tests/pipeline/rpg/test_m1_combat30.py` and
+  `tests/pipeline/orchestrator/test_m1_combat30_turns.py`.
+
+**Zero HP and Troll.** These are delivered or disposed.
+* **Relentless Endurance on a non-acting Orc** is delivered
+  (`tests/pipeline/orchestrator/test_non_acting_orc_turn.py`).
+* **The Troll residue:**
+  * Temporary HP counts as Slashing taken, settled by
+    `playing-the-game.md`:1253.
+  * Out-of-turn Slashing is pinned on the weapon route. The other routes were
+    found unreachable by reading only.
+  * The limb uses its printed 14 HP. The SRD permits the printed number
+    (`monsters.md`:87), and every creature uses it. No decision is needed.
+
+**Heroic Inspiration duplicate.** "Lost" remains the product outcome. The
+mechanism is creation: one sheet per story (`story_bootstrap`,
+`uq_rpg_session_states_story_id`). It is not "no Turn reads one", because
+the subject loader reads any sheet of the story.
+
+**CI mechanics** (`scripts/ci_test_shards.py`, `.github/workflows/ci.yml`).
+* **Listing.** Shards list tracked test modules from `git ls-files` under
+  pyproject's `testpaths` and no longer import the suite. Each shard writes
+  its node list from its own pytest session.
+* **Exactness.** The gate's single full `pytest --collect-only` remains the
+  exactness check against the union of the shards.
+* **Shared store.** The published-release store is built once per pytest
+  session. The `g1_seed` fixture lives in
+  `tests/ingestion/mechanical/conftest.py`, and the seed is frozen read-only
+  with a digest check (`tests/ingestion/mechanical/shared_seed.py`).
+* **Animals split.** Nine recording-chain tests moved verbatim from
+  `test_animals_proposal.py` to `test_recording_chain_after_animals.py`.
+* **Unchanged:** required checks, stamps, `shard_evidence`, the coverage
+  threshold, pip-audit and the inventory checks.
+* **Timings.** No timing effect is measured. The first CI run of this PR is
+  the evidence.
+* **New failure mode.** A module that fails to import now fails only its own
+  shard, not the assignment step.
+
+### Evidence (focused diagnostics only; not CI or final-head evidence)
+
+* **Delivered Turns and the production app.** Under `tests/pipeline/orchestrator/` unless a path
+  is given:
+  * `test_m1_open_increase_turn.py`. The play guard, with a control (a check
+    the increase cannot raise plays) and the lift after the sheet pick.
+  * `test_item_created_creature_turn.py` and
+    `test_item_creature_binding_turn.py`. The Fly unridden, ridden and
+    unstated, and a disabled figurine, with a goblin control.
+  * `tests/ingestion/mechanical/test_created_profiles_on_published_release.py`.
+    The six created profiles across a reload.
+  * `test_non_acting_orc_turn.py`.
+  * `test_m1_combat30_turns.py`.
+  * `test_m1_refusal_disclosure_turn.py`.
+  * `tests/ingestion/mechanical/test_e2e_gm_led_setup_on_published_release.py`.
+    The scripted GM-led setup on the published store asks for the Sage
+    increase and accepts the stated pick. Its negative control proposes the
+    sheet with the increase stripped, which is refused.
+* **Seam and service level:**
+  * `tests/services/dnd5e_state/test_m1_setup_feat_increase.py` covers the
+    setup-screen increase pick through the production setup seams, then
+    Accept and reload. Unoffered, duplicate and stale picks change nothing;
+  * `tests/services/dnd5e_state/test_setup_prompt_v4.py`;
+  * `tests/services/dnd5e_state/test_m1_build_choice_guards.py`;
+  * `test_m1_feat_legality.py`;
+  * `test_m1_feat_choice_ids.py`;
+  * `test_m1_open_increase_sheet.py`;
+  * `tests/pipeline/rpg/test_item_creature_binding.py`;
+  * `test_item_created_creature_turns.py`;
+  * `test_m1_turn_state.py` (the readied-door ledger);
+  * `test_m1_refusal_disclosure.py`;
+  * `test_m1_combat30.py`.
+* **Setup validation of the creators.**
+  `tests/ingestion/mechanical/test_created_profile_builds.py`.
+* **Controlled negatives:**
+  * with the ledger's door branch disabled, 4 of 5 door tests fail;
+  * with the disclosure classifier removed, Split leaks;
+  * a suppressing override refuses the Fly;
+  * a wrong maximum and missing XP are judged for the creators.
+
+  The AC1 comparison's own controls are recorded in the AC1 document.
+* **No delivered witness:**
+  * the readied-door ledger;
+  * the charge-contradiction text;
+  * a multi-operation Relentless Endurance bound.
+* **No browser witness:**
+  * the setup-screen increase pick;
+  * the Playwright GM-led spine with the stated increase.
+
+  Neither vitest nor Playwright was run in these lanes.
+
+### Holds and open items (precise, before any die or write)
+
+* **Setup.** Several Ability Score Improvements are offered one per
+  revision, so each is picked in turn. The scripted GM-led composer
+  supports only the Sage.
+* **Advancement.** Level 4 (the ASI), casters, Paladin and Ranger 2, and
+  levels above 5 are still refused (`REVIEWED_LEVELS`).
+* **Untyped dependencies:** languages, ability-generation methods and size.
+* **Unjudged choices:** feat prerequisites met only after increases, and
+  Magic Initiate's own choices.
+* **Created creatures:**
+  * the start door for a creator concentrating on its spell
+    (`checks._refuse_contributors` refuses every active effect but Rage).
+    This is an over-hold, and the join door is the route;
+  * a ridden Fly and the other item creatures;
+  * a mid-round summon;
+  * item possession and use.
+* **A Fly whose figurine is disabled after it joined.** It keeps its
+  standing place until its next `begin_turn`, which refuses. This is the
+  existing standing tolerance (`encounters._standing`).
+* **Improved Critical, Protective Magic's +5 and Legendary Resistance.**
+  Each needs a typed successor or a GameMaster post-die save route.
+* **Conditional defenses:**
+  * The Archmage's Charmed is a correct hold. Mind Blank is "cast before
+    combat" (`monsters-A-Z.md`:10900), and no route records it.
+  * The Vampire Familiar needs a master relation. The Rakshasa needs the
+    attacker in `damage_responses`.
+* **Sight.** The Invisible Stalker and Wind Swipe need a senses model (M4).
+* **Readied door.** A delivered-Turn witness of a creature's readied door
+  through real adjudication needs a new rig. It is seam-level only.
+* **Disclosure residue.** A hold that fires only while a Reaction or use
+  remains is still a signal, because redaction cannot hide that a refusal
+  happened. A GameMaster `check_label` naming an unseen creature is the
+  GameMaster's own text.
+* **Award beside a contest.** Refused before any die. Lifting it needs a
+  prompt change and a wider ADR-015b exception.
+* **Carried unchanged** from 24–25 December:
+  * the fall Burst hold;
+  * the GameMaster's Burst after Opportunity Attacks;
+  * a familiar's question before a later creature move;
+  * map contradictions;
+  * Protection 5–60 ft;
+  * Parry's interrupted move;
+  * Riposte, Whirlwind of Sand and Deflect Missile;
+  * the multiclass no-order refusal;
+  * optional per-die totals.
+* **Typed successors, #211 or M3:** unchanged from the 25 December list.
+
+### Dated claims reconciled
+
+* **"Exhaustion with no delivered Turn, and passive scores and escapes
+  unaudited"** (23 December). Exhaustion is delivered. No executor reads a
+  passive score: passive comparisons are a manifest exclusion. An escape is
+  an ordinary check, which applies Exhaustion.
+* **"An Opportunity Attack or Retaliation with an uncovered weapon"** and
+  **"Relentless Endurance's seam-only non-acting witness"** (23 December).
+  Both are witnessed on delivered Turns.
+* **"The Troll residue"** (23 December). Disposed as above.
+* **"Four spell-created profiles at the seam"** (23 December). These are
+  delivered by join door. Their start door stays held.
+* **"The creature's readied door missing from the preflight ledger"** (25
+  December). Fixed.
+* **25 December disclosure items 1–5.** The text is patched at the
+  boundary. The residue is listed above.
+* **"No ASI chooser"** and **"a missing increase is never required"**
+  (creation and advancement gaps). Setup now requires every feat and
+  increase before Accept: the GameMaster asks for a background's, and the
+  setup screen offers a feat's own. The sheet offers both for legacy sheets.
+  The level-4 gain stays held.
+* **C23 "Other placements (an item's, …) refuse"** (14 December). Placement
+  is now the spell's, or the magic item's for its own nested stat block
+  (the Giant Fly only).
+* **"No executable entry imposing Charmed"** (22 December). The Sprite's
+  Bow imposes it.
+* **"The inventory rebind to `-23`/`-31`"** (25 December). The rebind is
+  now to `-24`/`-32`.
+
+### Owner M1 playtest checklist
+
+**What the Owner can run.** Run
+`venv\Scripts\python.exe review-15d-m1/m1-owner-play/play.py` from the
+repository root.
+* **Browser.** Run `npm --prefix frontend run build` once, answer `b` at
+  the first prompt, and open <http://127.0.0.1:8015>.
+* **Terminal.** Press Enter to keep each default.
+* **Scripted by the runner:** the setup Writer, the GameMaster and the
+  backend dice (you pick each d20 face). No live GameMaster is wired for a
+  playtest.
+* **The release.** The runner's labels say C25, but it binds the live
+  certified release (C27).
+
+The runner's 12 steps
+(`tests/ingestion/mechanical/m1_owner_play.py`), with the screens they use:
+
+1. **Create a Dwarf Fighter 1 through GM-led setup.** Use *Your stories*,
+   then *Create* (Mode RPG), then *RPG setup*, *Confirm world*, *Use this
+   Rules Package*, the conversation and *Accept character*. An illegal
+   proposal and an invented one are each named under *Outstanding problems*
+   and refused. The legal one is accepted.
+2. **Athletics at Fighter 1.**
+3. **Legacy sheet with Poison Resistance omitted** (seeded; no product
+   route stores it). The sheet panel names the grant problem.
+4. **Archmage and Venomous Snake enter Initiative.**
+5. **The snake's Bite.** The formerly silent defense applies, and the
+   sidebar HP drops.
+6. **Repair the omitted grant.** Use *Review repair*, then *Confirm
+   repair*.
+7. **The GameMaster awards 300 XP, then Level up.** Use *Fighter level 2*,
+   *Fixed value*, *Review Fighter level 2* and *Confirm level*. The maximum
+   rises and current HP does not.
+8. **Athletics at Fighter 2.** Refused, naming
+   `classes.fighter.tactical_mind`. A refusal on the character's own
+   feature stays readable.
+9. **A Giant Ape enters Initiative.**
+10. **Restart, reload, then end the fight.**
+11. **Legacy maximum of 30** (seeded). Repaired to the build's value.
+12. **Restart.** The repaired sheet is identical.
+
+Then review the rows (read-only):
+`python review-15d-m1/m1-integrated-play/priority_rows.py`.
+
+**Witnessed by tests only, not by the runner.** No Owner-runnable route
+reaches these yet:
+* **Setup.**
+  * A Sage increase is asked as a problem and accepted once stated
+    (`tests/ingestion/mechanical/test_e2e_gm_led_setup_on_published_release.py`).
+  * A Wizard 4's Ability Score Improvement increase is picked on the setup
+    screen, and then the maximum is restated
+    (`tests/services/dnd5e_state/test_m1_setup_feat_increase.py`).
+  * An invented feat, a base score outside 3–18 and wrong starting XP are
+    refused (`test_m1_build_choice_guards.py`, `test_m1_feat_legality.py`).
+* **Sheet.** Increase and feat picks, and removal of an invented feat
+  (`test_m1_feat_choice_ids.py`, `test_m1_open_increase_sheet.py`). An open
+  increase refusing a roll before any die
+  (`tests/pipeline/orchestrator/test_m1_open_increase_turn.py`).
+* **Created creatures.** Stored with an origin, because casting and item
+  use are not executed. This includes the Figurine's Giant Fly: stated
+  unridden it follows its creator, and ridden or unstated it is refused
+  (`tests/ingestion/mechanical/test_created_profiles_on_published_release.py`,
+  `tests/pipeline/orchestrator/test_item_created_creature_turn.py`).
+* **Generic party refusals** for another creature's secret, and the shared
+  move text (`tests/pipeline/orchestrator/test_m1_refusal_disclosure_turn.py`).
+
+**Readiness risks.**
+* The runner has no step for the new setup and sheet guards. Adding one
+  would need a runner change.
+* A human-driven browser session with non-default choices has never been
+  run.
+* Rerun `tests/ingestion/mechanical/test_m1_owner_play.py` on the merge
+  candidate.
+
+### Remaining M1 commitments besides the Owner playtest (supersedes 25 December and the 23 December carried list)
+
+1. **Owner review** of this PR, of ADR-015b 15b-52 through 15b-55, of the
+   ADR-015c setup-screen increase amendment and of the M1 playtest. No row
+   closes before it.
+2. **Gates on the final head, in the PR's one CI run:**
+   * the full suite with coverage, AC1, Ruff, Black, mypy, pip-audit and
+     detect-secrets;
+   * frontend vitest and the Playwright E2E. Neither has run on these
+     changes;
+   * the first measured shard timings for the CI changes.
+3. **Inventory.** After the software commit, the rebind to `-24`/`-32`,
+   with one `--collect` and one `--dry`. The write needs authorization.
+4. **One open AC2 reading (M1).** "For an existing character with missing
+   provenance, request the needed evidence or choice before the affected
+   operation" bears on a legacy sheet whose stored maximum stays low while
+   a Constitution increase is open. There are two options:
+   * refuse all damage and healing to that sheet until the pick is made;
+   * play on the stored maximum until the sheet repair raises it, as built.
+
+   This is the only genuine tradeoff found in this batch.
+
+### M1 versus v1
+
+* **M1 exit.** Every priority finding needs a witnessed correct result or a
+  precise, tested refusal before any die or write. Each hold above meets
+  that bar, and its row stays open for final playability. Also required:
+  * AC2's build, rejection and repair at creation and advancement;
+  * the 336-profile Initiative demonstration (the created profiles join or
+    start as listed above);
+  * the inventory and CI checks operating.
+
+  M1 is not claimed met until items 1–4 above are done.
+* **Not M1 (owned later by the milestone table):**
+  * level 4+ and caster advancement (M2/M3);
+  * the Concentration creators' start door, Shield, Counterspell and
+    casting (M3);
+  * senses, the Invisible Stalker's attacks and Wind Swipe (M4);
+  * languages, ability-generation typing and size, which are outside AC2's
+    listed fields and need typed successors;
+  * every typed-successor and #211 item.
+
+  v1 requires all of them, with zero open rows.
+
+### Remaining before the merge candidate
+
+* **`tests/pipeline/rpg/test_c22_grant_runtime.py::test_a_weapon_attack_reads_a_night_spirit_targets_light`.**
+  Its Night Spirit target records no Boon increase (`feats.md`:169), so the
+  guard correctly refuses its AC.
+* **The `capability.py` `-32` history comment** still says a Fly "with no or
+  another origin is refused, never rolled". Code rolls it as an ordinary
+  creature. The comment also omits the other runtime changes in this
+  version: the ledger door, the disclosure boundary and the open-increase
+  guard.
 
 Graphify was not run for this update.
 
