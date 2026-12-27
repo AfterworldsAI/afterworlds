@@ -453,7 +453,8 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
     def modifier(ability: AbilityScore) -> int:
         return (ability_score(index, state, ability)[0] - 10) // 2
 
-    dex = modifier(AbilityScore.DEXTERITY)
+    # Dexterity is read only where the applied formula adds it: an open increase
+    # that may raise it cannot block Heavy armor, which ignores it (#231 M1).
     worn = _worn_armor(character, index)
     if len(worn) > 1:
         raise _refuse(
@@ -468,7 +469,7 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
         # The worn armor's own record: only it, so an override of armor this
         # character does not wear leaves it playable.
         authorities[f"source:{record}"] = certify_template(index, record)
-        add = dex if formula.adds_dexterity_modifier else 0
+        add = modifier(AbilityScore.DEXTERITY) if formula.adds_dexterity_modifier else 0
         if formula.dexterity_maximum is not None:
             add = min(add, formula.dexterity_maximum)
         breakdown, source = {"armor_base": formula.base}, record
@@ -484,14 +485,23 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
         ]
         if len(bases) != 1:
             raise _refuse(RefusalKind.MISSING_AUTHORITY, "no typed base Armor Class")
-        add = dex if bases[0].adds_dexterity_modifier else 0
+        # A chosen active base replaces the ordinary one; only its own modifiers
+        # are read below.
+        ordinary = not (chosen is not None and chosen.record_key in active)
+        add = (
+            modifier(AbilityScore.DEXTERITY)
+            if ordinary and bases[0].adds_dexterity_modifier
+            else 0
+        )
         breakdown, source = (
             {"base": bases[0].base},
             "/".join(_BASE_AC),
         )
-        for record, (_, fact) in sorted(active.items()):
+        # Alternatives are evaluated only to settle an unmade choice: a recorded
+        # one (ordinary or not) never reads a base it does not apply.
+        for record, (_, fact) in sorted(active.items() if recorded is None else ()):
             value = fact.base + sum(modifier(m) for m in fact.adds_modifiers)
-            if recorded is None and value != bases[0].base + add:
+            if value != bases[0].base + add:
                 # Only One Base AC: the bearer chooses; never picked for them.
                 raise _refuse(
                     RefusalKind.MISSING_STATE,

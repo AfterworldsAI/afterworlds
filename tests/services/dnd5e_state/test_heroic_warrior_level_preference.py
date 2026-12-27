@@ -28,6 +28,7 @@ from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from tests.services.dnd5e_state.builders import (
     legal_character,
     real_index,
+    with_feat_picks,
     with_mastery,
 )
 from tests.services.dnd5e_state.conftest import Table
@@ -63,8 +64,12 @@ def _beneath_admission(monkeypatch: pytest.MonkeyPatch) -> None:
 def _champion_9() -> Dnd5eCharacterState:
     """A legal stored Champion 9 at the Experience Points that reach 10."""
     index = real_index()
-    state = legal_character(
-        index, FIGHTER, 9, hit_die=DieSize.D10, subclass="classes.fighter.champion"
+    # Its Ability Score Improvement feats taken: a level waits for them.
+    state = with_feat_picks(
+        index,
+        legal_character(
+            index, FIGHTER, 9, hit_die=DieSize.D10, subclass="classes.fighter.champion"
+        ),
     )
     table = advancement.thresholds(index)
     assert table is not None
