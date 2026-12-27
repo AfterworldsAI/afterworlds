@@ -4819,12 +4819,20 @@ the subject loader reads any sheet of the story.
   session. The `g1_seed` fixture lives in
   `tests/ingestion/mechanical/conftest.py`, and the seed is frozen read-only
   with a digest check (`tests/ingestion/mechanical/shared_seed.py`).
-* **Animals split.** Nine recording-chain tests moved verbatim from
-  `test_animals_proposal.py` to `test_recording_chain_after_animals.py`.
+* **Animals split.** Nine recording-chain tests moved verbatim out of
+  `test_animals_proposal.py`. The first CI run of this PR (run 52038963945,
+  `db242efc`) measured them at 136 s first setup plus 5,157 s of calls, all
+  in one shard (90m12). So they are split 5+4:
+  * `test_recording_chain_after_animals.py` holds framing through Equipment
+    class-eligibility. Its weight is 3,251 s, all measured.
+  * `test_recording_chain_reference_routes.py` holds reference alternatives
+    through the final-ten oracle. Its weight is 3,195 s: 2,041 s measured,
+    plus setup, plus an estimated cold rebuild of the earlier recordings of
+    up to 1,018 s.
 * **Unchanged:** required checks, stamps, `shard_evidence`, the coverage
   threshold, pip-audit and the inventory checks.
-* **Timings.** No timing effect is measured. The first CI run of this PR is
-  the evidence.
+* **Timings.** The 5+4 weights are a model. The next CI run is the evidence
+  for them.
 * **New failure mode.** A module that fails to import now fails only its own
   shard, not the assignment step.
 

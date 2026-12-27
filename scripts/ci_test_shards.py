@@ -50,11 +50,17 @@ WEIGHTS: dict[str, float] = {
     "tests/pipeline/rpg/test_srd_inventory.py": 200,
     "tests/ingestion/mechanical/test_accepted_release_publication.py": 2098,  # r51
     # Run 51918506348 (#264): the module took 5,388 s; its nine framing-to-
-    # final-ten recording tests (3,784 s) moved to the module below, which
-    # also rebuilds the chain prefix the Animals tests used to warm (at most
-    # 747 s, the whole chain's cost in that run's shard 8).
+    # final-ten recording tests (3,784 s) moved to the two modules below.
     "tests/ingestion/mechanical/test_animals_proposal.py": 1604,
-    "tests/ingestion/mechanical/test_recording_chain_after_animals.py": 4531,
+    # #265 first CI (run 52038963945, db242efc): the nine recording tests
+    # took 5,157 s of calls plus 136 s first setup in one shard (90m12), so
+    # they are split 5+4.
+    # Measured: setup 136 + framing..equipment class eligibility 3,115.
+    "tests/ingestion/mechanical/test_recording_chain_after_animals.py": 3251,
+    # Measured 2,041 for its four calls, plus 136 setup and the chain prefix it
+    # now rebuilds cold: at most 747 s in run 51918506348, scaled by this run's
+    # 1.36x slower calls to 1,018.
+    "tests/ingestion/mechanical/test_recording_chain_reference_routes.py": 3195,
     "tests/ingestion/mechanical/test_equipment_spell_references_candidate.py": 1850,
     "tests/ingestion/mechanical/test_magic_items_proposal.py": 2708,  # r51
     "tests/ingestion/mechanical/test_classes_proposal.py": 854,  # r51
