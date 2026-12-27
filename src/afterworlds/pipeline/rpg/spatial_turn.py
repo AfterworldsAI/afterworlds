@@ -202,6 +202,9 @@ SubjectLoader = Callable[[UUID, SubjectRef], TurnSubject]
 
 #: A move refused because the Initiative order says another combatant acts.
 NOT_YOUR_TURN = "it isn't your turn in the Initiative order"
+#: #231 M1 (AC6): the party's one refusal for a move held on what it can't
+#: see (an unseen reactor, a hidden pit's fall), so no wording marks which.
+MOVE_REFUSED = "this move can't be resolved here yet; choose another route"
 #: Player-safe reasons a move from a sketched area is held (issue #211).
 UNDRAWN_HERE = "the area you're in won't draw yet, so a move from it can't be priced"
 ONE_SKETCH_AT_A_TIME = (
@@ -873,11 +876,15 @@ class SpatialTurnService:
             # party doesn't see (gamemaster_map's test) isn't named, nor where
             # it is dark, unmeasurable or unread; detail is on __cause__ for
             # internal evidence. A seen reactor's refusal is unchanged.
-            if scene.player.token(exc.token_id) is not None:
+            # A seen reactor's Reactive (its Reaction state) is withheld too.
+            from afterworlds.pipeline.rpg.disclosure import protected
+
+            seen = scene.player.token(exc.token_id) is not None
+            if seen and not protected(exc.detail):
                 raise
+            # One kind, so the tag marks neither cause (nor a fall's pit).
             raise AdjudicationRefusal(
-                exc.kind,
-                "this move can't be resolved here yet; choose another route",
+                RefusalKind.UNSUPPORTED_CAPABILITY, MOVE_REFUSED
             ) from exc
         if leaving is not travelled:
             # A step through an open way follows the route's last square, so
@@ -2213,9 +2220,10 @@ class SpatialTurnService:
             try:
                 route = tuple(coords.parse(label) for label in travelled)
             except ValueError as exc:
+                # #231 M1 (AC6): the squares stay on the cause; they can be an
+                # unseen attacker's route.
                 raise AdjudicationRefusal(
-                    RefusalKind.MISSING_STATE,
-                    f"the travelled route is unreadable: {exc}",
+                    RefusalKind.MISSING_STATE, "the travelled route is unreadable"
                 ) from exc
             return straight_toward_ft(route, footprint, tuple(token_squares(aim)))
 
@@ -2592,7 +2600,7 @@ def speed_hold(character: TurnCharacter) -> str | None:
     from afterworlds.pipeline.rpg import trait_legality
     from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
     from afterworlds.pipeline.rpg.defense import _worn_armor
-    from afterworlds.pipeline.rpg.grants import ability_score
+    from afterworlds.pipeline.rpg.open_increases import ability_score
 
     index = character.index
     assert index is not None
@@ -2797,6 +2805,7 @@ def mover_from_token_ref(
 
 
 __all__ = [
+    "MOVE_REFUSED",
     "NOT_YOUR_TURN",
     "CoordinationReader",
     "DrawnRoute",

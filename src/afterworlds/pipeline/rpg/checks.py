@@ -85,12 +85,12 @@ from afterworlds.pipeline.rpg.dice import (
     request,
 )
 from afterworlds.pipeline.rpg.grants import (
-    ability_score,
     chosen_option,
     gained_by,
     refuse_unchosen_subclass,
 )
 from afterworlds.pipeline.rpg.mastery import other_effects
+from afterworlds.pipeline.rpg.open_increases import ability_score
 from afterworlds.pipeline.rpg.proficiency_legality import (
     EXPERTISE,
     open_choices,

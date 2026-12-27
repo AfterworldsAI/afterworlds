@@ -73,6 +73,13 @@ def _read(state: Dnd5eCharacterState, ability: AbilityScore) -> int:
     return grants.ability_score(selected_index(), state, ability)[0]
 
 
+def _total(state: Dnd5eCharacterState, ability: AbilityScore) -> int:
+    """The base score plus its recorded increases (the builders' Sage)."""
+    return getattr(state.ability_scores, ability.value) + sum(
+        a.amount for a in state.ability_adjustments or () if a.ability is ability
+    )
+
+
 @pytest.mark.parametrize(("cls", "sub", "die", "capstone", "reaches"), CAPSTONES)
 def test_the_selected_release_types_no_capstone_increase(
     cls: str, sub: str, die: DieSize, capstone: str, reaches: tuple[AbilityScore, ...]
@@ -94,9 +101,10 @@ def test_a_level_20_holders_increased_scores_refuse_by_name(
         assert caught.value.kind is RefusalKind.MISSING_AUTHORITY
         assert capstone in caught.value.detail
         assert ability.value in caught.value.detail
-    # Not a global refusal: the other four abilities read their base score.
+    # Not a global refusal: the other four abilities read their recorded
+    # total (base plus the Sage's increase).
     for ability in set(AbilityScore) - set(reaches):
-        assert _read(twenty, ability) == getattr(twenty.ability_scores, ability.value)
+        assert _read(twenty, ability) == _total(twenty, ability)
 
 
 @pytest.mark.parametrize(("cls", "sub", "die", "capstone", "reaches"), CAPSTONES)
@@ -105,9 +113,7 @@ def test_at_level_19_the_same_scores_read(
 ) -> None:
     nineteen = _sheet(cls, sub, die, 19)
     for ability in reaches:
-        assert _read(nineteen, ability) == getattr(
-            nineteen.ability_scores, ability.value
-        )
+        assert _read(nineteen, ability) == _total(nineteen, ability)
 
 
 @pytest.mark.parametrize(("cls", "sub", "die", "capstone", "reaches"), CAPSTONES)
@@ -118,16 +124,20 @@ def test_a_recorded_increase_still_refuses_on_its_untyped_source(
     twenty = _sheet(cls, sub, die, 20)
     recorded = twenty.model_copy(
         update={
-            "ability_adjustments": tuple(
-                AbilityAdjustment(
-                    ability=a,
-                    amount=4,
-                    maximum=25,
-                    source=GrantSource(
-                        record_key=capstone, component_key=capstone.rsplit(".", 1)[1]
-                    ),
-                )
-                for a in reaches
+            "ability_adjustments": (
+                *(twenty.ability_adjustments or ()),
+                *(
+                    AbilityAdjustment(
+                        ability=a,
+                        amount=4,
+                        maximum=25,
+                        source=GrantSource(
+                            record_key=capstone,
+                            component_key=capstone.rsplit(".", 1)[1],
+                        ),
+                    )
+                    for a in reaches
+                ),
             )
         }
     )
@@ -146,12 +156,13 @@ def test_bypassing_the_guard_shows_the_silent_base_score(
     capstone: str,
     reaches: tuple[AbilityScore, ...],
 ) -> None:
-    """Negative control: without the guard each score silently reads its base
-    (8 to 15 here), not the source's base + 4 (cap 25)."""
+    """Negative control: without the guard each score silently reads its
+    recorded total (8 to 15 here; the Sage's +1 Wisdom included), not the
+    source's + 4 (cap 25)."""
     monkeypatch.setattr(grants, "FIXED_INCREASES", {})
     twenty = _sheet(cls, sub, die, 20)
     for ability in reaches:
-        assert _read(twenty, ability) == getattr(twenty.ability_scores, ability.value)
+        assert _read(twenty, ability) == _total(twenty, ability)
 
 
 # -- Production consumers -----------------------------------------------------

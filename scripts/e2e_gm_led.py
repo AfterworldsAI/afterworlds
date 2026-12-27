@@ -31,6 +31,7 @@ REQUIRED = (
     "lineage ability",
     "alignment",
     "ability scores",
+    "background increase",
     "cantrip",
     "class skills",
     "keen senses",
@@ -112,6 +113,34 @@ def _picks(
     return keys, questions
 
 
+_RAISE = re.compile(
+    r"\+(\d+)\s*(?:to\s+)?"
+    r"(strength|dexterity|constitution|intelligence|wisdom|charisma)"
+)
+
+
+def _increase(
+    index: Any, state: Any, background: str, stated: str
+) -> tuple[str | None, str | None]:
+    """The sheet's own option key for the background increase the Sojourner
+    stated (``character-creation.md``: the background's Ability Scores), or
+    the question asking again with every option it offers."""
+    from afterworlds.pipeline.rpg import feat_legality as fl
+
+    found = [
+        c for c in fl.choices(index, state) if c.source.startswith(f"{background}/")
+    ]
+    if len(found) != 1:
+        return None, f"I can't offer {background}'s ability score increase here."
+    (offered,) = found
+    said = set(_RAISE.findall(stated.lower()))
+    for option in offered.options:
+        if said and said == set(_RAISE.findall(option.label.lower())):
+            return option.key, None
+    labels = "; ".join(o.label for o in offered.options)
+    return None, f"For background increase, choose one of: {labels}."
+
+
 def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[str]]:
     """``(character, [])`` from the stated choices, or ``(None, questions)``."""
     from afterworlds.models.dnd5e_state import (
@@ -123,7 +152,9 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
         VocabularyChoice,
     )
     from afterworlds.models.dnd5e_vocabulary import Alignment
+    from afterworlds.pipeline.rpg import feat_legality as fl
     from afterworlds.pipeline.rpg import proficiency_legality as pl
+    from afterworlds.pipeline.rpg import sheet_legality
     from afterworlds.services.dnd5e_state.errors import InvalidStateError
     from tests.services.dnd5e_state.builders import choice, complete_character
 
@@ -158,7 +189,6 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
 
     base = complete_character(index, picked["class"], 1)
     elf, cls = picked["species"], picked["class"]
-    con_mod = (scores["con"] - 10) // 2
     character = base.model_copy(
         update={
             "alignment": alignment,
@@ -170,6 +200,9 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
                 wisdom=scores["wis"],
                 charisma=scores["cha"],
             ),
+            # The stated scores are the base; the background's increase is
+            # recorded only as the Sojourner states it (below).
+            "ability_adjustments": (),
             "choices": (
                 choice(
                     index,
@@ -184,11 +217,8 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
                     ),
                 ),
             ),
-            # Wizard level 1: the d6 maximum plus the Constitution modifier.
-            "hit_points": HitPoints(
-                current=6 + con_mod, maximum=6 + con_mod, temporary=0
-            ),
-            # The evidence setup needs to judge that maximum (CRD Issue 15d).
+            # The evidence setup judges the maximum by (CRD Issue 15d); the
+            # maximum itself is derived below, with the increase applied.
             "hit_point_gains": (HitPointGain(method="level_1"),),
             "spell_access": tuple(
                 SpellAccess(
@@ -209,7 +239,11 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
     # The fixed grants its sources state (CRD Issue 15d); each open choice is
     # taken only as stated, through the sheet's own judge of a pick.
     character, _ = pl.repaired(index, character)
+    raise_key, asked = _increase(
+        index, character, picked["background"], stated["background increase"]
+    )
     keys, questions = _picks(index, character, stated)
+    questions = [*([asked] if asked else []), *questions]
     if not questions:
         try:
             character, _, _ = pl.edited(index, character, tuple(keys), ())
@@ -217,8 +251,23 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
             questions = [
                 f"I can't record those picks: {f.detail}." for f in refused.failures
             ]
+    if not questions:
+        assert raise_key is not None
+        try:
+            character, _ = fl.edited(index, character, (raise_key,), ())
+        except InvalidStateError as refused:
+            questions = [
+                f"I can't record that increase: {f.detail}." for f in refused.failures
+            ]
     if questions or pl.open_choices(index, character):
         return None, questions or ["Some proficiency choices are still open."]
+    # Hit points as the rules derive them from the build, increase applied.
+    maximum, why = sheet_legality.stated_maximum(index, character)
+    if maximum is None:
+        return None, [f"I can't work out hit points: {f.detail}." for f in why]
+    character = character.model_copy(
+        update={"hit_points": HitPoints(current=maximum, maximum=maximum, temporary=0)}
+    )
     return character.model_dump(mode="json"), []
 
 

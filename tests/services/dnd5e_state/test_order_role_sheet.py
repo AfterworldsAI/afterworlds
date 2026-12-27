@@ -44,7 +44,11 @@ from afterworlds.services.dnd5e_state.errors import (
 )
 from tests.pipeline.rpg.test_champion_c24 import c24_index
 from tests.pipeline.rpg.test_order_cantrip_evidence import _access
-from tests.services.dnd5e_state.builders import legal_character
+from tests.services.dnd5e_state.builders import (
+    legal_character,
+    other_choices,
+    with_totals,
+)
 from tests.services.dnd5e_state.conftest import Table
 from tests.services.dnd5e_state.test_origin_setup import class_cantrip, listed
 from tests.services.dnd5e_state.test_sheet_advancement import (
@@ -409,18 +413,7 @@ def _multiclassing(state: Dnd5eCharacterState) -> Dnd5eCharacterState:
     """*state* with Dexterity 13 and Wisdom 15, so a first Monk level meets
     the Multiclassing prerequisite (Monk: Dexterity and Wisdom; Cleric:
     Wisdom), and 300 XP (level 2)."""
-    scores = state.ability_scores
-    assert scores is not None
-    return with_xp(
-        state.model_copy(
-            update={
-                "ability_scores": scores.model_copy(
-                    update={"dexterity": 13, "wisdom": 15}
-                )
-            }
-        ),
-        300,
-    )
+    return with_xp(with_totals(state, dexterity=13, wisdom=15), 300)
 
 
 def test_an_actual_level_gain_runs_the_order_gate(
@@ -524,7 +517,7 @@ def test_an_unsupported_ranger_class_cantrip_is_removed_by_the_player(
     (problem,) = view.grant_problems
     assert (problem.code, problem.path) == ("inconsistent", "spell_access")
     assert "the classes.ranger spell list has no cantrips" in problem.detail
-    (offer,) = view.grant_choices
+    (offer,) = other_choices(view.grant_choices)
     remove = f"class_cantrip:{RANGER}:-:spells.fire_bolt:"
     assert [(o.key, o.label) for o in offer.options] == [(remove, "Remove Fire Bolt")]
     preview = seam.run_sheet_repair(table.factory, story, _request(1, False, [remove]))
@@ -556,7 +549,7 @@ def test_a_class_cantrip_with_an_unrelated_component_is_re_cited(
         problem.detail
     )
     keep = f"class_cantrip:{CLERIC}:core_traits:{spell}:{spell}"
-    (offer,) = view.grant_choices
+    (offer,) = other_choices(view.grant_choices)
     assert keep in {o.key for o in offer.options}
     done = seam.run_sheet_repair(table.factory, story, _request(1, True, [keep]))
     assert (done.problems, done.grant_problems) == ([], [])

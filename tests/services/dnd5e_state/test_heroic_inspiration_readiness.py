@@ -31,8 +31,9 @@ def test_setup_names_a_human_recording_no_heroic_inspiration(
     unrecorded = candidate_problems(
         table, human.model_copy(update={"heroic_inspiration": None})
     )
-    assert unrecorded == [
-        *recorded,
-        "missing_state at heroic_inspiration: not recorded",
-    ]
+    # Order-free: readiness is named before legality (the fixture's 900 XP at
+    # level 2 is not a new character's, #231 AC2).
+    assert sorted(unrecorded) == sorted(
+        [*recorded, "missing_state at heroic_inspiration: not recorded"]
+    )
     assert not any("heroic_inspiration" in p for p in recorded)

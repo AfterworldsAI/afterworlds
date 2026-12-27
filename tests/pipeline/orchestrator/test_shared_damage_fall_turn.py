@@ -29,6 +29,7 @@ from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.movement import fall_request
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+from afterworlds.pipeline.rpg.spatial_turn import MOVE_REFUSED
 from tests.pipeline.orchestrator.test_falls_c24_turn import _hp, _rig, _stored
 from tests.pipeline.orchestrator.test_relentless_fall_turn import _Prepares
 from tests.pipeline.rpg.test_falls_c24 import ring, wizard
@@ -221,7 +222,7 @@ def test_the_turn_refuses_a_fall_beside_a_story_guardian(
             continue
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
         summary = result.pipeline_error_summary or ""
-        assert "nothing was rolled" in summary, summary
+        assert MOVE_REFUSED in summary, summary
         assert str(guardian.subject_id) not in summary
         assert "guardian" not in summary.lower() and "fall" not in summary.lower()
         assert "another creature's trait" in caplog.text
@@ -290,7 +291,7 @@ def test_an_opportunity_triggered_move_refuses_the_fall_before_its_die(
             assert rolled == ["1d6"]
             continue
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
-        assert "nothing was rolled" in (result.pipeline_error_summary or "")
+        assert MOVE_REFUSED in (result.pipeline_error_summary or "")
         assert rolled == [] and rig.revisions() == before
         assert sequences.current(rig.story_id) is None
 

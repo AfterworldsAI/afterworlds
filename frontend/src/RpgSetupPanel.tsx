@@ -318,8 +318,9 @@ export default function RpgSetupPanel({
                   {originChoices.map((choice) => (
                     <fieldset key={choice.source}>
                       <legend>
-                        Choose your {choice.kind} ({choice.source}); it decides
-                        this character's Speed or resistances
+                        Choose your {choice.kind} ({choice.source})
+                        {choice.kind !== "ability score increase" &&
+                          "; it decides this character's Speed or resistances"}
                       </legend>
                       {choice.options.map((option) => (
                         <label key={option.key}>

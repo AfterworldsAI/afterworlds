@@ -69,8 +69,11 @@ from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import (
     choice,
     complete_character,
+    other_choices,
     real_index,
+    rebackgrounded,
     with_legal_grants,
+    with_totals,
 )
 from tests.services.dnd5e_state.conftest import NOW, Table
 from tests.services.dnd5e_state.test_sheet_advancement import (
@@ -207,13 +210,11 @@ def human_barbarian(
             else ()
         ),
     )
-    state = _as_human(base, skilled, labelled).model_copy(
+    human = _as_human(base, skilled, labelled)
+    if background is not None:
+        human = rebackgrounded(index, human, background)
+    state = human.model_copy(
         update={
-            "background": (
-                base.background
-                if background is None
-                else OriginSelection(record_key=background)
-            ),
             "skill_proficiencies": (),
             "experience_points": 900 if primal is None else 2700,
             "hit_point_gains": (LEVEL_1, *(FIXED,) * (level - 1)),
@@ -307,13 +308,9 @@ def _soldier_ranger(
     base: Dnd5eCharacterState, picks: tuple[SkillGrant, ...]
 ) -> Dnd5eCharacterState:
     index = real_index()
-    assert base.ability_scores is not None
-    state = base.model_copy(
+    soldier = with_totals(rebackgrounded(index, base, SOLDIER), strength=13, wisdom=13)
+    state = soldier.model_copy(
         update={
-            "background": OriginSelection(record_key=SOLDIER),
-            "ability_scores": base.ability_scores.model_copy(
-                update={"strength": 13, "wisdom": 13}
-            ),
             "skill_proficiencies": (),
             "saving_throw_proficiencies": (),
             "hit_point_gains": (LEVEL_1,),
@@ -577,9 +574,8 @@ def test_a_class_entered_later_moves_its_multiclass_pick() -> None:
     barbarian = GrantSource(record_key=BARBARIAN, component_key="core_traits")
     ranger_entry = _entry_choice(RANGER)
     base = complete_character(index, BARBARIAN, 2, hit_die=DieSize.D12)
-    state = base.model_copy(
+    state = rebackgrounded(index, base, SOLDIER).model_copy(
         update={
-            "background": OriginSelection(record_key=SOLDIER),
             "classes": (
                 ClassLevel(class_record_key=BARBARIAN, level=2, hit_die=DieSize.D12),
                 ClassLevel(class_record_key=RANGER, level=1, hit_die=DieSize.D10),
@@ -1193,7 +1189,11 @@ def test_the_exchange_gains_barbarian_3_through_the_player_sheet_flow(
     revision, state = reloaded(table, sheet)
     assert revision == 2
     after = seam.read_sheet_view(table.factory, story)
-    assert (after.level, after.grant_problems, after.grant_choices) == (3, [], [])
+    assert (after.level, after.grant_problems, other_choices(after.grant_choices)) == (
+        3,
+        [],
+        [],
+    )
     assert after.grant_exchanges == []
     assert (Skill.NATURE, PRIMAL) in skills(state)
     assert (Skill.INSIGHT, SKILLED) in skills(state)
@@ -1535,7 +1535,11 @@ def test_an_elf_soldier_ranger_gains_barbarian_3_through_the_player_sheet_flow(
     assert pl.grant_failures(index, state) == ()
     assert validation.validate_character(index, state) == ()
     after = seam.read_sheet_view(table.factory, story)
-    assert (after.grant_problems, after.grant_choices, after.grant_exchanges) == (
+    assert (
+        after.grant_problems,
+        other_choices(after.grant_choices),
+        after.grant_exchanges,
+    ) == (
         [],
         [],
         [],
@@ -1848,7 +1852,11 @@ def test_the_linked_exchange_gains_barbarian_3_through_the_player_sheet_flow(
     assert pl.grant_failures(index, state) == ()
     assert validation.validate_character(index, state) == ()
     after = seam.read_sheet_view(table.factory, story)
-    assert (after.grant_problems, after.grant_choices, after.grant_exchanges) == (
+    assert (
+        after.grant_problems,
+        other_choices(after.grant_choices),
+        after.grant_exchanges,
+    ) == (
         [],
         [],
         [],

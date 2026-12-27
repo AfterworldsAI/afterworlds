@@ -68,6 +68,7 @@ from afterworlds.pipeline.retrieval.client import build_isolated_test_chroma_cli
 from afterworlds.pipeline.retrieval.config import RetrievalMemoryConfig
 from afterworlds.pipeline.retrieval.embedding import DeterministicFakeEmbeddingFunction
 from afterworlds.services.dnd5e_state import service
+from tests.ingestion.mechanical.shared_seed import module_store
 from tests.services.dnd5e_state.builders import complete_character, real_index
 
 NOW = "2026-10-11T00:00:00+00:00"
@@ -78,9 +79,23 @@ CLIMB = "glossary.climbing/difficult_climb"
 
 @pytest.fixture(scope="module")
 def g1_store(
-    tmp_path_factory: pytest.TempPathFactory, source_candidate: CandidateRelease
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
 ) -> Path:
-    path = tmp_path_factory.mktemp("bounded-d20") / "store.db"
+    """The published-release store this module's tests copy, never open.
+
+    Under ``tests/ingestion/mechanical`` it is the session's one immutable
+    seed (``g1_seed`` in that directory's conftest), checked unchanged first.
+    A module importing this fixture from elsewhere (evidence tooling outside
+    ``tests/``) has no ``g1_seed`` and builds its own, as before.
+    """
+    return module_store(request, tmp_path_factory, build_g1_store)
+
+
+def build_g1_store(directory: Path, source_candidate: CandidateRelease) -> Path:
+    """Migrate a store in *directory* with the app's Alembic chain, finalize the
+    real source release into it and publish the committed oracle through the
+    real lifecycle."""
+    path = directory / "store.db"
     upgrade_to_head(f"sqlite:///{path}")
     engine = create_engine(f"sqlite:///{path}")
     factory = create_session_factory(engine)

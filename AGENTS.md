@@ -154,6 +154,16 @@ Call out missing tests for:
 
 Passing CI is required but not sufficient. A green build can still be wrong.
 
+### Afterworlds PR batching and CI
+
+For Afterworlds, minimize full CI runs and time spent waiting for them. Aim for one full run per merge candidate. Count runs and cancellations, not lines changed.
+
+- Default to one PR per issue. For a large issue such as 15d, group work by milestone outcome or shared dependency. Before splitting, identify the concrete dependency, milestone boundary or review risk that requires a separate merge. Keep related fixes, tests, evidence and documentation together.
+- Before opening a PR or pushing an update, review the combined diff locally. Check affected callers, sibling paths and tests that assert the old behavior or wording. Run focused checks, including relevant integration tests. Give Claude Code these constraints and keep intermediate commits local.
+- Let active CI finish. While it runs, collect review findings, fix defects locally, verify affected paths and continue independent work. Avoid pushing individual fixes. Cancel or supersede a run early only if its remaining results would be unusable, and explain why first.
+- Before the next push, reconcile every failed, skipped or blocked check with the review findings. Distinguish root failures from dependent checks. Combine verified fixes into one update. If a job failed transiently on an unchanged commit, retry only the affected jobs and their dependents where supported.
+- For a changed commit, rerun only checks whose inputs changed when the workflow can verify and reuse unaffected evidence. Include shared dependencies, fixtures, configuration, test collection and coverage in that assessment. Never pass off old results as current or weaken a required gate. If full CI is unavoidable, explain why before triggering it. Confirm required checks and review findings on the final commit before declaring merge readiness.
+
 ## Security and Secrets
 
 Flag immediately:

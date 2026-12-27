@@ -66,11 +66,11 @@ from afterworlds.pipeline.rpg.capability import (
 from afterworlds.pipeline.rpg.defense import damage_responses
 from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest, decide
 from afterworlds.pipeline.rpg.grants import (
-    ability_score,
     gained_by,
     refuse_unchosen_subclass,
     unchosen_subclass_features,
 )
+from afterworlds.pipeline.rpg.open_increases import ability_score
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,

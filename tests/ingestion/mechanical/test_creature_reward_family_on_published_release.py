@@ -28,6 +28,7 @@ from afterworlds.models.enums import DiceHandling
 from afterworlds.persistence.database import create_engine, create_session_factory
 from afterworlds.pipeline.orchestrator.models import PipelineDisposition
 from afterworlds.pipeline.provider._models import ProviderCallRequest
+from afterworlds.pipeline.rpg import disclosure
 from afterworlds.pipeline.rpg.creature_rewards import REFUSAL
 from tests.ingestion.mechanical.sequence_stack import (
     Stack,
@@ -144,9 +145,8 @@ def test_a_held_template_kill_pays_nothing(
     story = play.story(DiceHandling.AI_ROLLS)
     beast = play.creature(story, template=template, hp=2, name="Beast")
     held = {
-        "monsters.mephits.dust_mephit": (
-            "monsters.mephits.dust_mephit/Death Burst resolves when it dies"
-        ),
+        # #231 M1 (AC6): the party isn't told the mephit's trait or template.
+        "monsters.mephits.dust_mephit": disclosure.GENERIC,
         "monsters.invisible_stalker.invisible_stalker": (
             "invisible: sight that depends on a sense's range is not executable"
         ),

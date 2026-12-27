@@ -14,6 +14,7 @@ import pytest
 
 from afterworlds.models.enums import DiceHandling
 from afterworlds.pipeline.orchestrator.models import PipelineDisposition
+from afterworlds.pipeline.rpg import disclosure
 from tests.ingestion.mechanical.sequence_stack import Stack, Story_, scripted_dice
 from tests.ingestion.mechanical.test_action_resolution_on_published_release import (
     begin,
@@ -59,7 +60,9 @@ def test_a_held_hit_on_a_jelly_changes_nothing_and_pays_nothing(
         result = stack.turn(story, "I throw my dagger.")
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR, result
         why = result.pipeline_error_summary or ""
-        assert "[unsupported_capability] the target's Split can answer" in why
+        # #231 M1 (AC6): the party reads neither the trait nor its Reaction.
+        assert f"[unsupported_capability] {disclosure.GENERIC}" in why, why
+        assert "Split" not in why and "Reaction" not in why
         assert "12" not in why
         assert thrown == []
         assert stack.hp(b) == before

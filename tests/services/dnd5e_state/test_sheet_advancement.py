@@ -94,6 +94,7 @@ from tests.services.dnd5e_state.builders import (
     counters_for,
     real_index,
     with_legal_grants,
+    with_totals,
 )
 from tests.services.dnd5e_state.conftest import (
     NOW,
@@ -857,10 +858,8 @@ MONK = "classes.monk"
 
 
 def scored(state: Dnd5eCharacterState, **scores: int) -> Dnd5eCharacterState:
-    assert state.ability_scores is not None
-    return state.model_copy(
-        update={"ability_scores": state.ability_scores.model_copy(update=scores)}
-    )
+    """*state* with these totals (the Sage's increase kept)."""
+    return with_totals(state, **scores)
 
 
 def restated(

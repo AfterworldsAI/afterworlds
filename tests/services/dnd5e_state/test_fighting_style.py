@@ -28,6 +28,7 @@ from afterworlds.models.dnd5e_state import (
     FeatSelection,
     GrantSource,
     HitPointGain,
+    HitPoints,
     SpellAccess,
 )
 from afterworlds.pipeline.rpg import advancement, order_roles
@@ -480,7 +481,16 @@ def test_the_sheet_offers_the_style_and_the_pick_survives_reload(
 def test_a_legacy_invented_style_is_repaired_to_a_legal_one_in_one_request(
     table: Table, srd_content: Seeder
 ) -> None:
-    story, sheet = in_story(table, srd_content, with_(fighter(), _feat(ALERT, F_STYLE)))
+    # Its level 1 Hit Point evidence recorded: with the Sage's increase on
+    # the sheet, a feat change is judged against the maximum
+    # (``sheet_legality._inputs``).
+    legacy = with_(fighter(), _feat(ALERT, F_STYLE)).model_copy(
+        update={
+            "hit_point_gains": (LEVEL_1,),
+            "hit_points": HitPoints(current=11, maximum=11, temporary=0),
+        }
+    )
+    story, sheet = in_story(table, srd_content, legacy)
     found = _review(table, story)
     (finding,) = found.style_findings
     # The style is offered only after the removal; both go in one request.

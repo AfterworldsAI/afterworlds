@@ -265,9 +265,9 @@ def test_a_charming_effect_on_the_archmage_still_refuses_before_any_die() -> Non
     """The Pirate's Enthralling Panache charms on a failed save (a typed
     save effect). On the Archmage it still refuses before any die, but on
     the entry's own unexecuted mechanics, which mask the conditional Charmed
-    Immunity. No executable entry imposing Charmed was found, so the
-    condition-side refusal is witnessed at the seam only
-    (``test_the_conditional_charmed_immunity_refuses_charmed_by_name``)."""
+    Immunity. (Corrected, combat30: the Sprite's roster-admitted Enchanting
+    Bow does impose Charmed on a hit, and on the Archmage or Familiar it
+    refuses by name before any die: ``test_m1_combat30.py``.)"""
     from afterworlds.models.enums import RollVisibility
     from afterworlds.models.rpg import CreatureSaveEffectSelection, RollProposal
     from tests.pipeline.rpg.test_creature_attacks import _medium_wizard, _ref

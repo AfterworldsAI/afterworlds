@@ -103,12 +103,22 @@ def build_setup_view(session: Session, story_id: UUID) -> RpgSetupViewDTO:
         and state.setup_phase is RpgSetupPhase.CHARACTER_CREATION
         else ()
     )
+    creating = (
+        candidate is not None and state.setup_phase is RpgSetupPhase.CHARACTER_CREATION
+    )
     origins = (
         rpg_setup.origin_choice_offers(
             session, setup.selected_package_uuid, candidate.proposal, now=now()
         )
-        if candidate is not None
-        and state.setup_phase is RpgSetupPhase.CHARACTER_CREATION
+        if candidate is not None and creating
+        else ()
+    )
+    # A held feat's open increase, picked with the same request (#231 AC2).
+    increases = (
+        rpg_setup.feat_increase_offers(
+            session, setup.selected_package_uuid, candidate.proposal, now=now()
+        )
+        if candidate is not None and creating
         else ()
     )
     return RpgSetupViewDTO(
@@ -151,6 +161,18 @@ def build_setup_view(session: Session, story_id: UUID) -> RpgSetupViewDTO:
                         ],
                     )
                     for o in origins
+                ]
+                + [
+                    RpgGrantChoiceDTO(
+                        source=c.source,
+                        kind=c.kind,
+                        remaining=c.remaining,
+                        options=[
+                            RpgGrantOptionDTO(key=o.key, label=o.label)
+                            for o in c.options
+                        ],
+                    )
+                    for c in increases
                 ],
             )
             if candidate is not None

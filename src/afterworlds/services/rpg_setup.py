@@ -15,7 +15,7 @@ orchestrator's outer transaction; the routes commit an operation's session.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from typing import Any, Literal
 from uuid import UUID
@@ -48,6 +48,7 @@ from afterworlds.persistence.orm.rules_package import RulesPackageORM
 from afterworlds.persistence.orm.story import ArcORM, ChapterORM
 from afterworlds.pipeline.rpg import (
     armor_class_legality,
+    feat_legality,
     fighting_style,
     mastery_legality,
     order_roles,
@@ -59,6 +60,7 @@ from afterworlds.pipeline.rpg.advancement import (
     eligibility_failures,
     strength_refusal,
 )
+from afterworlds.pipeline.rpg.mastery_legality import Choice
 from afterworlds.pipeline.rpg.setup_writer import (
     CharacterProposalResult,
     ConfigurationSummaryResult,
@@ -282,14 +284,103 @@ def _judge(
     # Each gained Fighting Style's feat or option, likewise (#231).
     styles = fighting_style.failures(index, state)
     failures += tuple(f for f in styles if f.code is not FailureCode.MISSING_STATE)
+    # Base scores, increases, feats (invented, or a background's omitted) and
+    # starting XP (#231 AC2); one not established is noted.
+    built = feat_legality.failures(index, state)
+    failures += feat_legality.blocking(index, state)
+    failures += feat_legality.starting_xp_failures(index, state)
+    # A feat or an increase still to choose would leave the maximum and every
+    # roll judged without it, so Accept waits for it. A feat or a
+    # background's increase is a plain entry the proposal states; a feat's
+    # own increase cites a ChoiceRecord a proposal cannot state, so the
+    # Sojourner picks it on the setup screen (:func:`feat_increase_offers`).
+    asked = list(feat_legality.choices(index, state))
+    screen = _screen_increases(state, asked)
+    failures += tuple(
+        StateFailure(
+            FailureCode.MISSING_STATE,
+            "feats" if c.kind == "feat" else "ability_adjustments",
+            f"{c.source} leaves the Sojourner to choose the {c.kind} ("
+            + "; ".join(o.label for o in c.options)
+            + (
+                "): the Sojourner picks it on the setup screen; leave it out of"
+                " the proposal"
+                if c in screen
+                else f"): ask, and record their pick in the proposal citing {c.source}"
+            ),
+        )
+        for c in asked
+    )
     problems += [str(f) for f in failures[:_MAX_PROBLEMS]]
     notes = list(proficiency_legality.overlap_notes(index, state))
     notes += [
         f"{f.detail}; the Sojourner chooses them on the character sheet after setup"
-        for f in (*mastery, *styles)
+        for f in (*mastery, *styles, *built)
         if f.code is FailureCode.MISSING_STATE
+        and not any(f.detail.startswith(f"{c.source} ") for c in asked)
+    ]
+    notes += [
+        f"{f.detail} (not established, so not checked here)"
+        for f in built
+        if f.code is FailureCode.MISSING_AUTHORITY
     ]
     return binding.model_dump(mode="json"), problems, notes
+
+
+#: The setup screen's key for option *i* of the one feat increase offered.
+FEAT_INCREASE = "feat-increase-"
+
+
+def _screen_increases(
+    state: Dnd5eCharacterState, choices: list[Choice]
+) -> list[Choice]:
+    """A held feat's open increases (not the background's, nor a feat)."""
+    background = state.background.record_key if state.background else None
+    return [
+        c
+        for c in choices
+        if c.kind != "feat" and not c.source.startswith(f"{background}/")
+    ]
+
+
+def _feat_increase(index: AuthorityIndex, state: Dnd5eCharacterState) -> Choice | None:
+    """The first open feat increase, with its full repair keys: offered one at
+    a time, since each pick mints the choice id the next is judged against."""
+    found = _screen_increases(state, list(feat_legality.choices(index, state)))
+    return found[0] if found else None
+
+
+def feat_increase_offers(
+    session: Session,
+    package_uuid: UUID | None,
+    proposal: dict[str, Any],
+    *,
+    now: str,
+) -> tuple[Choice, ...]:
+    """The one open feat increase the Sojourner picks on the setup screen
+    (an Ability Score Improvement at a higher-level start), its options keyed
+    ``feat-increase-<i>`` by position (``choose_origin`` recomputes them on
+    the same displayed candidate); empty when none, and when the proposal or
+    its binding cannot be read."""
+    if package_uuid is None:
+        return ()
+    try:
+        binding = current_binding(session, package_uuid, now=now)
+        state = Dnd5eCharacterState.model_validate(proposal)
+    except (BindingRefusedError, ValidationError):
+        return ()
+    offer = _feat_increase(authority_index(session, binding, now=now), state)
+    if offer is None:
+        return ()
+    return (
+        replace(
+            offer,
+            options=tuple(
+                replace(o, key=f"{FEAT_INCREASE}{i}")
+                for i, o in enumerate(offer.options)
+            ),
+        ),
+    )
 
 
 def order_role_failures(
@@ -535,12 +626,17 @@ def render_setup_block(
             lines += [f"candidate_problem: {p}" for p in setup.candidate.problems]
             lines += [f"candidate_note: {n}" for n in setup.candidate.notes]
             # The choices as recorded (the Sojourner's own picks included),
-            # for a later proposal to keep verbatim (#231 AC2).
-            if recorded := setup.candidate.proposal.get("choices"):
-                lines.append(
-                    "candidate_choices: "
-                    + json.dumps(recorded, separators=(",", ":"), sort_keys=True)
-                )
+            # for a later proposal to keep verbatim (#231 AC2); a feat
+            # increase picked on the screen (a feat citing a choice id) also
+            # lives in feats and ability_adjustments.
+            proposal = setup.candidate.proposal
+            picked = any(f.get("choice_ids") for f in proposal.get("feats") or ())
+            for field in ("choices", *(("feats", "ability_adjustments") * picked)):
+                if recorded := proposal.get(field):
+                    lines.append(
+                        f"candidate_{field}: "
+                        + json.dumps(recorded, separators=(",", ":"), sort_keys=True)
+                    )
     if state.setup_phase is RpgSetupPhase.PLAY_CONFIGURATION:
         lines += [
             f"session_type: {state.session_type.value}",
@@ -666,8 +762,11 @@ def choose_origin(
     now: str,
 ) -> None:
     """Record the Sojourner's own origin picks (keys of
-    :func:`origin_choice_offers`) on the displayed candidate, as a new
-    candidate revision the Sojourner reviews before Accept (#231 AC2).
+    :func:`origin_choice_offers`) and at most one feat increase (a key of
+    :func:`feat_increase_offers`) on the displayed candidate, as a new
+    candidate revision the Sojourner reviews before Accept (#231 AC2). The
+    result is judged afresh: a maximum the increase makes wrong is a
+    problem for the GM's next proposal, never adjusted here.
 
     Only what the pick decides changes: the choice, the grants it now
     determines, and a species entry it makes wrong (the sheet repair's
@@ -704,8 +803,35 @@ def choose_origin(
             "the Rules Package authority changed since this candidate was shown"
         )
     index = authority_index(session, binding, now=now)
+    # A held feat's increase (:func:`feat_increase_offers`): its short key is
+    # resolved against exactly the option list this candidate offers, then
+    # recorded by the sheet's own repair (choice id, schema id, citation).
+    increase = [p for p in picks if p.startswith(FEAT_INCREASE)]
+    origins = tuple(p for p in picks if not p.startswith(FEAT_INCREASE))
+    if len(set(picks)) != len(picks) or len(increase) > 1:
+        raise SetupInvalidError("choose one value for each choice, once")
+    raised: tuple[str, ...] = ()
+    if increase:
+        offer = _feat_increase(index, proposed)
+        keys = {
+            f"{FEAT_INCREASE}{i}": o.key
+            for i, o in enumerate(offer.options if offer else ())
+        }
+        if increase[0] not in keys:
+            raise SetupInvalidError(
+                "that is not an ability score increase offered for this candidate"
+            )
+        try:
+            proposed, raised = feat_legality.edited(
+                index, proposed, (keys[increase[0]],), ()
+            )
+        except InvalidStateError as exc:
+            raise SetupInvalidError(
+                "that is not an ability score increase offered for this candidate",
+                [str(f) for f in exc.failures],
+            ) from exc
     try:
-        picked, changes = trait_legality.chosen(index, proposed, picks)
+        picked, changes = trait_legality.chosen(index, proposed, origins)
     except InvalidStateError as exc:
         raise SetupInvalidError(
             "that is not an origin choice offered for this candidate",
@@ -728,6 +854,7 @@ def choose_origin(
             "speeds" if isinstance(grant, SpeedGrant) else "damage_responses"
         ].append(grant)
     result = picked.model_copy(update={k: tuple(v) for k, v in fields.items()})
+    changes = raised + changes
     changes += tuple(f"{trait_legality.describe(g)} added" for g in added)
     proposal = result.model_dump(mode="json")
     judged, problems, notes = _judge(
@@ -984,6 +1111,7 @@ __all__ = [
     "configuration_changed",
     "configuration_snapshot",
     "confirm_world",
+    "feat_increase_offers",
     "load_setup",
     "order_role_failures",
     "origin_choice_offers",

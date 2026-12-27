@@ -1149,7 +1149,8 @@ def test_without_the_gate_environment_the_check_runs_its_proofs(
 def test_ci_runs_the_development_check_in_the_gate_not_a_shard() -> None:
     workflow = (inv.REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert f"DEV_CHECK: {inv.DEVELOPMENT_CHECK}" in workflow
-    assert workflow.count('--deselect "$DEV_CHECK"') == 2
+    # Once, in the shards' only pytest run; their node lists come from it.
+    assert workflow.count('--deselect "$DEV_CHECK"') == 1
     assert workflow.count("SRD_EVIDENCE_FROM: ${{ github.workspace }}") == 2
     assert "-p srd_evidence_plugin" in workflow
 

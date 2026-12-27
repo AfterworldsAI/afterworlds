@@ -287,8 +287,26 @@ __all__ = [
 #: join :data:`_ANSWERING_OPERATIONS` and their fingerprints move, and
 #: :data:`EXCLUSIONS` moves (``review-15d-m1/m1-reaction-coverage-cert/``);
 #: both versions move.
-MANIFEST_VERSION = "15b-manifest-23"
-ADAPTER_VERSION = "15b-d20-31"
+#: CRD Issue 15d (#231) M1 remainder, still on C27: ``-23`` and ``-31`` are
+#: on ``main``. ``start_encounter``, ``join_encounter`` and ``begin_turn``
+#: now place a Giant Fly whose recorded origin is the Figurine of Wondrous
+#: Power's own entry immediately after its creator, only when stated
+#: unridden. The figurine is certified per read through the pinned
+#: dependency (:data:`ITEM_CREATURES`), so with that figurine disabled or
+#: touched by an override the fly is refused before any die, never rolled;
+#: a narrated fly with no summon origin is no figurine creation and still
+#: rolls its printed Initiative. Runtime behaviour changed too: a creature's
+#: close_door answering its readied door spends its Reaction in the Turn's
+#: preflight ledger, as delivery does; a refused Turn's player-facing summary
+#: is disclosed through the party's view (another creature's trait, state,
+#: Reaction or uses, an unseen or unplaced creature, a hidden fall, reworded
+#: generically); and a check, save, attack or other read of an ability an
+#: open background or held-feat increase may raise refuses before any die
+#: until the sheet records the choice. No governing set or fingerprint moved;
+#: the manifest gains the pin and its descriptions and :data:`EXCLUSIONS`
+#: move, so both versions move. One bump for the whole M1 remainder PR.
+MANIFEST_VERSION = "15b-manifest-24"
+ADAPTER_VERSION = "15b-d20-32"
 
 
 class RefusalKind(StrEnum):
@@ -1046,10 +1064,14 @@ MANIFEST: dict[Operation, Capability] = {
         inputs=(
             "a character or creature of the story the GameMaster names, when no "
             "turn is active; at most one per delivered Turn; for a steed its "
-            "spell made (Find Steed) whose creator is not Incapacitated, the "
-            "GameMaster's riding fact for it: its turn begins only unridden (a "
-            "ridden steed is a controlled mount, not executed), and a missing "
-            "or conflicting fact is refused"
+            "spell made (Find Steed) whose creator is not Incapacitated, or a "
+            "Giant Fly whose recorded origin is the Figurine of Wondrous Power "
+            "whatever its creator's condition, the GameMaster's riding fact "
+            "for it: its turn begins only unridden (a ridden steed is a "
+            "controlled mount, and a ridden item creature's turn is not typed; "
+            "neither is executed), and a missing or conflicting fact is "
+            "refused, as is that fly's turn with the figurine disabled or "
+            "touched by an override"
         ),
         effects=(
             "the subject's turn instance begins (an appended edge); a creature's "
@@ -1223,11 +1245,20 @@ MANIFEST: dict[Operation, Capability] = {
             "nobody rides it (Owner Decision 2026-12-05 D2 a): it then shares "
             "its creator's count, the tie ordered by the tie order; a ridden "
             "steed (controlled mount movement is not executed), and one with "
-            "no riding fact or a conflicting one, is refused. Every other "
-            "recorded placement (an item's or a creature's creation, "
-            "Simulacrum, a polymorph form), an origin naming a component that "
-            "carries no placement, are refused before any die. No turn "
-            "active, no encounter tracked"
+            "no riding fact or a conflicting one, is refused. The Figurine of "
+            "Wondrous Power's Giant Fly (its own nested stat block, C27) "
+            "recorded as made by the figurine's own entry, with its creator "
+            "recorded and not dismissed, takes its turn immediately after its "
+            "creator's with no die, only on the GameMaster's riding fact that "
+            "nobody rides it; ridden or unstated it is refused, and so is such "
+            "a fly with the figurine disabled or touched by an override (it "
+            "never falls back to its printed Initiative). A narrated Giant Fly "
+            "with no recorded origin is no figurine creation and rolls its "
+            "printed Initiative as any creature. Every other recorded "
+            "placement (another "
+            "item's or a creature's creation, Simulacrum, a polymorph form), "
+            "an origin naming a component that carries no placement, are "
+            "refused before any die. No turn active, no encounter tracked"
         ),
         effects=(
             "every Initiative rolled on the dice rails (surprise: Disadvantage), "
@@ -1354,12 +1385,15 @@ MANIFEST: dict[Operation, Capability] = {
         inputs=(
             "a readied door response, right after the creature move whose "
             "route entered the Ready's squares, the character standing beside "
-            "the open door"
+            "the open door; or a creature's readied door the Sojourner's move "
+            "sets off (issue #211 M2c), naming that creature and its trigger"
         ),
         effects=(
             "the Sojourner asked whether to react; taken, their Reaction is "
             "spent and the door shut on the map, and the rest of the "
-            "creature's route is walked against it. No die rolled"
+            "creature's route is walked against it. A creature's readied door "
+            "spends its Reaction, in the Turn's preflight as on delivery, and "
+            "shuts across the Sojourner's route. No die rolled"
         ),
         fingerprint="0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",  # noqa: E501  # pragma: allowlist secret
     ),
@@ -1474,12 +1508,14 @@ EXCLUSIONS: tuple[str, ...] = (
     # Issue #211 M2 (ADR-015b 15b-48) records the Initiative order, whose
     # turn is next and movement spent. CRD Issue 15d executes an ordinary
     # arrival joining at the start of a round (join_encounter), and #231 M1
-    # the placement four spells print for the creature they create.
+    # the placement four spells print for the creature they create, and the
+    # Figurine of Wondrous Power's for its own Giant Fly, unridden.
     "Initiative ties among characters, a character joining an encounter "
     "under way, an arrival entering mid-round, and the turn an effect "
     "prints for a creature it creates other than rolling its own Initiative, "
     "beyond Animate Objects, Find Steed, Giant Insect and Summon Dragon "
-    "(Split, other summoned and conjured creatures, an item's or a "
+    "and the Figurine of Wondrous Power's unridden Giant Fly (a ridden one, "
+    "Split, other summoned and conjured creatures, another item's or a "
     "creature's creation other than a typed Loathsome Limbs' Troll Limb, "
     "placed after its troll by end_turn); rolled stat-block Hit Points",
     "ammunition recovery after a fight (the source rule is kept, not executed)",
@@ -1791,6 +1827,23 @@ GRANT_BASELINE: dict[str, dict[tuple[str, str], int]] = {
         ("classes.warlock.eldritch_invocation_options.gift_of_the_depths", "gift_of_the_depths"): 1,  # noqa: E501
     },
 }  # fmt: skip
+
+
+#: A magic item's own creature (#231 M1, C27): its nested stat block, and the
+#: item component whose created-creature turn places it immediately after its
+#: creator (``magic-items.md``:2094), pinned against the certified release in
+#: ``test_item_creature_binding``. The item record is in no governing set (it
+#: is certified per read), so this pin, not the possibly overridden record,
+#: binds a creature whose recorded origin is the item: with the item disabled
+#: or touched by an override it is refused, never rolled (AC5). A creature
+#: of this stat block with no recorded origin is no item creation and rolls
+#: its printed Initiative.
+ITEM_CREATURES: dict[str, tuple[str, str]] = {
+    "magic_items.figurine_of_wondrous_power.giant_fly": (
+        "magic_items.figurine_of_wondrous_power",
+        "figurine_of_wondrous_power",
+    ),
+}
 
 
 def grant_count(index: AuthorityIndex, record: str, component: str, family: str) -> int:

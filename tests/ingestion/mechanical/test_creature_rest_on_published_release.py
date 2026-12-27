@@ -20,12 +20,14 @@ Combat entry stops only the rests of those who roll Initiative.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 from uuid import UUID
 
 import pytest
 import sqlalchemy as sa
 
+from afterworlds.pipeline.rpg import disclosure
 from afterworlds.services.dnd5e_state import store
 from tests.api._spine import Spine
 from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
@@ -334,14 +336,14 @@ SUMMARY = "pipeline_error_summary"
 
 
 def test_a_refused_hidden_creature_rest_names_nothing_at_the_api(
-    rpg_spine: Spine,
+    rpg_spine: Spine, caplog: pytest.LogCaptureFixture
 ) -> None:
     """#231 AC6, through the turn route: a hidden rest for a creature no
     story holds is refused, alone or beside the character's own shown rest
     in either order. The Turn response, the public views and the Turn
     history say neither the creature nor that a rest was asked: only the
     refusal's kind, the shown control's. Nothing is written. Shown, the
-    same refusal names the creature for the GameMaster to correct."""
+    same refusal keeps its kind and names no uuid (#231 M1, AC6)."""
     s = rpg_spine
     story, sheet = _set_up(s, 1)
     stranger = {"subject": _ref(SENTINEL)}
@@ -361,8 +363,14 @@ def test_a_refused_hidden_creature_rest_names_nothing_at_the_api(
     assert _audits(s, story, "rest") == []
     assert _state(s, sheet).state == character
 
-    shown = str(refused(_rest("start", rest="long", **stranger))[SUMMARY])
-    assert SENTINEL in shown  # the sentinel is reachable: the proof is not vacuous
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger=disclosure.__name__):
+        shown = str(refused(_rest("start", rest="long", **stranger))[SUMMARY])
+    # #231 M1 (AC6): shown too, a creature the party's view doesn't hold is
+    # never named by uuid. The precise refusal names it in the log: the
+    # sentinel is reachable, so the proof is not vacuous.
+    assert SENTINEL not in shown and "can't be resolved here yet" in shown
+    assert SENTINEL in caplog.text
     kind = shown.split("]", 1)[0] + "]"
     assert kind.startswith("adjudication pass failed: [")
     for body in bodies:

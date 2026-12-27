@@ -739,12 +739,9 @@ def test_a_steed_whose_standing_creator_was_not_read_refuses() -> None:
 @pytest.mark.parametrize(
     ("template", "source", "turn"),
     [
-        # An item's creature: its activation is not established here.
-        (
-            "magic_items.figurine_of_wondrous_power.giant_fly",
-            "magic_items.figurine_of_wondrous_power",
-            "after_creator",
-        ),
+        # An item's creature whose stat block is not the item's own (its
+        # Giant Fly is placed: test_item_created_creature_turns.py).
+        ("animals.wolf", "magic_items.figurine_of_wondrous_power", "after_creator"),
         # A spell whose creature is not a stat block it prints.
         ("animals.wolf", "spells.true_polymorph", "after_creator"),
         # A placement not executed: the Simulacrum acts on its creator's turn.

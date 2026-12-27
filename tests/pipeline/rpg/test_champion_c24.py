@@ -57,7 +57,11 @@ from tests.pipeline.rpg.test_falls_c24 import as_c23, dropping, recorded
 from tests.pipeline.rpg.test_order_check_bonus import _legal
 from tests.pipeline.rpg.test_rage import selected_index
 from tests.rpg_characters import srd_character
-from tests.services.dnd5e_state.builders import complete_character, legal_character
+from tests.services.dnd5e_state.builders import (
+    complete_character,
+    legal_character,
+    with_totals,
+)
 
 CHAMPION = "classes.fighter.champion"
 ATHLETE = ("classes.fighter.champion.remarkable_athlete", "remarkable_athlete")
@@ -402,11 +406,7 @@ def _order_member(role: str, *, wisdom: int | None = None, cantrip: bool = True)
         )
         update["spell_access"] = (*(state.spell_access or ()), access)
     if wisdom is not None:
-        assert state.ability_scores is not None
-        update["ability_scores"] = state.ability_scores.model_copy(
-            update={"wisdom": wisdom}
-        )
-        update["ability_adjustments"] = ()
+        state = with_totals(state, wisdom=wisdom)
     return srd_character(state.model_copy(update=update), index=index)
 
 

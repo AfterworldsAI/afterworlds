@@ -158,7 +158,6 @@ from afterworlds.pipeline.rpg.grants import (
     FIGHTING_STYLE_FEATS,
     GREAT_WEAPON_FIGHTING,
     TWO_WEAPON_FIGHTING,
-    ability_score,
     fighting_style,
     gained_by,
     refuse_unchosen_subclass,
@@ -171,6 +170,7 @@ from afterworlds.pipeline.rpg.mastery import (
     new_effect,
     other_effects,
 )
+from afterworlds.pipeline.rpg.open_increases import ability_score
 from afterworlds.pipeline.rpg.proficiency_legality import weapon_proficiency
 from afterworlds.pipeline.rpg.reaction_choices import Answering
 from afterworlds.pipeline.rpg.saves import PreparedSave

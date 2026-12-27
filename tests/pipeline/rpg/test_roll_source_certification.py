@@ -52,6 +52,7 @@ from tests.services.dnd5e_state.builders import (
     complete_character,
     legal_character,
     real_index,
+    with_totals,
 )
 
 LORE = "classes.bard.college_of_lore"
@@ -444,8 +445,7 @@ def _entered_barbarian(first: str, *before: Any) -> Any:
     ``advancement.gained_state`` with *PICKS*, after recording *before*,
     which replaces any choice the builder made at the same source."""
     index = real_index()
-    base = legal_character(index, first, 1)
-    assert base.ability_scores is not None
+    base = with_totals(legal_character(index, first, 1), strength=13, intelligence=13)
     replaced = {(c.source.record_key, c.source.component_key) for c in before}
     kept = tuple(
         c
@@ -454,9 +454,6 @@ def _entered_barbarian(first: str, *before: Any) -> Any:
     )
     state = base.model_copy(
         update={
-            "ability_scores": base.ability_scores.model_copy(
-                update={"strength": 13, "intelligence": 13}
-            ),
             "choices": (*kept, *before),
             "experience_points": 300,
             "hit_point_gains": (HitPointGain(method="level_1"),),

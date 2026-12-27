@@ -7,7 +7,14 @@ This closes the "336 creature-profile rows link no proof" item
 (`issue-15d-srd-playability.md`, M1 outstanding item 9). It proves no row
 playable, and every row stays `open`.
 
-Bound to the selected C26: oracle `srd-5-2-1-corpus-8781d4e0-a3b-c26.json`,
+*Rebound 26 Dec 2026:* now bound to the selected C27: oracle
+`…-c27.json` (`test_the_evidence_runs_on_the_selected_c26` asserts it; the
+node keeps its name because 337 inventory links name it), projection
+`25e1654b-2db5-5d8a-b340-f0a060407f29`, and on this tree adapter `15b-d20-32`
+and manifest `15b-manifest-24` (`capability.py`, as pinned by
+`test_item_creature_binding.py`; the notes' tag reads
+`ADAPTER_VERSION`). The C26 paragraphs below are as first written.
+*Originally:* the selected C26: oracle `srd-5-2-1-corpus-8781d4e0-a3b-c26.json`,
 projection `e2a302e9-ace9-542f-93cb-ba29ed6a16ca`, adapter `15b-d20-27`
 (bumped by a peer edit in the shared tree's `capability.py`; its comment names
 this Stalker change), manifest `15b-manifest-19`, base override set. There is one engine change: the
@@ -108,13 +115,18 @@ that counts.
   template; every collected parametrization of each is linked:
   * the Otherworldly Steed's riding and Incapacitated-creator nodes;
   * the Draconic Spirit's unseen-spirit node;
-  * the Avatar's newcomer refusal.
-
-  The Giant Fly also links its item's recorded-placement refusal.
+  * the Avatar's newcomer refusal;
+  * the Giant Fly's item-placement nodes in `test_item_created_creature_turns.py`
+    and `tests/pipeline/orchestrator/test_item_created_creature_turn.py` (a
+    peer's change). They replace the old recorded-placement refusal, whose node
+    in `test_created_creature_turns.py` no longer exists.
 * **Row notes** (`ROW_NOTES`) replace the class note where it would be untrue:
   * the Giant Fly and the Avatar of Death are created only by items that are
     not executed (the Ebony Fly figurine, the Mysterious Deck);
   * the Steed refuses when ridden or when riding is unstated.
+* **Earlier output is replaced.** A row whose note begins with this script's
+  own tag (`PRIOR`, any C-release) is replanned, not refused, so the C26 notes
+  and proofs can be rebound. Self-tested.
 * **Delivered Turns** (`POST /api/stories/{id}/turns`), linked only to the
   profile each one enters:
   * Archmage: start and join;
@@ -123,7 +135,45 @@ that counts.
   * Shadow: two;
   * Giant Insect: refused at both doors;
   * Invisible Stalker: a narrated Stalker at the start
-    (`test_standing_invisible_on_published_release.py`).
+    (`test_standing_invisible_on_published_release.py`);
+  * *added 26 Dec 2026*, the six created profiles, in
+    `tests/ingestion/mechanical/test_created_profiles_on_published_release.py`.
+    The creator is a legal sheet that the setup's own validation passes with
+    nothing left to choose (`created_profile_builds.py`,
+    `test_created_profile_builds.py`), and the creature is already in play:
+    * Giant Insect, Animated Object, Draconic Spirit: they join behind a
+      concentrating creator with no die and keep that place across a reload.
+      The creator's own start is refused. The Giant Insect also links the
+      five no-creation controls.
+    * Otherworldly Steed: unridden, it shares its creator's count across a
+      reload; ridden, it is refused.
+    * Avatar of Death: it rolls its printed +3 across a reload.
+    * Giant Fly: stated unridden, it follows its creator at both doors. Ridden
+      or unstated, it is refused at both doors.
+
+*Added later on 26 Dec* (inv30 §4), as `EXTRAS`:
+* **Legal creators.** Each of the six links its creator's setup node in
+  `test_created_profile_builds.py`. That node is parametrized by spell; the
+  Avatar and the Fly use the Summon Dragon Wizard 9. All six also link the
+  two build controls.
+* **Giant Insect riding controls.** Riding is the item's rule, not every
+  after-creator placement's
+  (`test_a_spell_creature_after_its_creator_still_needs_no_riding`). A
+  disabled figurine leaves the spell path alone
+  (`test_the_spell_path_is_unaffected_and_still_governed`).
+* **Giant Fly binding.** The four figurine-binding nodes in
+  `test_item_creature_binding.py`, plus the peer's prompt node and its
+  no-origin printed-roll node.
+* **Giant Fly note.** It now keeps two cases apart:
+  * not summoned: it rolls the printed +1 (adapter level);
+  * stated as the figurine's creature: it never rolls. Placed unridden,
+    refused when ridden or unstated, refused when the figurine is disabled.
+  * The delivered Turns witness only the stated origin.
+
+`refresh.py --collect` on this tree (26 Dec 2026, after these links; writes
+nothing): `profile rows 336 …`, `distinct linked IDs 873 of 938 collected`,
+`already linked 336`, and all linked IDs collect. Neither `--dry` nor
+`--write` was run. `test_refresh.py`: 5 passed.
 
 Each row gains `proof` (header binding, the row's own `digest`, the tests) and
 a `note` with an `Open:` residual. Its disposition is unchanged, so
@@ -178,6 +228,12 @@ new one:
 * `test_standing_invisible.py`;
 * `test_created_creature_turns.py`;
 * `test_sunlight_at_entry.py`.
+
+*Added 26 Dec 2026:* the rebind adds five more files. Three are fast: the
+peer's two item-placement files and `test_item_creature_binding.py`. The fourth
+is `test_created_profile_builds.py`, which uses the store seed. The fifth is
+the created-profiles HTTP module: 17 nodes on the shared session seed, about
+9 to 10 minutes after the seed.
 
 `run_evidence` runs whole files, and the published-release files are slow:
 9 of their nodes took 27 minutes, and the Stalker's node with the re-run
@@ -266,6 +322,16 @@ proved-row count, so the write moves no pin there. **Not run here:** `--write`, 
   modifier ("Use the modifier when you roll"), so the score never enters play
   and `d20 − 2` is right. This is a source oddity only; no note was found in
   `source_pin.json` or the 5c decisions.
+* *Superseded 26 Dec 2026, for this item and the next.* Delivered Turns now reach
+  all six on the published C27 store, with a legal creator and the creature
+  already in play (see Links). Nothing casts the spell or activates the item.
+  Two limits remain:
+  * a creator concentrating on the creating spell cannot start a fight: the
+    active effect is refused before any die (`checks._refuse_contributors`),
+    which is an over-hold, not a rule;
+  * a ridden Giant Fly is refused, because it is not typed.
+
+  As first written:
 * **Unprinted (4): seam only.** No cast route exists for their creating spells
   (Find Steed M3; Giant Insect, Animate Objects and Summon Dragon M4).
   * Refusal and creator-count placement are proved at the adapter with a

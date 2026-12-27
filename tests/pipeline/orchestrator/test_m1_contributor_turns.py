@@ -26,6 +26,7 @@ from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.models import AdjudicationPassError
 from afterworlds.pipeline.rpg.service import RpgAdjudicationPassService
+from afterworlds.pipeline.rpg.spatial_turn import MOVE_REFUSED
 from afterworlds.services.dnd5e_state import coordination
 from afterworlds.services.dnd5e_state.turn import TurnCharacter, TurnCreature
 from tests.pipeline.orchestrator import test_spatial_turn as spatial
@@ -416,7 +417,7 @@ def test_a_fall_onto_a_slow_fall_monk_fails_the_turn_closed(
         result = rig.turn("I walk over to the mill door.")
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
         summary = result.pipeline_error_summary or ""
-        assert "nothing was rolled" in summary and "slow_fall" not in summary
+        assert MOVE_REFUSED in summary and "slow_fall" not in summary
         assert sequences.current(rig.story_id) is None
         assert rig.revisions() == before
         assert _hp(_stored(rig)) == hp

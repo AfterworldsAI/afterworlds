@@ -31,7 +31,11 @@ from afterworlds.pipeline.rpg import grants
 from afterworlds.pipeline.rpg import proficiency_legality as pl
 from afterworlds.services import rpg_setup
 from afterworlds.services.dnd5e_state.store import get_character
-from tests.services.dnd5e_state.builders import legal_character, real_index
+from tests.services.dnd5e_state.builders import (
+    legal_character,
+    other_choices,
+    real_index,
+)
 from tests.services.dnd5e_state.conftest import NOW, Table
 from tests.services.dnd5e_state.test_sheet_advancement import advance, with_xp
 from tests.services.dnd5e_state.test_sheet_proficiencies import (
@@ -208,7 +212,7 @@ def test_a_stored_rogue_picks_its_expertise_through_the_sheet(
     story, sheet = in_story(table, srd_content, old)
     view = seam.read_sheet_view(table.factory, story)
     assert [p.detail for p in view.grant_problems] == [UNMADE.split(": ", 1)[1]]
-    (choice,) = view.grant_choices
+    (choice,) = other_choices(view.grant_choices)
     assert (choice.source, choice.kind, choice.remaining) == (
         "classes.rogue.expertise/expertise",
         "expertise",
@@ -276,7 +280,7 @@ def test_a_refused_expertise_is_removed_and_replaced_in_one_request(
     (finding,) = view.grant_findings
     assert finding.removable
     assert finding.label.startswith(f"{untrained.value} Expertise from")
-    (choice,) = view.grant_choices
+    (choice,) = other_choices(view.grant_choices)
     assert choice.remaining == 1
     assert {o.label.removesuffix(" Expertise") for o in choice.options} == {
         g.skill.value for g in plain

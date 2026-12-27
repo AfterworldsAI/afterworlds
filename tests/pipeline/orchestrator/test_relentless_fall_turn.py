@@ -44,6 +44,7 @@ from afterworlds.pipeline.rpg.models import AdjudicationPassResult, PlayerInputR
 from afterworlds.pipeline.rpg.movement import FallRoll, MoveOutcome
 from afterworlds.pipeline.rpg.sequence import ActionResolutionService
 from afterworlds.pipeline.rpg.service import PreparedTurn, RpgAdjudicationPassService
+from afterworlds.pipeline.rpg.spatial_turn import MOVE_REFUSED
 from afterworlds.pipeline.rpg.steps import AcceptedDecision, SequenceDice
 from afterworlds.services.dnd5e_state import store as character_store
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
@@ -708,7 +709,7 @@ def test_the_turn_refuses_the_fall_and_leaves_nothing_pending(
         result = rig.turn("I walk over to the mill door.")
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
         summary = result.pipeline_error_summary or ""
-        assert "nothing was rolled" in summary and "prone" not in summary, summary
+        assert MOVE_REFUSED in summary and "prone" not in summary, summary
         assert rolled == []
         assert sequences.current(rig.story_id) is None
         assert rig.revisions() == before
@@ -830,7 +831,9 @@ def test_the_turn_refuses_a_covered_fall_and_leaves_nothing_pending(
         result = rig.turn("I walk over to the mill door.")
         assert result.disposition is PipelineDisposition.PIPELINE_ERROR
         summary = result.pipeline_error_summary or ""
-        assert summary == "the move could not be resolved", summary
+        from tests.pipeline.orchestrator.test_m1_refusal_disclosure_turn import HELD
+
+        assert summary == HELD and MOVE_REFUSED in HELD, summary
         assert "reach" in caplog.text and str(paladin.sheet_id) in caplog.text
         assert sequences.current(rig.story_id) is None
         assert rig.revisions() == before

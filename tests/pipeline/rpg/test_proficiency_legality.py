@@ -48,8 +48,10 @@ from tests.services.dnd5e_state.builders import (
     complete_character,
     legal_character,
     real_index,
+    rebackgrounded,
     with_expertise,
     with_legal_grants,
+    with_totals,
 )
 
 A = AbilityScore
@@ -277,13 +279,9 @@ def test_origins_state_their_srd_grants() -> None:
     keen = index.component("character_origins.elf", "keen_senses")
     assert keen is not None
     assert state.background is not None and state.species is not None
-    soldier = {"record_key": "character_origins.soldier"}
     human = {"record_key": "character_origins.human", "choice_ids": ()}
-    other = state.model_copy(
-        update={
-            "background": state.background.model_copy(update=soldier),
-            "species": state.species.model_copy(update=human),
-        }
+    other = rebackgrounded(index, state, "character_origins.soldier").model_copy(
+        update={"species": state.species.model_copy(update=human)}
     )
     _, choices = held(index, other)
     assert choices[("character_origins.soldier", "tool_proficiency", "tool")] == 1
@@ -506,15 +504,7 @@ def test_an_open_tool_choice_offers_each_kind_of_its_tool() -> None:
     """A Soldier's one kind of Gaming Set, unmade: every typed kind is
     offered (one proficiency each), nothing else, and a pick is applied."""
     index = real_index()
-    base = _wizard()
-    assert base.background is not None
-    soldier = base.model_copy(
-        update={
-            "background": base.background.model_copy(
-                update={"record_key": "character_origins.soldier"}
-            )
-        }
-    )
+    soldier = rebackgrounded(index, _wizard(), "character_origins.soldier")
     where = ("character_origins.soldier", "tool_proficiency")
     state = _without(
         with_legal_grants(index, soldier),
@@ -563,9 +553,8 @@ def _barbarian_3(primal: Skill, background: str | None = None) -> Dnd5eCharacter
         index, "classes.barbarian", 3, hit_die=DieSize.D12, subclass=BERSERKER
     )
     if background is not None:
-        base = base.model_copy(
-            update={"background": OriginSelection(record_key=background)}
-        )
+        # Its own fixed feat with it (#231 AC2: ``feat_legality``).
+        base = rebackgrounded(index, base, background)
     legal = with_legal_grants(index, base)
     kept = _without(legal, "skill_proficiencies", lambda g: g.source != PRIMAL)
     return pl.with_grants(
@@ -1248,9 +1237,7 @@ def test_play_reads_a_proficiency_two_sources_give_once() -> None:
     so the play readers must answer for it, not refuse it."""
     index = real_index()
     base = complete_character(index, "classes.rogue", 1)
-    criminal = base.model_copy(
-        update={"background": OriginSelection(record_key="character_origins.criminal")}
-    )
+    criminal = rebackgrounded(index, base, "character_origins.criminal")
     rogue = with_legal_grants(index, criminal)
     assert pl.grant_failures(index, rogue) == ()
     thieves = [g for g in rogue.tool_proficiencies or () if g.record_key == THIEVES]
@@ -1425,13 +1412,7 @@ def test_an_override_on_the_entry_record_still_refuses() -> None:
     record refuses the entry (``rests_on``). Only a synthetic ``overridden``
     set is exercised; the bound package has none."""
     index = real_index()
-    state = legal_character(index, "classes.fighter", 1)
-    assert state.ability_scores is not None
-    state = state.model_copy(
-        update={
-            "ability_scores": state.ability_scores.model_copy(update={"wisdom": 13})
-        }
-    )
+    state = with_totals(legal_character(index, "classes.fighter", 1), wisdom=13)
     assert advancement.gain_refusal(index, state, "classes.monk") is None
     changed = dataclasses.replace(
         index, overridden=frozenset({"classes.monk.as_a_multiclass_character"})

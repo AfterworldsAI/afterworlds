@@ -17,6 +17,7 @@ import pytest
 from afterworlds.pipeline.orchestrator import PipelineDisposition
 from afterworlds.pipeline.rpg import falls
 from afterworlds.pipeline.rpg.models import ActionResolutionError
+from afterworlds.pipeline.rpg.spatial_turn import MOVE_REFUSED
 from afterworlds.services.dnd5e_state import coordination
 from tests.pipeline.orchestrator import test_falls_c24_turn as falls_turn
 from tests.pipeline.orchestrator import test_spatial_turn as spatial
@@ -45,7 +46,7 @@ def _refused_before_the_die(rig: Any, sequences: Any, rolled: list[str]) -> None
     before = rig.revisions()
     result = rig.turn("I walk over to the mill door.")
     assert result.disposition is PipelineDisposition.PIPELINE_ERROR
-    assert "nothing was rolled" in (result.pipeline_error_summary or "")
+    assert MOVE_REFUSED in (result.pipeline_error_summary or "")
     assert rolled == [] and rig.revisions() == before
     assert sequences.current(rig.story_id) is None
 

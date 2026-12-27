@@ -38,7 +38,7 @@ from afterworlds.models.dnd5e_state import (
     GrantSource,
     HitPointGain,
 )
-from afterworlds.pipeline.rpg import rage, sheet_legality
+from afterworlds.pipeline.rpg import advancement, rage, sheet_legality
 from afterworlds.pipeline.rpg.capability import CERTIFIED_RELEASE
 from afterworlds.services import rpg_setup
 from afterworlds.services.dnd5e_state import coordination, store
@@ -57,7 +57,11 @@ from tests.ingestion.mechanical.test_combat_entry_on_published_release import (
     _ref,
 )
 from tests.ingestion.mechanical.test_crd21_rpg_spine import rpg_spine
-from tests.services.dnd5e_state.builders import legal_character, real_index
+from tests.services.dnd5e_state.builders import (
+    legal_character,
+    real_index,
+    with_feat_picks,
+)
 
 __all__ = ["g1_store", "rpg_spine"]  # fixtures used by pytest
 
@@ -93,14 +97,22 @@ def _sheet_for(level: int) -> dict[str, Any]:
     (and the maximum it states), Unarmored Defense chosen. Setup validates
     every field."""
     index = real_index()
+    table = advancement.thresholds(index)
+    assert table is not None
     subclass = BERSERKER if level >= 3 else None
-    state = legal_character(
-        index, BARBARIAN, level, subclass=subclass, hit_die=DieSize.D12
+    # Its Ability Score Improvement feats taken: setup asks them before Accept.
+    state = with_feat_picks(
+        index,
+        legal_character(
+            index, BARBARIAN, level, subclass=subclass, hit_die=DieSize.D12
+        ),
     ).model_copy(
         update={
             "hit_point_gains": (HitPointGain(method="level_1"),)
             + (HitPointGain(method="fixed"),) * (level - 1),
             "base_armor_class": UNARMORED,
+            # A new character begins with its level's minimum XP (CRD Issue 15d AC2).
+            "experience_points": table[level - 1],
         }
     )
     stated = sheet_legality.stated_maximum(index, state)

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from afterworlds.ingestion.mechanical.representation import AbilityScore, Skill
 from afterworlds.models.dnd5e_state import (
+    Dnd5eAbilityScores,
     Dnd5eCharacterState,
     GrantSource,
     HitPointGain,
@@ -18,15 +19,20 @@ from afterworlds.services.dnd5e_state.validation import (
     validate_character,
 )
 from scripts.e2e_gm_led import REQUIRED, compose, responder
-from tests.services.dnd5e_state.builders import complete_character, real_index
+from tests.services.dnd5e_state.builders import (
+    SAGE_INCREASE,
+    complete_character,
+    real_index,
+)
 
 _STATED = [
     "Player: Class: wizard. Background: sage.",
     "Player: Species: elf. Lineage: high elf. Lineage ability: intelligence. "
     "Alignment: neutral good.",
     "Player: Ability scores: standard array, Str 8 Dex 14 Con 13 Int 15 Wis 12 "
-    "Cha 10. Cantrip: fire bolt. Equipment: 15 gp. Backstory hooks: owes the "
-    "Lamplighters a debt, hunts a drowned library.",
+    "Cha 10. Background increase: +2 intelligence and +1 wisdom. Cantrip: fire "
+    "bolt. Equipment: 15 gp. Backstory hooks: owes the Lamplighters a debt, "
+    "hunts a drowned library.",
     "Player: Class skills: religion and nature. Keen senses: survival.",
 ]
 _WIZARD = GrantSource(record_key="classes.wizard", component_key="core_traits")
@@ -62,6 +68,17 @@ def _expected(*picks: SkillGrant) -> Dnd5eCharacterState:
                 ),
             ),
             "hit_point_gains": (HitPointGain(method="level_1"),),
+            # The composer records the stated scores as the base and the
+            # stated Sage increase on top (the builders pre-lower the base).
+            "ability_scores": Dnd5eAbilityScores(
+                strength=8,
+                dexterity=14,
+                constitution=13,
+                intelligence=15,
+                wisdom=12,
+                charisma=10,
+            ),
+            "ability_adjustments": SAGE_INCREASE,
         }
     )
 
@@ -78,7 +95,8 @@ def test_ambiguous_or_unsupported_choices_are_clarified() -> None:
     wrong = [
         *_STATED[:2],
         "Player: Ability scores: standard array, Str 8 Dex 14 Con 13 Int 15 Wis 12"
-        " Cha 13. Cantrip: fire bolt. Equipment: 15 gp. Backstory hooks: a debt.",
+        " Cha 13. Background increase: +2 intelligence and +1 wisdom. Cantrip: "
+        "fire bolt. Equipment: 15 gp. Backstory hooks: a debt.",
     ]
     character, questions = compose(wrong, real_index())
     assert character is None

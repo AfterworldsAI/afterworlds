@@ -16,7 +16,7 @@ from afterworlds.ingestion.mechanical.representation import (
     DamageResponseFact,
     DamageType,
 )
-from afterworlds.models.dnd5e_state import FeatSelection, GrantSource
+from afterworlds.models.dnd5e_state import GrantSource
 from afterworlds.pipeline.rpg import defense, saves, spatial_turn
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -104,16 +104,7 @@ def test_an_override_of_a_conditional_grant_refuses_even_where_it_does_not_apply
 ) -> None:
     """Night Spirit's Resistance holds only out of Bright Light; in Bright
     Light it is still read, so its override refuses there too."""
-    target = _sheet(
-        "classes.wizard",
-        3,
-        feats=(
-            FeatSelection(
-                feat_record_key=NIGHT_SPIRIT,
-                source=GrantSource(record_key="classes.wizard"),
-            ),
-        ),
-    )
+    target = _night_spirit()
     assert len(defense.damage_responses(target, DamageType.SLASHING, light)) == (
         responses
     )
@@ -242,15 +233,18 @@ _MARKED = pytest.mark.parametrize("marked", [True, False], ids=["override", "bar
 
 
 def _night_spirit() -> TurnCharacter:
-    return _sheet(
-        "classes.wizard",
-        3,
-        feats=(
-            FeatSelection(
-                feat_record_key=NIGHT_SPIRIT,
-                source=GrantSource(record_key="classes.wizard"),
-            ),
-        ),
+    """A Wizard 19 holding the Boon through its Epic Boon, the Boon's own +1
+    (feats.md:169) recorded on Charisma (the AC1 ``night_spirit`` probe)."""
+    from tests.pipeline.rpg.test_ac1_contributor_comparison import _character
+
+    return _character(
+        {
+            "cls": "classes.wizard",
+            "level": 19,
+            "feat": NIGHT_SPIRIT,
+            "feat_source": ["classes.wizard.epic_boon", "epic_boon"],
+            "increase": "charisma",
+        }
     )
 
 

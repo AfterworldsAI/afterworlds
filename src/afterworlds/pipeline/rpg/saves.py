@@ -60,11 +60,11 @@ from afterworlds.pipeline.rpg.conditions import d20_reduction, effective
 from afterworlds.pipeline.rpg.defense import template as template_of
 from afterworlds.pipeline.rpg.dice import DiceService, RollRequest, request
 from afterworlds.pipeline.rpg.grants import (
-    ability_score,
     gained_by,
     refuse_unchosen_subclass,
 )
 from afterworlds.pipeline.rpg.mastery import other_effects
+from afterworlds.pipeline.rpg.open_increases import ability_score
 from afterworlds.pipeline.rpg.proficiency_legality import save_proficiency
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import (

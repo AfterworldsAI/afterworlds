@@ -21,7 +21,7 @@ import sqlalchemy as sa
 from afterworlds.models.dnd5e_state import SubjectReference
 from afterworlds.persistence.orm.dnd5e_state import RpgTurnCoordinationORM
 from afterworlds.pipeline.orchestrator import PipelineDisposition
-from afterworlds.pipeline.rpg.spatial_turn import DrawnRoute
+from afterworlds.pipeline.rpg.spatial_turn import MOVE_REFUSED, DrawnRoute
 from afterworlds.services.dnd5e_state import coordination
 from tests.pipeline.orchestrator import test_opportunity_attack_turn as yard
 from tests.pipeline.orchestrator.test_encounter_movement import _kinds
@@ -252,7 +252,11 @@ def test_a_reaction_of_no_recorded_turn_refuses_the_move_before_any_commit(
     kinds, before = _kinds(rig), rig.revisions()
     result = rig.turn("I slip past the marilith.", DrawnRoute(squares=PAST_GOBLIN))
     assert result.disposition is PipelineDisposition.PIPELINE_ERROR
-    assert "'s Reactive may give it" in (result.pipeline_error_summary or ""), result
+    # #231 M1 (AC6): the seen marilith's Reactive (its Reaction state) is
+    # withheld, as an unseen reactor's refusal is.
+    from tests.pipeline.orchestrator.test_m1_refusal_disclosure_turn import HELD
+
+    assert result.pipeline_error_summary == HELD and MOVE_REFUSED in HELD
     assert reacting.triggers is None  # never offered
     assert rig.revisions() == before and _kinds(rig) == kinds
 
@@ -289,9 +293,10 @@ def test_a_hydra_s_attack_is_offered_and_its_spent_reaction_refuses(
     kinds, before = _kinds(rig), rig.revisions()
     again = rig.turn("I slip past the hydra.", route)
     assert again.disposition is PipelineDisposition.PIPELINE_ERROR
-    assert "Reactive Heads may give it an extra Reaction" in (
-        again.pipeline_error_summary or ""
-    ), again
+    # #231 M1 (AC6): a seen Hydra's spent Reaction is withheld too.
+    from tests.pipeline.orchestrator.test_m1_refusal_disclosure_turn import HELD
+
+    assert again.pipeline_error_summary == HELD
     assert reacting.triggers is None
     assert rig.revisions() == before and _kinds(rig) == kinds
 

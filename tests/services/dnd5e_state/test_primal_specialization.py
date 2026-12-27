@@ -42,7 +42,7 @@ from afterworlds.services.dnd5e_state import validation
 from afterworlds.services.dnd5e_state.errors import InvalidStateError
 from tests.pipeline.rpg.test_bounded_checks import _proposal as check_proposal
 from tests.rpg_characters import srd_character
-from tests.services.dnd5e_state.builders import real_index
+from tests.services.dnd5e_state.builders import other_choices, real_index
 from tests.services.dnd5e_state.conftest import NOW, Table
 from tests.services.dnd5e_state.test_primal_knowledge_exchange import (
     BERSERKER,
@@ -362,7 +362,7 @@ def test_the_fallback_gains_barbarian_3_through_the_player_sheet_flow(
     assert reloaded(table, sheet) == (1, old) and events(table, story) == []
     done = seam.run_sheet_advance(table.factory, story, request(True))
     assert (done.level, done.sheet_revision, done.grant_problems) == (3, 2, [])
-    assert (done.grant_choices, done.grant_specialize) == ([], None)
+    assert (other_choices(done.grant_choices), done.grant_specialize) == ([], None)
     assert done.level_gain is not None
     assert done.level_gain.grants == preview.level_gain.grants
     _, state = reloaded(table, sheet)

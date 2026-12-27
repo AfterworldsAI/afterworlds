@@ -254,7 +254,7 @@ def active(holder: TurnCharacter) -> bool:
 
 
 def _bonus(holder: TurnCharacter) -> int:
-    from afterworlds.pipeline.rpg.grants import ability_score
+    from afterworlds.pipeline.rpg.open_increases import ability_score
 
     assert holder.index is not None  # noqa: S101 - callers read it
     score, _ = ability_score(holder.index, holder.stored.state, AbilityScore.CHARISMA)

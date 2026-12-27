@@ -110,6 +110,13 @@ def test_it_refuses_a_missing_node_a_claimed_row_or_a_foreign_proof(
     inventory["rows"][0]["note"] = "someone else's"
     with pytest.raises(SystemExit, match="another proof or note"):
         r.plan(inventory, collected)
+    # This script's own earlier output (the C26 binding) is replaced.
+    inventory["rows"][0]["note"] = r.PRIOR + "26 (adapter 15b-d20-27): old"
+    inventory["rows"][0]["proof"] = {"tests": ["gone"]}
+    assert r.plan(inventory, collected)["animals.wolf"]["note"].startswith(
+        "Evidence for the M1 profile Initiative on the selected C27"
+    )
+    inventory["rows"][0].pop("proof")
     inventory["rows"][0].pop("note")
     inventory["rows"].pop()
     inventory["rows"].pop()
@@ -134,3 +141,62 @@ def test_extras_expand_to_every_collected_parametrization() -> None:
     assert r.EXTRAS[r.STEED][0] in got
     assert "ridden or unstated steed refuses" in r.note(steed)
     assert r.note(_row(r.GIANT_FLY, "admitted")) != r.NOTES["ordinary"]
+
+
+def test_created_profiles_link_their_creator_binding_and_riding_controls() -> None:
+    """inv30 §4: each created profile links its legal creator's setup node
+    and the build controls, every delivered node and nothing of another's
+    creator; the Giant Insect its riding and spell-path controls; the Giant
+    Fly its figurine binding and its no-origin printed roll, its note
+    keeping the two cases apart."""
+    builds = r.BUILDS + "test_each_creator_passes_setup_with_its_spell_and_nothing_"
+    for key, spell in r._BUILT.items():
+        initiative = "admitted" if key in (r.AVATAR, r.GIANT_FLY) else "unprinted"
+        got = set(r.links(_row(key, initiative), set()))
+        assert {t for t in got if t.startswith(builds)} == {
+            builds + f"to_choose[{spell}]"
+        }
+        assert {
+            r.BUILDS + "test_an_unmade_background_increase_is_a_setup_problem",
+            *r.DELIVERED[key],
+        } <= got
+    insect = set(r.links(_row(r.GIANT_INSECT, "unprinted"), set()))
+    assert (
+        r.ITEM + "test_a_spell_creature_after_its_creator_still_needs_no_riding"
+        in insect
+    )
+    assert r.BINDING + "test_the_spell_path_is_unaffected_and_still_governed" in insect
+    fly = set(r.links(_row(r.GIANT_FLY, "admitted"), set()))
+    assert {t for t in fly if t.startswith(r.BINDING)} == {
+        r.BINDING + t
+        for t in (
+            "test_the_versions_moved_with_the_item_creature",
+            "test_the_figurine_is_certified_per_read_in_no_governing_set",
+            "test_the_item_creature_pin_is_exactly_the_certified_releases",
+            "test_a_disabled_figurine_refuses_its_fly_before_any_die",
+        )
+    }
+    assert (
+        r.ITEM + "test_a_fly_with_no_origin_or_an_absent_one_rolls_its_printed_"
+        "initiative"
+    ) in fly
+    note = r.note(_row(r.GIANT_FLY, "admitted"))
+    printed, stated = note.split("Stated as the Ebony Fly figurine's creature")
+    assert "Not summoned" in printed and "rolls one d20 plus it" in printed
+    assert "never rolls its +1" in stated and "witness the stated origin only" in stated
+
+
+@pytest.mark.parametrize(
+    ("key", "since", "witness"),
+    [("STALKER", "_STALKER_SINCE", "ATTACKS"), ("SPHINX", "_SPHINX_SINCE", "BURST")],
+)
+def test_later_batches_clauses_and_witnesses_are_kept(
+    key: str, since: str, witness: str
+) -> None:
+    """inv30 4a: the Stalker's and the Sphinx's later "Since the ...:" clauses
+    stay in the replaced note, with their own witnesses linked."""
+    row = _row(getattr(r, key), "admitted")
+    clause = getattr(r, since)
+    assert clause.startswith("Since the ") and clause in r.note(row)
+    assert r.note(row).count("Open:") == 1
+    assert any(t.startswith(getattr(r, witness)) for t in r.links(row, set()))

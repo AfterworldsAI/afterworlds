@@ -1496,7 +1496,7 @@ class OrchestratorService:
                     intent_result,
                     latency,
                     turn_start,
-                    f"movement resolution failed: {exc}",
+                    _moved(exc),
                     input_safety_result=input_safety,
                     planner_result=planner_result,
                 )
@@ -1737,7 +1737,7 @@ class OrchestratorService:
                         intent_result,
                         latency,
                         turn_start,
-                        f"adjudication pass failed: {exc}",
+                        f"adjudication pass failed: {_told(exc, _placement, sheet)}",
                         input_safety_result=input_safety,
                         planner_result=planner_result,
                     )
@@ -1746,7 +1746,8 @@ class OrchestratorService:
                         intent_result,
                         latency,
                         turn_start,
-                        f"adjudication unexpected error: {exc}",
+                        "adjudication unexpected error: "
+                        f"{_told(exc, _placement, sheet)}",
                         input_safety_result=input_safety,
                         planner_result=planner_result,
                     )
@@ -1783,7 +1784,7 @@ class OrchestratorService:
                             intent_result,
                             latency,
                             turn_start,
-                            f"movement resolution failed: {exc}",
+                            _moved(exc),
                             input_safety_result=input_safety,
                             planner_result=planner_result,
                         )
@@ -1906,13 +1907,20 @@ class OrchestratorService:
                         # the refused Turn leaves it hidden, so the player's
                         # summary names neither the fall nor what refused it
                         # (an aura holder, its trait), as FallRefused does
-                        # before the die. The precise reason is logged.
+                        # before the die, and reads as any move held on what
+                        # the party can't see, with the same next step. The
+                        # precise reason is logged.
+                        from afterworlds.pipeline.rpg.spatial_turn import (
+                            MOVE_REFUSED,
+                        )
+
                         logger.warning("a fall was refused after its die: %s", fell)
                         return self._pipeline_error(
                             intent_result,
                             latency,
                             turn_start,
-                            "the move could not be resolved",
+                            "movement resolution failed: [unsupported_capability] "
+                            f"{MOVE_REFUSED}",
                             input_safety_result=input_safety,
                             planner_result=planner_result,
                         )
@@ -4147,7 +4155,7 @@ class OrchestratorService:
                 placeholder,
                 latency,
                 turn_start,
-                f"[{exc.code}] {exc}",
+                f"[{exc.code}] {_told(exc)}",
                 planner_skipped=True,
                 action_sequence_error=exc.code,
             )
@@ -4231,7 +4239,8 @@ class OrchestratorService:
                     intent_result,
                     latency,
                     turn_start,
-                    f"adjudication pass failed: {exc}",
+                    "adjudication pass failed: "
+                    f"{_told(exc, None, delivery.prepared.sheet)}",
                     rpg_adjudication_result=asked,
                     planner_skipped=True,
                 )
@@ -4276,7 +4285,8 @@ class OrchestratorService:
                     intent_result,
                     latency,
                     turn_start,
-                    f"adjudication pass failed: {exc}",
+                    "adjudication pass failed: "
+                    f"{_told(exc, None, delivery.prepared.sheet)}",
                     rpg_adjudication_result=asked,
                     planner_skipped=True,
                 )
@@ -4290,7 +4300,7 @@ class OrchestratorService:
                     intent_result,
                     latency,
                     turn_start,
-                    f"[{exc.code}] {exc}",
+                    f"[{exc.code}] {_told(exc, None, delivery.prepared.sheet)}",
                     rpg_adjudication_result=asked,
                     planner_skipped=True,
                     action_sequence_error=exc.code,
@@ -4368,7 +4378,9 @@ class OrchestratorService:
         try:
             rest = self._remainder(story_id, delivery)
         except Exception as exc:  # noqa: BLE001
-            return failed(f"the rest of the paused move could not be resolved: {exc}")
+            return failed(
+                _moved(exc, "the rest of the paused move could not be resolved")
+            )
         if rest is None:
             rest = _Rest((), None, frozenset(), None)
         legs, movement, lapsed = rest.legs, rest.movement, rest.lapsed
@@ -7628,6 +7640,29 @@ def _fall_guarded(
             shared(route, scene.truth.tokens)
 
     return FallGuard(dice, check)
+
+
+def _told(exc: Exception, placement: Any = None, sheet: Any = None) -> str:
+    """*exc*, a refused Turn's adjudication error, as the party may read it
+    (#231 M1, AC6; :func:`.rpg.disclosure.public_error`). *placement*: the
+    party's view of the map (``aura_reach.Placement``); *sheet*: the acting
+    character."""
+    from afterworlds.pipeline.rpg.disclosure import public_error
+
+    return public_error(exc, placement, None if sheet is None else sheet.sheet_id)
+
+
+def _moved(exc: Exception, failed: str = "movement resolution failed") -> str:
+    """A move's resolution error as the party reads it: a fall refused before
+    its die is into a hidden pit, so it reads as any move held on what the
+    party can't see (#231 M1, AC6); ``FallRefused`` logged the precise one."""
+    from afterworlds.pipeline.rpg.falls import FallRefused
+    from afterworlds.pipeline.rpg.spatial_turn import MOVE_REFUSED
+
+    if not isinstance(exc, FallRefused):
+        return f"{failed}: {exc}"
+    # One tag for every such refusal (spatial_turn's unseen reactor too).
+    return f"{failed}: [unsupported_capability] {MOVE_REFUSED}"
 
 
 def _with_fall(
