@@ -317,7 +317,13 @@ __all__ = [
 #: (its own increase never qualifies it, and an order the sheet does not
 #: record refuses by name), a feat selected twice without a Repeatable
 #: subsection is illegal, and a background's fixed feat is never offered for
-#: removal. So the adapter version moves.
+#: removal; an operation that can change a mover's Hit Points in a Turn whose
+#: move fell refuses before its dice, needing a later Turn (the delivery-level
+#: refusal stays the backstop); and every drop or death bound the damage
+#: preflight hands a held trait (open maximum, Relentless Endurance and its
+#: Turn sum, Gift of the Protectors, Death Burst, Multiple Heads, Loathsome
+#: Limbs, Dark One's Blessing) is the most the target can take after each
+#: type's response, a type chosen at use doubled. So the adapter version moves.
 MANIFEST_VERSION = "15b-manifest-24"
 ADAPTER_VERSION = "15b-d20-33"
 

@@ -2041,25 +2041,42 @@ called from `damage.preflight`) refuses, before any die, damage that could
 kill by a Hit Point maximum an open Constitution increase may raise
 (`character-creation.md`:810; `playing-the-game.md`:1219). Like the
 open-increase guard, it is not a contributor, but it changes `night_spirit`.
-The subject is a Wizard 19 at 7/7 Hit Points, Constitution 13, so the rise is
-19.
-* **Case 8** (Boon increase unrecorded) now states `"most": 6`, equal to its
-  amount. It stays the nonbearing control: executed, Resistance, taken 3.
-* **Case 9 (new).** Case 8 with `"most": 14`. Then 7 left + 7 reaches the
-  stored maximum, so it is refused by name before any die.
-* **Case 10 (new).** Case 9 with the increase recorded (Charisma). It is
-  executed and takes 3. So the hold comes only from the open increase.
-* **Case 7.** The Wolf's Bite can crit for 14 (`animals.md`:6918), so the
-  open-maximum guard now also holds case 7, independently of the Dexterity
-  guard.
+* **The subject.** A Wizard 19 at 7/7 Hit Points.
+* **When the guard holds.** It compares the hit's most *after Resistance*
+  with what the hit would need to reach the stored maximum: 7 left plus 7.
+* **The Boon's +1** (`feats.md`:169) is unrecorded in cases 7–9 and recorded
+  on Charisma in every other case.
+
+The cases:
+* **Case 7** (the Wolf's Bite in Dim Light, `refused_naming`). The Bite reads
+  the target's AC (Dexterity), which the open increase may raise. So
+  `open_increases` refuses it before any die, naming the Boon. Its critical
+  most is 2d6 + 2 = 14 (`animals.md`:6918), which Resistance halves to 7.
+  That cannot reach the stored maximum, so `open_maximum` does not hold it.
+* **Case 8** (case 4 with the increase unrecorded, `"most": 6`, executed).
+  Damage reads no ability score, and 6 cannot reach the maximum. So it still
+  takes Resistance: taken 3.
+* **Case 9 (new; `"most": 28`, `refused_naming`).** Resistance halves 28 to
+  14, which reaches the maximum (massive damage, `playing-the-game.md`:1219).
+  The unrecorded +1 may raise that maximum (`character-creation.md`:810), so
+  the damage is refused before any die, naming the Boon. A most of 14 would
+  take 7 and would not be held.
+* **Case 10 (new).** Case 9 with the increase recorded. It is executed and
+  takes 3, so the hold in case 9 comes only from the open increase.
 
 **Controls.**
 * **New: `test_bypassing_the_open_maximum_guard_is_reported`.** It makes
   `open_maximum.before_damage` a no-op. Exactly one difference is reported:
   case 9 executes.
-* **`test_bypassing_the_open_increase_guard_is_reported`.** This now also
-  bypasses the open-maximum guard. Without that, case 7 stays refused and
-  the control proves nothing. It asserts cases 7 and 9.
+* **`test_bypassing_the_open_increase_guard_is_reported`.** It makes
+  `open_increases.refuse_open_increase` a no-op, and nothing else.
+  * Exactly one difference is reported: case 7 executes. This also shows
+    that `open_maximum` does not hold the Bite after Resistance.
+  * Case 9 stays held, because `open_maximum` reaches the refusal through
+    its own import. The control above covers it on its own.
+  * Earlier, this control also bypassed `open_maximum` and expected case 9
+    as a second difference. That only held while the guard read the Bite's
+    most before Resistance.
 
 **Feat qualification.** No AC1 probe reaches it: sheet legality is not on a
 contributor path. The `grappler` probe, a Wizard 3, is an illegal sheet. It

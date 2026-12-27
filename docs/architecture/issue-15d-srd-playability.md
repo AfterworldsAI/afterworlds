@@ -5226,6 +5226,25 @@ dated evidence.
      the missing browser witness of the stated increase.
 8. **AC1.** `night_spirit` cases 7–10 and a controlled negative for the
    open-maximum guard. See the AC1 document, "M1 owner play and legality".
+9. **Damage bounds after the target's response** (`damage.preflight`,
+   `fiend._could_drop`; PR #266 P2).
+   * **What changed.** Every drop or death bound the preflight hands a held
+     trait is now the most the target can take after this type's response
+     (`damage._modified`, as Split's already was). That covers:
+     * the open maximum;
+     * Relentless Endurance, and so the Turn's summed bound;
+     * Gift of the Protectors;
+     * Death Burst;
+     * Multiple Heads;
+     * Loathsome Limbs.
+   * **Dark One's Blessing** takes the largest of the damage's types, and a
+     type chosen at use is doubled.
+   * **Mixed types.** Each route preflights every type it can deal with the
+     whole bound, so a mix is never under-bounded.
+   * **Unchanged protections.** Immunity bounds nothing, Vulnerability still
+     doubles, and an unknown bound still refuses.
+   * **Hydra and Troll.** Neither types a response on C27, so their bound is
+     unchanged.
 
 ### Evidence files
 
@@ -5247,7 +5266,10 @@ dated evidence.
 * **Seam** (`tests/pipeline/rpg/`):
   * `test_m1_open_maximum.py`;
   * `test_m1_open_maximum_caps.py`;
-  * `test_m1_open_increase_projection.py`.
+  * `test_m1_open_increase_projection.py`;
+  * `test_m1_open_maximum_responses.py` and `test_m1_damage_bound_responses.py`
+    (item 9). The second includes a delivered Turn of the Orc's summed
+    bound.
 * **Old expectations changed deliberately.**
   * In `test_bounded_checks.py`, a non-repeatable duplicate is now
     `INVALID_SELECTION`.
@@ -5308,6 +5330,7 @@ Rows stay open in both lists until final playability.
   * feat minimums, non-repeatable repeats and combined repair, at setup, on
     the sheet and at advancement;
   * a fall beside damage to the mover;
+  * drop and death bounds after the target's damage response;
   * the readied door, the summed Relentless Endurance bound and the charge
     contradiction, on delivered Turns.
 * **Still open** (precise holds; the #265 list stands except where
@@ -5333,7 +5356,9 @@ Rows stay open in both lists until final playability.
     answers):
     * a second damaging operation of one Turn on such a sheet waits for a
       later turn;
-    * a Resistant target's bound is judged unhalved;
+    * a raging target's second damaging operation in one Turn is held. The
+      Turn's view adds the first hit's possible Unconscious, which ends
+      Rage. This predates the change;
     * with removals in one repair, an increase of a feat taken in that same
       repair is picked in a following repair;
     * the Long Rest, Bloodied-rider, missing-Hit-Points and Heroic Rally

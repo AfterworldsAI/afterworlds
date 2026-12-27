@@ -52,7 +52,6 @@ from dataclasses import dataclass
 
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
-    DamageResponseKind,
     DamageType,
 )
 from afterworlds.models.rpg import EnemyNear, RollProposal, SheetEffect, SubjectRef
@@ -242,20 +241,30 @@ def _could_drop(
     light: str | None = None,
 ) -> bool:
     """Whether damage of *types* totalling at most *most* (``None``:
-    unbounded) could reduce *victim*, as read, to 0 Hit Points: doubled where
-    the victim is vulnerable to one of them (or a type is chosen at use);
+    unbounded) could reduce *victim*, as read, to 0 Hit Points: the most it
+    can take is the largest of *most* after each type's response (as
+    ``damage.preflight`` bounds each type), doubled for a type chosen at use;
     Temporary Hit Points absorb first; damage already at 0 is no reduction."""
+    # Lazy: damage reads this module's neighbours at import.
+    from afterworlds.pipeline.rpg import damage
+
     hp = victim.stored.state.hit_points
     if hp is None or hp.current <= 0:
         return False
     if most is None:
         return True
-    doubled = any(
-        t is None
-        or DamageResponseKind.VULNERABILITY in damage_responses(victim, t, light)
+    assert victim.index is not None  # noqa: S101 - a resolved subject
+    taken = [
+        (
+            most * 2
+            if t is None
+            else damage._modified(
+                victim.index, most, damage_responses(victim, t, light)
+            )
+        )
         for t in types
-    )
-    return most * (2 if doubled else 1) >= hp.current + (hp.temporary or 0)
+    ]
+    return max(taken, default=most) >= hp.current + (hp.temporary or 0)
 
 
 def _relevant(holder: TurnCharacter, own: bool) -> bool:

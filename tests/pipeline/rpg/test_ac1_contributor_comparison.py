@@ -1907,16 +1907,16 @@ def test_bypassing_the_open_increase_guard_is_reported(
 ) -> None:
     """Unguarded, the Bite on a holder whose Boon increase is unrecorded plays
     on the unraised score; the recorded and the no-score cases are unmoved.
-    The Bite's most also reaches the stored maximum, so the maximum's guard
-    (its own import of the refusal) is bypassed too, and [9] is reported."""
+    The Bite's most (14) takes Resistance in Dim Light (7) and cannot reach
+    the stored maximum, so the maximum's guard (its own import of the
+    refusal, left in place) holds neither it nor anything else here: [9]
+    stays held, and its own control is the open-maximum one below."""
     monkeypatch.setattr(open_increases, "refuse_open_increase", lambda *_: None)
-    monkeypatch.setattr(open_maximum, "before_damage", lambda *_: None)
-    problem, maximum = compare("night_spirit")
+    [problem] = compare("night_spirit")
     assert problem.startswith(
         "night_spirit[7] applicable creature_attack: expected refused_naming, "
         "observed executed"
     ), problem
-    assert maximum.startswith("night_spirit[9] applicable damage"), maximum
 
 
 def test_bypassing_the_open_maximum_guard_is_reported(
