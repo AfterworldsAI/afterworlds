@@ -2030,3 +2030,37 @@ The two sibling witnesses outside AC1 (`test_c22_grant_runtime.py`,
 `test_m1_priority_defenses.py` already builds a Wizard 19 through the shared
 `_character`, so it can pass `"increase": "charisma"` with
 `"feat_source": ["classes.wizard.epic_boon", "epic_boon"]`.
+
+## M1 owner play and legality (`crd-15d/m1-owner-play-and-legality`)
+
+Release C27, `15b-manifest-24` / `15b-d20-33`, from `08caa06a` (#265 merged).
+No row closes. The PR records its CI run.
+
+**What moved.** The new open-maximum guard (`pipeline/rpg/open_maximum.py`,
+called from `damage.preflight`) refuses, before any die, damage that could
+kill by a Hit Point maximum an open Constitution increase may raise
+(`character-creation.md`:810; `playing-the-game.md`:1219). Like the
+open-increase guard, it is not a contributor, but it changes `night_spirit`.
+The subject is a Wizard 19 at 7/7 Hit Points, Constitution 13, so the rise is
+19.
+* **Case 8** (Boon increase unrecorded) now states `"most": 6`, equal to its
+  amount. It stays the nonbearing control: executed, Resistance, taken 3.
+* **Case 9 (new).** Case 8 with `"most": 14`. Then 7 left + 7 reaches the
+  stored maximum, so it is refused by name before any die.
+* **Case 10 (new).** Case 9 with the increase recorded (Charisma). It is
+  executed and takes 3. So the hold comes only from the open increase.
+* **Case 7.** The Wolf's Bite can crit for 14 (`animals.md`:6918), so the
+  open-maximum guard now also holds case 7, independently of the Dexterity
+  guard.
+
+**Controls.**
+* **New: `test_bypassing_the_open_maximum_guard_is_reported`.** It makes
+  `open_maximum.before_damage` a no-op. Exactly one difference is reported:
+  case 9 executes.
+* **`test_bypassing_the_open_increase_guard_is_reported`.** This now also
+  bypasses the open-maximum guard. Without that, case 7 stays refused and
+  the control proves nothing. It asserts cases 7 and 9.
+
+**Feat qualification.** No AC1 probe reaches it: sheet legality is not on a
+contributor path. The `grappler` probe, a Wizard 3, is an illegal sheet. It
+tests only the play hold, and its outcome did not move.

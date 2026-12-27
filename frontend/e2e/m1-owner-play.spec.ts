@@ -10,7 +10,9 @@ import {
  * scripted GameMaster and dice, its two test-only seeds and its checks are
  * the runner's (tests/ingestion/mechanical/m1_owner_play.py), served by
  * scripts/e2e_m1_play_server.py in browser mode: the real create_app with
- * the production provider resolver on a disposable published C25 store.
+ * the production provider resolver on a disposable published store of the
+ * certified release. Steps 13 and 14 build a second character (story Sage)
+ * from what this test types, the background increase included.
  * Each runner prompt is answered here at its default, after this test has
  * done the player's part in the app: creating the story, every setup
  * message, confirming the world, choosing the package, accepting the
@@ -20,8 +22,8 @@ import {
  * faulty sheet, a stale or over-level confirm).
  *
  * Like the Owner, this test stays on one page and reloads only when a
- * prompt says so: after each server restart, and after the runner's
- * test-only seed of step 11. The runner's own checks must
+ * prompt says so: after each of the three server restarts, and after the
+ * runner's test-only seed of step 11. The runner's own checks must
  * all pass, and this test checks what the player's surfaces show.
  *
  * Run: npm --prefix frontend run e2e -- --config playwright.m1-owner-play.config.ts
@@ -108,7 +110,7 @@ test("M1 Owner playtest plays through the built app", async ({
         log,
       ).toEqual([]);
       expect(results.length, log).toBeGreaterThanOrEqual(40);
-      expect(reloads).toBe(3);
+      expect(reloads).toBe(4);
       break;
     }
     seq = p.seq as number;
@@ -130,8 +132,35 @@ test("M1 Owner playtest plays through the built app", async ({
           page.getByRole("heading", { name: "RPG setup" }),
         ).toBeVisible();
         break;
+      case "browser-create-sage":
+        // Step 13: a second story, built from what the player types.
+        await stories(page);
+        await page.getByPlaceholder("Title").fill("Sage");
+        await page.getByRole("combobox", { name: "Mode" }).selectOption("rpg");
+        await page.getByPlaceholder("Character name").fill("Ilse");
+        await page.getByRole("button", { name: "Create" }).click();
+        await expect(
+          page.getByRole("heading", { name: "RPG setup" }),
+        ).toBeVisible();
+        break;
       case "browser-setup":
         await say(page, said);
+        break;
+      case "sage-increase":
+        // The GameMaster recorded +2 Strength from the Sage: named; no Accept.
+        await expect(candidate).toBeVisible();
+        await expect(problems).toContainText("ability_adjustments");
+        await expect(accept).toBeDisabled();
+        break;
+      case "browser-reload-sage":
+        // Step 14, after the reload above: the second character's maximum.
+        await page.getByRole("button", { name: "Back to stories" }).click();
+        await page.getByRole("button", { name: /^Sage \(rpg/ }).click();
+        await expect(sidebar(page)).toContainText("Ilse");
+        await expect(sidebar(page)).toContainText("HP 8 / 8");
+        await expect(sheet(page)).toContainText(
+          "8 matches this character's build",
+        );
         break;
       case "browser-confirm-world":
         await page.getByRole("button", { name: "Confirm world" }).click();
@@ -189,12 +218,22 @@ test("M1 Owner playtest plays through the built app", async ({
         break;
       case "browser-turn":
         turns += 1;
-        // Turn 6 is the Fighter 2 check Tactical Mind would change: refused.
+        // Turn 6 is the Fighter 2 check Tactical Mind would change, turn 9
+        // the Intelligence check the unrecorded Sage increase may raise:
+        // both refused.
         await say(
           page,
           said,
-          turns === 6 ? /classes\.fighter\.tactical_mind/ : undefined,
+          turns === 6
+            ? /classes\.fighter\.tactical_mind/
+            : turns === 9
+              ? /make the choice on the sheet first/
+              : undefined,
         );
+        if (turns === 11)
+          await expect(narration(page).last()).toContainText(
+            "rolled 15, vs DC 10",
+          );
         if (turns === 1)
           await expect(narration(page).last()).toContainText(
             "rolled 11, vs DC 15",
@@ -248,6 +287,20 @@ test("M1 Owner playtest plays through the built app", async ({
         await button("Confirm repair").click();
         await expect(sheet(page)).toContainText("Sheet repaired and saved.");
         await expect(sidebar(page)).toContainText("HP 7 / 20");
+        break;
+      case "browser-repair-increase":
+        // Step 15: the sheet offers the Sage's increase; pick it and repair.
+        await sheet(page)
+          .getByLabel("+2 Constitution and +1 Intelligence", { exact: true })
+          .check();
+        await button("Review sheet changes").click();
+        await expect(sheet(page)).toContainText("These are put right");
+        await expect(sheet(page)).toContainText(
+          "+2 Constitution and +1 Intelligence from character_origins.sage recorded",
+        );
+        await button("Confirm repair").click();
+        await expect(sheet(page)).toContainText("Sheet repaired and saved.");
+        await expect(sidebar(page)).toContainText("HP 8 / 8");
         break;
       case "browser-reload":
         // After each restart: the same character, sheet and HP.

@@ -2238,7 +2238,7 @@
      "entry": "Bite",
      "target_light": "dim",
      "shows": "make the choice on the sheet first",
-     "note": "case [0] with the Boon's own +1 (feats.md:169) unrecorded: the Bite reads the target's AC (Dexterity), which the open increase may raise, so it refuses before any die naming the Boon (open_increases)"
+     "note": "case [0] with the Boon's own +1 (feats.md:169) unrecorded: the Bite reads the target's AC (Dexterity), which the open increase may raise, so it refuses before any die naming the Boon (open_increases); the Bite's most (a critical 2d6 + 2 = 14, animals.md:6918) also reaches the stored maximum of a 7 of 7 Hit Point target, so open_maximum holds it too, independently"
     },
     {
      "role": "applicable",
@@ -2252,15 +2252,57 @@
      },
      "damage_type": "fire",
      "amount": 6,
+     "most": 6,
      "light": "darkness",
      "shows": [
       "\"taken\": 3",
       "resistance"
      ],
-     "note": "case [4] with the increase unrecorded: damage reads no ability score, so the open increase does not hold it"
+     "note": "case [4] with the increase unrecorded and the hit's most stated (6): damage reads no ability score, and 6 cannot reach the stored maximum (7 of 7 Hit Points), so the open increase does not hold it"
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "refused_naming",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 19,
+      "feat": "feats.boon_of_the_night_spirit",
+      "feat_source": ["classes.wizard.epic_boon", "epic_boon"]
+     },
+     "damage_type": "fire",
+     "amount": 6,
+     "most": 14,
+     "light": "darkness",
+     "shows": [
+      "make the choice on the sheet first",
+      "this damage can reach the Hit Point maximum"
+     ],
+     "note": "case [8] with a most of 14: 7 Hit Points left plus 7 reaches the stored maximum (massive damage, playing-the-game.md:1219), and the unrecorded +1 may go to Constitution and raise it (character-creation.md:810), so it refuses before any die naming the Boon (open_maximum, #231 M1 AC2)"
+    },
+    {
+     "role": "applicable",
+     "kind": "damage",
+     "expect": "executed",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 19,
+      "feat": "feats.boon_of_the_night_spirit",
+      "feat_source": ["classes.wizard.epic_boon", "epic_boon"],
+      "increase": "charisma"
+     },
+     "damage_type": "fire",
+     "amount": 6,
+     "most": 14,
+     "light": "darkness",
+     "shows": [
+      "\"taken\": 3",
+      "resistance"
+     ],
+     "note": "case [9] with the increase recorded (Charisma): no open increase can raise the maximum, so the same bound executes"
     }
    ],
-   "guard": "Runs on the C22 conditional grant (#231 M1): within Dim Light or Darkness (Magical Darkness is Darkness) damage other than Psychic or Radiant takes Resistance; in Bright Light it does not. Where the route carries no light (a save effect or a fall) or only obscurement (Heavily Obscured states no light), the damage refuses before any die, never guessed. Every case records the Boon's own +1 (feats.md:169) on Charisma, which no case reads, except [7] and [8]: there it is unrecorded, so the Bite (target AC, Dexterity) refuses before any die naming the Boon (open_increases, #231 M1 AC2), while damage, which reads no score, still takes Resistance."
+   "guard": "Runs on the C22 conditional grant (#231 M1): within Dim Light or Darkness (Magical Darkness is Darkness) damage other than Psychic or Radiant takes Resistance; in Bright Light it does not. Where the route carries no light (a save effect or a fall) or only obscurement (Heavily Obscured states no light), the damage refuses before any die, never guessed. Every case records the Boon's own +1 (feats.md:169) on Charisma, which no case reads, except [7], [8] and [9]: there it is unrecorded, so the Bite (target AC, Dexterity) refuses before any die naming the Boon (open_increases, #231 M1 AC2; and open_maximum, its critical reaching the stored maximum); damage, which reads no score, still takes Resistance when its most cannot reach the stored maximum ([8]), and refuses naming the Boon when it can, since the increase may raise that maximum ([9]; open_maximum). [10] is [9] with the increase recorded."
   },
   "dragonborn_resistance": {
    "source": "character-origins.md:156",

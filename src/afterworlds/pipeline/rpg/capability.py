@@ -305,8 +305,21 @@ __all__ = [
 #: until the sheet records the choice. No governing set or fingerprint moved;
 #: the manifest gains the pin and its descriptions and :data:`EXCLUSIONS`
 #: move, so both versions move. One bump for the whole M1 remainder PR.
+#: CRD Issue 15d (#231) M1 owner play and legality, still on C27: ``-24`` and
+#: ``-32`` are on ``main``. No fact, operation, governing set, pin, exclusion
+#: or description moved, so the manifest stays. Runtime behaviour changed
+#: (:mod:`.open_maximum`): while an open background or held-feat increase may
+#: raise Constitution, and so the Hit Point maximum, damage whose most could
+#: kill by that maximum, a Bloodied or missing-Hit-Points read the raise could
+#: flip and a Long Rest's restoration refuse before any die naming the sheet
+#: choice, and the sheet repair asks for it before lowering the maximum or
+#: holding a reduction; a feat's ability minimum must be met when it is taken
+#: (its own increase never qualifies it, and an order the sheet does not
+#: record refuses by name), a feat selected twice without a Repeatable
+#: subsection is illegal, and a background's fixed feat is never offered for
+#: removal. So the adapter version moves.
 MANIFEST_VERSION = "15b-manifest-24"
-ADAPTER_VERSION = "15b-d20-32"
+ADAPTER_VERSION = "15b-d20-33"
 
 
 class RefusalKind(StrEnum):

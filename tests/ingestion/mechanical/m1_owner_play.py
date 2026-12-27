@@ -1,9 +1,13 @@
 """CRD Issue 15d (#231) M1 Owner playtest: an interactive, local-only runner.
 
 The same story as ``test_m1_playtest_on_published_release`` (#256), made
-playable. The real ``create_app`` (production provider resolver, readiness
-and binding) is served by uvicorn on 127.0.0.1 over a disposable copy of the
-published C25 store, with the built frontend when ``frontend/dist`` exists.
+playable, then a second character built through the scripted GM-led
+conversation (``scripts/e2e_gm_led.py``) whose background increase is the
+Owner's own choice (#265). The real ``create_app`` (production provider
+resolver, readiness and binding) is served by uvicorn on 127.0.0.1 over a
+disposable copy of the published store of the certified release
+(``CERTIFIED_RELEASE``), with the built frontend when ``frontend/dist``
+exists.
 Replaced, and only these, all in this process:
 
 * the provider transport (``scripts/scripted_provider.py``): the runner
@@ -17,8 +21,10 @@ Replaced, and only these, all in this process:
 Every player and GameMaster action is an HTTP request to the served app,
 sent by this runner or, in browser mode, by the Owner in the built app.
 Two steps seed a legacy sheet (``_save``, ``TEST-ONLY SEEDING``) on the
-temporary store only. Expected results are #256's scripted numbers, checked
-only while the Owner keeps the default choice; nothing is computed here.
+temporary store only. Expected results are #256's scripted numbers (and, for
+the second character, ``test_e2e_gm_led_setup_on_published_release``'s),
+checked only while the Owner keeps the default choice; nothing is computed
+here.
 
 In browser mode every player action, setup included, is the Owner's in the
 built app; each waits on a prompt keyed ``browser-<action>``.
@@ -50,7 +56,7 @@ import pytest
 import afterworlds
 from afterworlds.api.app import create_app
 from afterworlds.api.config import ApiSettings
-from afterworlds.ingestion.mechanical.representation import MovementMode
+from afterworlds.ingestion.mechanical.representation import AbilityScore, MovementMode
 from afterworlds.models.dnd5e_state import (
     DamageResponseGrant,
     DamageResponseKind,
@@ -58,11 +64,17 @@ from afterworlds.models.dnd5e_state import (
     SpeedGrant,
 )
 from afterworlds.pipeline.rpg.capability import CERTIFIED_RELEASE
+from scripts.e2e_gm_led import compose, responder
 from scripts.e2e_memory_keyring import MemoryKeyring
 from scripts.e2e_memory_keyring import install as install_memory_keyring
 from scripts.scripted_provider import SYNTHETIC_HOSTED_KEY, Reply, ScriptedProvider
 from tests.api._spine import Spine
 from tests.ingestion.mechanical.sequence_stack import scripted_dice
+from tests.ingestion.mechanical.test_e2e_gm_led_setup_on_published_release import (
+    _WITHOUT,
+    _reply,
+    _said,
+)
 from tests.ingestion.mechanical.test_m1_playtest_on_published_release import (
     _CONFIG,
     APE,
@@ -89,7 +101,9 @@ from tests.ingestion.mechanical.test_m1_playtest_on_published_release import (
     _stored,
     _view,
 )
+from tests.services.dnd5e_state.builders import SAGE, real_index
 from tests.services.dnd5e_state.test_sheet_revision import FIXED, LEVEL_1
+from tests.test_e2e_gm_led import _STATED
 
 ROOT = Path(__file__).resolve().parents[3]
 D20 = "(?:[1-9]|1[0-9]|20)"  # one d20 face
@@ -148,6 +162,19 @@ def _sheet_reply(state: Any) -> Reply:
     )
 
 
+def _lore(ability: str, skill: str) -> dict[str, Any]:
+    """An easy, shown *ability* (*skill*) check, proposed by the GameMaster."""
+    return {
+        "check_label": f"{skill.title()} check",
+        "subsystem_tag": "lore",
+        "visibility": "shown",
+        "operation": "difficulty_check",
+        "ability": ability,
+        "skill": skill,
+        "difficulty": "easy",
+    }
+
+
 def _free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -194,6 +221,7 @@ class Playtest:
         self.deviated = False  # any choice so far differed from its default
         self.delivered = False  # the last turn added to the transcript
         self.level_2: dict[str, Any] = {"method": "fixed"}  # step 7's Hit Points
+        self.sage_default = True  # step 13's increase was the default
         self.s: Spine
 
     # -- reporting ---------------------------------------------------------
@@ -341,7 +369,7 @@ class Playtest:
             repaired = self.repair_maximum(story, sheet)
         with _served(self.db, port) as client:
             self.s = Spine(client, self.provider)  # type: ignore[arg-type]
-            self.step("Restart again: the repaired maximum survives")
+            self.step("12. Restart again: the repaired maximum survives")
             self.out("    The server restarted. Reload the browser.")
             if self.browser:
                 self.ask("browser-reload", "Reload the app; press Enter", "")
@@ -350,23 +378,83 @@ class Playtest:
                 self.check(
                     "sheet identical after restart", _sheet(self.s, story) == repaired
                 )
-        self.step("Review the protected and open rows")
+            sage, sage_sheet, sage_view = self.sage()
+        with _served(self.db, port) as client:
+            self.s = Spine(client, self.provider)  # type: ignore[arg-type]
+            self.sage_restarted(sage, sage_sheet, sage_view)
+            self.open_increase(sage, sage_sheet)
+        self.step("16. Review the protected and open rows")
         self.out(
             "    python review-15d-m1/m1-integrated-play/priority_rows.py (read-only)"
         )
 
-    def new_story(self) -> str:
-        """The story "Deep" for Brom: created here, or by the Owner."""
-        if self.here("create", 'Create an RPG story "Deep", character name Brom'):
+    def new_story(self, title: str = "Deep", name: str = "Brom") -> str:
+        """The RPG story *title* for *name*: created here, or by the Owner
+        (prompt ``browser-create``, or ``browser-create-<title>`` for any
+        story but the first)."""
+        key = "create" if title == "Deep" else f"create-{title.lower()}"
+        what = f'Create an RPG story "{title}", character name {name}'
+        if self.here(key, what):
             resp = self.s.client.post(
                 "/api/stories",
-                json={"title": "Deep", "mode": "rpg", "character_name": "Brom"},
+                json={"title": title, "mode": "rpg", "character_name": name},
             )
             assert resp.status_code == 201, resp.text
             return str(resp.json()["story_id"])
         stories = self.s.client.get("/api/stories").json()["stories"]
-        [story] = [x["story_id"] for x in stories if x["title"] == "Deep"]
+        [story] = [x["story_id"] for x in stories if x["title"] == title]
         return str(story)
+
+    def world(self, story: str) -> None:
+        """Confirm the world, then select the certified Rules Package."""
+        s = self.s
+        if self.here("confirm-world", "Confirm world, then Use this Rules Package"):
+            target = _view(s, story)["world_target"]
+            _op(
+                s,
+                story,
+                "confirm-world",
+                {"expected_world_revision": target["world_revision"]},
+            )
+            _op(s, story, "rules-package", {"package_uuid": str(PACKAGE)})
+        self.check(
+            "world confirmed, the certified Rules Package selected",
+            _view(s, story)["selected_package_uuid"] == str(PACKAGE),
+        )
+        self.out(f"    Story {story}: world confirmed, Rules Package selected.")
+
+    def configure(self, story: str) -> None:
+        """Save the playtest's configuration and complete setup."""
+        s = self.s
+        if self.here(
+            "configure",
+            "Save configuration (Campaign, Gritty, AI rolls, no GM cheating,"
+            " content boundaries: no gore)",
+        ):
+            resp = s.client.post(
+                f"/api/stories/{story}/setup",
+                json={
+                    "mode": "rpg",
+                    **{k: v for k, v in _CONFIG.items() if v is not None},
+                    "expected_configuration_revision": _view(s, story)[
+                        "configuration_revision"
+                    ],
+                },
+            )
+            assert resp.status_code == 200, resp.text
+        self.setup_say(story, "Ready to confirm settings.")
+        if self.here("complete", "Complete setup"):
+            revision = _view(s, story)["configuration_target"]["configuration_revision"]
+            _op(s, story, "complete", {"expected_configuration_revision": revision})
+        done = _view(s, story)
+        self.check(
+            "in play", (done["phase"], done["play_status"]) == ("complete", "in_play")
+        )
+        configured = s.client.get(f"/api/stories/{story}/setup").json()["setup_state"]
+        self.check(
+            "the playtest's configuration saved",
+            all(configured.get(k) == v for k, v in _CONFIG.items()),
+        )
 
     def setup_say(self, story: str, said: str) -> None:
         """One setup message to the GameMaster: sent here, or by the Owner
@@ -386,25 +474,14 @@ class Playtest:
     def create(self) -> tuple[str, str]:
         self.step("1. Create: a Dwarf Fighter 1 through GM-led setup")
         s = self.s
-        s.seed_hosted()  # TEST-ONLY: hosted entitlement on the temp store
+        # TEST-ONLY: hosted entitlement on the temp store. 1000 credits barely
+        # covered the default story; Owner retries and extra turns need more.
+        s.seed_hosted("100000")
         story = self.new_story()
         self.setup_say(
             story, "A mountain hold under siege by things from the deep roads."
         )
-        if self.here("confirm-world", "Confirm world, then Use this Rules Package"):
-            target = _view(s, story)["world_target"]
-            _op(
-                s,
-                story,
-                "confirm-world",
-                {"expected_world_revision": target["world_revision"]},
-            )
-            _op(s, story, "rules-package", {"package_uuid": str(PACKAGE)})
-        self.check(
-            "world confirmed, the C25 package selected",
-            _view(s, story)["selected_package_uuid"] == str(PACKAGE),
-        )
-        self.out(f"    Story {story}: world confirmed, Rules Package selected.")
+        self.world(story)
         sheet = _sheet_id(s, story)
         legal = _dwarf_fighter(LEVEL_1_MAX, resilience=True)
         [walk], [poison] = legal.speeds, legal.damage_responses
@@ -483,38 +560,10 @@ class Playtest:
             break
         self.defaults = True
         self.check("character accepted", _stored(s, sheet) is not None)
-        if self.here(
-            "configure",
-            "Save configuration (Campaign, Gritty, AI rolls, no GM cheating,"
-            " content boundaries: no gore)",
-        ):
-            resp = s.client.post(
-                f"/api/stories/{story}/setup",
-                json={
-                    "mode": "rpg",
-                    **{k: v for k, v in _CONFIG.items() if v is not None},
-                    "expected_configuration_revision": _view(s, story)[
-                        "configuration_revision"
-                    ],
-                },
-            )
-            assert resp.status_code == 200, resp.text
-        self.setup_say(story, "Ready to confirm settings.")
-        if self.here("complete", "Complete setup"):
-            revision = _view(s, story)["configuration_target"]["configuration_revision"]
-            _op(s, story, "complete", {"expected_configuration_revision": revision})
-        done = _view(s, story)
-        self.check(
-            "in play", (done["phase"], done["play_status"]) == ("complete", "in_play")
-        )
-        configured = s.client.get(f"/api/stories/{story}/setup").json()["setup_state"]
-        self.check(
-            "the playtest's configuration saved",
-            all(configured.get(k) == v for k, v in _CONFIG.items()),
-        )
+        self.configure(story)
         created = _stored(s, sheet)
         self.check(
-            "bound to the certified C25 projection",
+            "bound to the certified release's projection",
             created.binding.mechanical_projection_uuid == CERTIFIED_RELEASE[2],
         )
         self.reads(story)
@@ -896,6 +945,269 @@ class Playtest:
         )
         return view
 
+    def gm_says(self, story: str) -> str:
+        """The setup GameMaster's last reply, as the transcript shows it."""
+        text = str(self.s.transcript(story)[-1]["assistant_output"])
+        self.out(f"    GameMaster: {text}")
+        return text
+
+    def sage(self) -> tuple[str, str, dict[str, Any]]:
+        self.step(
+            "13. A second character: a Sage Wizard 1 through the GM-led"
+            " conversation; you choose the background's ability score increase"
+        )
+        s = self.s
+        index = real_index()
+        story = self.new_story("Sage", "Ilse")
+        self.setup_say(story, "A drowned library city where the tides keep secrets.")
+        self.world(story)
+        sheet = _sheet_id(s, story)
+        # From here the scripted GameMaster builds the sheet only from what
+        # the player says (scripts/e2e_gm_led.py); code still judges it.
+        s.provider.responders["rpg_setup_writer"] = responder(index)
+        for said in _said(_WITHOUT):
+            self.setup_say(story, said)
+        asked = self.gm_says(story)
+        self.check(
+            "the GameMaster asks for the increase; nothing proposed",
+            "background increase" in asked and _view(s, story)["candidate"] is None,
+        )
+        bad = self.choose(
+            "sage-bad-increase",
+            "State an increase the Sage does not offer (it lists Constitution,"
+            " Intelligence and Wisdom)",
+            "+2 strength and +1 wisdom",
+            r"[^.;\n]+",
+        )
+        self.setup_say(story, f"Background increase: {bad}.")
+        asked = self.gm_says(story)
+        self.check(
+            "asked again with the Sage's options; nothing proposed",
+            "choose one of:" in asked and _view(s, story)["candidate"] is None,
+        )
+        # A GameMaster that records the off-list pick anyway: production
+        # setup must name it and refuse Accept. The composed sheet with the
+        # default increase, its Intelligence entry moved to Strength.
+        full, _ = compose(_STATED, index)
+        assert full is not None
+        moved = [
+            (
+                a | {"ability": AbilityScore.STRENGTH.value}
+                if a["ability"] == AbilityScore.INTELLIGENCE.value
+                else a
+            )
+            for a in full["ability_adjustments"]
+        ]
+        s.provider.push(
+            "rpg_setup_writer", _reply({**full, "ability_adjustments": moved})
+        )
+        self.defaults = True  # a fixed proposal, whatever was said above
+        self.out("    The GameMaster records +2 Strength from the Sage anyway.")
+        self.setup_say(story, "Record the increase as I said.")
+        candidate = _view(s, story)["candidate"]
+        for problem in candidate["problems"]:
+            self.out(f"    Setup names: {problem}")
+        self.check(
+            "named at ability_adjustments",
+            any("at ability_adjustments" in p for p in candidate["problems"]),
+        )
+        # The app's button is disabled; the server must refuse it all the same.
+        accept = s.client.post(
+            f"/api/stories/{story}/rpg/setup/accept-character",
+            json={"expected_candidate_revision": candidate["revision"]},
+        )
+        self.out(f"    Accept character: {accept.status_code}")
+        self.check("Accept refused (422)", accept.status_code == 422)
+        self.check("nothing stored", _stored(s, sheet) is None)
+        self.defaults = True
+        while True:
+            pick = self.choose(
+                "sage-increase",
+                "Your background increase (+2 to one and +1 to another, or +1 to"
+                " all three, of Constitution, Intelligence and Wisdom; in the"
+                " browser, type the same increase you answer here)",
+                "+2 constitution and +1 intelligence",
+                r"[^.;\n]+",
+            )
+            self.setup_say(story, f"Background increase: {pick}.")
+            candidate = _view(s, story)["candidate"]
+            if candidate is not None and not candidate["problems"]:
+                break
+            self.gm_says(story)
+            self.out("    No legal proposal yet; state the increase again.")
+        self.gm_says(story)
+        self.sage_default = self.defaults  # the expected maximum is the default's
+        self.defaults = True  # any legal pick is accepted and plays
+        if self.here("accept", "Accept character"):
+            _op(
+                s,
+                story,
+                "accept-character",
+                {"expected_candidate_revision": candidate["revision"]},
+            )
+        created = _stored(s, sheet)
+        self.check("character accepted", created is not None)
+        self.defaults = self.sage_default
+        self.check(
+            "stored: the pick from the Sage, maximum 8 (d6 + Constitution 15's +2)",
+            created is not None
+            and created.state.hit_points.maximum == 8
+            and {
+                (a.ability, a.amount, a.source.record_key)
+                for a in created.state.ability_adjustments or ()
+            }
+            == {
+                (AbilityScore.CONSTITUTION, 2, SAGE),
+                (AbilityScore.INTELLIGENCE, 1, SAGE),
+            },
+        )
+        self.defaults = True
+        self.configure(story)
+        self.reads(story)
+        view = _sheet(s, story)
+        self.check(
+            "sheet: Wizard 1, no problems",
+            (view["level"], view["problems"]) == (1, []),
+        )
+        self.defaults = self.sage_default
+        self.check("sheet: maximum 8", view["maximum_hp"] == 8)
+        return story, sheet, view
+
+    def sage_restarted(self, story: str, sheet: str, view: dict[str, Any]) -> None:
+        self.step("14. Restart: the second character's derived maximum survives")
+        self.out("    The server restarted. Reload the browser and open Sage.")
+        if self.browser:
+            self.ask(
+                "browser-reload-sage",
+                'Reload the app and open the story "Sage"; press Enter',
+                "",
+            )
+        self.reads(story)
+        self.check("sheet identical after restart", _sheet(self.s, story) == view)
+        stored = _stored(self.s, sheet).state
+        self.defaults = self.sage_default
+        self.check(
+            "stored: maximum 8, Constitution 13 + 2 from the Sage",
+            (stored.hit_points.maximum, stored.ability_scores.constitution) == (8, 13)
+            and (AbilityScore.CONSTITUTION, 2)
+            in {(a.ability, a.amount) for a in stored.ability_adjustments or ()},
+        )
+
+    def open_increase(self, story: str, sheet: str) -> None:
+        self.step(
+            "15. Legacy sheet: the Sage's increase unrecorded; play refuses what"
+            " it may raise; pick it on the sheet"
+        )
+        if (
+            self.choose(
+                "seed-increase",
+                "Seed a legacy sheet with the Sage's increase unrecorded? [y/n]",
+                "y",
+                "[yn]",
+            )
+            != "y"
+        ):
+            return
+        _save(self.s, sheet, ability_adjustments=())  # TEST-ONLY SEEDING
+        self.reads(story)
+        view = _sheet(self.s, story)
+        [choice] = [
+            c for c in view["grant_choices"] if c["kind"] == "ability score increase"
+        ] or [None]
+        self.check(
+            "the sheet offers the Sage's increase",
+            choice is not None and choice["source"].startswith(SAGE),
+        )
+        if choice is None:
+            return
+        for option in choice["options"]:
+            self.out(f"    Sheet offers: {option['label']}")
+        dice = len(self.thrown)
+        body = self.turn(
+            story,
+            {"rolls": [_lore("intelligence", "investigation")]},
+            "I search the shelves for the drowned index.",
+            [12],
+            refused=True,
+        )
+        if body is not None:
+            self.out(f"    Refused: {body['pipeline_error_summary']}")
+            self.check(
+                "refused, naming the choice to make on the sheet",
+                body["disposition"] == "pipeline_error"
+                and SAGE in str(body["pipeline_error_summary"])
+                and "make the choice on the sheet first"
+                in str(body["pipeline_error_summary"]),
+            )
+        self.check("no Turn", not self.delivered)
+        self.check("no die thrown", len(self.thrown) == dice)
+        self.check("sheet unchanged", _sheet(self.s, story) == view)
+        self.out("    Control: Charisma, which the Sage's increase cannot raise.")
+        self.turn(
+            story,
+            {"rolls": [_lore("charisma", "persuasion")]},
+            "I talk the archivist into letting me in.",
+            [12],
+        )
+        self.writer()
+        self.check("a die thrown", len(self.thrown) == dice + 1)
+        labels = {o["label"]: o["key"] for o in choice["options"]}
+        label = self.choose(
+            "repair-increase",
+            "Which increase does the sheet record? In the browser, tick the"
+            " same one. (" + "; ".join(labels) + ")",
+            "+2 Constitution and +1 Intelligence",
+            "|".join(re.escape(x) for x in labels),
+        )
+        hp = self.s.visible(story)["character"]["current_hp"]
+        at = view["sheet_revision"]
+        repair = {"expected_sheet_revision": at, "choose": [labels[label]]}
+        if self.here(
+            "repair-increase",
+            f"on the sheet, tick {label} under {choice['source']}, then Review"
+            " sheet changes, Confirm repair",
+        ):
+            preview = _post(self.s, story, "repair", {**repair, "confirm": False})
+            assert preview.status_code == 200, preview.text
+            self.out(f"    Preview: {preview.json()['proposal']}")
+            self.check(
+                "a preview writes nothing", _stored(self.s, sheet).revision == at
+            )
+            fixed = _post(self.s, story, "repair", {**repair, "confirm": True})
+            assert fixed.status_code == 200, fixed.text
+        self.reads(story)
+        after = _sheet(self.s, story)
+        increase_default = self.defaults
+        self.defaults = True
+        self.check(
+            "no increase left to choose, no problems",
+            not [
+                c
+                for c in after["grant_choices"]
+                if c["kind"] == "ability score increase"
+            ]
+            and after["problems"] == [],
+        )
+        self.check(
+            "current HP unchanged",
+            self.s.visible(story)["character"]["current_hp"] == hp,
+        )
+        self.defaults = increase_default
+        self.check("maximum 8", after["maximum_hp"] == 8)
+        self.defaults = True
+        self.turn(
+            story,
+            {"rolls": [_lore("intelligence", "investigation")]},
+            "I search the shelves again.",
+            [12],
+        )
+        lines = self.writer()
+        self.defaults = increase_default
+        self.check(
+            "it plays with Intelligence 16 (+3): rolled 15 vs DC 10",
+            any("rolled 15" in x and "DC 10" in x for x in lines),
+        )
+
 
 def run(
     store: Path, ask: Ask, out: Out, work: Path, port: int | None = None
@@ -935,6 +1247,7 @@ def run(
     failed = [label for label, ok in game.results if ok is False]
     unchecked = sum(1 for _, ok in game.results if ok is None)
     out("")
+    out(f"Certified release: projection {CERTIFIED_RELEASE[2]}")
     out(f"Checks: {passed} passed, {len(failed)} failed, {unchecked} not checked.")
     for label in failed:
         out(f"  FAILED: {label}")

@@ -26,10 +26,12 @@ scope (#191): only grants an operation consumes are validated.
 
 from __future__ import annotations
 
+import math
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from itertools import permutations
+from typing import TYPE_CHECKING
 
 from afterworlds.ingestion.mechanical.representation import (
     AbilityIncreaseChoiceFact,
@@ -99,6 +101,9 @@ from afterworlds.services.dnd5e_state.authority import (
     component_schema_id,
 )
 from afterworlds.services.dnd5e_state.validation import tool_variant_failure
+
+if TYPE_CHECKING:
+    from afterworlds.pipeline.rpg.feat_legality import OpenIncrease
 
 __all__ = [
     "EXPERTISE_RULE",
@@ -390,6 +395,16 @@ def _feat_entitled(
     selections = [f for f in state.feats or () if f.feat_record_key == feat_key]
     if not selections:
         raise _invalid(f"the character holds no selection of {feat_key}")
+    if (
+        len(selections) > 1
+        and not _repeatable(index, feat_key)
+        and not _states_repeatable(index, feat_key)
+    ):
+        raise _invalid(
+            f"{feat_key} is selected {len(selections)} times; a feat is taken "
+            "once unless its description has a Repeatable subsection "
+            f"(feats.md), and {feat_key}'s has none"
+        )
     if len(selections) > 1 and not _repeatable(index, feat_key):
         raise _missing(
             f"{feat_key} is selected {len(selections)} times, and no typed fact "
@@ -410,23 +425,9 @@ def _feat_entitled(
                 f"{prerequisite.minimum_character_level}; the character is level "
                 f"{classes.total}"
             )
-        minimum = prerequisite.minimum_ability_score
-        # ponytail: base scores only; a score met only after increases refuses
-        # rather than reconstructing when each was gained.
-        if (
-            minimum is not None
-            and state.ability_scores is not None
-            and not any(
-                getattr(state.ability_scores, a.value) >= minimum.score
-                for a in minimum.any_of
-            )
-        ):
-            raise AdjudicationRefusal(
-                RefusalKind.UNSUPPORTED_CAPABILITY,
-                f"{feat_key} requires "
-                f"{' or '.join(a.value for a in minimum.any_of)} "
-                f"{minimum.score}+, which the base scores do not meet; when "
-                "increases were gained is not recorded",
+        if prerequisite.minimum_ability_score is not None:
+            _minimum_met_when_taken(
+                index, state, feat_key, prerequisite, len(selections)
             )
         if prerequisite.requires_feature is not None:
             raise AdjudicationRefusal(
@@ -435,6 +436,145 @@ def _feat_entitled(
                 "is not validated here",
             )
     return selections
+
+
+#: The component a feat's "Repeatable" subsection is recorded as. "A feat can
+#: be taken only once unless its description states otherwise in a
+#: 'Repeatable' subsection" (``feats.md``:17). On C27 these are Ability Score
+#: Improvement, Magic Initiate and Skilled, as in the SRD.
+REPEATABLE_COMPONENT = "repeatable"
+
+
+def _states_repeatable(index: AuthorityIndex, feat_key: str) -> bool:
+    """Whether *feat_key*'s description has a Repeatable subsection. Whether
+    a given repeat is legal is then the typed fact's (:func:`_repeatable`):
+    Magic Initiate's "a different spell list each time" is untyped."""
+    record = index.record(feat_key)
+    return record is None or any(
+        c.semantic_key == REPEATABLE_COMPONENT for c in record.components
+    )
+
+
+def _minimum_met_when_taken(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    feat_key: str,
+    prerequisite: FeatPrerequisiteFact,
+    held: int,
+) -> None:
+    """A feat's ability minimum must be met when the feat is taken
+    (``feats.md``:13), so the feat's own increase never qualifies it.
+
+    The sheet records no acquisition order, except that origin increases
+    come at creation (``character-creation.md``:162). So they precede a feat
+    whose minimum level is above 1 (Grappler: Level 4+).
+    * **Met:** the base scores plus those validated origin increases meet the
+      minimum. An invalid origin increase qualifies nothing; it is its own
+      finding.
+    * **Illegal:** no order could meet it. That is the earlier score, plus
+      every other recorded increase, plus the most a still-open increase
+      could add.
+    * **Open:** a still-open origin increase could meet it, so that choice
+      comes first.
+    * **Not established:** only another feat's increase, recorded or open,
+      could meet it, and the sheet records no order between that feat and
+      this one.
+    """
+    minimum = prerequisite.minimum_ability_score
+    base = state.ability_scores
+    if minimum is None or base is None:
+        return
+    need = (
+        f"{feat_key} requires {' or '.join(a.value for a in minimum.any_of)} "
+        f"{minimum.score}+ when it is taken"
+    )
+    adjustments = state.ability_adjustments or ()
+    level = prerequisite.minimum_character_level
+    # Origins precede the feat only when its minimum level is above 1.
+    origins = (
+        {o.record_key for o in (state.species, state.background) if o}
+        if level is not None and level > 1
+        else set()
+    )
+    early = state.model_copy(
+        update={
+            "ability_adjustments": tuple(
+                a for a in adjustments if a.source.record_key in origins
+            )
+        }
+    )
+
+    def known(ability: AbilityScore) -> int:
+        try:
+            return ability_score(index, early, ability)[0]
+        except AdjudicationRefusal as refusal:
+            if refusal.kind is not RefusalKind.INVALID_SELECTION:
+                raise
+            return int(getattr(base, ability.value))
+
+    if any(getattr(base, a.value) >= minimum.score for a in minimum.any_of) or any(
+        known(a) >= minimum.score for a in minimum.any_of
+    ):
+        return
+    # Lazy: feat_legality imports this module.
+    from afterworlds.pipeline.rpg import feat_legality
+
+    # Not the feat's own increase. With several selections (a repeatable
+    # feat), another selection's increase may have come first.
+    others = [
+        a
+        for a in adjustments
+        if a.source.record_key not in origins
+        and (held > 1 or a.source.record_key != feat_key)
+    ]
+    still_open = [
+        i
+        for i in feat_legality.open_increases(index, state)
+        if held > 1 or i.source.record_key != feat_key
+    ]
+    early_open = [i for i in still_open if i.source.record_key in origins]
+
+    def reached(
+        ability: AbilityScore, score: int, increases: list[OpenIncrease]
+    ) -> float:
+        """*score* raised as far as *increases* could, each under its own cap
+        (``None``, untyped: anything)."""
+        top = feat_legality.reach(increases, ability, score)
+        return math.inf if top is None else top
+
+    def recorded(ability: AbilityScore) -> int:
+        # shortcut: other recorded increases are summed uncapped, an upper
+        # bound; caps of 20 or 30 cannot bind below the SRD's minimum of 13.
+        return known(ability) + sum(a.amount for a in others if a.ability is ability)
+
+    best = max(reached(a, recorded(a), still_open) for a in minimum.any_of)
+    if best < minimum.score:
+        raise _invalid(
+            f"{need}. Its own increase cannot qualify it, and the base scores "
+            "with every other increase the sheet records or may still choose "
+            f"reach at most {int(best)}"
+        )
+    if any(reached(a, known(a), early_open) >= minimum.score for a in minimum.any_of):
+        asked = sorted({i.where for i in early_open})
+        raise AdjudicationRefusal(
+            RefusalKind.MISSING_STATE,
+            f"{need}. It is met only if an increase still to choose raises it "
+            f"({', '.join(asked)}); make that choice first",
+        )
+    sources = sorted(
+        {a.source.record_key for a in others if a.ability in minimum.any_of}
+        | {
+            i.source.record_key
+            for i in still_open
+            if i.source.record_key not in origins
+            and any(i.most(a) != 0 for a in minimum.any_of)
+        }
+    )
+    raise AdjudicationRefusal(
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        f"{need}. It is met only with the increase from {', '.join(sources)}, "
+        f"and the sheet records no order between that and {feat_key}",
+    )
 
 
 def _check_feat_source(

@@ -574,11 +574,21 @@ def _legal(
     expected, parts = stated
     assert state.hit_points is not None
     if state.hit_points.maximum != expected:
+        # Lazy: open_maximum reads feat_legality, which reads this module.
+        from afterworlds.pipeline.rpg import open_maximum
+
+        # #231 M1 AC2: the repair asks for the choice before lowering it.
+        first = (
+            "; an ability score increase still to choose may raise it, so "
+            "choose that first"
+            if open_maximum.rise(index, state) != 0
+            else ""
+        )
         yield _fail(
             FailureCode.INCONSISTENT,
             _MAXIMUM,
             f"maximum {state.hit_points.maximum} is not the {expected} this "
-            f"build states ({'; '.join(parts)}); record {expected}",
+            f"build states ({'; '.join(parts)}); record {expected}{first}",
         )
 
 

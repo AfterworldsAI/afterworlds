@@ -76,6 +76,7 @@ from afterworlds.pipeline.rpg import (
     familiars,
     grants,
     lifecycle,
+    open_maximum,
     orc,
     prose_holds,
     rest_marks,
@@ -468,6 +469,11 @@ def preflight(
         # After the responses, so a Vulnerable Orc's bound doubles before any die.
         doubled = DamageResponseKind.VULNERABILITY in responses
         orc.before_damage(target, most * 2 if most and doubled else most, relentless)
+        if DamageResponseKind.IMMUNITY not in responses:
+            # #231 M1 AC2: no death read from a maximum an open increase may raise.
+            open_maximum.before_damage(
+                target, most * 2 if most and doubled else most, kills_at_zero
+            )
     # Prose traits this damage can reach (#231 M1, WS-D): by type, and by
     # what the hit can total after this type's response.
     prose_holds.refuse_damage(target, damage_type)
@@ -907,6 +913,8 @@ def take_damage(
         # "damage that equals or exceeds your Hit Point maximum": the damage
         # taken, after its responses, not what temporary Hit Points left.
         dead = taken >= maximum or failures >= 3
+        if failures < 3 and dead:
+            open_maximum.unanswered_death(target)  # its preflight ruled it out
         new = DeathState(
             successes=death.successes,
             failures=min(failures, 3),
@@ -1001,6 +1009,7 @@ def take_damage(
         and overflow >= maximum
         and massive.dies_when_remainder_at_least.value == "hit_point_maximum"
     ):
+        open_maximum.unanswered_death(target)  # its preflight ruled it out
         effects.append(
             effect(
                 "death_state",

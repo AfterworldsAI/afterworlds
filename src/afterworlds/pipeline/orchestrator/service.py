@@ -1708,6 +1708,7 @@ class OrchestratorService:
                         charge_read=_charge_read,
                         map_tokens=_map_tokens,
                         placement=_placement,
+                        fell=movement is not None and movement.fall is not None,
                     )
 
                 if _route is not None and self._rpg_sequence_service is None:
