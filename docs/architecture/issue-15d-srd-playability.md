@@ -4,10 +4,11 @@ Status: milestone 1 in progress. Nothing is published or activated, and no
 milestone is accepted. Only the Owner closes #231. #255 (C25, Heroic
 Inspiration, auras and the four M1 regression fixes) is merged at
 `0f8a5830`, #256 (M1 integrated play) at `5d2d3a96`, #257 at `0eecdc10`,
-#258 at `ee8e56a7`, and #259–#264 through `cb0f884b`. The current status is
-"M1 current status (integrated review on C27, 26 December 2026)". It
-supersedes every earlier status section where they differ; earlier sections
-stay as dated records.
+#258 at `ee8e56a7`, #259–#264 through `cb0f884b`, and #265 at `08caa06a`.
+The current status is "M1 readiness (owner play and legality)". It
+supersedes every earlier
+status section where they differ, including "M1 current status (integrated
+review on C27, 26 December 2026)". Earlier sections stay as dated records.
 
 ## Evidence binding
 
@@ -4613,7 +4614,9 @@ Graphify was not run for this update.
 
 ## M1 current status (integrated review on C27, 26 December 2026; `crd-15d/m1-integrated-review`)
 
-This section is the current M1 status. It supersedes the 25 December
+This section was the current M1 status for #265. "M1 readiness (owner
+play and legality)" below supersedes it where they differ;
+it stays as the dated #265 record. It supersedes the 25 December
 "Remaining M1 commitments" and the carried 23 December list where they
 differ. Earlier sections stay as dated records. It describes the
 uncommitted working tree from `cb0f884b` (#264 merged). It proposes
@@ -5092,6 +5095,309 @@ reaches these yet:
   creature. The comment also omits the other runtime changes in this
   version: the ledger door, the disclosure boundary and the open-increase
   guard.
+
+Graphify was not run for this update.
+
+## M1 readiness (owner play and legality; `crd-15d/m1-owner-play-and-legality`)
+
+This record supersedes "M1 current status (integrated review on C27, 26
+December 2026)" where they differ. That section and earlier ones stay as
+dated evidence.
+* This PR's description records its CI run and its inventory binding.
+* M1 acceptance and every row closure remain the Owner's.
+
+### Baseline: #265
+
+* **Merge.** #265 merged as `08caa06a`. CI on its final head `3cbbb9c1`,
+  run 52050526584: 16/16 jobs green, and its 3,649 linked tests all passed.
+* **What it settled.** It bound the inventory at `15b-manifest-24` /
+  `15b-d20-32`. It also corrected the Night Spirit fixture and the `-32`
+  history comment.
+* **What it supersedes** in the section above:
+  * "Remaining M1 commitments" items 2 and 3;
+  * "Remaining before the merge candidate".
+
+### Binding
+
+* **Release.** C27, unchanged (projection
+  `25e1654b-2db5-5d8a-b340-f0a060407f29`, override set `521a6242-…`). No
+  fact, operation, governing set, pin, exclusion, description or fingerprint
+  moves.
+* **Versions.** The manifest stays `15b-manifest-24`. The adapter moves to
+  `15b-d20-33`, one bump for this PR, because runtime behavior changed.
+  The `capability.py` history entry records why.
+* **Prompts.** Unchanged: `rpg_adjudication.md` v54 and
+  `rpg_setup_writer.md` v4.
+* **Inventory.** `review-15d-m1/m1-owner-play-legality-inv/` rebinds every
+  proof to `-33`. It also links the new evidence to the rows it bears on:
+  * feat prerequisite and Repeatable;
+  * ability modifiers;
+  * readied Reaction;
+  * Relentless Endurance.
+
+  No row closes.
+
+### What this PR changes (SRD 5.2.1 first; no new rule semantics)
+
+1. **The Hit Point maximum while a Constitution increase is open**
+   (`pipeline/rpg/open_maximum.py`).
+   * **Authority.** It is decided by existing authority:
+     * AC2: "request the needed evidence or choice before the affected
+       operation";
+     * ADR-0003: the stored maximum is the source of truth, so it is the
+       least the maximum can be.
+   * **How much it can rise.** By the Constitution modifier steps × level
+     (`character-creation.md`:810). The steps are read from the typed
+     open-increase projection (`feat_legality.open_increases` / `reach`)
+     with typed caps. On C27, background increases, the Ability Score
+     Improvement and Grappler cap at 20, and each Epic Boon at 30.
+   * **What refuses.** An operation is refused before any die, naming the
+     sheet choice, only where its outcome could differ within that range:
+     * damage that could kill by the maximum (`playing-the-game.md`:1219,
+       :1239);
+     * a Bloodied read in the band (`rules-glossary.md`:269);
+     * a missing-Hit-Points read at the stored maximum;
+     * a Long Rest's full restoration (`rules-glossary.md`:1035).
+   * **Within one Turn.** A later operation that damages such a sheet waits
+     for a later turn.
+   * **Everything else.** Every other read uses the stored maximum.
+   * **An unreadable Constitution** counts as an unknown rise, which asks
+     for the choice.
+   * **Sheet repair.** It asks for the choice before lowering the maximum,
+     or before holding a reduction the pick may survive, wherever the
+     stored sheet can take the pick. Otherwise the repair goes first and
+     the later pick raises the maximum.
+   * **Supersedes** two passages in the section above:
+     * the "Not guarded … a stored maximum that is low while a Constitution
+       increase stays open" bullet;
+     * "Remaining M1 commitments" item 4.
+2. **Typed caps in the open-increase guard** (`open_increases.py`). An open
+   increase whose cap the recorded score already meets no longer refuses
+   that ability.
+3. **Feat prerequisites, repeats and repair** (`grants._feat_entitled`,
+   `feat_legality`).
+   * **Ability minimums.** A feat's ability minimum is judged when the feat
+     is taken (`feats.md`:13).
+     * Origin increases count. The feat's own increase never does
+       (`feats.md`:75). An invalid origin increase qualifies nothing.
+     * Unmet in every order: illegal, with removal offered.
+     * Met only by a still-open increase: the refusal asks for that choice.
+     * Met only by another level-gained feat's increase: not established.
+       Setup refuses it, and play refuses before any die.
+   * **Repeats.** A second selection of a feat with no Repeatable subsection
+     (`feats.md`:17) is illegal. On C27, exactly Ability Score Improvement,
+     Magic Initiate and Skilled are repeatable. A background's fixed feat
+     is never offered for removal.
+   * **Removal and pick in one repair.** One repair may remove a feat
+     selection and pick a kept selection's increase.
+     * The pick is mapped to the same selection after the removal.
+     * A pick on a removed selection, or on a key the sheet did not offer,
+       is refused.
+     * Without removals, the path is unchanged.
+   * **Supersedes** the hold "Unjudged choices: feat prerequisites met only
+     after increases".
+4. **Advancement.**
+   * A sheet holding a non-repeatable Origin feat twice is refused a level,
+     with nothing written.
+   * The offered removal puts it right, then the level is gained and
+     survives reload.
+   * This sits beside the existing witness of a level that waits for an
+     open increase and is then gained.
+5. **A fall beside damage to the mover** (`rpg/service._adjudicate`,
+   `orchestrator/service.py`). The pass is told that the move fell. An
+   operation that can change the mover's Hit Points is refused before its
+   dice, needing a later Turn. The delivery-level refusal stays as the
+   backstop.
+6. **Delivered witnesses** (tests only), in
+   `test_m1_delivered_gap_turns.py`:
+   * a creature's readied door, adjudicated and resumed;
+   * a non-acting Orc threatened only by a Multiattack's sum;
+   * an unseen charge the map contradicts.
+
+   These supersede the "No delivered witness" list and the "Readied door …
+   seam-level only" hold.
+   * **Limit.** The ledger's door branch itself is discriminated only at
+     the seam (`test_m1_turn_state.py`).
+7. **The Owner playtest runner.**
+   * It has 15 steps, and step 16 is the rows review.
+   * It names the certified release, not C25.
+   * This supersedes "The runner's labels say C25", the "12 steps" list,
+     the readiness risk "no step for the new setup and sheet guards", and
+     the missing browser witness of the stated increase.
+8. **AC1.** `night_spirit` cases 7–10 and a controlled negative for the
+   open-maximum guard. See the AC1 document, "M1 owner play and legality".
+9. **Damage bounds after the target's response** (`damage.preflight`,
+   `fiend._could_drop`; PR #266 P2).
+   * **What changed.** Every drop or death bound the preflight hands a held
+     trait is now the most the target can take after this type's response
+     (`damage._modified`, as Split's already was). That covers:
+     * the open maximum;
+     * Relentless Endurance, and so the Turn's summed bound;
+     * Gift of the Protectors;
+     * Death Burst;
+     * Multiple Heads;
+     * Loathsome Limbs.
+   * **Dark One's Blessing** takes the largest of the damage's types, and a
+     type chosen at use is doubled.
+   * **Mixed types.** Each route preflights every type it can deal with the
+     whole bound, so a mix is never under-bounded.
+   * **Unchanged protections.** Immunity bounds nothing, Vulnerability still
+     doubles, and an unknown bound still refuses.
+   * **Hydra and Troll.** Neither types a response on C27, so their bound is
+     unchanged.
+
+### Evidence files
+
+* **Delivered Turns** (`tests/pipeline/orchestrator/`):
+  * `test_m1_open_maximum_turn.py`: shown and hidden refusal, a control, a
+    guard-bypass negative that kills on the understated maximum, and the
+    lift after the sheet pick;
+  * `test_m1_open_increase_cap_turn.py`;
+  * `test_m1_feat_prerequisite_turn.py`;
+  * `test_m1_fall_beside_damage_turn.py`, with a controlled negative that
+    draws the Bite's dice when the pass is not told of the fall;
+  * `test_m1_delivered_gap_turns.py`.
+* **Sheet, setup and advancement through production routes**
+  (`tests/services/dnd5e_state/`):
+  * `test_m1_open_maximum_sheet.py`;
+  * `test_m1_feat_prerequisite_order.py`;
+  * `test_m1_feat_combined_repair.py`;
+  * `test_m1_duplicate_origin_feat_advance.py`.
+* **Seam** (`tests/pipeline/rpg/`):
+  * `test_m1_open_maximum.py`;
+  * `test_m1_open_maximum_caps.py`;
+  * `test_m1_open_increase_projection.py`;
+  * `test_m1_open_maximum_responses.py` and `test_m1_damage_bound_responses.py`
+    (item 9). The second includes a delivered Turn of the Orc's summed
+    bound.
+* **Old expectations changed deliberately.**
+  * In `test_bounded_checks.py`, a non-repeatable duplicate is now
+    `INVALID_SELECTION`.
+  * `test_m1_heavy_armor_open_increase.py`'s characters now store class
+    Hit Points and Hit Dice, so each case stays an armor witness and does
+    not meet the maximum guard.
+* **Owner runner.** `tests/ingestion/mechanical/test_m1_owner_play.py`
+  (terminal). `frontend/e2e/m1-owner-play.spec.ts` plays all 15 steps in the
+  built app: 72 checks passed, 0 failed and 0 not checked, step 15
+  included.
+
+### Owner M1 playtest: recipe and boundaries
+
+* **Recipe.** `review-15d-m1/m1-owner-play/README.md`, sections "Run it"
+  and "Walkthrough (defaults)". Run
+  `venv\Scripts\python.exe review-15d-m1/m1-owner-play/play.py` from the
+  repository root. For the browser, run `npm --prefix frontend run build`
+  once, answer `b` and open <http://127.0.0.1:8015>.
+  * **Steps 1–12** are as listed in the section above.
+  * **Step 13.** A Sage Wizard 1 through GM-led setup. The increase is asked
+    for. An off-list increase is asked again. A recorded +2 Strength is
+    refused by code (`422`, nothing stored). The Sojourner's own pick is
+    accepted, and the maximum is derived from it.
+  * **Step 14.** Restart. The sheet is identical.
+  * **Step 15.** A legacy Sage with its increase unrecorded. An Intelligence
+    check is refused with no die, naming the sheet choice. A Charisma check
+    plays. The sheet pick repairs the sheet, and the Intelligence check then
+    plays.
+  * **Step 16.** Review the rows read-only with
+    `review-15d-m1/m1-integrated-play/priority_rows.py`.
+* **Boundaries.**
+  * The setup Writer, the GameMaster and the backend dice are scripted. No
+    live GameMaster is wired.
+  * The store is a temporary copy. Its hosted credits are a test-only seed.
+  * After a non-default choice, values that depend on it are reported as
+    "not checked".
+  * Step 13's first two refusals come from the scripted GameMaster. The
+    code's refusal is the recorded +2 Strength.
+* **Witnessed by tests only, with no runner route:**
+  * the setup-screen Ability Score Improvement pick, which needs a level-4
+    start;
+  * legacy repair of an invalid feat or increase;
+  * the maximum guard in play;
+  * feat prerequisite refusals;
+  * the combined removal and pick;
+  * the duplicate-feat level-up;
+  * the fall beside damage;
+  * the three delivered gap witnesses.
+
+### Protected and still open
+
+Rows stay open in both lists until final playability.
+* **Protected** (a witnessed correct result or a precise, tested refusal
+  before any die or write):
+  * the #265 list above;
+  * reads of the maximum while a Constitution increase is open;
+  * increase caps;
+  * feat minimums, non-repeatable repeats and combined repair, at setup, on
+    the sheet and at advancement;
+  * a fall beside damage to the mover;
+  * drop and death bounds after the target's damage response;
+  * the readied door, the summed Relentless Endurance bound and the charge
+    contradiction, on delivered Turns.
+* **Still open** (precise holds; the #265 list stands except where
+  superseded above):
+  * **Feat acquisition order.** No state records the level at which a feat
+    was gained. So a feat qualified only by an earlier level-gained feat's
+    increase is refused at setup and before any die in play. That
+    provenance arrives with level-4+ progression, which records each feat
+    as it is gained. `REVIEWED_LEVELS` still refuses level 4+ and casters
+    (M2/M3).
+  * **Magic Initiate twice.** "A different spell list each time" is
+    untyped. An earned Ability Score Improvement with no feat chosen, and
+    an unchosen subclass feature, are not yet choices to guard.
+  * **Legacy maximum with no Hit Point evidence.** Play reads the stored
+    maximum (ADR-0003). The review asks for each level's Hit Point
+    provenance before any correction. No build value is claimed for such a
+    sheet.
+  * **Legacy maximum that contradicts recorded evidence.** Play reads the
+    stored maximum. The review names the inconsistency and offers the
+    repair. Setup and advancement refuse an inconsistent maximum, and no
+    play path writes one.
+  * **Constraints of the guards** (refusals before any die, not wrong
+    answers):
+    * a second damaging operation of one Turn on such a sheet waits for a
+      later turn;
+    * a raging target's second damaging operation in one Turn is held. The
+      Turn's view adds the first hit's possible Unconscious, which ends
+      Rage. This predates the change;
+    * with removals in one repair, an increase of a feat taken in that same
+      repair is picked in a following repair;
+    * the Long Rest, Bloodied-rider, missing-Hit-Points and Heroic Rally
+      holds have no delivered Turn;
+    * when a fall Turn's operations are refused, the fall die already drawn
+      is discarded, and a retry rolls it again. This predates the change.
+
+### M1 exit (issue #231, milestone 1)
+
+**Exit condition, in full:** "The generated inventory and CI checks
+operate. Every priority finding above has a witnessed correct result or a
+precise, tested refusal before any incorrect result or mutation. A refusal
+remains open for final playability. Sheet validation passes AC2 below.
+Validate subclass gain levels and applicable activation conditions. Supply
+reviewed Initiative authority for all 336 baseline creature profiles and
+demonstrate the correct printed result or applicable source rule for each
+profile in a legal encounter."
+
+**Owner playtest, in full:** "Create and advance a character, repair an
+inconsistent sheet, exercise a formerly silent defense and start a fight
+with a previously refused creature. Review the protected and still-open
+rows."
+
+Each milestone ends with the Owner's playtest and recorded acceptance of the
+demonstrated scope.
+
+How this PR bears on each clause:
+* **Inventory and CI.** The checks operate as of #265. This PR's run and
+  binding are recorded in the PR.
+* **Priority findings.** This PR adds the protections above. Their refusals
+  stay open.
+* **AC2.** Build, rejection and repair are witnessed at creation, on the
+  sheet and at advancement through the reviewed levels (`REVIEWED_LEVELS`). Missing provenance is asked for
+  before the affected operation.
+* **Subclass gain levels and activation conditions.** Unchanged by this PR.
+  The earlier records stand.
+* **The 336 profiles.** Unchanged since #265.
+* **The Owner playtest.** The runner covers every listed act. Running it
+  and accepting M1 are the Owner's.
 
 Graphify was not run for this update.
 

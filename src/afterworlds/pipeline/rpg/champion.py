@@ -27,7 +27,7 @@ import json
 from afterworlds.ingestion.mechanical.representation import AbilityScore
 from afterworlds.models.dnd5e_state import TurnCoordination
 from afterworlds.models.rpg import SheetEffect
-from afterworlds.pipeline.rpg import damage, mastery
+from afterworlds.pipeline.rpg import damage, mastery, open_maximum
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     RefusalKind,
@@ -143,12 +143,15 @@ def _rally(
         return None
     minimum = getattr(fact, "minimum_hit_points")  # noqa: B009
     bloodied = getattr(fact, "while_bloodied")  # noqa: B009
+    if bloodied and hp.current >= minimum:
+        open_maximum.refuse_bloodied_read(character)  # #231 M1 AC2
     if hp.current < minimum or (bloodied and not damage.bloodied(character)):
         return None
     ability = AbilityScore(str(_value(getattr(fact, "adds_modifier"))))  # noqa: B009
     score, _ = ability_score(character.index, state, ability)
     amount = max(0, getattr(fact, "base") + (score - 10) // 2)  # noqa: B009
     # The reduced maximum, as damage.bloodied and damage.regenerate read it.
+    # No cap guard: it adds Constitution (classes.md:4819), whose read refuses.
     after = min(hp.maximum - (hp.maximum_reduction or 0), hp.current + amount)
     effect = SheetEffect(
         target="current_hp",

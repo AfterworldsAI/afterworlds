@@ -89,6 +89,7 @@ from afterworlds.pipeline.rpg import (
     lifecycle,
     mastery,
     open_increases,
+    open_maximum,
     prose_holds,
     rerolls,
     retaliation,
@@ -1905,11 +1906,29 @@ def test_bypassing_the_open_increase_guard_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Unguarded, the Bite on a holder whose Boon increase is unrecorded plays
-    on the unraised score; the recorded and the no-score cases are unmoved."""
+    on the unraised score; the recorded and the no-score cases are unmoved.
+    The Bite's most (14) takes Resistance in Dim Light (7) and cannot reach
+    the stored maximum, so the maximum's guard (its own import of the
+    refusal, left in place) holds neither it nor anything else here: [9]
+    stays held, and its own control is the open-maximum one below."""
     monkeypatch.setattr(open_increases, "refuse_open_increase", lambda *_: None)
     [problem] = compare("night_spirit")
     assert problem.startswith(
         "night_spirit[7] applicable creature_attack: expected refused_naming, "
+        "observed executed"
+    ), problem
+
+
+def test_bypassing_the_open_maximum_guard_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unguarded, damage whose most reaches the stored maximum plays while the
+    Boon's increase, which may raise that maximum, is unrecorded; the bounded,
+    recorded and attack cases are unmoved."""
+    monkeypatch.setattr(open_maximum, "before_damage", lambda *_: None)
+    [problem] = compare("night_spirit")
+    assert problem.startswith(
+        "night_spirit[9] applicable damage: expected refused_naming, "
         "observed executed"
     ), problem
 

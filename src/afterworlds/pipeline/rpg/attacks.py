@@ -108,6 +108,7 @@ from afterworlds.pipeline.rpg import (
     bystanders,
     fiend,
     hit_reactions,
+    open_maximum,
     orc,
     prose_holds,
     rage,
@@ -586,6 +587,7 @@ def _most(
         or prose_holds.drop_sensitive(target)
         or orc.holds(target)
         or split.holds(target)
+        or open_maximum.holds(target)
     ):
         return None
     assert actor.index is not None
@@ -762,6 +764,7 @@ def trait_applies(
         hp = other.stored.state.hit_points
         if hp is None:
             raise _refuse(RefusalKind.MISSING_STATE, "the target records no hit points")
+        open_maximum.refuse_missing_read(other)  # #231 M1 AC2
         applies = applies and hp.current < hp.maximum - (hp.maximum_reduction or 0)
     if ally and applies:
         assert allies is not None

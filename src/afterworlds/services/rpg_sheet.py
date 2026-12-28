@@ -104,11 +104,13 @@ from afterworlds.pipeline.rpg import (
     feat_legality,
     fighting_style,
     mastery_legality,
+    open_maximum,
     order_roles,
     proficiency_legality,
     sheet_legality,
     trait_legality,
 )
+from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.services.dnd5e_state import service as character_service
 from afterworlds.services.dnd5e_state import validation
@@ -944,6 +946,47 @@ def _repaired(
     return state.model_copy(update={"hit_points": hit_points}), held
 
 
+def _open_maximum_hold(
+    index: AuthorityIndex,
+    stored: Dnd5eCharacterState,
+    before: Dnd5eCharacterState,
+    after: Dnd5eCharacterState,
+    held: bool,
+) -> None:
+    """#231 M1 AC2: a repair that would lower the stored maximum, or hold
+    for the GameMaster a reduction that may leave none, while an increase
+    the sheet does not record may raise Constitution, asks for that choice
+    first (:mod:`.open_maximum`). Nothing is guessed, and no death is
+    decided on a maximum the choice may raise. A lowering asks only when the
+    *stored* sheet can take the choice: one whose Constitution it cannot
+    read (an over-taken feat) cannot, and its repair goes first as before."""
+    raised = open_maximum.rise(index, after)
+    if raised == 0:
+        return
+    assert before.hit_points is not None and after.hit_points is not None
+    maximum = after.hit_points.maximum
+    reduction = after.hit_points.maximum_reduction or 0
+    if held and (raised is None or maximum + raised - reduction > 0):
+        what = "the reduction may leave no Hit Point maximum"
+    elif (
+        maximum < before.hit_points.maximum
+        and open_maximum.rise(index, stored) is not None
+    ):
+        what = "this repair would lower the Hit Point maximum"
+    else:
+        return
+    try:
+        open_maximum.refuse(index, after, what)
+    except AdjudicationRefusal as exc:
+        raise InvalidStateError(
+            (
+                StateFailure(
+                    FailureCode.MISSING_STATE, "ability_adjustments", exc.detail
+                ),
+            )
+        ) from None
+
+
 def _full_repair(
     index: AuthorityIndex,
     stored: Dnd5eCharacterState,
@@ -1021,6 +1064,7 @@ def _full_repair(
         if evidence is not None:
             raise
         state, held, unestablished = subclassed, False, exc
+    _open_maximum_hold(index, stored, subclassed, state, held)
     if held:
         # The held event records the evidence alone, so an order sent with it
         # would be lost: it is recorded first, on its own.

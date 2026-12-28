@@ -1,7 +1,7 @@
 """CRD Issue 15d (#231) milestone 1 playtest, chained through the product.
 
 One Sojourner, one story, on the published-release store and the selected
-binding (``CERTIFIED_RELEASE``: C25 since #255; the function keeps its C24
+binding (``CERTIFIED_RELEASE``: C27 as of #265; the function keeps its C24
 name because inventory rows link it by node ID): the real ``create_app``
 with the production provider resolver, readiness and binding; only the
 provider transport is scripted (``rpg_spine``), so the setup Writer's sheet

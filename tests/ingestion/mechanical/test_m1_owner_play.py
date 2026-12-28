@@ -19,7 +19,8 @@ from tests.ingestion.mechanical.test_bounded_d20_on_published_release import g1_
 __all__ = ["g1_store"]  # fixture used by pytest
 
 #: The Owner's answers at the defaults: terminal play, the faulty, invented
-#: and legal proposals in turn, #256's dice, both legacy seeds, fixed HP.
+#: and legal proposals in turn, #256's dice, both legacy seeds, fixed HP;
+#: then the Sage's off-list increase and a Constitution increase (#265).
 ANSWERS = {
     "mode": "t",
     "proposal#1": "1",
@@ -32,6 +33,10 @@ ANSWERS = {
     "hp-method": "fixed",
     "initiative-2-d20": "11 9",
     "seed-maximum": "y",
+    "sage-bad-increase": "+2 strength and +1 wisdom",
+    "sage-increase": "+2 constitution and +1 intelligence",
+    "seed-increase": "y",
+    "repair-increase": "+2 Constitution and +1 Intelligence",
 }
 
 
@@ -59,3 +64,9 @@ def test_the_owner_playtest_plays_through_with_default_choices(
     assert "Sidebar: Brom, Fighter 2, HP 7/20" in transcript, transcript
     assert "Hit Points: 12 -> 7" in transcript, transcript
     assert "classes.fighter.tactical_mind" in transcript, transcript
+    # The second character: the Owner's increase, derived HP after a restart.
+    restarted = transcript.split("== 14.", 1)[1]
+    assert "Sidebar: Ilse, Wizard 1, HP 8/8" in restarted, transcript
+    assert "C25" not in transcript, transcript
+    # The open increase: refused by name before any die, then picked.
+    assert "make the choice on the sheet first" in transcript, transcript

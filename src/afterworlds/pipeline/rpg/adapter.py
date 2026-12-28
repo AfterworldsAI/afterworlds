@@ -62,6 +62,7 @@ from afterworlds.pipeline.rpg import (
     familiars,
     lifecycle,
     mastery,
+    open_maximum,
     orc,
     prose_holds,
     rage,
@@ -1138,6 +1139,9 @@ class D20RulesSystemAdapter:
         turn = proposal.operation == Operation.BEGIN_TURN.value
         if turn and proposal.subject is not None:
             refs.append(self._key(proposal.subject))
+        # #231 M1 AC2: a death read from a maximum an open increase may raise,
+        # judged on the Turn's Hit Points: held only where this damages it.
+        damaged = {self._key(r) for r in self._damage_targets(proposal)}
         found: set[tuple[str, str]] = set()
         for key in refs:
             subject = (
@@ -1145,9 +1149,23 @@ class D20RulesSystemAdapter:
                 if key == attacks.subject_key(character)
                 else subjects.get(key)
             )
-            if subject is not None and prose_holds.state_held(subject, turn):
+            if subject is not None and (
+                prose_holds.state_held(subject, turn)
+                or (key in damaged and open_maximum.holds(subject))
+            ):
                 found.add(key)
         return found
+
+    @staticmethod
+    def _damage_targets(proposal: RollProposal) -> list[SubjectRef]:
+        """The subjects *proposal*'s damage is dealt to: an attack's target,
+        a save effect's targets (not a contest's parties or an attacker)."""
+        sel = proposal.weapon_attack or proposal.creature_attack
+        effect = proposal.creature_save_effect
+        return [
+            *([sel.target] if sel is not None else []),
+            *(effect.targets if effect is not None else ()),
+        ]
 
     @staticmethod
     def _key(ref: SubjectRef) -> tuple[str, str]:

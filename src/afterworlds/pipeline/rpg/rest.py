@@ -95,7 +95,7 @@ from afterworlds.models.rpg import (
     RollProposal,
     SheetEffect,
 )
-from afterworlds.pipeline.rpg import orc, rage, sheet_legality
+from afterworlds.pipeline.rpg import open_maximum, orc, rage, sheet_legality
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -815,6 +815,10 @@ def _benefits(
             raise _refuse(
                 RefusalKind.MISSING_AUTHORITY,
                 "the Long Rest's typed healing is not the full restoration",
+            )
+        if open_maximum.rise(index, state) != 0:  # #231 M1 AC2
+            open_maximum.refuse(
+                index, state, "a Long Rest restores Hit Points to the Hit Point maximum"
             )
         hit_points_before = hp.current
     declined = _options(state, index, kind, proposal.rest_options)

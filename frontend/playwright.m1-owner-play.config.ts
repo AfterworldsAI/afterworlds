@@ -6,7 +6,8 @@ import { defineConfig } from "@playwright/test";
  * CRD Issue 15d (#231) M1 Owner playtest in the BUILT app (local only; not in
  * the default suite). One server, scripts/e2e_m1_play_server.py: the runner
  * of review-15d-m1/m1-owner-play in browser mode, on a disposable copy of a
- * published C25 store (CRD21_G1_STORE, or built fresh in minutes). It needs
+ * published store of the certified release (CRD21_G1_STORE, or built fresh
+ * in minutes). It needs
  * the dev extras (pytest) and a built frontend/dist.
  *
  *   npm --prefix frontend run e2e -- --config playwright.m1-owner-play.config.ts

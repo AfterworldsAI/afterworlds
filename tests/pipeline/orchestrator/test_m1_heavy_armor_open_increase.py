@@ -14,6 +14,17 @@ choice: an unarmored Barbarian 1 with the Sage's increase (Constitution,
 Intelligence, Wisdom) unrecorded that records the ordinary base plays (10 +
 Dex) without reading Unarmored Defense's Constitution; recording Unarmored
 Defense, or nothing, refuses before any die naming the Sage.
+
+Each character stores the level-1 maximum its class and recorded Constitution
+state (``character-creation.md``: the Hit Die's maximum plus the
+Constitution modifier), not the builder's 7. That is the least maximum the
+open increase allows. The Soldier Fighter has base Constitution 14 (a legal
+base, 3 to 18), giving d10 + 2 = 12; the Sage Barbarian has 13, giving
+d12 + 1 = 13. The Goblin Warrior's Scimitar at its most is a Critical with
+Advantage: 2d6 + 2 + 2d4 = 22 (``monsters-A-Z.md``:7394). That cannot pass
+0 by either maximum, so no outcome here turns on the unmade choice. At
+base Constitution 12 (11 HP) it could; that refusal of an understated
+maximum is ``test_m1_open_maximum_turn``'s.
 """
 
 from __future__ import annotations
@@ -22,7 +33,9 @@ from typing import Any
 
 import pytest
 
-from afterworlds.pipeline.rpg import defense
+from afterworlds.ingestion.mechanical.representation import AbilityScore, DieSize
+from afterworlds.models.dnd5e_state import Dnd5eCharacterState, HitPointGain, HitPoints
+from afterworlds.pipeline.rpg import defense, grants, sheet_legality
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services.dnd5e_state import validation
 from afterworlds.services.dnd5e_state.turn import TurnCharacter
@@ -49,19 +62,52 @@ SOLDIER = "character_origins.soldier"
 SAGE = "character_origins.sage"
 CHAIN = _wielded("equipment.armor.chain_mail")  # Heavy: 16, no Dexterity
 SCALE = _wielded("equipment.armor.scale_mail")  # Medium: 14 + Dex (max 2)
+#: The Hit Die's maximum at level 1 (``classes.md``, each class's Core Traits).
+LEVEL_1 = {"classes.fighter": 10, "classes.barbarian": 12}
+#: The Scimitar's most: 1d6 + 2, plus 1d4 with Advantage, the dice doubled
+#: on a Critical Hit (``monsters-A-Z.md``:7394).
+SCIMITAR_MOST = 2 * 6 + 2 + 2 * 4
+
+
+def _at_full(state: Dnd5eCharacterState) -> Dnd5eCharacterState:
+    """*state* at the full level-1 maximum its build states from its class
+    and recorded Constitution (the open increase unchosen), checked against
+    the Hit Die's maximum plus the Constitution modifier."""
+    (cls,) = state.classes or ()
+    index = selected_index()
+    state = state.model_copy(
+        update={"hit_point_gains": (HitPointGain(method="level_1"),)}
+    )
+    maximum, why = sheet_legality.stated_maximum(index, state)
+    constitution = grants.ability_score(index, state, AbilityScore.CONSTITUTION)[0]
+    assert maximum == LEVEL_1[cls.class_record_key] + (constitution - 10) // 2, why
+    # The open increase only raises it, so no Scimitar hit can reach it.
+    assert SCIMITAR_MOST - maximum < maximum
+    return state.model_copy(
+        update={"hit_points": HitPoints(current=maximum, maximum=maximum, temporary=0)}
+    )
 
 
 def _soldier(*items: Any, increase: bool = False) -> TurnCharacter:
     """A legal Soldier Fighter 1 wearing *items*; its background increase
     recorded only when *increase*."""
     index = selected_index()
-    state = rebackgrounded(index, legal_character(index, "classes.fighter", 1), SOLDIER)
+    state = rebackgrounded(
+        index,
+        legal_character(index, "classes.fighter", 1, hit_die=DieSize.D10),
+        SOLDIER,
+    )
     if not increase:
         kept = tuple(
             a for a in state.ability_adjustments or () if a.source.record_key != SOLDIER
         )
         state = state.model_copy(update={"ability_adjustments": kept})
-    return srd_character(state, items=items, index=index)
+    scores = state.ability_scores
+    assert scores is not None
+    state = state.model_copy(
+        update={"ability_scores": scores.model_copy(update={"constitution": 14})}
+    )
+    return srd_character(_at_full(state), items=items, index=index)
 
 
 def test_heavy_armor_reads_no_dexterity_an_open_increase_may_raise() -> None:
@@ -131,7 +177,9 @@ def _barbarian(choice: str | None) -> TurnCharacter:
     """A legal unarmored Sage Barbarian 1, the Sage's increase unrecorded;
     *choice* its recorded base AC (``None``: none recorded)."""
     index = selected_index()
-    state = legal_character(index, "classes.barbarian", 1).model_copy(
+    state = legal_character(
+        index, "classes.barbarian", 1, hit_die=DieSize.D12
+    ).model_copy(
         update={
             "ability_adjustments": (),
             "base_armor_class": (
@@ -139,7 +187,7 @@ def _barbarian(choice: str | None) -> TurnCharacter:
             ),
         }
     )
-    return srd_character(state, index=index)
+    return srd_character(_at_full(state), index=index)
 
 
 def test_a_recorded_ordinary_base_reads_no_unchosen_alternative() -> None:

@@ -10,9 +10,12 @@ offers that choice (:func:`.feat_legality.choices`, via the sheet review);
 play refuses, before any die, an operation that reads an ability the open
 increase may raise, naming the choice. Other abilities read as usual.
 
-Only the open increases are computed (``feat_legality._open_increases``), not
+Only the open increases are projected (``feat_legality.open_increases``), not
 the sheet's full choice list (its feat options scan every record), so the
-guard is cheap on the hot path. Sheet, setup and repair readers keep calling
+guard is cheap on the hot path. An increase whose typed cap the score has
+already reached cannot raise it, so it does not refuse: 20 Constitution
+with an ordinary Ability Score Improvement open reads (cap 20); with an Epic
+Boon open it does not (cap 30). Sheet, setup and repair readers keep calling
 :func:`.grants.ability_score` directly, so a staged choice never blocks them.
 """
 
@@ -35,24 +38,29 @@ def refuse_open_increase(
     # Lazy: feat_legality reaches checks (via mastery_legality), which reads this.
     from afterworlds.pipeline.rpg import feat_legality
 
-    for fault in feat_legality._open_increases(index, state):
-        choice = fault.choice
-        if choice is None:
+    score: int | None = None
+    read = False
+    for inc in feat_legality.open_increases(index, state):
+        if inc.options is None:
             raise AdjudicationRefusal(
                 RefusalKind.MISSING_AUTHORITY,
-                f"{fault.failure.detail}, so {ability.value} cannot be read",
+                f"{inc.where} states an increase whose pattern the bound Rules "
+                f"Package does not type, so {ability.value} cannot be read",
             )
-        # An option key ends with its amounts, "<ability>=<n>,..." (``_picked``).
-        # shortcut: a score already at the increase's cap still refuses; read
-        # the cap here if an M2+ build reaches 20 with an increase still open.
-        if any(
-            ability.value
-            in {p.split("=")[0] for p in o.key.rsplit(":", 1)[-1].split(",")}
-            for o in choice.options
-        ):
+        if inc.most(ability) == 0:
+            continue
+        if inc.maximum is not None and not read:
+            # The recorded score, read once and only when a cap could spare
+            # the read. Unreadable, the increase may raise it.
+            read = True
+            try:
+                score = grants.ability_score(index, state, ability)[0]
+            except AdjudicationRefusal:
+                score = None
+        if inc.can_raise(ability, score):
             raise AdjudicationRefusal(
                 RefusalKind.MISSING_STATE,
-                f"{choice.source} gives an ability score increase the sheet does "
+                f"{inc.where} gives an ability score increase the sheet does "
                 f"not record, and {ability.value} is one it may raise; make the "
                 "choice on the sheet first",
             )

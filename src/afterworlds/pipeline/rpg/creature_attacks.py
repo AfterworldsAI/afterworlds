@@ -65,6 +65,7 @@ from afterworlds.pipeline.rpg import (
     creature_types,
     familiars,
     hit_reactions,
+    open_maximum,
     prose_holds,
     roster,
 )
@@ -417,6 +418,7 @@ def _preflight_reads(
             bloodied(attacker)
         if extra is not None and extra.when.target_bloodied:
             bloodied(target)
+            open_maximum.refuse_bloodied_read(target)  # #231 M1 AC2
     for kind in kinds:
         condition_immune(target, kind)
 

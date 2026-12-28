@@ -13,15 +13,23 @@ This note:
 
 `play.py` runs the story from #256's playtest
 (`tests/ingestion/mechanical/test_m1_playtest_on_published_release.py`) as a
-game you play. The runner is `tests/ingestion/mechanical/m1_owner_play.py`.
+game you play. Steps 13–15 then build a second character through the
+GM-led conversation, with your own background increase, and repair an
+unrecorded increase on its sheet (#265). The runner
+is `tests/ingestion/mechanical/m1_owner_play.py`.
 
 * **The real app.** `create_app`, with the production provider resolver,
   readiness and binding, served by uvicorn on `127.0.0.1`. It runs over a
-  disposable copy of the published C25 store in a temp directory. The built
+  disposable copy of the published store of the certified release
+  (`capability.CERTIFIED_RELEASE`; C27 on 26 December) in a temp directory.
+  The runner prints the projection it is bound to at the end. The built
   frontend is served too, when `frontend/dist` exists.
 * **Scripted, in-process only:**
   * the provider transport. The runner queues the setup Writer's sheet and
-    the GameMaster's proposal for each step, and code still validates them;
+    the GameMaster's proposal for each step, and code still validates them.
+    For the second character, the setup Writer is `scripts/e2e_gm_led.py`:
+    it builds the sheet only from the labelled choices you type, and asks
+    again for anything missing or not offered;
   * the backend dice. You choose the d20 faces. Every other die shows 2,
     except the level-2 Hit Point die when you choose "rolled";
   * an in-memory keyring and a synthetic key.
@@ -29,13 +37,13 @@ game you play. The runner is `tests/ingestion/mechanical/m1_owner_play.py`.
   There is no network, no live key and no user store.
 * **Your actions.** Every player and GameMaster action is an HTTP request to
   the served app. The runner sends it, or, in browser mode, you send it from
-  the built app. That covers the whole of setup, every turn, both repairs
+  the built app. That covers the whole of setup, every turn, every repair
   and the level up.
 * **Readable results.** The scripted Writer narrates the code-authored
   result lines it is handed, such as "Bite: rolled 19, — success. You took
   5 damage (rolled 6; Resistance applied)". These lines appear in the
   transcript, so you can see each roll's outcome in the browser.
-* **Test-only seeding.** Two steps seed a legacy sheet (`_save`, marked
+* **Test-only seeding.** Three steps (3, 11 and 15) seed a legacy sheet (`_save`, marked
   `TEST-ONLY SEEDING`), because no product route can store those faults.
   They write only to the temp store.
 * **Checks.** After each step the runner prints:
@@ -46,7 +54,30 @@ game you play. The runner is `tests/ingestion/mechanical/m1_owner_play.py`.
   A step whose choice you changed is shown but marked "not checked". The
   runner computes no rules.
 
-## Run it
+## Quick start: double-click
+
+1. In File Explorer, open `review-15d-m1\m1-owner-play` and double-click
+   **`play-m1.cmd`**.
+2. A console window opens. It checks the project's `venv` and the built
+   app. Then it builds a fresh published store, which takes a few minutes,
+   and starts the playtest.
+3. At the first question, type `b` and press Enter to play in the browser,
+   then open <http://127.0.0.1:8015>. Or press Enter to play in the
+   console.
+4. Follow each prompt. Press Enter to keep the default.
+5. At the end, the window shows the result and waits for a key, so you can
+   read it.
+
+The launcher installs nothing and uses no network.
+* If it says the built app is missing, you can still play in the console.
+  For the browser, close the window, run `npm --prefix frontend run build`
+  once from the repository root, and double-click again.
+* If it says the `venv` is missing, the project's Python environment has
+  not been set up (see the root `CLAUDE.md`).
+* If the result is FAILED, scroll up in the window: each failed check is
+  listed by name.
+
+## Run it from a terminal
 
 From the repository root:
 
@@ -80,15 +111,22 @@ venv\Scripts\python.exe review-15d-m1/m1-owner-play/play.py
    * **Sheet actions.** Use **Review repair** then **Confirm repair**.
      For the level up, select **Fixed value** under Fighter level 2, then
      **Review Fighter level 2** and **Confirm level**.
+   * **Second character (step 13).** Create the story `Sage` with
+     character name `Ilse`. Type each quoted setup line exactly, labels
+     included (`Class: wizard. Background: sage.` and so on): the scripted
+     GameMaster reads only labelled choices. Type the same increase you
+     answer in the terminal; in step 15, tick the same one on the sheet.
+     Otherwise the runner's expected numbers do not apply.
 5. Reload only when a prompt says "Reload the app". That happens after
-   each server restart and after the step 11 seed, which changes the
-   sheet behind the open page. Otherwise, stay on the page: each turn
-   refreshes the sidebar and the sheet, including after the step 3 seed.
+   each of the three server restarts and after the step 11 seed, which
+   changes the sheet behind the open page. After the last restart, open
+   the story `Sage`. Otherwise, stay on the page: each turn refreshes the
+   sidebar and the sheet, including after the step 3 seed.
 
 The runner sends three things over HTTP, because the app's own buttons
 refuse to send them:
-* Accept for the two faulty sheets. The button is disabled, and the server
-  must also return `422`.
+* Accept for the three faulty sheets (two in step 1, one in step 13). The
+  button is disabled, and the server must also return `422`.
 * The repeated level-up confirm, which must return `409`.
 * The over-level confirm, which must return `422`.
 
@@ -101,9 +139,13 @@ browser mode and answers its prompts over a loopback control port, 8008,
 instead of Enter. The app itself is served on port 8007.
 
 The test does every player action in the browser, on one page. Like the
-Owner, it reloads only where a prompt says so, three times in all. It
+Owner, it reloads only where a prompt says so, four times in all. It
 checks what the page shows:
-* the setup panel's named faults and the disabled Accept;
+* the setup panel's named faults and the disabled Accept, for both
+  characters;
+* the second character's sidebar `HP 8 / 8` after the last restart;
+* the open-increase refusal alert, the sheet pick and its repair, and the
+  check that then plays;
 * the narrated roll results;
 * the sidebar HP after each step, including after both restarts;
 * the Tactical Mind refusal alert;
@@ -125,7 +167,7 @@ The test has its own Playwright config, so it is not part of the default
 
 | # | Step | Your choice (default) | What you should see |
 |---|---|---|---|
-| 1 | Create a Dwarf Fighter 1 | proposal 1, then 2, then 3 | (1) Setup names "maximum 11 is not the 12" and the missing Dwarven Resilience Poison Resistance; Accept returns `422`; nothing stored. (2) An invented Swim Speed and Fire Resistance are each named as not granted by their source; `422`. (3) The legal sheet is accepted and setup completes: in play, bound to C25; sidebar "Brom, Fighter 1, HP 12/12" |
+| 1 | Create a Dwarf Fighter 1 | proposal 1, then 2, then 3 | (1) Setup names "maximum 11 is not the 12" and the missing Dwarven Resilience Poison Resistance; Accept returns `422`; nothing stored. (2) An invented Swim Speed and Fire Resistance are each named as not granted by their source; `422`. (3) The legal sheet is accepted and setup completes: in play, bound to the certified release; sidebar "Brom, Fighter 1, HP 12/12" |
 | 2 | Athletics check at Fighter 1 | d20 12 | Writer: "Strength (Athletics) check: rolled 11, vs DC 15, — failure" |
 | 3 | Legacy sheet without Poison Resistance | y | Sheet grant problem on `damage_responses` |
 | 4 | Fight an Archmage and a Venomous Snake | d20 2, 20, 1 | Archmage rolls its printed +7 (1 → 8). Writer: initiative and acting order (snake first) |
@@ -137,6 +179,9 @@ The test has its own Playwright config, so it is not part of the default
 | 10 | Restart the server, reload, end the fight | — | Same sidebar, sheet and stored order; the fight ends on the restarted app |
 | 11 | Legacy maximum 30, no Hit Point evidence | y | Named, asking for levels 1 and 2. Evidence (level 1, fixed): preview 30 → 20, confirm |
 | 12 | Restart again | — | The repaired sheet is identical |
+| 13 | A second character: Sage Wizard 1, GM-led | `+2 strength and +1 wisdom`, then `+2 constitution and +1 intelligence` | Without an increase the GameMaster asks for it; nothing is proposed. The off-list Strength pick is asked again with the Sage's options. A proposal that records +2 Strength from the Sage anyway is named at `ability_adjustments`; Accept `422`; nothing stored. Your Constitution pick is proposed and accepted: maximum 8 (d6 + Constitution 15's +2; the Sage's documented +2 Intelligence would give 7). Sidebar "Ilse, Wizard 1, HP 8/8" |
+| 14 | Restart; open Sage | — | Same sheet; stored maximum 8 with Constitution 13 + 2 from the Sage |
+| 15 | Legacy sheet: the Sage's increase unrecorded (seeded) | y, then `+2 Constitution and +1 Intelligence` | The sheet names maximum 8 as not the build's 7 and offers the Sage's seven increases. An Intelligence (Investigation) check is **refused, no Turn, no die**: "…character_origins.sage/ability_scores gives an ability score increase the sheet does not record, and intelligence is one it may raise; make the choice on the sheet first". A Charisma (Persuasion) check, which the increase cannot raise, plays. Tick the increase, **Review sheet changes**, **Confirm repair**: maximum 8, current HP 8 unchanged, no problems. The same Investigation check now plays: rolled 15 (12 + Intelligence 16's +3) vs DC 10 |
 
 Then review the protected and open rows (read-only):
 `python review-15d-m1/m1-integrated-play/priority_rows.py`.
@@ -148,6 +193,11 @@ Then review the protected and open rows (read-only):
 * Skipping a seed skips its repair.
 * Picking the legal proposal first skips the refusals.
 * An invalid answer is asked again.
+* In step 13, any increase the Sage offers is accepted (for example
+  `+1 constitution and +1 intelligence and +1 wisdom`, or the Sage's own
+  `+2 intelligence and +1 wisdom`, which gives maximum 7). Anything else
+  is asked again. The restart check compares the sheet with itself, so it
+  still applies.
 
 The checks for a changed step become "not checked", and the following steps
 read fresh values from the app. If a turn the story needs is refused (for
@@ -162,7 +212,8 @@ requests and the same checks. It fails on any FAIL, any unanswered or unused
 prompt, or a changed default.
 
 ```powershell
-venv\Scripts\python.exe scripts/run_focused_tests.py --check tests/ingestion/mechanical/m1_owner_play.py tests/ingestion/mechanical/test_m1_owner_play.py
+$env:CRD21_G1_STORE = "path\to\store.db"   # optional: skip the store build
+venv\Scripts\python.exe -m pytest --no-cov -q tests/ingestion/mechanical/test_m1_owner_play.py
 ```
 
 Without `CRD21_G1_STORE`, it builds the store fresh through the existing
@@ -265,7 +316,11 @@ No production code or frontend source changed.
   handed (the "Handed to the Writer" lines), not prose. The #256
   Writer-summary fixes merged in #257. The runner prints the damage sentence
   and checks the damage numbers and Hit Points.
-* Repair on the player path still serves only legacy sheets, so the two
-  seeds remain test-only.
+* Repair on the player path still serves only legacy sheets, so the three
+  seeds (steps 3, 11 and 15) remain test-only.
+* The sheet's legend for an open increase reads "…: choose 1 ability score
+  increase proficiency". The increase is not a proficiency. The cause is in
+  `RpgSheetPanel.tsx`: the non-proficiency key list lacks `feat_legality:`.
+  That is frontend source, not changed here.
 * Everything #256's walkthrough lists as "Not reachable in a playtest today"
   remains so.

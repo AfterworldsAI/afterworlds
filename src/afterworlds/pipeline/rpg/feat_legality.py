@@ -75,12 +75,15 @@ from afterworlds.services.dnd5e_state.errors import (
 
 __all__ = [
     "BASE_SCORE_RANGE",
+    "OpenIncrease",
     "PREFIX",
     "blocking",
     "choices",
     "edited",
     "failures",
     "findings",
+    "open_increases",
+    "reach",
     "repaired",
     "revision_failures",
     "starting_xp_failures",
@@ -235,9 +238,15 @@ def _increase_faults(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[
 
 def _increase_rule(
     index: AuthorityIndex, fact: AbilityIncreaseChoiceFact
-) -> tuple[tuple[AbilityScore, ...], tuple[tuple[int, ...], ...], bool] | None:
-    """(abilities, patterns, distinct) the increase allows, or ``None``."""
+) -> (
+    tuple[tuple[AbilityScore, ...], tuple[tuple[int, ...], ...], bool, int | None]
+    | None
+):
+    """(abilities, patterns, distinct, cap) the increase allows, or ``None``.
+    The cap is the typed ``maximum_score``, the rule's when it names one (as
+    :func:`.grants._increase_rule` reads it); ``None``: untyped."""
     patterns, distinct = fact.patterns, bool(fact.distinct_abilities)
+    maximum = fact.maximum_score
     if fact.rule is not None:
         rules = [
             f
@@ -248,8 +257,9 @@ def _increase_rule(
             return None
         assert isinstance(rules[0], AbilityIncreaseRuleFact)
         patterns, distinct = rules[0].patterns, rules[0].distinct_abilities
+        maximum = rules[0].maximum_score
     abilities = _ABILITIES if fact.any_ability else tuple(fact.abilities)
-    return (abilities, patterns, distinct) if patterns and abilities else None
+    return (abilities, patterns, distinct, maximum) if patterns and abilities else None
 
 
 def _increase_options(
@@ -300,10 +310,82 @@ def _fresh_id(state: Dnd5eCharacterState, record: str, taken: set[str]) -> str:
     return f"{record}#{n}"
 
 
-def _open_increases(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_Fault]:
-    """An increase a held background or feat selection states and the sheet
-    does not record. A feat's are counted per selection, each cited by its
-    own choice id (as ``grants._bind_to_earned`` reads them)."""
+#: One option of an increase: (ability, amount) pairs.
+IncreaseOption = tuple[tuple[AbilityScore, int], ...]
+
+
+@dataclass(frozen=True)
+class OpenIncrease:
+    """An ability score increase that a held background or feat selection
+    states and the sheet does not record (#231 M1 AC2). This is the one
+    typed projection the sheet's choice, the play guard
+    (:mod:`.open_increases`), feat prerequisite timing
+    (:func:`.grants._minimum_met_when_taken`) and the Hit Point maximum read.
+    """
+
+    #: The granting component. A feat's cites the choice id its pick mints.
+    source: GrantSource
+    #: The feat selection's position in ``feats``; ``None`` for the background.
+    position: int | None
+    #: Every option its typed rule allows; ``None``: its pattern is untyped.
+    options: tuple[IncreaseOption, ...] | None
+    #: Its typed cap ("to a maximum of 20"); ``None``: untyped.
+    maximum: int | None
+
+    @property
+    def where(self) -> str:
+        return _where(self.source)
+
+    def most(self, ability: AbilityScore) -> int | None:
+        """The most one option adds to *ability* (``0``: none reaches it);
+        ``None`` when the pattern is untyped."""
+        if self.options is None:
+            return None
+        return max((n for o in self.options for a, n in o if a is ability), default=0)
+
+    def can_raise(self, ability: AbilityScore, score: int | None) -> bool:
+        """Whether choosing it could raise *ability* from *score* (``None``:
+        not readable). An untyped pattern or cap may; a cap the score has
+        reached cannot."""
+        most = self.most(ability)
+        if most == 0:
+            return False
+        return (
+            most is None
+            or self.maximum is None
+            or score is None
+            or (score < self.maximum)
+        )
+
+
+def reach(
+    increases: Iterable[OpenIncrease], ability: AbilityScore, score: int
+) -> int | None:
+    """The highest *ability* the *increases* together could take *score* to.
+    Each adds at most its largest amount and never passes its own cap.
+    Taking the lowest caps first leaves the most room under the higher ones,
+    so no order reaches higher. ``None`` when one that reaches *ability* has
+    an untyped pattern or cap."""
+    relevant = [i for i in increases if i.most(ability) != 0]
+    capped: list[tuple[int, int]] = []
+    for i in relevant:
+        most = i.most(ability)
+        if most is None or i.maximum is None:
+            return None
+        capped.append((i.maximum, most))
+    for maximum, most in sorted(capped):
+        score = max(score, min(score + most, maximum))
+    return score
+
+
+def open_increases(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[OpenIncrease, ...]:
+    """Each increase a held background or feat selection states and the
+    sheet does not record. A feat's are counted per selection, each cited by
+    its own choice id (as ``grants._bind_to_earned`` reads them). Reads
+    typed authority and the sheet only (no ability score), so any reader
+    may call it."""
     cited = {(g[0], g[1]): g for g in _groups(state)}
     cited_ids = {g[2] for g in _groups(state)}
     feats = list(state.feats or ())
@@ -313,7 +395,7 @@ def _open_increases(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_
     ]
     if state.background is not None:
         holders.insert(0, (state.background.record_key, -1))
-    out: list[_Fault] = []
+    out: list[OpenIncrease] = []
     minted: set[str] = set()
     for record, number in holders:
         selection = feats[number] if number >= 0 else None
@@ -334,48 +416,65 @@ def _open_increases(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_
                     choice_id=_fresh_id(state, record, minted),
                 )
             rule = _increase_rule(index, fact)
-            where = _where(source)
-            if rule is None:
-                out.append(
-                    _Fault(
-                        f"open_increase:{record}/{component}/{number}",
-                        StateFailure(
-                            FailureCode.MISSING_AUTHORITY,
-                            "ability_adjustments",
-                            f"{where} states an increase whose pattern the bound "
-                            "Rules Package does not type",
-                        ),
-                    )
+            out.append(
+                OpenIncrease(
+                    source=source,
+                    position=None if selection is None else number,
+                    options=(
+                        None if rule is None else tuple(_increase_options(*rule[:3]))
+                    ),
+                    maximum=None if rule is None else rule[3],
                 )
-                continue
-            options = _increase_options(*rule)
+            )
+    return tuple(out)
+
+
+def _open_increases(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_Fault]:
+    """:func:`open_increases` as sheet faults: each a choice to make, or an
+    untyped pattern named."""
+    out: list[_Fault] = []
+    for inc in open_increases(index, state):
+        s = inc.source
+        identity = (
+            f"open_increase:{s.record_key}/{s.component_key}/"
+            f"{-1 if inc.position is None else inc.position}"
+        )
+        if inc.options is None:
             out.append(
                 _Fault(
-                    f"open_increase:{record}/{component}/{number}",
+                    identity,
                     StateFailure(
-                        FailureCode.MISSING_STATE,
+                        FailureCode.MISSING_AUTHORITY,
                         "ability_adjustments",
-                        f"{where} gives an ability score increase the sheet does "
-                        "not record; choose it",
-                    ),
-                    choice=Choice(
-                        source=where,
-                        kind="ability score increase",
-                        remaining=1,
-                        options=tuple(
-                            Option(
-                                key=_option_key(
-                                    source, o, None if selection is None else number
-                                ),
-                                label=" and ".join(
-                                    f"+{n} {a.value.title()}" for a, n in o
-                                ),
-                            )
-                            for o in options
-                        ),
+                        f"{inc.where} states an increase whose pattern the bound "
+                        "Rules Package does not type",
                     ),
                 )
             )
+            continue
+        out.append(
+            _Fault(
+                identity,
+                StateFailure(
+                    FailureCode.MISSING_STATE,
+                    "ability_adjustments",
+                    f"{inc.where} gives an ability score increase the sheet does "
+                    "not record; choose it",
+                ),
+                choice=Choice(
+                    source=inc.where,
+                    kind="ability score increase",
+                    remaining=1,
+                    options=tuple(
+                        Option(
+                            key=_option_key(s, o, inc.position),
+                            label=" and ".join(f"+{n} {a.value.title()}" for a, n in o),
+                        )
+                        for o in inc.options
+                    ),
+                ),
+            )
+        )
     return out
 
 
@@ -410,6 +509,15 @@ def _feat_drop(position: int, sel: FeatSelection) -> tuple[str, str]:
     )
 
 
+def _fixed(index: AuthorityIndex, sel: FeatSelection) -> bool:
+    """Whether *sel*'s source grants it outright (``FeatGrantFact``)."""
+    return any(
+        k == sel.source.component_key
+        and getattr(f, "feat", None) == sel.feat_record_key
+        for k, f in _component(index, sel.source.record_key, FeatGrantFact)
+    )
+
+
 def _feat_faults(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_Fault]:
     try:
         classes = grants._classes(state)
@@ -424,12 +532,15 @@ def _feat_faults(index: AuthorityIndex, state: Dnd5eCharacterState) -> list[_Fau
         try:
             grants._feat_entitled(index, state, classes, key)
         except AdjudicationRefusal as refusal:
+            # A fixed grant (a background's) is never offered for removal
+            # beside another copy: the repair would add it back.
+            chosen = [(i, f) for i, f in mine if not _fixed(index, f)] or mine
             out.append(
                 _Fault(
                     f"feat:{key}",
                     _failure(refusal, f"feats[{key}]", key),
                     drops=(
-                        tuple(_feat_drop(i, f) for i, f in mine)
+                        tuple(_feat_drop(i, f) for i, f in chosen)
                         if refusal.kind is RefusalKind.INVALID_SELECTION
                         else ()
                     ),
@@ -638,8 +749,10 @@ def edited(
     remove: tuple[str, ...],
 ) -> tuple[Dnd5eCharacterState, tuple[str, ...]]:
     """*state* with the player's removals (keys of :func:`findings`), then
-    picks (keys of :func:`choices`), each judged on the state it is made on;
-    a key not offered is refused, nothing done."""
+    picks (keys of :func:`choices` on *state*), each judged on the state it
+    is made on; a key not offered is refused, nothing done. After removals a
+    feat increase pick is carried to the same selection (:func:`_remapped`),
+    since removals shift the position and minted id its key names."""
     if len(set(choose)) != len(choose) or len(set(remove)) != len(remove):
         raise _refuse("an entry is named twice")
     changes: list[str] = []
@@ -647,6 +760,18 @@ def edited(
     if any(k not in removable for k in remove):
         raise _refuse("an entry named for removal is not one the player may remove")
     feats = list(state.feats or ())
+    # The feat increases offered on the sheet the player saw, by key: a pick
+    # names its selection by position and minted id, which removals shift.
+    offered_before = (
+        {
+            _option_key(i.source, o, i.position): (i, o)
+            for i in open_increases(index, state)
+            if i.position is not None and i.options
+            for o in i.options
+        }
+        if remove
+        else {}
+    )
     adjustments = list(state.ability_adjustments or ())
     gone_feats: set[int] = set()
     # Choice ids that go: a removed selection's own, and a removed increase's.
@@ -700,13 +825,52 @@ def edited(
             ),
         }
     )
+    moved = {
+        old: new
+        for new, old in enumerate(i for i in range(len(feats)) if i not in gone_feats)
+    }
     for key in choose:
+        if gone_feats or gone_ids:
+            key = _remapped(index, state, key, offered_before, moved)
         offered = {o.key for c in choices(index, state) for o in c.options}
         if key not in offered:
             raise _refuse("a pick is not one the sheet offers")
         state, change = _picked(index, state, key)
         changes.append(change)
     return state, tuple(changes)
+
+
+def _remapped(
+    index: AuthorityIndex,
+    state: Dnd5eCharacterState,
+    key: str,
+    before: dict[str, tuple[OpenIncrease, IncreaseOption]],
+    moved: dict[int, int],
+) -> str:
+    """*key*, a pick the sheet offered before this repair's removals, as the
+    same option of the same selection's increase on *state* (after them).
+    A pick on a removed selection, or a feat increase key the sheet did not
+    offer before the removals, is refused: its position may now name another
+    selection."""
+    if key in before:
+        was, option = before[key]
+        assert was.position is not None
+        at = moved.get(was.position)
+        if at is None:
+            raise _refuse("a pick names a feat selection removed in the same repair")
+        for inc in open_increases(index, state):
+            if (
+                inc.position == at
+                and (inc.source.record_key, inc.source.component_key)
+                == (was.source.record_key, was.source.component_key)
+                and option in (inc.options or ())
+            ):
+                return _option_key(inc.source, option, at)
+        raise _refuse("a pick is not one the sheet offers")
+    fields = key.removeprefix(f"{PREFIX}raise:").split(":")
+    if key.startswith(f"{PREFIX}raise:") and len(fields) > 2 and fields[2] != "-":
+        raise _refuse("a pick is not one the sheet offers")
+    return key
 
 
 def _picked(

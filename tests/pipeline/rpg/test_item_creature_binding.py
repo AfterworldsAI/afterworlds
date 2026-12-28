@@ -71,7 +71,7 @@ INSECT = "spells.giant_insect.giant_insect"
 
 def test_the_versions_moved_with_the_item_creature() -> None:
     assert capability.MANIFEST_VERSION == "15b-manifest-24"
-    assert capability.ADAPTER_VERSION == "15b-d20-32"
+    assert capability.ADAPTER_VERSION == "15b-d20-33"  # -32 then; -33 #231 AC2 play
 
 
 def test_the_figurine_is_certified_per_read_in_no_governing_set() -> None:

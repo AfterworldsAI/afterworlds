@@ -369,7 +369,6 @@ def _can_kill(
 def refuse_drop(
     target: TurnSubject,
     most: int | None,
-    factor: int = 1,
     *,
     kills_at_zero: bool = False,
     survived: bool = False,
@@ -377,32 +376,29 @@ def refuse_drop(
     """Refuse, before any die, damage that could reach a held trait's
     threshold: one that can kill a Death Burst holder (:func:`_can_kill`,
     by its zero-HP treatment) or drop a Gift of the Protectors holder to 0
-    (*most* × *factor*, its vulnerability, at least its Hit Points; unknown
-    counts as able), and any damage to a Hydra but less than 25 at its
-    maximum. *kills_at_zero*: the attack's own clause kills at 0.
+    (*most*, the most it can take after this type's response, at least its
+    Hit Points; unknown counts as able), and any damage to a Hydra but less
+    than 25 at its maximum. *kills_at_zero*: the attack's own clause kills at 0.
     *survived*: after the dice, the outcome is known not to be a death, so
     no burst fires. A knockout spares the burst at resolution
     (:func:`.damage.take_damage`)."""
     hp = target.stored.state.hit_points
     if hp is None or _dead(target):
         return
-    reach = None if most is None else most * factor
-    lethal = reach is None or reach >= hp.current + (hp.temporary or 0)
+    lethal = most is None or most >= hp.current + (hp.temporary or 0)
     template = _template(target)
     burst = dies_trigger(target)
     if (
         burst is not None
         and not survived
-        and _can_kill(target, reach, kills_at_zero, lethal)
+        and _can_kill(target, most, kills_at_zero, lethal)
     ):
         raise _unsupported(
             f"{template}/{burst} resolves when it dies, which this damage can "
             "cause, and is not executable here"
         )
     heads = MULTIPLE_HEADS.get(template or "")
-    if heads is not None and (
-        reach is None or reach >= heads or hp.current < hp.maximum
-    ):
+    if heads is not None and (most is None or most >= heads or hp.current < hp.maximum):
         raise _unsupported(
             f"{template}/Multiple Heads turns on the damage it takes in a turn, "
             "which is not recorded, and is not executable here"

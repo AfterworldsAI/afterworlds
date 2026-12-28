@@ -2185,6 +2185,7 @@ class RpgAdjudicationPassService:
         charge_read: ChargeReader | None = None,
         map_tokens: encounters.MapTokens | None = None,
         placement: aura_reach.Placement | None = None,
+        fell: bool = False,
     ) -> AdjudicationPassResult:
         """Execute one adjudication pass and return a typed result.
 
@@ -2218,6 +2219,11 @@ class RpgAdjudicationPassService:
         operation's stated range is checked before any die (#231 M1,
         :mod:`.aura_reach`); a Turn interrupted for Opportunity Attacks reads
         none (its rolls are made mid-move, not where the map shows).
+
+        *fell*: the Turn's move fell, its damage judged on the Hit Points the
+        Turn read, so an operation that can change the mover's Hit Points or
+        death state is refused before any die (#231 M1, AC6; the delivery
+        would refuse it only after them: ``orchestrator._with_fall``).
 
         *sequences* says whether the caller can persist a sequence (its
         action-resolution service is wired). Without one the pass behaves as
@@ -2393,6 +2399,19 @@ class RpgAdjudicationPassService:
         )
         mover = SubjectReference(kind="character", subject_id=sheet.subject_id)
         proposals = reactions.decisions(proposals, triggers, mover)
+        if fell:
+            mover_key = ("character", str(sheet.subject_id))
+            edges = (Operation.BEGIN_TURN.value, Operation.END_TURN.value)
+            for p in proposals:
+                if p.operation not in edges and mover_key in (
+                    self._adapter.lifecycle_changes(p)
+                ):
+                    raise AdjudicationRefusal(
+                        RefusalKind.INVALID_SELECTION,
+                        f"{p.check_label!r} can change the Hit Points of the "
+                        "character whose move fell this Turn; it needs a later "
+                        "Turn",
+                    )
         if triggers and any(
             p.encounter is not None and p.encounter.newcomers for p in proposals
         ):

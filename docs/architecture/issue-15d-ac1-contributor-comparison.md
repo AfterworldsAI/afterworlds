@@ -2030,3 +2030,54 @@ The two sibling witnesses outside AC1 (`test_c22_grant_runtime.py`,
 `test_m1_priority_defenses.py` already builds a Wizard 19 through the shared
 `_character`, so it can pass `"increase": "charisma"` with
 `"feat_source": ["classes.wizard.epic_boon", "epic_boon"]`.
+
+## M1 owner play and legality (`crd-15d/m1-owner-play-and-legality`)
+
+Release C27, `15b-manifest-24` / `15b-d20-33`, from `08caa06a` (#265 merged).
+No row closes. The PR records its CI run.
+
+**What moved.** The new open-maximum guard (`pipeline/rpg/open_maximum.py`,
+called from `damage.preflight`) refuses, before any die, damage that could
+kill by a Hit Point maximum an open Constitution increase may raise
+(`character-creation.md`:810; `playing-the-game.md`:1219). Like the
+open-increase guard, it is not a contributor, but it changes `night_spirit`.
+* **The subject.** A Wizard 19 at 7/7 Hit Points.
+* **When the guard holds.** It compares the hit's most *after Resistance*
+  with what the hit would need to reach the stored maximum: 7 left plus 7.
+* **The Boon's +1** (`feats.md`:169) is unrecorded in cases 7–9 and recorded
+  on Charisma in every other case.
+
+The cases:
+* **Case 7** (the Wolf's Bite in Dim Light, `refused_naming`). The Bite reads
+  the target's AC (Dexterity), which the open increase may raise. So
+  `open_increases` refuses it before any die, naming the Boon. Its critical
+  most is 2d6 + 2 = 14 (`animals.md`:6918), which Resistance halves to 7.
+  That cannot reach the stored maximum, so `open_maximum` does not hold it.
+* **Case 8** (case 4 with the increase unrecorded, `"most": 6`, executed).
+  Damage reads no ability score, and 6 cannot reach the maximum. So it still
+  takes Resistance: taken 3.
+* **Case 9 (new; `"most": 28`, `refused_naming`).** Resistance halves 28 to
+  14, which reaches the maximum (massive damage, `playing-the-game.md`:1219).
+  The unrecorded +1 may raise that maximum (`character-creation.md`:810), so
+  the damage is refused before any die, naming the Boon. A most of 14 would
+  take 7 and would not be held.
+* **Case 10 (new).** Case 9 with the increase recorded. It is executed and
+  takes 3, so the hold in case 9 comes only from the open increase.
+
+**Controls.**
+* **New: `test_bypassing_the_open_maximum_guard_is_reported`.** It makes
+  `open_maximum.before_damage` a no-op. Exactly one difference is reported:
+  case 9 executes.
+* **`test_bypassing_the_open_increase_guard_is_reported`.** It makes
+  `open_increases.refuse_open_increase` a no-op, and nothing else.
+  * Exactly one difference is reported: case 7 executes. This also shows
+    that `open_maximum` does not hold the Bite after Resistance.
+  * Case 9 stays held, because `open_maximum` reaches the refusal through
+    its own import. The control above covers it on its own.
+  * Earlier, this control also bypassed `open_maximum` and expected case 9
+    as a second difference. That only held while the guard read the Bite's
+    most before Resistance.
+
+**Feat qualification.** No AC1 probe reaches it: sheet legality is not on a
+contributor path. The `grappler` probe, a Wizard 3, is an illegal sheet. It
+tests only the play hold, and its outcome did not move.

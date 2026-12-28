@@ -419,7 +419,7 @@ def test_the_certificate_binds_the_exact_release_and_versions() -> None:
     binding = real_index().binding
     assert cert == {
         "manifest_version": "15b-manifest-24",
-        "adapter_version": "15b-d20-32",
+        "adapter_version": "15b-d20-33",
         "operation": "fixed_dc_check",
         "package_uuid": str(binding.package_uuid),
         "release_version": binding.release_version,
@@ -1381,8 +1381,9 @@ def _wizard(level: int, *feats: FeatSelection, **update: object) -> Dnd5eCharact
 
 
 def test_a_feat_without_typed_repeatability_cannot_be_counted_twice() -> None:
-    """Two Grappler selections from two earned ASI gains: Grappler states no
-    Repeatable rule, and unstated repeatability is not permission."""
+    """Two Grappler selections from two earned ASI gains: Grappler has no
+    Repeatable subsection, so the second is illegal (``feats.md``:17; #231
+    M1 AC2 made this a removal, not a note)."""
     grappler = FeatSelection(feat_record_key="feats.grappler", source=WIZARD_ASI)
     increase = AbilityAdjustment(
         ability=AbilityScore.DEXTERITY,
@@ -1396,7 +1397,8 @@ def test_a_feat_without_typed_repeatability_cannot_be_counted_twice() -> None:
     )
     with pytest.raises(AdjudicationRefusal) as caught:
         grants.ability_score(real_index(), state, AbilityScore.DEXTERITY)
-    assert caught.value.kind is RefusalKind.MISSING_AUTHORITY
+    assert caught.value.kind is RefusalKind.INVALID_SELECTION
+    assert "feats.grappler's has none" in caught.value.detail
 
 
 def test_a_feat_selection_must_be_the_feat_its_choice_selected() -> None:

@@ -76,6 +76,7 @@ from afterworlds.pipeline.rpg import (
     familiars,
     grants,
     lifecycle,
+    open_maximum,
     orc,
     prose_holds,
     rest_marks,
@@ -456,33 +457,29 @@ def preflight(
         )
     responses = damage_responses(target, damage_type, light)
     _modified(index, 1, responses)
-    # Split's Reaction (#231 M1): this type's bound after its response; an
-    # Immunity still "subjects" it to the damage.
-    split.before_damage(
-        target,
-        damage_type,
-        None if most is None else _modified(index, most, responses),
-        reaction_spent,
-    )
+    # This type's bound after its response. Each type the damage can deal is
+    # preflighted with the whole *most*, so the largest of these bounds every
+    # mix of types (each part's response at most the largest factor).
+    taken_most = None if most is None else _modified(index, most, responses)
+    # Split's Reaction (#231 M1): an Immunity still "subjects" it to the damage.
+    split.before_damage(target, damage_type, taken_most, reaction_spent)
     if isinstance(target, TurnCharacter):
-        # After the responses, so a Vulnerable Orc's bound doubles before any die.
-        doubled = DamageResponseKind.VULNERABILITY in responses
-        orc.before_damage(target, most * 2 if most and doubled else most, relentless)
+        # After the responses: a Vulnerable Orc's bound doubles, a Resistant
+        # one's halves, before any die (its Turn sums these, ``orc.judging``).
+        orc.before_damage(target, taken_most, relentless)
+        if DamageResponseKind.IMMUNITY not in responses:
+            # #231 M1 AC2: no death read from a maximum an open increase may raise.
+            open_maximum.before_damage(target, taken_most, kills_at_zero)
     # Prose traits this damage can reach (#231 M1, WS-D): by type, and by
     # what the hit can total after this type's response.
     prose_holds.refuse_damage(target, damage_type)
     if DamageResponseKind.IMMUNITY not in responses:
-        vulnerable = DamageResponseKind.VULNERABILITY in responses
-        prose_holds.refuse_drop(
-            target, most, 2 if vulnerable else 1, kills_at_zero=kills_at_zero
-        )
+        prose_holds.refuse_drop(target, taken_most, kills_at_zero=kills_at_zero)
         if (
             damage_type is DamageType.SLASHING  # each type is checked in turn
             and troll_limbs.severance(target) is None
         ):
-            prose_holds.refuse_limbs(
-                target, None if most is None else most * (2 if vulnerable else 1)
-            )
+            prose_holds.refuse_limbs(target, taken_most)
     for eff in effective(target, index):
         for fact in facts_of(index, f"glossary.{eff.condition.value}"):
             if isinstance(fact, DamageResponseFact):
@@ -907,6 +904,8 @@ def take_damage(
         # "damage that equals or exceeds your Hit Point maximum": the damage
         # taken, after its responses, not what temporary Hit Points left.
         dead = taken >= maximum or failures >= 3
+        if failures < 3 and dead:
+            open_maximum.unanswered_death(target)  # its preflight ruled it out
         new = DeathState(
             successes=death.successes,
             failures=min(failures, 3),
@@ -1001,6 +1000,7 @@ def take_damage(
         and overflow >= maximum
         and massive.dies_when_remainder_at_least.value == "hit_point_maximum"
     ):
+        open_maximum.unanswered_death(target)  # its preflight ruled it out
         effects.append(
             effect(
                 "death_state",

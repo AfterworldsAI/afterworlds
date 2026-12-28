@@ -1735,6 +1735,11 @@ governs; it otherwise stands.
   Reaction when the Turn is checked, before any die, as delivery already spent it. A resume past
   the delivery checkpoint does not spend it again.
 
+**Version note (#231 M1 owner play and legality; no decision change).** The adapter moves to
+`15b-d20-33` for sheet-legality and Hit Point maximum guards, each of which refuses before any die. The manifest stays `15b-manifest-24`, and the release stays C27. No 15b decision is amended.
+The versions named in 15b-55 are that amendment's record. See `issue-15d-srd-playability.md`, "M1
+readiness (owner play and legality)".
+
 **Parity.** Given the same inputs and dice seeds, play with the map view open and closed produces
 identical revisions, ledger events and outcomes. Opening the view reads the player view only.
 

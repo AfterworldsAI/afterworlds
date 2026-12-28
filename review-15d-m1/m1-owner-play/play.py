@@ -2,7 +2,8 @@
 
     venv\\Scripts\\python.exe review-15d-m1/m1-owner-play/play.py [--port 8015]
 
-Builds a temporary published C25 store (minutes; or copies ``--store`` or
+Builds a temporary published store of the certified release
+(``capability.CERTIFIED_RELEASE``; minutes; or copies ``--store`` or
 the one named by ``CRD21_G1_STORE``), serves the real app on 127.0.0.1 with a scripted
 GameMaster and scripted dice, and walks you through the story. Press Enter
 to keep a default; any other answer is your choice. See README.md here.
@@ -54,7 +55,7 @@ def main() -> int:
     if cached:
         store = Path(cached)
     else:
-        print("Building the published C25 store (a few minutes)...", flush=True)
+        print("Building the published store (a few minutes)...", flush=True)
         store = Path(tempfile.mkdtemp(prefix="afterworlds-m1-store-")) / "store.db"
         build_store(store)
         print(f"Built. Next time, skip the build with --store {store}", flush=True)
