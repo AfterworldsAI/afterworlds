@@ -1,0 +1,1195 @@
+{
+ "schema": "m2-owner-route/1",
+ "purpose": "Machine-checked data behind owner-route.md: one hero directed by the Sojourner and two classed companions the GameMaster runs (OD-M2-1), the XP ledger, game-time timeline, level gains, rests and E1 turn budgets. Prospective M2 itinerary; planning data only. Validated by check_vectors.py.",
+ "builds_file": "review-15d-m2/preparation/builds/vectors.json",
+ "advancement_file": "src/afterworlds/pipeline/rpg/advancement.py",
+ "rewards_file": "src/afterworlds/pipeline/rpg/creature_rewards.py",
+ "thresholds": {
+  "file": "character-creation.md",
+  "lines": [
+   666,
+   690
+  ],
+  "levels": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ "dice_handling": "player_rolls",
+ "accepted": [
+  {
+   "id": "AC-1",
+   "what": "#231 policy B, approved per the 8 December 2026 assignment: helpers named by the GameMaster, nondamaging support included; pool, divide equally, round down once",
+   "path": "docs/architecture/issue-15d-srd-playability.md",
+   "contains": "pool encounter XP, divide it equally among identified helpers and round down once"
+  },
+  {
+   "id": "AC-2",
+   "what": "Same source: stat-block NPC companions are helpers when the GameMaster identifies them (unchanged by OD-M2-1)",
+   "path": "docs/architecture/issue-15d-srd-playability.md",
+   "contains": "Include NPC companions where the GM identifies them."
+  },
+  {
+   "id": "AC-3",
+   "what": "Fresh-hour rule for an interrupted Long Rest (Owner ruling as relayed 11 December 2026; no Owner text on #231 at the last check)",
+   "path": "docs/architecture/issue-15d-srd-playability.md",
+   "contains": "only if the character has rested a fresh, uninterrupted hour since that resumption"
+  },
+  {
+   "id": "AC-4",
+   "what": "ADR-021 D8: a Story has one owning account",
+   "path": "docs/decisions/adr-021-remote-identity-and-storage.md",
+   "contains": "the scope's account must own the Story"
+  },
+  {
+   "id": "AC-5",
+   "what": "Primal Knowledge standing hidden-check preference (Owner ruling A as relayed 10 December 2026; no Owner text in the repository or on #231). A Sojourner preference for a hero Barbarian; not exercised here, because B is a companion whose choices are the GameMaster's (party contract K-06)",
+   "path": "docs/architecture/issue-15d-srd-playability.md",
+   "contains": "This is the Owner's ruling A on hidden Primal Knowledge checks, as relayed by the 10 December 2026 assignment."
+  },
+  {
+   "id": "AC-6",
+   "what": "OD-M2-1, the Owner's ruling of 27 December 2026 as relayed: one hero, GameMaster-run classed companions. Recorded so far only in the party lane's planning contract; the governing record is pending (contract M-5).",
+   "path": "review-15d-m2/preparation/party/contract.md",
+   "contains": "One Sojourner directs one hero. The GM runs classed companions with their own persistent sheets, XP and advancement."
+  }
+ ],
+ "today_blockers": [
+  {
+   "id": "TB-ALERT",
+   "what": "Alert is an Initiative contributor: a holder's Initiative is refused",
+   "path": "src/afterworlds/pipeline/rpg/checks.py",
+   "contains": "\"feats.alert\","
+  },
+  {
+   "id": "TB-CONTRIB",
+   "what": "a held contributor refuses the check",
+   "path": "src/afterworlds/pipeline/rpg/checks.py",
+   "contains": "raise unsupported(f\"feature or feat {found[0]}\")"
+  },
+  {
+   "id": "TB-SAVAGE",
+   "what": "Savage Attacker is an attack contributor and is not exempted: every attack by its holder is refused",
+   "path": "src/afterworlds/pipeline/rpg/attacks.py",
+   "contains": "\"feats.savage_attacker\","
+  },
+  {
+   "id": "TB-ATTACK",
+   "what": "the attack refusal (Fighting Style feats and typed Luck exempted)",
+   "path": "src/afterworlds/pipeline/rpg/attacks.py",
+   "contains": "found = sorted(held & contributors - {SNEAK_ATTACK})"
+  },
+  {
+   "id": "TB-TACTICAL",
+   "what": "Tactical Mind (Fighter 2) is a check contributor",
+   "path": "src/afterworlds/pipeline/rpg/checks.py",
+   "contains": "\"classes.fighter.tactical_mind\","
+  }
+ ],
+ "witnesses": [
+  "tests/services/dnd5e_state/test_sheet_advancement.py::test_below_the_threshold_no_level_is_offered",
+  "tests/services/dnd5e_state/test_sheet_advancement.py::test_a_player_rolled_die_is_requested_first_and_used_once",
+  "tests/services/dnd5e_state/test_sheet_advancement.py::test_several_levels_are_gained_one_at_a_time_until_one_needs_a_choice",
+  "tests/services/dnd5e_state/test_sheet_advancement.py::test_every_admitted_cell_gains_a_valid_sheet",
+  "tests/pipeline/rpg/test_rest.py::test_human_resourceful_gives_heroic_inspiration_in_the_same_record",
+  "tests/pipeline/rpg/test_rest.py::test_an_inspired_humans_duplicate_is_lost_unasked",
+  "tests/pipeline/rpg/test_rest.py::test_untyped_long_rest_benefits_refuse_by_name_but_a_short_rest_runs",
+  "tests/pipeline/rpg/test_rest.py::test_the_episode_survives_reload_and_a_replay_credits_nothing",
+  "tests/ingestion/mechanical/test_creature_reward_family_on_published_release.py::test_a_kill_that_reaches_a_level_survives_retry_and_reload_and_advances"
+ ],
+ "party": [
+  {
+   "id": "F",
+   "build": "m2b.fighter.human_criminal",
+   "hit_die_fixed": 6,
+   "role": "hero",
+   "cast": "brakka",
+   "directed_by": "sojourner"
+  },
+  {
+   "id": "R",
+   "build": "m2b.rogue.halfling_criminal",
+   "hit_die_fixed": 5,
+   "role": "companion",
+   "cast": "wren",
+   "directed_by": "gamemaster",
+   "zero_hp_treatment": "like a character"
+  },
+  {
+   "id": "B",
+   "build": "m2b.barbarian.orc_soldier",
+   "hit_die_fixed": 7,
+   "role": "companion",
+   "cast": "oska",
+   "directed_by": "gamemaster",
+   "zero_hp_treatment": "like a character"
+  }
+ ],
+ "creatures": {
+  "goblin_warrior": {
+   "name": "Goblin Warrior",
+   "template": "monsters.goblins.goblin_warrior",
+   "file": "monsters-A-Z.md",
+   "header": 7327,
+   "cr_line": 7388,
+   "xp": 50
+  },
+  "goblin_boss": {
+   "name": "Goblin Boss",
+   "template": "monsters.goblins.goblin_boss",
+   "file": "monsters-A-Z.md",
+   "header": 7404,
+   "cr_line": 7465,
+   "xp": 200
+  },
+  "bugbear_warrior": {
+   "name": "Bugbear Warrior",
+   "template": "monsters.bugbears.bugbear_warrior",
+   "file": "monsters-A-Z.md",
+   "header": 3230,
+   "cr_line": 3291,
+   "xp": 200
+  },
+  "hobgoblin_warrior": {
+   "name": "Hobgoblin Warrior",
+   "template": "monsters.hobgoblins.hobgoblin_warrior",
+   "file": "monsters-A-Z.md",
+   "header": 9377,
+   "cr_line": 9437,
+   "xp": 100
+  },
+  "hobgoblin_captain": {
+   "name": "Hobgoblin Captain",
+   "template": "monsters.hobgoblins.hobgoblin_captain",
+   "file": "monsters-A-Z.md",
+   "header": 9453,
+   "cr_line": 9513,
+   "xp": 700
+  },
+  "ogre": {
+   "name": "Ogre",
+   "template": "monsters.ogre.ogre",
+   "file": "monsters-A-Z.md",
+   "header": 12498,
+   "cr_line": 12558,
+   "xp": 450
+  },
+  "owlbear": {
+   "name": "Owlbear",
+   "template": "monsters.owlbear.owlbear",
+   "file": "monsters-A-Z.md",
+   "header": 12737,
+   "cr_line": 12797,
+   "xp": 700
+  },
+  "ettin": {
+   "name": "Ettin",
+   "template": "monsters.ettin.ettin",
+   "file": "monsters-A-Z.md",
+   "header": 5976,
+   "cr_line": 6038,
+   "xp": 1100
+  },
+  "hill_giant": {
+   "name": "Hill Giant",
+   "template": "monsters.hill_giant.hill_giant",
+   "file": "monsters-A-Z.md",
+   "header": 9225,
+   "cr_line": 9285,
+   "xp": 1800
+  },
+  "giant_frog": {
+   "name": "Giant Frog",
+   "template": "animals.giant_frog",
+   "file": "animals.md",
+   "header": 2514,
+   "cr_line": 2574,
+   "xp": 50
+  },
+  "dire_wolf": {
+   "name": "Dire Wolf",
+   "template": "animals.dire_wolf",
+   "file": "animals.md",
+   "header": 1221,
+   "cr_line": 1281,
+   "xp": 200
+  },
+  "wolf": {
+   "name": "Wolf",
+   "template": "animals.wolf",
+   "file": "animals.md",
+   "header": 6846,
+   "cr_line": 6906,
+   "xp": 50
+  }
+ },
+ "timeline": [
+  {
+   "id": "C1",
+   "at": "D1 07:00",
+   "kind": "create"
+  },
+  {
+   "id": "E1",
+   "at": "D1 08:00",
+   "kind": "encounter",
+   "name": "Ford ambush",
+   "foes": {
+    "goblin_warrior": 3,
+    "giant_frog": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 200,
+    "share": 66,
+    "remainder": 2,
+    "total": 66
+   }
+  },
+  {
+   "id": "SR1",
+   "at": "D1 08:10",
+   "kind": "short_rest",
+   "minutes": 60
+  },
+  {
+   "id": "X1",
+   "at": "D1 12:00",
+   "kind": "scene",
+   "name": "Climb the mill wall, pick the cellar lock"
+  },
+  {
+   "id": "E2",
+   "at": "D1 13:00",
+   "kind": "encounter",
+   "name": "Goblin camp",
+   "foes": {
+    "goblin_boss": 1,
+    "goblin_warrior": 2
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 300,
+    "share": 100,
+    "remainder": 0,
+    "total": 166
+   }
+  },
+  {
+   "id": "LR1",
+   "at": "D1 21:00",
+   "kind": "long_rest",
+   "minutes": 480
+  },
+  {
+   "id": "E3",
+   "at": "D2 09:00",
+   "kind": "encounter",
+   "name": "Wolf pack",
+   "foes": {
+    "dire_wolf": 1,
+    "wolf": 2
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 300,
+    "share": 100,
+    "remainder": 0,
+    "total": 266
+   }
+  },
+  {
+   "id": "E4",
+   "at": "D2 11:00",
+   "kind": "encounter",
+   "name": "Goblin scouts",
+   "foes": {
+    "goblin_warrior": 2
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 100,
+    "share": 33,
+    "remainder": 1,
+    "total": 299
+   }
+  },
+  {
+   "id": "Q1",
+   "at": "D2 11:30",
+   "kind": "advance_check",
+   "level": 2,
+   "expect": "below_threshold"
+  },
+  {
+   "id": "E5",
+   "at": "D2 14:00",
+   "kind": "encounter",
+   "name": "Frog in the reeds",
+   "foes": {
+    "giant_frog": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 50,
+    "share": 16,
+    "remainder": 2,
+    "total": 315
+   }
+  },
+  {
+   "id": "A2F",
+   "at": "D2 14:30",
+   "kind": "advance",
+   "who": "F",
+   "level": 2,
+   "method": "fixed",
+   "today": "admitted",
+   "by": "player"
+  },
+  {
+   "id": "A2R",
+   "at": "D2 14:30",
+   "kind": "advance",
+   "who": "R",
+   "level": 2,
+   "method": "rolled",
+   "face": 1,
+   "today": "admitted",
+   "by": "gamemaster",
+   "die": "backend"
+  },
+  {
+   "id": "A2B",
+   "at": "D2 14:30",
+   "kind": "advance",
+   "who": "B",
+   "level": 2,
+   "method": "fixed",
+   "today": "admitted",
+   "by": "gamemaster"
+  },
+  {
+   "id": "RS1",
+   "at": "D2 14:40",
+   "kind": "restart"
+  },
+  {
+   "id": "LR2",
+   "at": "D2 21:00",
+   "kind": "long_rest",
+   "minutes": 480
+  },
+  {
+   "id": "S1",
+   "at": "D3 10:00",
+   "kind": "scene",
+   "name": "Persuade the hesitant Mage (no combat, no XP)"
+  },
+  {
+   "id": "E6",
+   "at": "D3 14:00",
+   "kind": "encounter",
+   "name": "Ogre at the bridge",
+   "foes": {
+    "ogre": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 450,
+    "share": 150,
+    "remainder": 0,
+    "total": 465
+   }
+  },
+  {
+   "id": "LR3",
+   "at": "D3 21:00",
+   "kind": "long_rest",
+   "minutes": 480
+  },
+  {
+   "id": "E7",
+   "at": "D4 10:00",
+   "kind": "encounter",
+   "name": "Goblin boss and hobgoblins",
+   "foes": {
+    "goblin_boss": 1,
+    "hobgoblin_warrior": 4
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 600,
+    "share": 200,
+    "remainder": 0,
+    "total": 665
+   }
+  },
+  {
+   "id": "E8",
+   "at": "D4 15:00",
+   "kind": "encounter",
+   "name": "Ogre with a goblin and a wolf",
+   "foes": {
+    "ogre": 1,
+    "goblin_warrior": 1,
+    "wolf": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 550,
+    "share": 183,
+    "remainder": 1,
+    "total": 848
+   }
+  },
+  {
+   "id": "LR4",
+   "at": "D4 21:00",
+   "kind": "long_rest",
+   "minutes": 480
+  },
+  {
+   "id": "E9",
+   "at": "D5 10:00",
+   "kind": "encounter",
+   "name": "Dire wolf",
+   "foes": {
+    "dire_wolf": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 200,
+    "share": 66,
+    "remainder": 2,
+    "total": 914
+   }
+  },
+  {
+   "id": "A3F",
+   "at": "D5 10:30",
+   "kind": "advance",
+   "who": "F",
+   "level": 3,
+   "method": "fixed",
+   "today": "refused",
+   "by": "player"
+  },
+  {
+   "id": "A3R",
+   "at": "D5 10:30",
+   "kind": "advance",
+   "who": "R",
+   "level": 3,
+   "method": "fixed",
+   "today": "refused",
+   "by": "gamemaster"
+  },
+  {
+   "id": "A3B",
+   "at": "D5 10:30",
+   "kind": "advance",
+   "who": "B",
+   "level": 3,
+   "method": "rolled",
+   "face": 4,
+   "today": "admitted",
+   "by": "gamemaster",
+   "die": "backend"
+  },
+  {
+   "id": "E10",
+   "at": "D5 15:00",
+   "kind": "encounter",
+   "name": "Owlbear and ogre",
+   "foes": {
+    "owlbear": 1,
+    "ogre": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1150,
+    "share": 383,
+    "remainder": 1,
+    "total": 1297
+   }
+  },
+  {
+   "id": "LR5",
+   "at": "D5 21:00",
+   "kind": "long_rest",
+   "minutes": 480
+  },
+  {
+   "id": "E11",
+   "at": "D6 10:00",
+   "kind": "encounter",
+   "name": "Hobgoblin patrol",
+   "foes": {
+    "hobgoblin_captain": 1,
+    "hobgoblin_warrior": 5
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1200,
+    "share": 400,
+    "remainder": 0,
+    "total": 1697
+   }
+  },
+  {
+   "id": "E12",
+   "at": "D6 15:00",
+   "kind": "encounter",
+   "name": "Ettin and a wolf",
+   "foes": {
+    "ettin": 1,
+    "wolf": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1150,
+    "share": 383,
+    "remainder": 1,
+    "total": 2080
+   }
+  },
+  {
+   "id": "LR6",
+   "at": "D6 21:00",
+   "kind": "long_rest",
+   "minutes": 480
+  },
+  {
+   "id": "E13",
+   "at": "D7 10:00",
+   "kind": "encounter",
+   "name": "Owlbear, bugbear and dire wolf",
+   "foes": {
+    "owlbear": 1,
+    "bugbear_warrior": 1,
+    "dire_wolf": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1100,
+    "share": 366,
+    "remainder": 2,
+    "total": 2446
+   }
+  },
+  {
+   "id": "E14",
+   "at": "D7 15:00",
+   "kind": "encounter",
+   "name": "Two ogres and a goblin boss",
+   "foes": {
+    "ogre": 2,
+    "goblin_boss": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1100,
+    "share": 366,
+    "remainder": 2,
+    "total": 2812
+   }
+  },
+  {
+   "id": "A4F",
+   "at": "D7 15:30",
+   "kind": "advance",
+   "who": "F",
+   "level": 4,
+   "method": "fixed",
+   "today": "unreachable",
+   "by": "player"
+  },
+  {
+   "id": "A4R",
+   "at": "D7 15:30",
+   "kind": "advance",
+   "who": "R",
+   "level": 4,
+   "method": "fixed",
+   "today": "unreachable",
+   "by": "gamemaster"
+  },
+  {
+   "id": "A4B",
+   "at": "D7 15:30",
+   "kind": "advance",
+   "who": "B",
+   "level": 4,
+   "method": "fixed",
+   "today": "refused",
+   "by": "gamemaster"
+  },
+  {
+   "id": "LR7",
+   "at": "D7 21:00",
+   "kind": "long_rest",
+   "minutes": 480
+  },
+  {
+   "id": "E15",
+   "at": "D8 10:00",
+   "kind": "encounter",
+   "name": "Ettin, goblin boss, wolf",
+   "foes": {
+    "ettin": 1,
+    "goblin_boss": 1,
+    "wolf": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1350,
+    "share": 450,
+    "remainder": 0,
+    "total": 3262
+   }
+  },
+  {
+   "id": "E16",
+   "at": "D8 15:00",
+   "kind": "encounter",
+   "name": "Two owlbears and goblins",
+   "foes": {
+    "owlbear": 2,
+    "goblin_warrior": 2
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1500,
+    "share": 500,
+    "remainder": 0,
+    "total": 3762
+   }
+  },
+  {
+   "id": "LR8",
+   "at": "D8 21:00",
+   "kind": "long_rest",
+   "minutes": 480
+  },
+  {
+   "id": "E17",
+   "at": "D9 10:00",
+   "kind": "encounter",
+   "name": "Captain, owlbear, goblin",
+   "foes": {
+    "hobgoblin_captain": 1,
+    "owlbear": 1,
+    "goblin_warrior": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1450,
+    "share": 483,
+    "remainder": 1,
+    "total": 4245
+   }
+  },
+  {
+   "id": "E18",
+   "at": "D9 15:00",
+   "kind": "encounter",
+   "name": "Three ogres and goblins",
+   "foes": {
+    "ogre": 3,
+    "goblin_warrior": 3
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1500,
+    "share": 500,
+    "remainder": 0,
+    "total": 4745
+   }
+  },
+  {
+   "id": "LR9",
+   "at": "D9 21:00",
+   "kind": "long_rest",
+   "minutes": 480
+  },
+  {
+   "id": "E19",
+   "at": "D10 10:00",
+   "kind": "encounter",
+   "name": "Ettin and hobgoblins",
+   "foes": {
+    "ettin": 1,
+    "hobgoblin_warrior": 4
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1500,
+    "share": 500,
+    "remainder": 0,
+    "total": 5245
+   }
+  },
+  {
+   "id": "E20",
+   "at": "D10 15:00",
+   "kind": "encounter",
+   "name": "Two captains and a wolf",
+   "foes": {
+    "hobgoblin_captain": 2,
+    "wolf": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1450,
+    "share": 483,
+    "remainder": 1,
+    "total": 5728
+   }
+  },
+  {
+   "id": "LR10",
+   "at": "D10 21:00",
+   "kind": "long_rest",
+   "minutes": 480
+  },
+  {
+   "id": "E21",
+   "at": "D11 10:00",
+   "kind": "encounter",
+   "name": "Owlbear, ogre, bugbear, goblins",
+   "foes": {
+    "owlbear": 1,
+    "ogre": 1,
+    "bugbear_warrior": 1,
+    "goblin_warrior": 3
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1500,
+    "share": 500,
+    "remainder": 0,
+    "total": 6228
+   }
+  },
+  {
+   "id": "E22",
+   "at": "D11 15:00",
+   "kind": "encounter",
+   "name": "Ettin, dire wolf, goblin boss",
+   "foes": {
+    "ettin": 1,
+    "dire_wolf": 1,
+    "goblin_boss": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B"
+   ],
+   "expect": {
+    "pool": 1500,
+    "share": 500,
+    "remainder": 0,
+    "total": 6728
+   }
+  },
+  {
+   "id": "A5F",
+   "at": "D11 15:30",
+   "kind": "advance",
+   "who": "F",
+   "level": 5,
+   "method": "rolled",
+   "face": 7,
+   "today": "unreachable",
+   "by": "player"
+  },
+  {
+   "id": "A5R",
+   "at": "D11 15:30",
+   "kind": "advance",
+   "who": "R",
+   "level": 5,
+   "method": "fixed",
+   "today": "unreachable",
+   "by": "gamemaster"
+  },
+  {
+   "id": "A5B",
+   "at": "D11 15:30",
+   "kind": "advance",
+   "who": "B",
+   "level": 5,
+   "method": "fixed",
+   "today": "unreachable",
+   "by": "gamemaster"
+  },
+  {
+   "id": "LR11",
+   "at": "D11 21:00",
+   "kind": "long_rest",
+   "minutes": 480
+  },
+  {
+   "id": "RS2",
+   "at": "D12 05:10",
+   "kind": "restart"
+  }
+ ],
+ "alternatives": [
+  {
+   "id": "ALT-1",
+   "name": "E1 with a stat-block companion (a Mastiff) also helping: existing policy, unchanged",
+   "replaces": "E1",
+   "foes": {
+    "goblin_warrior": 3,
+    "giant_frog": 1
+   },
+   "helpers": [
+    "F",
+    "R",
+    "B",
+    "mastiff"
+   ],
+   "expect": {
+    "pool": 200,
+    "share": 50,
+    "remainder": 0
+   }
+  },
+  {
+   "id": "ALT-2",
+   "name": "Long Rest attempted at D2 19:00",
+   "kind": "long_rest_attempt",
+   "at": "D2 19:00",
+   "after": "LR1",
+   "expect": "refused"
+  },
+  {
+   "id": "ALT-3",
+   "name": "Pools summed before flooring (wrong)",
+   "pools": [
+    200,
+    300,
+    300,
+    100,
+    50
+   ],
+   "helpers": 3,
+   "expect": {
+    "floored_once_per_encounter": 315,
+    "floored_on_the_sum": 316
+   }
+  }
+ ],
+ "e1_rounds": {
+  "speeds": {
+   "F": 30,
+   "R": 30,
+   "B": 30,
+   "goblin": 30,
+   "frog": 30
+  },
+  "rounds": [
+   {
+    "round": 1,
+    "turns": [
+     {
+      "who": "R",
+      "action": "Hide",
+      "bonus": null,
+      "move_ft": 25,
+      "dash": false,
+      "vectors": [
+       "M2-HID-01"
+      ],
+      "directed_by": "gamemaster (actor)"
+     },
+     {
+      "who": "F",
+      "action": "Attack (Greatsword)",
+      "bonus": null,
+      "move_ft": 30,
+      "dash": false,
+      "vectors": [],
+      "directed_by": "sojourner"
+     },
+     {
+      "who": "goblin A",
+      "action": "Attack (Scimitar)",
+      "bonus": null,
+      "move_ft": 10,
+      "dash": false,
+      "vectors": [],
+      "directed_by": "gamemaster"
+     },
+     {
+      "who": "goblin B",
+      "action": "Attack (Shortbow)",
+      "bonus": null,
+      "move_ft": 0,
+      "dash": false,
+      "vectors": [],
+      "directed_by": "gamemaster"
+     },
+     {
+      "who": "goblin C",
+      "action": "Dash",
+      "bonus": null,
+      "move_ft": 60,
+      "dash": true,
+      "vectors": [
+       "M2-DSH-01"
+      ],
+      "directed_by": "gamemaster"
+     },
+     {
+      "who": "B",
+      "action": "Attack (Greataxe)",
+      "bonus": "Rage",
+      "move_ft": 30,
+      "dash": false,
+      "vectors": [],
+      "directed_by": "gamemaster (actor)"
+     },
+     {
+      "who": "frog",
+      "action": "Attack (Bite: grapples B)",
+      "bonus": null,
+      "move_ft": 20,
+      "dash": false,
+      "vectors": [
+       "M2-GRP-04"
+      ],
+      "directed_by": "gamemaster"
+     }
+    ],
+    "reactions": []
+   },
+   {
+    "round": 2,
+    "turns": [
+     {
+      "who": "R",
+      "action": "Attack (Shortbow, from hiding)",
+      "bonus": null,
+      "move_ft": 0,
+      "dash": false,
+      "vectors": [
+       "M2-HID-06"
+      ],
+      "directed_by": "gamemaster (actor)"
+     },
+     {
+      "who": "F",
+      "action": "Attack (Unarmed Strike: Shove goblin A Prone)",
+      "bonus": null,
+      "move_ft": 0,
+      "dash": false,
+      "vectors": [
+       "M2-SHV-01"
+      ],
+      "directed_by": "sojourner"
+     },
+     {
+      "who": "goblin A",
+      "action": "Attack (Scimitar) after standing",
+      "bonus": null,
+      "move_ft": 15,
+      "dash": false,
+      "stands_up": true,
+      "vectors": [
+       "M2-AEC-05"
+      ],
+      "directed_by": "gamemaster"
+     },
+     {
+      "who": "goblin B",
+      "action": "Attack (Shortbow)",
+      "bonus": null,
+      "move_ft": 0,
+      "dash": false,
+      "vectors": [],
+      "directed_by": "gamemaster"
+     },
+     {
+      "who": "goblin C",
+      "action": "Attack (Scimitar)",
+      "bonus": null,
+      "move_ft": 30,
+      "dash": false,
+      "vectors": [],
+      "directed_by": "gamemaster",
+      "leaves_reach_of": [
+       "F"
+      ]
+     },
+     {
+      "who": "B",
+      "action": "Escape the grapple (Athletics)",
+      "bonus": "Extend Rage",
+      "move_ft": 0,
+      "dash": false,
+      "speed_0": true,
+      "vectors": [
+       "M2-GRP-04",
+       "M2-GRP-05"
+      ],
+      "directed_by": "gamemaster (actor)"
+     },
+     {
+      "who": "frog",
+      "action": "Attack (Bite)",
+      "bonus": null,
+      "move_ft": 0,
+      "dash": false,
+      "vectors": [],
+      "directed_by": "gamemaster"
+     }
+    ],
+    "reactions": [
+     {
+      "who": "F",
+      "on_turn_of": "goblin C",
+      "trigger": "goblin C leaves F's reach without Disengage",
+      "use": "Opportunity Attack (Greatsword)",
+      "vectors": [
+       "M2-AEC-03"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "budget": {
+  "file": "gameplay-toolbox.md",
+  "lines": [
+   840,
+   869
+  ],
+  "difficulty": "high"
+ },
+ "authority_examples": {
+  "file": "review-15d-m2/preparation/authority/data/examples.json",
+  "ids": [
+   "EX-03",
+   "EX-04",
+   "EX-05",
+   "EX-06",
+   "EX-07",
+   "EX-08",
+   "EX-09",
+   "EX-10",
+   "EX-11",
+   "EX-16"
+  ]
+ },
+ "party_file": "review-15d-m2/preparation/party/fixtures.json",
+ "dice_note": "player_rolls governs the hero's dice only. A companion's dice are backend rolls whatever the story's setting (party contract K-05, A-42).",
+ "encounter_inputs": "Encounters are illustrative GameMaster inputs, not prescriptions. Each creature's XP is valid only while it equals the XP its stat block prints (checked); if any differs, the ledger is invalid and must be recomputed.",
+ "party_contract": {
+  "file": "review-15d-m2/preparation/party/assumptions.json",
+  "ids": [
+   "A-04",
+   "A-05",
+   "A-11",
+   "A-17",
+   "A-20",
+   "A-21",
+   "A-24",
+   "A-29",
+   "A-32",
+   "A-42",
+   "A-43",
+   "A-44"
+  ]
+ }
+}

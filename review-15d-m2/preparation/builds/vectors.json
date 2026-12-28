@@ -1,0 +1,202 @@
+{
+  "schema": "m2-build-vectors/1",
+  "note": "Playable-intent level 1-5 build vectors for CRD Issue 15d (#231) M2, one per martial class key. Intent for future acceptance, not evidence that the product accepts them: 'today' states what the checkout's tables do, checked by check_builds.py. Proof key = '<id>.L<level>.<field>' for every 'expect' entry. HP: level_1, fixed or rolled (raw die); the Constitution modifier at the gain applies, and a later modifier rise adds 1 per level attained (character-creation.md:810#for each level you have attained). Increases at a level are applied after that level's Hit Point gain.",
+  "vectors": [
+    {
+      "id": "m2b.barbarian.orc_soldier",
+      "class_key": "classes.barbarian",
+      "species": {"key": "character_origins.orc"},
+      "background": {"key": "character_origins.soldier", "increases": {"strength": 2, "constitution": 1}, "equipment": "A", "tool_choice": {"record": "equipment.tools.gaming_set", "variant": "dice"}},
+      "base_scores": {"method": "standard_array", "scores": {"strength": 15, "dexterity": 13, "constitution": 14, "intelligence": 8, "wisdom": 12, "charisma": 10}},
+      "class_equipment": "A",
+      "items": ["equipment.weapons.greataxe", "equipment.weapons.handaxe", "equipment.weapons.spear", "equipment.weapons.shortbow"],
+      "armor": null, "shield": false, "base_ac": "unarmored_defense",
+      "skills": {"class": ["perception", "survival"]},
+      "levels": [
+        {"level": 1, "xp": 0, "hp": {"method": "level_1"}, "masteries": ["equipment.weapons.greataxe", "equipment.weapons.handaxe"],
+         "expect": {"scores": {"strength": 17, "dexterity": 13, "constitution": 15, "intelligence": 8, "wisdom": 12, "charisma": 10}, "saves": ["constitution", "strength"], "skills": ["athletics", "intimidation", "perception", "survival"], "weapons": ["martial", "simple"], "armor_training": ["light", "medium", "shield"], "tools": ["equipment.tools.gaming_set:dice"], "resistances": [], "gp": 29, "hp_max": 14, "ac": 13, "speed_walk": 30, "pb": 2, "res.rages": 2, "mastery_count": 2}},
+        {"level": 2, "xp": 300, "hp": {"method": "fixed"}, "expect": {"hp_max": 23, "ac": 13, "speed_walk": 30, "pb": 2, "res.rages": 2, "mastery_count": 2}},
+        {"level": 3, "xp": 900, "hp": {"method": "rolled", "roll": 4}, "subclass": "classes.barbarian.path_of_the_berserker", "primal_knowledge": "animal_handling", "expect": {"hp_max": 29, "ac": 13, "speed_walk": 30, "pb": 2, "res.rages": 3, "mastery_count": 2}},
+        {"level": 4, "xp": 2700, "hp": {"method": "fixed"}, "feat": {"key": "feats.ability_score_improvement", "increases": {"strength": 1, "constitution": 1}}, "add_masteries": ["equipment.weapons.spear"], "expect": {"scores": {"strength": 18, "dexterity": 13, "constitution": 16, "intelligence": 8, "wisdom": 12, "charisma": 10}, "hp_max": 42, "ac": 14, "speed_walk": 30, "pb": 2, "res.rages": 3, "mastery_count": 3}},
+        {"level": 5, "xp": 6500, "hp": {"method": "fixed"}, "expect": {"hp_max": 52, "ac": 14, "speed_walk": 40, "pb": 3, "res.rages": 3, "mastery_count": 3}}
+      ],
+      "spell_dependencies": [],
+      "prose_dependencies": ["Rage damage bonus and activation (classes.md:234#Level 1: Rage; typed rage_damage, activation not executed)", "Extra Attack (prose; economy refuses a second attack)", "Primal Knowledge Rage clause"],
+      "today": {
+        "gate": {"2": "table_admits", "3": "table_admits", "4": "table_refuses", "5": "table_refuses"},
+        "listed": {"attack": {"feats.savage_attacker": 1}, "check": {"classes.barbarian.rage": 1, "classes.barbarian.primal_knowledge": 3}, "initiative": {}, "save": {"classes.barbarian.danger_sense": 2}, "armor_class": {"classes.barbarian.unarmored_defense": 1}},
+        "executed_despite_listing": {
+          "classes.barbarian.unarmored_defense": "src/afterworlds/pipeline/rpg/defense.py:388#base_armor_class",
+          "classes.barbarian.rage": {"anchor": "src/afterworlds/pipeline/rpg/checks.py:788#- done.features",
+            "scope": "ability checks: typed Rage is lifted from the hold; not raging it changes nothing, raging a Strength check (contest included) gets its typed Advantage. Not executed: a raging check after an unrecorded end refuses (missing_state). Saves are a separate path (a standing Rage is executed unless the save imposes an early-end condition, saves.py shortcut)",
+            "evidence": ["src/afterworlds/pipeline/rpg/rage.py:725#CheckRage(features=frozenset(held", "tests/pipeline/rpg/test_rage.py:1210#def test_a_non_raging_barbarian_checks_once_rage_is_typed", "tests/pipeline/rpg/test_rage.py:1240#def test_a_raging_strength_contest_has_rage_advantage", "tests/pipeline/rpg/test_rage.py:1221#def test_a_raging_check_refuses_once_the_rage_ended_unrecorded"]},
+          "classes.barbarian.primal_knowledge": {"anchor": "src/afterworlds/pipeline/rpg/rage.py:728#if PRIMAL_KNOWLEDGE in held:",
+            "scope": "ability checks from Barbarian 3: lifted from the hold; while Rage stands, a check with one of the option's skills may use Strength (asked on the turn). Not executed: a raging contest with an option skill refuses (src/afterworlds/pipeline/rpg/checks.py:1179#if rage.strength_option); the option before the Rage stands is refused",
+            "evidence": ["src/afterworlds/pipeline/rpg/checks.py:1179#if rage.strength_option(character, skill) is not None:", "tests/pipeline/orchestrator/test_rage_turn.py:139#def test_rage_and_a_strength_option_check_on_a_delivered_turn", "tests/pipeline/rpg/test_rage.py:1228#def test_a_raging_contest_with_the_option_is_refused", "tests/pipeline/rpg/test_rage.py:1339#def test_a_strength_option_check_before_the_rage_is_refused"]},
+          "classes.barbarian.danger_sense": {"anchor": "src/afterworlds/pipeline/rpg/saves.py:617#frozenset({DANGER_SENSE}) if sensed is not None else frozenset()",
+            "scope": "Dexterity saves only (its one SAVE_CONTRIBUTORS relevance): typed Advantage, none while Incapacitated; no other save reads it",
+            "evidence": ["src/afterworlds/pipeline/rpg/saves.py:194#if ability is not AbilityScore.DEXTERITY or DANGER_SENSE not in _held_keys(", "tests/services/dnd5e_state/test_sheet_advancement.py:818#def test_a_barbarian_gaining_level_2_has_danger_sense_on_dexterity_saves"]}
+        }
+      }
+    },
+    {
+      "id": "m2b.fighter.human_criminal",
+      "class_key": "classes.fighter",
+      "species": {"key": "character_origins.human", "versatile_feat": "feats.skilled"},
+      "background": {"key": "character_origins.criminal", "increases": {"dexterity": 1, "constitution": 1, "intelligence": 1}, "equipment": "A"},
+      "base_scores": {"method": "standard_array", "scores": {"strength": 15, "dexterity": 12, "constitution": 14, "intelligence": 10, "wisdom": 13, "charisma": 8}},
+      "class_equipment": "A",
+      "items": ["equipment.weapons.greatsword", "equipment.weapons.flail", "equipment.weapons.javelin", "equipment.weapons.dagger"],
+      "armor": "equipment.armor.chain_mail", "shield": false, "base_ac": "default",
+      "fighting_style": {"key": "feats.great_weapon_fighting", "level": 1},
+      "skills": {"class": ["athletics", "perception"], "skillful": ["insight"], "skilled": ["arcana", "history", "investigation"]},
+      "levels": [
+        {"level": 1, "xp": 0, "hp": {"method": "level_1"}, "masteries": ["equipment.weapons.greatsword", "equipment.weapons.flail", "equipment.weapons.javelin"],
+         "expect": {"scores": {"strength": 15, "dexterity": 13, "constitution": 15, "intelligence": 11, "wisdom": 13, "charisma": 8}, "saves": ["constitution", "strength"], "skills": ["arcana", "athletics", "history", "insight", "investigation", "perception", "sleight_of_hand", "stealth"], "weapons": ["martial", "simple"], "armor_training": ["heavy", "light", "medium", "shield"], "tools": ["equipment.tools.thieves_tools"], "resistances": [], "gp": 20, "hp_max": 12, "ac": 16, "speed_walk": 30, "pb": 2, "res.second_wind": 2, "mastery_count": 3}},
+        {"level": 2, "xp": 300, "hp": {"method": "fixed"}, "expect": {"hp_max": 20, "ac": 16, "speed_walk": 30, "pb": 2, "res.second_wind": 2, "res.action_surge": 1, "mastery_count": 3}},
+        {"level": 3, "xp": 900, "hp": {"method": "fixed"}, "subclass": "classes.fighter.champion", "expect": {"hp_max": 28, "ac": 16, "speed_walk": 30, "pb": 2, "res.second_wind": 2, "res.action_surge": 1, "mastery_count": 3}},
+        {"level": 4, "xp": 2700, "hp": {"method": "fixed"}, "feat": {"key": "feats.grappler", "increases": {"strength": 1}}, "add_masteries": ["equipment.weapons.dagger"], "expect": {"scores": {"strength": 16, "dexterity": 13, "constitution": 15, "intelligence": 11, "wisdom": 13, "charisma": 8}, "hp_max": 36, "ac": 16, "speed_walk": 30, "pb": 2, "res.second_wind": 3, "res.action_surge": 1, "mastery_count": 4}},
+        {"level": 5, "xp": 6500, "hp": {"method": "rolled", "roll": 7}, "expect": {"hp_max": 45, "ac": 16, "speed_walk": 30, "pb": 3, "res.second_wind": 3, "res.action_surge": 1, "mastery_count": 4}}
+      ],
+      "spell_dependencies": [],
+      "prose_dependencies": ["Second Wind healing (prose)", "Action Surge (counter only, no operation)", "Extra Attack (prose)", "Grappler Punch and Grab (prose)"],
+      "today": {
+        "gate": {"2": "table_admits", "3": "table_refuses", "4": "table_refuses", "5": "table_admits"},
+        "listed": {"attack": {"feats.great_weapon_fighting": 1, "classes.fighter.champion.improved_critical": 3, "feats.grappler": 4}, "check": {"classes.fighter.tactical_mind": 2, "classes.fighter.champion.remarkable_athlete": 3}, "initiative": {"feats.alert": 1, "classes.fighter.champion.remarkable_athlete": 3}, "save": {}, "armor_class": {}},
+        "executed_despite_listing": {
+          "feats.great_weapon_fighting": "src/afterworlds/pipeline/rpg/attacks.py:1394#FIGHTING_STYLE_FEATS",
+          "classes.fighter.champion.remarkable_athlete": {"anchor": "src/afterworlds/pipeline/rpg/checks.py:1276#executed = frozenset({REMARKABLE_ATHLETE}) if athlete else frozenset()",
+            "scope": "Initiative and Strength (Athletics) checks get its typed Advantage; other checks never read it (src/afterworlds/pipeline/rpg/checks.py:1227#classes.fighter.champion.remarkable_athlete). The code path only: for this vector it is not reached, so no play credit",
+            "not_reached_by_this_vector": "every non-Initiative check of a Fighter 2+ refuses on Tactical Mind (listed, no executor), Athletics included; this vector's Initiative refuses on Alert (INITIATIVE_CONTRIBUTORS, no executor), shown on C27 in listed_probe.json; Fighter 3 is also refused by the table",
+            "evidence": ["tests/pipeline/rpg/test_champion_c24.py:286#def test_a_champion_3_rolls_initiative_with_advantage", "tests/pipeline/rpg/test_champion_c24.py:302#def test_a_champion_3_ordinary_check_is_still_masked_by_tactical_mind", "tests/pipeline/rpg/test_champion_c24.py:311#def test_beneath_tactical_mind_athletics_has_advantage_and_acrobatics_not", "src/afterworlds/pipeline/rpg/checks.py:137#classes.fighter.tactical_mind", "src/afterworlds/pipeline/rpg/checks.py:162#feats.alert"]}
+        }
+      }
+    },
+    {
+      "id": "m2b.rogue.halfling_criminal",
+      "class_key": "classes.rogue",
+      "species": {"key": "character_origins.halfling"},
+      "background": {"key": "character_origins.criminal", "increases": {"dexterity": 2, "constitution": 1}, "equipment": "A"},
+      "base_scores": {"method": "point_cost", "scores": {"strength": 8, "dexterity": 15, "constitution": 14, "intelligence": 12, "wisdom": 13, "charisma": 10}},
+      "class_equipment": "A",
+      "items": ["equipment.weapons.shortsword", "equipment.weapons.dagger", "equipment.weapons.shortbow"],
+      "armor": "equipment.armor.leather_armor", "shield": false, "base_ac": "default",
+      "skills": {"class": ["acrobatics", "deception", "investigation", "perception"], "expertise": ["perception", "stealth"]},
+      "levels": [
+        {"level": 1, "xp": 0, "hp": {"method": "level_1"}, "masteries": ["equipment.weapons.shortsword", "equipment.weapons.dagger"],
+         "expect": {"scores": {"strength": 8, "dexterity": 17, "constitution": 15, "intelligence": 12, "wisdom": 13, "charisma": 10}, "saves": ["dexterity", "intelligence"], "skills": ["acrobatics", "deception", "investigation", "perception", "sleight_of_hand", "stealth"], "weapons": ["equipment.weapons.hand_crossbow", "equipment.weapons.rapier", "equipment.weapons.scimitar", "equipment.weapons.shortsword", "equipment.weapons.whip", "simple"], "armor_training": ["light"], "tools": ["equipment.tools.thieves_tools"], "resistances": [], "gp": 24, "hp_max": 10, "ac": 14, "speed_walk": 30, "pb": 2, "mastery_count": 2}},
+        {"level": 2, "xp": 300, "hp": {"method": "rolled", "roll": 1}, "expect": {"hp_max": 13, "ac": 14, "speed_walk": 30, "pb": 2, "mastery_count": 2}},
+        {"level": 3, "xp": 900, "hp": {"method": "fixed"}, "subclass": "classes.rogue.thief", "expect": {"hp_max": 20, "ac": 14, "speed_walk": 30, "pb": 2, "mastery_count": 2}},
+        {"level": 4, "xp": 2700, "hp": {"method": "fixed"}, "feat": {"key": "feats.ability_score_improvement", "increases": {"dexterity": 2}}, "expect": {"scores": {"strength": 8, "dexterity": 19, "constitution": 15, "intelligence": 12, "wisdom": 13, "charisma": 10}, "hp_max": 27, "ac": 15, "speed_walk": 30, "pb": 2, "mastery_count": 2}},
+        {"level": 5, "xp": 6500, "hp": {"method": "fixed"}, "expect": {"hp_max": 34, "ac": 15, "speed_walk": 30, "pb": 3, "mastery_count": 2}}
+      ],
+      "spell_dependencies": [],
+      "prose_dependencies": ["Sneak Attack dice 1d6/1d6/2d6/2d6/3d6 (classes.md:6964#Level 1: Sneak Attack; table prose)", "Cunning Action, Steady Aim, Fast Hands, Cunning Strike (no operation)", "Thieves' Cant (language grant)"],
+      "today": {
+        "gate": {"2": "table_admits", "3": "table_refuses", "4": "table_refuses", "5": "table_admits"},
+        "listed": {"attack": {"classes.rogue.sneak_attack": 1, "character_origins.halfling": 1}, "check": {"character_origins.halfling/luck": 1}, "initiative": {"feats.alert": 1}, "save": {}, "armor_class": {"classes.rogue.uncanny_dodge": 5}},
+        "executed_despite_listing": {"character_origins.halfling": "src/afterworlds/pipeline/rpg/attacks.py:1395#luck_executable", "character_origins.halfling/luck": "src/afterworlds/pipeline/rpg/checks.py:803#luck_executable"}
+      }
+    },
+    {
+      "id": "m2b.monk.wood_elf_sage",
+      "class_key": "classes.monk",
+      "species": {"key": "character_origins.elf", "choices": {"elven_lineage": "wood_elf"}, "keen_senses": "perception"},
+      "background": {"key": "character_origins.sage", "increases": {"wisdom": 2, "constitution": 1}, "equipment": "A"},
+      "base_scores": {"method": "standard_array", "scores": {"strength": 12, "dexterity": 15, "constitution": 13, "intelligence": 10, "wisdom": 14, "charisma": 8}},
+      "class_equipment": "A",
+      "class_tool_choice": {"record": "equipment.tools.musical_instrument", "variant": "flute"},
+      "items": ["equipment.weapons.spear", "equipment.weapons.dagger", "equipment.weapons.quarterstaff"],
+      "armor": null, "shield": false, "base_ac": "unarmored_defense",
+      "skills": {"class": ["acrobatics", "stealth"]},
+      "levels": [
+        {"level": 1, "xp": 0, "hp": {"method": "level_1"}, "masteries": [],
+         "expect": {"scores": {"strength": 12, "dexterity": 15, "constitution": 14, "intelligence": 10, "wisdom": 16, "charisma": 8}, "saves": ["dexterity", "strength"], "skills": ["acrobatics", "arcana", "history", "perception", "stealth"], "weapons": ["equipment.weapons.hand_crossbow", "equipment.weapons.scimitar", "equipment.weapons.shortsword", "simple"], "armor_training": [], "tools": ["equipment.tools.calligraphers_supplies", "equipment.tools.musical_instrument:flute"], "resistances": [], "gp": 19, "hp_max": 10, "ac": 15, "speed_walk": 35, "pb": 2, "mastery_count": 0}},
+        {"level": 2, "xp": 300, "hp": {"method": "fixed"}, "expect": {"hp_max": 17, "ac": 15, "speed_walk": 45, "pb": 2, "res.focus_points": 2, "mastery_count": 0}},
+        {"level": 3, "xp": 900, "hp": {"method": "fixed"}, "subclass": "classes.monk.warrior_of_the_open_hand", "expect": {"hp_max": 24, "ac": 15, "speed_walk": 45, "pb": 2, "res.focus_points": 3, "mastery_count": 0}},
+        {"level": 4, "xp": 2700, "hp": {"method": "fixed"}, "feat": {"key": "feats.ability_score_improvement", "increases": {"dexterity": 1, "wisdom": 1}}, "expect": {"scores": {"strength": 12, "dexterity": 16, "constitution": 14, "intelligence": 10, "wisdom": 17, "charisma": 8}, "hp_max": 31, "ac": 16, "speed_walk": 45, "pb": 2, "res.focus_points": 4, "mastery_count": 0}},
+        {"level": 5, "xp": 6500, "hp": {"method": "fixed"}, "expect": {"hp_max": 38, "ac": 16, "speed_walk": 45, "pb": 3, "res.focus_points": 5, "mastery_count": 0}}
+      ],
+      "spell_dependencies": [
+        {"id": "magic_initiate_wizard", "source": "feats.magic_initiate", "from_level": 1, "spells": [], "anchor": "feats.md:31#Magic Initiate", "what": "two Wizard cantrips and one level 1 Wizard spell, unpicked"},
+        {"id": "wood_elf_l1", "source": "character_origins.elf/elven_lineage", "from_level": 1, "spells": ["spells.druidcraft"], "anchor": "character-origins.md:222#Druidcraft", "what": "cantrip"},
+        {"id": "wood_elf_l3", "source": "character_origins.elf/elven_lineage", "from_level": 3, "spells": ["spells.longstrider"], "anchor": "character-origins.md:223#Longstrider", "what": "1/Long Rest without a slot"},
+        {"id": "wood_elf_l5", "source": "character_origins.elf/elven_lineage", "from_level": 5, "spells": ["spells.pass_without_trace"], "anchor": "character-origins.md:224#Pass without Trace", "what": "1/Long Rest without a slot"}
+      ],
+      "prose_dependencies": ["Martial Arts die d6 to d8 at 5 (prose table)", "Monk's Focus actions, Uncanny Metabolism, Deflect Attacks, Slow Fall, Stunning Strike", "Open Hand Technique"],
+      "today": {
+        "gate": {"2": "table_refuses", "3": "table_refuses", "4": "table_refuses", "5": "table_refuses"},
+        "listed": {"attack": {"classes.monk.martial_arts": 1}, "check": {}, "initiative": {}, "save": {}, "armor_class": {"classes.monk.unarmored_defense": 1, "classes.monk.deflect_attacks": 3}},
+        "executed_despite_listing": {
+          "classes.monk.unarmored_defense": {"anchor": "src/afterworlds/pipeline/rpg/defense.py:422#fact = typed_base(index, record, component) if record in held else None",
+            "scope": "AC read against the Monk, with base_armor_class recorded as monk_unarmored_defense (offered on C27 by base_armor_class_options; reads 15 for this vector at level 1, listed_probe.json); with no choice recorded and a differing value it refuses (missing_state); inert behind a Shield or in armor (src/afterworlds/pipeline/rpg/defense.py:425#if MONK_UNARMORED not in typed). From Monk 3, Deflect Attacks (listed, no executor) refuses every AC read against the Monk first",
+            "evidence": ["src/afterworlds/pipeline/rpg/defense.py:428#held.discard(MONK_UNARMORED)", "src/afterworlds/pipeline/rpg/defense.py:509#the sheet records no choice", "tests/pipeline/rpg/test_rage_combat.py:1081#def test_monk_unarmored_defense_is_executed", "tests/pipeline/rpg/test_rage_combat.py:1104#def test_monk_unarmored_defense_is_inert_behind_a_shield", "tests/pipeline/orchestrator/test_m1_integrated_masks.py:110#def test_beneath_deflect_attacks_a_monks_armor_class_reads_unarmored_defense"]}
+        }
+      }
+    },
+    {
+      "id": "m2b.paladin.dwarf_acolyte",
+      "class_key": "classes.paladin",
+      "species": {"key": "character_origins.dwarf"},
+      "background": {"key": "character_origins.acolyte", "increases": {"charisma": 2, "wisdom": 1}, "equipment": "B"},
+      "base_scores": {"method": "standard_array", "scores": {"strength": 15, "dexterity": 10, "constitution": 13, "intelligence": 8, "wisdom": 12, "charisma": 14}},
+      "class_equipment": "A",
+      "items": ["equipment.weapons.longsword", "equipment.weapons.javelin"],
+      "armor": "equipment.armor.chain_mail", "shield": true, "base_ac": "default",
+      "fighting_style": {"key": "feats.defense", "level": 2},
+      "skills": {"class": ["athletics", "persuasion"]},
+      "levels": [
+        {"level": 1, "xp": 0, "hp": {"method": "level_1"}, "masteries": ["equipment.weapons.longsword", "equipment.weapons.javelin"],
+         "expect": {"scores": {"strength": 15, "dexterity": 10, "constitution": 13, "intelligence": 8, "wisdom": 13, "charisma": 16}, "saves": ["charisma", "wisdom"], "skills": ["athletics", "insight", "persuasion", "religion"], "weapons": ["martial", "simple"], "armor_training": ["heavy", "light", "medium", "shield"], "tools": ["equipment.tools.calligraphers_supplies"], "resistances": ["poison"], "gp": 59, "hp_max": 12, "ac": 18, "speed_walk": 30, "pb": 2, "slots": [2], "mastery_count": 2}},
+        {"level": 2, "xp": 300, "hp": {"method": "fixed"}, "expect": {"hp_max": 20, "ac": 19, "speed_walk": 30, "pb": 2, "slots": [2], "mastery_count": 2}},
+        {"level": 3, "xp": 900, "hp": {"method": "fixed"}, "subclass": "classes.paladin.oath_of_devotion", "expect": {"hp_max": 28, "ac": 19, "speed_walk": 30, "pb": 2, "slots": [3], "res.channel_divinity": 2, "mastery_count": 2}},
+        {"level": 4, "xp": 2700, "hp": {"method": "fixed"}, "feat": {"key": "feats.ability_score_improvement", "increases": {"strength": 2}}, "expect": {"scores": {"strength": 17, "dexterity": 10, "constitution": 13, "intelligence": 8, "wisdom": 13, "charisma": 16}, "hp_max": 36, "ac": 19, "speed_walk": 30, "pb": 2, "slots": [3], "res.channel_divinity": 2, "mastery_count": 2}},
+        {"level": 5, "xp": 6500, "hp": {"method": "fixed"}, "expect": {"hp_max": 44, "ac": 19, "speed_walk": 30, "pb": 3, "slots": [4, 2], "res.channel_divinity": 2, "mastery_count": 2}}
+      ],
+      "spell_dependencies": [
+        {"id": "paladin_prepared", "source": "classes.paladin.spellcasting", "from_level": 1, "spells": [], "anchor": "classes.md:5552#Spellcasting", "what": "prepared Paladin spells 2/3/4/5/6 (C27 prepared_spells) and slot use, unpicked"},
+        {"id": "magic_initiate_cleric", "source": "feats.magic_initiate", "from_level": 1, "spells": [], "anchor": "feats.md:31#Magic Initiate", "what": "two Cleric cantrips and one level 1 Cleric spell, unpicked"},
+        {"id": "devotion_spells", "source": "classes.paladin.oath_of_devotion.oath_of_devotion_spells", "from_level": 3, "spells": [], "anchor": "classes.md:5603#Paladin Subclass", "what": "always-prepared Oath spells (subclass table; not keyed here)"},
+        {"id": "paladins_smite", "source": "classes.paladin.paladins_smite", "from_level": 2, "spells": ["spells.divine_smite"], "anchor": "classes.md:5584#Divine Smite", "what": "always prepared, one free cast per Long Rest"},
+        {"id": "faithful_steed", "source": "classes.paladin.faithful_steed", "from_level": 5, "spells": ["spells.find_steed"], "anchor": "classes.md:5617#Find Steed", "what": "always prepared, one free cast per Long Rest"}
+      ],
+      "prose_dependencies": ["Lay on Hands pool 5 x Paladin level (classes.md:5544#Level 1: Lay On Hands)", "Channel Divinity uses typed; Divine Sense, Sacred Weapon not executed", "Extra Attack (prose)"],
+      "today": {
+        "gate": {"2": "table_refuses", "3": "table_refuses", "4": "table_refuses", "5": "table_refuses"},
+        "listed": {"attack": {}, "check": {}, "initiative": {}, "save": {}, "armor_class": {"feats.defense": 2}},
+        "executed_despite_listing": {"feats.defense": "src/afterworlds/pipeline/rpg/defense.py:478#fighting_style(index, state, DEFENSE)"},
+        "executed_note": "Defense's AC read is code for any holder; witnessed for a Fighter only (issue doc :3237)"
+      }
+    },
+    {
+      "id": "m2b.ranger.dragonborn_soldier",
+      "class_key": "classes.ranger",
+      "species": {"key": "character_origins.dragonborn", "choices": {"draconic_ancestry": "gold"}},
+      "background": {"key": "character_origins.soldier", "increases": {"dexterity": 2, "constitution": 1}, "equipment": "B", "tool_choice": {"record": "equipment.tools.gaming_set", "variant": "playing_cards"}},
+      "base_scores": {"method": "standard_array", "scores": {"strength": 12, "dexterity": 15, "constitution": 13, "intelligence": 10, "wisdom": 14, "charisma": 8}},
+      "class_equipment": "A",
+      "items": ["equipment.weapons.longbow", "equipment.weapons.scimitar", "equipment.weapons.shortsword"],
+      "armor": "equipment.armor.studded_leather_armor", "shield": false, "base_ac": "default",
+      "fighting_style": {"key": "feats.archery", "level": 2},
+      "skills": {"class": ["perception", "stealth", "survival"], "deft_explorer": ["stealth"]},
+      "levels": [
+        {"level": 1, "xp": 0, "hp": {"method": "level_1"}, "masteries": ["equipment.weapons.longbow", "equipment.weapons.scimitar"],
+         "expect": {"scores": {"strength": 12, "dexterity": 17, "constitution": 14, "intelligence": 10, "wisdom": 14, "charisma": 8}, "saves": ["dexterity", "strength"], "skills": ["athletics", "intimidation", "perception", "stealth", "survival"], "weapons": ["martial", "simple"], "armor_training": ["light", "medium", "shield"], "tools": ["equipment.tools.gaming_set:playing_cards"], "gp": 57, "hp_max": 12, "ac": 15, "speed_walk": 30, "pb": 2, "slots": [2], "res.favored_enemy": 2, "resistances": ["fire"], "mastery_count": 2}},
+        {"level": 2, "xp": 300, "hp": {"method": "fixed"}, "expect": {"hp_max": 20, "ac": 15, "speed_walk": 30, "pb": 2, "slots": [2], "res.favored_enemy": 2, "mastery_count": 2}},
+        {"level": 3, "xp": 900, "hp": {"method": "rolled", "roll": 10}, "subclass": "classes.ranger.hunter", "expect": {"hp_max": 32, "ac": 15, "speed_walk": 30, "pb": 2, "slots": [3], "res.favored_enemy": 2, "mastery_count": 2}},
+        {"level": 4, "xp": 2700, "hp": {"method": "fixed"}, "feat": {"key": "feats.ability_score_improvement", "increases": {"dexterity": 2}}, "expect": {"scores": {"strength": 12, "dexterity": 19, "constitution": 14, "intelligence": 10, "wisdom": 14, "charisma": 8}, "hp_max": 40, "ac": 16, "speed_walk": 30, "pb": 2, "slots": [3], "res.favored_enemy": 2, "mastery_count": 2}},
+        {"level": 5, "xp": 6500, "hp": {"method": "fixed"}, "expect": {"hp_max": 48, "ac": 16, "speed_walk": 30, "pb": 3, "slots": [4, 2], "res.favored_enemy": 3, "mastery_count": 2}}
+      ],
+      "spell_dependencies": [
+        {"id": "ranger_prepared", "source": "classes.ranger.spellcasting", "from_level": 1, "spells": [], "anchor": "classes.md:6321#Spellcasting", "what": "prepared Ranger spells 2/3/4/5/6 and slot use, unpicked"},
+        {"id": "favored_enemy", "source": "classes.ranger.favored_enemy", "from_level": 1, "spells": ["spells.hunters_mark"], "anchor": "classes.md:6341#Hunter's Mark", "what": "always prepared, free casts per res.favored_enemy"}
+      ],
+      "prose_dependencies": ["Breath Weapon (prose)", "Hunter's Prey and Hunter's Lore", "Extra Attack (prose)", "Deft Explorer's two languages (classes.md:6352#Level 2: Deft Explorer; no language choice at a gain)"],
+      "today": {
+        "gate": {"2": "table_refuses", "3": "table_refuses", "4": "table_refuses", "5": "table_refuses"},
+        "listed": {"attack": {"feats.savage_attacker": 1, "feats.archery": 2, "classes.ranger.hunter.hunters_prey": 3}, "check": {}, "initiative": {}, "save": {}, "armor_class": {}},
+        "executed_despite_listing": {"feats.archery": "src/afterworlds/pipeline/rpg/attacks.py:1394#FIGHTING_STYLE_FEATS"}
+      }
+    }
+  ]
+}

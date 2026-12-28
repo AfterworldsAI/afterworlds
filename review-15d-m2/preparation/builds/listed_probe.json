@@ -1,0 +1,39 @@
+{
+ "projection": "25e1654b-2db5-5d8a-b340-f0a060407f29",
+ "monk_1_default_recorded": {
+  "offered": [
+   "default",
+   "monk_unarmored_defense"
+  ],
+  "ac": {
+   "value": 12,
+   "source": "play.d20_tests/base_ac"
+  }
+ },
+ "monk_1_unarmored_recorded": {
+  "offered": [
+   "default",
+   "monk_unarmored_defense"
+  ],
+  "ac": {
+   "value": 15,
+   "source": "classes.monk.unarmored_defense"
+  }
+ },
+ "monk_3_unarmored_recorded": {
+  "offered": [
+   "default",
+   "monk_unarmored_defense"
+  ],
+  "ac": "refused (unsupported_capability): the target's classes.monk.deflect_attacks can change attacks against it and is not executable here"
+ },
+ "champion_3": {
+  "initiative_builder_feats": {
+   "expression": "2d20kh1",
+   "advantage": [
+    "classes.fighter.champion.remarkable_athlete/remarkable_athlete"
+   ]
+  },
+  "initiative_with_alert": "refused (unsupported_capability): feature or feat feats.alert can contribute to this check and is not executable here"
+ }
+}

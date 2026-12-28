@@ -1,0 +1,598 @@
+{
+ "projection": "25e1654b-2db5-5d8a-b340-f0a060407f29",
+ "model": {
+  "state_fields": [
+   "ability_adjustments",
+   "ability_scores",
+   "active_effects",
+   "alignment",
+   "armor_training",
+   "background",
+   "base_armor_class",
+   "choices",
+   "classes",
+   "condition_immunities",
+   "conditions",
+   "creature_type",
+   "currency",
+   "damage_responses",
+   "death_state",
+   "experience_points",
+   "feats",
+   "hazards",
+   "heroic_inspiration",
+   "heroic_inspiration_hidden_reroll",
+   "heroic_warrior_hidden_turn",
+   "hit_point_dice",
+   "hit_point_gains",
+   "hit_points",
+   "languages",
+   "level_history",
+   "persistent_rage_hidden_initiative",
+   "primal_strength_skills",
+   "relentless_endurance_hidden_drop",
+   "rest_anchors",
+   "saving_throw_proficiencies",
+   "senses",
+   "size",
+   "skill_proficiencies",
+   "skill_specializations",
+   "species",
+   "speeds",
+   "spell_access",
+   "spell_slot_pools",
+   "state_schema_version",
+   "tool_proficiencies",
+   "usage_counters",
+   "weapon_proficiencies"
+  ],
+  "extra": "forbid",
+  "proposal_with_invented_field": {
+   "items": "Extra inputs are not permitted",
+   "starting_equipment_option": "Extra inputs are not permitted",
+   "ability_score_method": "Extra inputs are not permitted",
+   "weapon_masteries": "Extra inputs are not permitted"
+  },
+  "mastery_edit_records": {
+   "choices": "[{\"choice_id\": \"classes.fighter:weapon_mastery\", \"source\": {\"record_key\": \"classes.fighter.weapon_mastery\", \"component_key\": \"weapon_mastery\", \"choice_id\": null}, \"schema_id\": \"e38b100f91c72f42d722e09af6c8f20f5a246aeb05453b253e0b74565ca4ad64\", \"selected\": [{\"kind\": \"record\", \"record_key\": \"equipment.weapons.flail\"}, {\"kind\": \"record\", \"record_key\": \"equipment.weapons.greatsword\"}, {\"kind\": \"record"
+  },
+  "fighting_style_edit_records": {
+   "feats": "[{\"feat_record_key\": \"feats.great_weapon_fighting\", \"source\": {\"record_key\": \"classes.fighter.fighting_style\", \"component_key\": \"fighting_style\", \"choice_id\": null}, \"choice_ids\": []}]"
+  }
+ },
+ "vectors": {
+  "m2b.barbarian.orc_soldier": {
+   "level_1_scores_and_background": "no finding",
+   "mastery": {
+    "sample_key": [
+     "weapon_mastery:classes.barbarian.weapon_mastery:weapon_mastery:equipment.weapons.battleaxe"
+    ],
+    "product_offers": [
+     [
+      "weapon mastery kind",
+      2
+     ]
+    ],
+    "product_weapons": 28,
+    "checker_admits": 28,
+    "same_set": true,
+    "only_product": [],
+    "only_checker": [],
+    "vector_picks": [
+     "equipment.weapons.greataxe",
+     "equipment.weapons.handaxe"
+    ],
+    "vector_picks_through_product_edit": "accepted"
+   },
+   "tools": {
+    "equipment.tools.gaming_set": {
+     "product": [
+      "dice",
+      "dragonchess",
+      "playing_cards",
+      "three_dragon_ante"
+     ],
+     "checker_oracle_same": true,
+     "vector_variant": "dice",
+     "tool_variant_failure": null
+    }
+   },
+   "fighting_style": "no Fighting Style",
+   "level_4_feat": {
+    "vector_feat": "feats.ability_score_improvement",
+    "feat_choices": 1,
+    "options": 5,
+    "offered_key": "feat_legality:take:classes.barbarian.ability_score_improvement:ability_score_improvement:feats.ability_score_improvement",
+    "grappler_offered": true
+   },
+   "gains": {
+    "2": {
+     "table": "table_admits",
+     "gain_refusal": "advances",
+     "agrees": true
+    },
+    "3": {
+     "table": "table_admits",
+     "gain_refusal": "advances",
+     "agrees": true
+    },
+    "4": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 4 in this class brings ability score improvement, rages, weapon mastery, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "5": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 5 in this class brings extra attack, fast movement, rages, weapon mastery, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    }
+   }
+  },
+  "m2b.fighter.human_criminal": {
+   "level_1_scores_and_background": "no finding",
+   "mastery": {
+    "sample_key": [
+     "weapon_mastery:classes.fighter.weapon_mastery:weapon_mastery:equipment.weapons.battleaxe"
+    ],
+    "product_offers": [
+     [
+      "weapon mastery kind",
+      3
+     ]
+    ],
+    "product_weapons": 38,
+    "checker_admits": 38,
+    "same_set": true,
+    "only_product": [],
+    "only_checker": [],
+    "vector_picks": [
+     "equipment.weapons.greatsword",
+     "equipment.weapons.flail",
+     "equipment.weapons.javelin"
+    ],
+    "vector_picks_through_product_edit": "accepted"
+   },
+   "tools": "no tool choice",
+   "fighting_style": {
+    "level": 1,
+    "offered": 4,
+    "vector": "feats.great_weapon_fighting",
+    "offered_key": "fighting_style:classes.fighter.fighting_style:fighting_style:feat:feats.great_weapon_fighting",
+    "through_product_edit": "accepted",
+    "offers_by_kind": {
+     "Fighting Style": 4
+    },
+    "non_feat_offers": []
+   },
+   "level_4_feat": {
+    "vector_feat": "feats.grappler",
+    "feat_choices": 1,
+    "options": 5,
+    "offered_key": "feat_legality:take:classes.fighter.ability_score_improvement:ability_score_improvement:feats.grappler",
+    "grappler_offered": true
+   },
+   "gains": {
+    "2": {
+     "table": "table_admits",
+     "gain_refusal": "advances",
+     "agrees": true
+    },
+    "3": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 3 in this class brings fighter subclass, second wind, weapon mastery, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "4": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 4 in this class brings ability score improvement, second wind, weapon mastery, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "5": {
+     "table": "table_admits",
+     "gain_refusal": "advances",
+     "agrees": true
+    }
+   }
+  },
+  "m2b.rogue.halfling_criminal": {
+   "level_1_scores_and_background": "no finding",
+   "mastery": {
+    "sample_key": [
+     "weapon_mastery:classes.rogue.weapon_mastery:weapon_mastery:equipment.weapons.club"
+    ],
+    "product_offers": [
+     [
+      "weapon mastery kind",
+      2
+     ]
+    ],
+    "product_weapons": 19,
+    "checker_admits": 19,
+    "same_set": true,
+    "only_product": [],
+    "only_checker": [],
+    "vector_picks": [
+     "equipment.weapons.shortsword",
+     "equipment.weapons.dagger"
+    ],
+    "vector_picks_through_product_edit": "accepted"
+   },
+   "tools": "no tool choice",
+   "fighting_style": "no Fighting Style",
+   "level_4_feat": {
+    "vector_feat": "feats.ability_score_improvement",
+    "feat_choices": 1,
+    "options": 5,
+    "offered_key": "feat_legality:take:classes.rogue.ability_score_improvement:ability_score_improvement:feats.ability_score_improvement",
+    "grappler_offered": true
+   },
+   "gains": {
+    "2": {
+     "table": "table_admits",
+     "gain_refusal": "advances",
+     "agrees": true
+    },
+    "3": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 3 in this class brings rogue subclass, steady aim, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "4": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 4 in this class brings ability score improvement, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "5": {
+     "table": "table_admits",
+     "gain_refusal": "advances",
+     "agrees": true
+    }
+   }
+  },
+  "m2b.monk.wood_elf_sage": {
+   "level_1_scores_and_background": "no finding",
+   "mastery": {
+    "sample_key": [],
+    "product_offers": [],
+    "product_weapons": 0,
+    "checker_admits": 0,
+    "same_set": null,
+    "only_product": [],
+    "only_checker": [],
+    "vector_picks": [],
+    "vector_picks_through_product_edit": "no pick"
+   },
+   "tools": {
+    "equipment.tools.musical_instrument": {
+     "product": [
+      "bagpipes",
+      "drum",
+      "dulcimer",
+      "flute",
+      "horn",
+      "lute",
+      "lyre",
+      "pan_flute",
+      "shawm",
+      "viol"
+     ],
+     "checker_oracle_same": true,
+     "vector_variant": "flute",
+     "tool_variant_failure": null
+    }
+   },
+   "fighting_style": "no Fighting Style",
+   "level_4_feat": {
+    "vector_feat": "feats.ability_score_improvement",
+    "feat_choices": 1,
+    "options": 5,
+    "offered_key": "feat_legality:take:classes.monk.ability_score_improvement:ability_score_improvement:feats.ability_score_improvement",
+    "grappler_offered": true
+   },
+   "gains": {
+    "2": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 2 in this class brings monks focus, unarmored movement, uncanny metabolism, focus points, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "3": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 3 in this class brings deflect attacks, monk subclass, focus points, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "4": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 4 in this class brings ability score improvement, slow fall, focus points, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "5": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 5 in this class brings extra attack, stunning strike, focus points, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    }
+   }
+  },
+  "m2b.paladin.dwarf_acolyte": {
+   "level_1_scores_and_background": "no finding",
+   "mastery": {
+    "sample_key": [
+     "weapon_mastery:classes.paladin.weapon_mastery:weapon_mastery:equipment.weapons.battleaxe"
+    ],
+    "product_offers": [
+     [
+      "weapon mastery kind",
+      2
+     ]
+    ],
+    "product_weapons": 38,
+    "checker_admits": 38,
+    "same_set": true,
+    "only_product": [],
+    "only_checker": [],
+    "vector_picks": [
+     "equipment.weapons.longsword",
+     "equipment.weapons.javelin"
+    ],
+    "vector_picks_through_product_edit": "accepted"
+   },
+   "tools": "no tool choice",
+   "fighting_style": {
+    "level": 2,
+    "offered": 12,
+    "vector": "feats.defense",
+    "offered_key": "fighting_style:classes.paladin.fighting_style:fighting_style:feat:feats.defense",
+    "through_product_edit": "accepted",
+    "offers_by_kind": {
+     "Fighting Style": 5,
+     "Blessed Warrior cantrip (only with Blessed Warrior)": 7
+    },
+    "non_feat_offers": [
+     "fighting_style:classes.paladin.fighting_style:blessed_warrior:cantrip:spells.guidance",
+     "fighting_style:classes.paladin.fighting_style:blessed_warrior:cantrip:spells.light",
+     "fighting_style:classes.paladin.fighting_style:blessed_warrior:cantrip:spells.mending",
+     "fighting_style:classes.paladin.fighting_style:blessed_warrior:cantrip:spells.resistance",
+     "fighting_style:classes.paladin.fighting_style:blessed_warrior:cantrip:spells.sacred_flame",
+     "fighting_style:classes.paladin.fighting_style:blessed_warrior:cantrip:spells.spare_the_dying",
+     "fighting_style:classes.paladin.fighting_style:blessed_warrior:cantrip:spells.thaumaturgy",
+     "fighting_style:classes.paladin.fighting_style:blessed_warrior:warrior"
+    ]
+   },
+   "level_4_feat": {
+    "vector_feat": "feats.ability_score_improvement",
+    "feat_choices": 1,
+    "options": 5,
+    "offered_key": "feat_legality:take:classes.paladin.ability_score_improvement:ability_score_improvement:feats.ability_score_improvement",
+    "grappler_offered": true
+   },
+   "gains": {
+    "2": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 2 in this class brings fighting style, paladins smite, prepared spells, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "3": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 3 in this class brings channel divinity, channel divinity, paladin subclass, prepared spells, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "4": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 4 in this class brings channel divinity, ability score improvement, prepared spells, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "5": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 5 in this class brings channel divinity, extra attack, faithful steed, prepared spells, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    }
+   }
+  },
+  "m2b.ranger.dragonborn_soldier": {
+   "level_1_scores_and_background": "no finding",
+   "mastery": {
+    "sample_key": [
+     "weapon_mastery:classes.ranger.weapon_mastery:weapon_mastery:equipment.weapons.battleaxe"
+    ],
+    "product_offers": [
+     [
+      "weapon mastery kind",
+      2
+     ]
+    ],
+    "product_weapons": 38,
+    "checker_admits": 38,
+    "same_set": true,
+    "only_product": [],
+    "only_checker": [],
+    "vector_picks": [
+     "equipment.weapons.longbow",
+     "equipment.weapons.scimitar"
+    ],
+    "vector_picks_through_product_edit": "accepted"
+   },
+   "tools": {
+    "equipment.tools.gaming_set": {
+     "product": [
+      "dice",
+      "dragonchess",
+      "playing_cards",
+      "three_dragon_ante"
+     ],
+     "checker_oracle_same": true,
+     "vector_variant": "playing_cards",
+     "tool_variant_failure": null
+    }
+   },
+   "fighting_style": {
+    "level": 2,
+    "offered": 16,
+    "vector": "feats.archery",
+    "offered_key": "fighting_style:classes.ranger.fighting_style:fighting_style:feat:feats.archery",
+    "through_product_edit": "accepted",
+    "offers_by_kind": {
+     "Fighting Style": 5,
+     "Druidic Warrior cantrip (only with Druidic Warrior)": 11
+    },
+    "non_feat_offers": [
+     "fighting_style:classes.ranger.fighting_style:druidic_warrior:cantrip:spells.druidcraft",
+     "fighting_style:classes.ranger.fighting_style:druidic_warrior:cantrip:spells.elementalism",
+     "fighting_style:classes.ranger.fighting_style:druidic_warrior:cantrip:spells.guidance",
+     "fighting_style:classes.ranger.fighting_style:druidic_warrior:cantrip:spells.mending",
+     "fighting_style:classes.ranger.fighting_style:druidic_warrior:cantrip:spells.message",
+     "fighting_style:classes.ranger.fighting_style:druidic_warrior:cantrip:spells.poison_spray",
+     "fighting_style:classes.ranger.fighting_style:druidic_warrior:cantrip:spells.produce_flame",
+     "fighting_style:classes.ranger.fighting_style:druidic_warrior:cantrip:spells.resistance",
+     "fighting_style:classes.ranger.fighting_style:druidic_warrior:cantrip:spells.shillelagh",
+     "fighting_style:classes.ranger.fighting_style:druidic_warrior:cantrip:spells.spare_the_dying",
+     "fighting_style:classes.ranger.fighting_style:druidic_warrior:cantrip:spells.starry_wisp",
+     "fighting_style:classes.ranger.fighting_style:druidic_warrior:warrior"
+    ]
+   },
+   "level_4_feat": {
+    "vector_feat": "feats.ability_score_improvement",
+    "feat_choices": 1,
+    "options": 5,
+    "offered_key": "feat_legality:take:classes.ranger.ability_score_improvement:ability_score_improvement:feats.ability_score_improvement",
+    "grappler_offered": true
+   },
+   "gains": {
+    "2": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 2 in this class brings deft explorer, fighting style, favored enemy, prepared spells, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "3": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 3 in this class brings ranger subclass, favored enemy, prepared spells, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "4": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 4 in this class brings ability score improvement, favored enemy, prepared spells, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    },
+    "5": {
+     "table": "table_refuses",
+     "gain_refusal": "Level 5 in this class brings extra attack, favored enemy, prepared spells, which needs a choice or a sheet change this sheet cannot record yet.",
+     "agrees": true
+    }
+   }
+  }
+ },
+ "species_refusal_witness": {
+  "classes.fighter@5 as character_origins.dragonborn": "Character level 5 brings Draconic Flight from this character's species, which this sheet cannot record yet.",
+  "classes.rogue@5 as character_origins.elf": "Character level 5 brings an Elven Lineage spell from this character's species, which this sheet cannot record yet.",
+  "classes.barbarian@3 as character_origins.tiefling": "Character level 3 brings a Fiendish Legacy spell from this character's species, which this sheet cannot record yet."
+ },
+ "controls_through_product": {
+  "ctl.background_off_list": {
+   "checker": [
+    "background_increase_off_list"
+   ],
+   "product": [
+    "inconsistent ability_adjustments: an increase: character_origins.soldier/ability_scores cannot increase wisdom"
+   ]
+  },
+  "ctl.background_pattern": {
+   "checker": [
+    "background_increase_pattern"
+   ],
+   "product": [
+    "inconsistent ability_adjustments: an increase: character_origins.criminal/ability_scores: increases [2, 2] are not one of its patterns [[1, 1, 1], [2, 1]]"
+   ]
+  },
+  "ctl.standard_array_not_permutation": {
+   "checker": [
+    "base_scores_invalid"
+   ],
+   "product": "no finding"
+  },
+  "ctl.point_cost_over_27": {
+   "checker": [
+    "point_cost_exceeded"
+   ],
+   "product": "no finding"
+  },
+  "ctl.grappler_below_13": {
+   "checker": [
+    "feat_prerequisite"
+   ],
+   "product": {
+    "grappler_offered": false
+   }
+  },
+  "ctl.rogue_mastery_unproficient": {
+   "checker": [
+    "mastery_not_proficient"
+   ],
+   "product": "not offered: ['equipment.weapons.longsword']"
+  },
+  "ctl.barbarian_ranged_mastery": {
+   "checker": [
+    "mastery_not_melee"
+   ],
+   "product": "not offered: ['equipment.weapons.longbow']"
+  },
+  "ctl.monk_mastery": {
+   "checker": [
+    "mastery_not_granted"
+   ],
+   "product": "not offered: ['equipment.weapons.spear']"
+  },
+  "ctl.fighter_four_masteries_at_1": {
+   "checker": [
+    "mastery_count"
+   ],
+   "product": "PROBE ERROR InvalidStateError: inconsistent at choices: classes.fighter.weapon_mastery/weapon_mastery records 4 kinds of weapon; Fighter 1 allows 3; choose no more than that @ 603"
+  },
+  "ctl.paladin_style_at_1": {
+   "checker": [
+    "fighting_style_level"
+   ],
+   "product": "not offered"
+  },
+  "ctl.rogue_style": {
+   "checker": [
+    "fighting_style_not_granted"
+   ],
+   "product": "not offered"
+  },
+  "ctl.tool_variant_unknown": {
+   "checker": [
+    "tool_variant"
+   ],
+   "product": {
+    "equipment.tools.gaming_set": {
+     "product": [
+      "dice",
+      "dragonchess",
+      "playing_cards",
+      "three_dragon_ante"
+     ],
+     "checker_oracle_same": true,
+     "vector_variant": "chess",
+     "tool_variant_failure": "'chess' is not a typed kind of equipment.tools.gaming_set/gaming_set"
+    }
+   }
+  },
+  "ctl.tool_variant_wrong_tool": {
+   "checker": [
+    "tool_variant"
+   ],
+   "product": {
+    "equipment.tools.gaming_set": {
+     "product": [
+      "dice",
+      "dragonchess",
+      "playing_cards",
+      "three_dragon_ante"
+     ],
+     "checker_oracle_same": true,
+     "vector_variant": "flute",
+     "tool_variant_failure": "'flute' is not a typed kind of equipment.tools.gaming_set/gaming_set"
+    }
+   }
+  }
+ },
+ "gains_agree_with_table": true
+}

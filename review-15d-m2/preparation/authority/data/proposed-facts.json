@@ -1,0 +1,373 @@
+{
+ "about": "Proposed M2 rules-package data work and runtime-only items, prioritized, for ONE integrated M2 candidate (one reviewed successor, C28, unless a concrete semantic decision forces a split). Planning only: no fact, family or schema below is accepted, drafted or recorded. 'shape' is a lead from C27's existing families, not a schema design. components are existing C27 ids; tools/m2_probe.py checks they exist and computes which certificate fingerprints move (recertification). Priority: P0 = runtime over existing authority (no successor); P1 = blocks an ordinary martial turn or rest; P2 = level 1-5 option a martial party will reach; P3 = surfaced boundary (decision needed before any work).",
+ "proposals": [
+  {
+   "id": "P0-01",
+   "priority": "P0",
+   "title": "Long Rest Exhaustion reduction",
+   "components": [
+    "glossary.exhaustion/removing_exhaustion_levels",
+    "glossary.long_rest/benefits"
+   ],
+   "clauses": "Execute the typed -1 level on a finished Long Rest instead of refusing.",
+   "shape": "none: authority exists (EX-16)",
+   "judgment": "deterministic",
+   "depends_on": [],
+   "runtime": "rest.py Long Rest benefits",
+   "unblocks": "Long Rest by an exhausted character",
+   "changes_facts": false
+  },
+  {
+   "id": "P0-02",
+   "priority": "P0",
+   "title": "Level gains for typed or guarded level 1-5 features",
+   "components": [
+    "character_creation.level_advancement"
+   ],
+   "clauses": "Extend REVIEWED_LEVELS / REVIEWED_SUBCLASSES only where every gained feature executes or refuses precisely in play: Monk 2 (Unarmored Movement typed), Barbarian 5 (Fast Movement typed; Extra Attack guarded), each class's level 4 (feat_choice typed; ASI and the level-4 general feats). Not in M2: gaining level 1 of a new class at a later character level is multiclassing (M4); single-class creation at level 1 is the setup path, validated by sheet legality, not an advancement gain. Casting deferred to M3 never blocks a gain: Paladin and Ranger levels 2-5 advance with their nonspell features (level 1 is creation), and spell entitlements stay unchosen (the unchosen-subclass precedent, checks.refuse_unchosen_subclass) while casting refuses by name. Species grants at character levels 3 and 5 (Elf, Tiefling spells; Dragonborn Draconic Flight; Goliath Large Form) are admitted: each is fixed by the recorded species choice and the level, and its use is refused by name until its operation exists (see P3-03).",
+   "shape": "none: code review of the advancement gate and advancement.SPECIES_LEVEL_GRANTS",
+   "judgment": "player choice at gain (feat, subclass, mastery, expertise)",
+   "depends_on": [],
+   "runtime": "advancement.py (REVIEWED_LEVELS, SPECIES_LEVEL_GRANTS)",
+   "unblocks": "advancing a martial party to 5 (with P1 items)",
+   "changes_facts": false
+  },
+  {
+   "id": "P1-01",
+   "priority": "P1",
+   "title": "Extra Attack (Barbarian, Fighter, Monk, Paladin, Ranger 5)",
+   "components": [
+    "classes.barbarian.extra_attack/extra_attack",
+    "classes.fighter.extra_attack/extra_attack",
+    "classes.monk.extra_attack/extra_attack",
+    "classes.paladin.extra_attack/extra_attack",
+    "classes.ranger.extra_attack/extra_attack"
+   ],
+   "clauses": "Attack action allows two attack rolls.",
+   "shape": "reuse: action_allowance (glossary.attack/attack_roll types count 1); confirm the 'per' vocabulary",
+   "judgment": "deterministic",
+   "depends_on": [],
+   "runtime": "economy._attack_costs (economy.py:151)",
+   "unblocks": "every level-5 martial attack sequence",
+   "changes_facts": true
+  },
+  {
+   "id": "P1-02",
+   "priority": "P1",
+   "title": "Sneak Attack and its table column",
+   "components": [
+    "classes.rogue.sneak_attack/sneak_attack",
+    "classes.rogue/progression"
+   ],
+   "clauses": "Extra d6s by Rogue level (1,1,2,2,3 at 1-5); once per turn; Advantage, or an ally within 5 ft of the target, not Incapacitated, and no Disadvantage; Finesse or Ranged weapon; weapon's damage type.",
+   "shape": "likely new family (dice-by-level extra damage with eligibility); progression column as a counter or on the fact (Rage Damage pattern)",
+   "judgment": "deterministic; ally position from #211",
+   "depends_on": [],
+   "runtime": "attacks.py:1465",
+   "unblocks": "Rogue Finesse/Ranged attacks",
+   "changes_facts": true
+  },
+  {
+   "id": "P1-03",
+   "priority": "P1",
+   "title": "Martial Arts",
+   "components": [
+    "classes.monk.martial_arts/martial_arts",
+    "classes.monk.martial_arts/martial_arts_die",
+    "classes.monk.martial_arts/dexterous_attacks",
+    "classes.monk.martial_arts/bonus_unarmed_strike"
+   ],
+   "clauses": "Monk weapons (Simple Melee; Martial Melee with Light); while unarmed or only Monk weapons, no armor, no Shield: die 1d6 (1-4) / 1d8 (5) in place of normal damage, Dexterity for attack, damage and Grapple/Shove DC, Unarmed Strike as a Bonus Action.",
+   "shape": "likely new families (weapon-set definition, damage-die replacement by level, ability substitution); bonus strike may reuse action_allowance",
+   "judgment": "deterministic; player chooses to roll the die / use Dexterity",
+   "depends_on": [
+    "P1-04"
+   ],
+   "runtime": "attacks.ATTACK_CONTRIBUTORS (holder-wide refusal)",
+   "unblocks": "any Monk attack",
+   "changes_facts": true
+  },
+  {
+   "id": "P1-04",
+   "priority": "P1",
+   "title": "Grapple, Shove and escaping a grapple",
+   "components": [
+    "glossary.unarmed_strike/grapple_option",
+    "glossary.unarmed_strike/shove_option",
+    "glossary.grappling"
+   ],
+   "clauses": "Target's Strength-or-Dexterity save (target chooses), DC 8 + Strength + PB; no more than one size larger; a free hand (Grapple); push 5 ft or Prone (shover chooses); escape check against the DC; ending conditions.",
+   "shape": "new facts on existing components; the size limit follows the source (rules-glossary.md:1499, :1501) and typing it needs the validation widening known_unknowns.md tracks as 'Counterpart establishment outside transport' (implementation only, no policy question)",
+   "judgment": "deterministic; target and shover choices are theirs",
+   "depends_on": [],
+   "runtime": "attacks.py:359-366 refusal; #211 forced movement for the push",
+   "unblocks": "Grapple and Shove (named in the M2 exit)",
+   "changes_facts": true
+  },
+  {
+   "id": "P1-05",
+   "priority": "P1",
+   "title": "Second Wind, Tactical Mind, Tactical Shift",
+   "components": [
+    "classes.fighter.second_wind/second_wind",
+    "classes.fighter.tactical_mind/tactical_mind",
+    "classes.fighter.tactical_shift"
+   ],
+   "clauses": "Bonus Action; regain 1d10 + Fighter level; uses (counter typed) regain one on Short, all on Long Rest; Tactical Mind spends a use on a failed check for +1d10, unspent if still failed; Tactical Shift: half Speed without Opportunity Attacks.",
+   "shape": "reuse: action_economy, feature_uses (Rage pattern), healing (class-level addend to confirm); Tactical Mind likely new (post-roll bonus with conditional refund)",
+   "judgment": "deterministic; player elects",
+   "depends_on": [],
+   "runtime": "new operation or Rage-like feature path",
+   "unblocks": "Fighter healing and checks",
+   "changes_facts": true
+  },
+  {
+   "id": "P1-06",
+   "priority": "P1",
+   "title": "Action Surge",
+   "components": [
+    "classes.fighter.action_surge/action_surge"
+   ],
+   "clauses": "One additional action on your turn, except Magic; one use, regained on Short or Long Rest.",
+   "shape": "reuse: feature_uses, action_allowance; exclusion of Magic to confirm",
+   "judgment": "deterministic; player elects",
+   "depends_on": [],
+   "runtime": "economy (turn action instances)",
+   "unblocks": "Fighter 2+",
+   "changes_facts": true
+  },
+  {
+   "id": "P1-07",
+   "priority": "P1",
+   "title": "Short and Long Rest benefits",
+   "components": [
+    "glossary.short_rest/benefits",
+    "glossary.long_rest/benefits",
+    "glossary.hit_point_dice/hit_point_dice",
+    "glossary.temporary_hit_points"
+   ],
+   "clauses": "Short: spend Hit Point Dice one at a time, die + Con, minimum 1. Long: regain all spent Hit Point Dice, reduced maximum restored, reduced ability scores restored; temporary HP end.",
+   "shape": "new facts (rest benefit kinds); spending is a sequence of fixed one-die spend/stop options under the existing decision protocol, not a parameter (readiness R-HPD)",
+   "judgment": "deterministic; player chooses each die",
+   "depends_on": [
+    "P0-01"
+   ],
+   "runtime": "rest.py:782-810",
+   "unblocks": "recovery for every class",
+   "changes_facts": true
+  },
+  {
+   "id": "P2-01",
+   "priority": "P2",
+   "title": "Bonus-action movement and defense actions",
+   "components": [
+    "classes.rogue.cunning_action/cunning_action",
+    "classes.monk.monks_focus/patient_defense",
+    "classes.monk.monks_focus/step_of_the_wind",
+    "classes.monk.monks_focus/flurry_of_blows",
+    "classes.monk.monks_focus/monks_focus"
+   ],
+   "clauses": "Dash/Disengage/Hide as a Bonus Action (Rogue); Focus Points (counter typed) spent for Flurry, Patient Defense, Step of the Wind; Focus save DC 8 + Wis + PB; regain on Short/Long Rest.",
+   "shape": "reuse: action_allowance/action_economy, feature_uses; granted-action-as-bonus may need a vocabulary member",
+   "judgment": "deterministic; player elects",
+   "depends_on": [
+    "P2-02"
+   ],
+   "runtime": "economy, movement",
+   "unblocks": "Rogue 2, Monk 2",
+   "changes_facts": true
+  },
+  {
+   "id": "P2-02",
+   "priority": "P2",
+   "title": "Help, Dodge and Hide operations",
+   "components": [
+    "glossary.help/assistance",
+    "glossary.dodge/dodge_benefits",
+    "glossary.hide/hide_check",
+    "glossary.hide/hidden",
+    "glossary.hide/stop_hiding"
+   ],
+   "clauses": "Mostly typed. Untyped: Help's 'enemy within 5 feet' and ally reach; Hide's line-of-sight; Help's possibility is the GM's final say.",
+   "shape": "runtime operations over existing facts; small additions for the 5-ft clause",
+   "judgment": "GM: Help possibility (EX-11); sight from #211",
+   "depends_on": [],
+   "runtime": "new operations",
+   "unblocks": "Hide and Help (named in the M2 exit)",
+   "changes_facts": true
+  },
+  {
+   "id": "P2-03",
+   "priority": "P2",
+   "title": "Optional attack activations",
+   "components": [
+    "classes.barbarian.reckless_attack/reckless_attack",
+    "classes.barbarian.path_of_the_berserker.frenzy/frenzy",
+    "classes.rogue.steady_aim/steady_aim",
+    "classes.monk.stunning_strike/stunning_strike",
+    "classes.rogue.cunning_strike",
+    "classes.monk.warrior_of_the_open_hand.open_hand_technique"
+   ],
+   "clauses": "Reckless Attack, Frenzy, Steady Aim, Stunning Strike, Cunning Strike (Poison/Trip/Withdraw; die cost), Open Hand Technique (Addle/Push/Topple).",
+   "shape": "likely new families (elective per-turn riders with costs)",
+   "judgment": "deterministic; player elects",
+   "depends_on": [
+    "P1-02",
+    "P1-03",
+    "P2-01"
+   ],
+   "runtime": "attacks (not selectable today)",
+   "unblocks": "class-defining choices 2-5",
+   "changes_facts": true
+  },
+  {
+   "id": "P2-04",
+   "priority": "P2",
+   "title": "Defensive Reactions",
+   "components": [
+    "classes.rogue.uncanny_dodge/uncanny_dodge",
+    "classes.monk.deflect_attacks/deflect_attacks"
+   ],
+   "clauses": "Uncanny Dodge halves an attack's damage; Deflect Attacks reduces B/P/S damage by 1d10 + Dex + Monk level, redirect for 1 Focus Point.",
+   "shape": "likely new character reaction families (C27's Parry family is creature-only)",
+   "judgment": "deterministic; player elects the Reaction",
+   "depends_on": [],
+   "runtime": "defense.ARMOR_CLASS_CONTRIBUTORS (holder-wide refusal)",
+   "unblocks": "attacks against Rogue 5 / Monk 3",
+   "changes_facts": true
+  },
+  {
+   "id": "P2-05",
+   "priority": "P2",
+   "title": "Subclass level-3 features",
+   "components": [
+    "classes.fighter.champion.improved_critical/improved_critical",
+    "classes.ranger.hunter.hunters_prey/colossus_slayer",
+    "classes.ranger.hunter.hunters_prey/horde_breaker",
+    "classes.paladin.oath_of_devotion.sacred_weapon/sacred_weapon",
+    "classes.paladin.channel_divinity/divine_sense",
+    "classes.rogue.thief.fast_hands/use_an_object",
+    "classes.rogue.thief.fast_hands/sleight_of_hand",
+    "classes.rogue.thief.second_story_work/jumper"
+   ],
+   "clauses": "Critical on 19-20; Colossus Slayer / Horde Breaker (swap on rest); Sacred Weapon (Cha to attack, min +1, Radiant, light 20/20) and Divine Sense; Fast Hands; jump by Dexterity.",
+   "shape": "Improved Critical may reuse the critical-hit rule family; others new",
+   "judgment": "deterministic; player picks options",
+   "depends_on": [
+    "P0-02"
+   ],
+   "runtime": "attacks.ATTACK_CONTRIBUTORS (Champion, Hunter refuse every attack)",
+   "unblocks": "level 3 for Fighter, Ranger, Paladin, Rogue",
+   "changes_facts": true
+  },
+  {
+   "id": "P2-06",
+   "priority": "P2",
+   "title": "Origin feats and species traits a martial party uses",
+   "components": [
+    "feats.savage_attacker/savage_attacker",
+    "feats.alert/initiative_proficiency",
+    "feats.alert/initiative_swap",
+    "character_origins.orc/adrenaline_rush",
+    "character_origins.halfling/brave",
+    "character_origins.goliath/giant_ancestry",
+    "character_origins.dragonborn/breath_weapon"
+   ],
+   "clauses": "Savage Attacker reroll; Alert; Adrenaline Rush; Brave; Giant Ancestry; Breath Weapon. Darkvision (every species that has it) is prose and depends on #211 light.",
+   "shape": "mixed; per trait",
+   "judgment": "deterministic",
+   "depends_on": [],
+   "runtime": "attacks/checks contributor refusals",
+   "unblocks": "origin choices without dead ends",
+   "changes_facts": true
+  },
+  {
+   "id": "P2-07",
+   "priority": "P2",
+   "title": "Uncanny Metabolism",
+   "components": [
+    "classes.monk.uncanny_metabolism"
+   ],
+   "clauses": "On rolling Initiative, regain all Focus Points and heal Martial Arts die + Monk level; once per Long Rest.",
+   "shape": "reuse: feature_use_restoration on rolling_initiative (Persistent Rage pattern) + healing",
+   "judgment": "deterministic; player elects",
+   "depends_on": [
+    "P1-03"
+   ],
+   "runtime": "initiative operation",
+   "unblocks": "Monk 2",
+   "changes_facts": true
+  },
+  {
+   "id": "P2-08",
+   "priority": "P2",
+   "title": "Healing items: Potion of Healing and Healer's Kit",
+   "components": [
+    "equipment.adventuring_gear.potion_of_healing",
+    "equipment.adventuring_gear.healers_kit"
+   ],
+   "clauses": "Potion: Bonus Action, drink or administer to a creature within 5 ft, regains 2d4 + 2 (equipment.md:1596). Kit: ten uses; Utilize to stabilize a 0-HP Unconscious creature without a Medicine check (equipment.md:1457).",
+   "shape": "reuse: healing (dice + flat), action_economy, item uses; stabilize already executes through first aid",
+   "judgment": "deterministic",
+   "depends_on": [],
+   "runtime": "items and stabilize",
+   "unblocks": "everyday healing for a party without casters",
+   "changes_facts": true
+  },
+  {
+   "id": "P3-01",
+   "priority": "P3",
+   "title": "Paladin and Ranger caster boundary",
+   "components": [
+    "classes.paladin.spellcasting",
+    "classes.paladin.paladins_smite",
+    "classes.paladin.faithful_steed",
+    "classes.ranger.spellcasting",
+    "classes.ranger.favored_enemy/favored_enemy",
+    "classes.ranger.hunter.hunters_lore",
+    "classes.paladin.fighting_style",
+    "classes.ranger.fighting_style"
+   ],
+   "clauses": "Spellcasting, Divine Smite, Find Steed, Hunter's Mark (Favored Enemy, Hunter's Lore), Blessed/Druidic Warrior cantrips: cast in M3. Advancement is not held for them (P0-02).",
+   "shape": "M3 (general casting is excluded by the manifest)",
+   "judgment": "none: a Channel Divinity save DC is computed through the referenced spell save DC with no casting prerequisite (readiness R-CD-1)",
+   "depends_on": [],
+   "runtime": "none in M2",
+   "unblocks": "M3 casting; advancement is not held (P0-02)",
+   "changes_facts": false
+  },
+  {
+   "id": "P3-02",
+   "priority": "P3",
+   "title": "Lay on Hands",
+   "components": [
+    "classes.paladin.lay_on_hands/lay_on_hands"
+   ],
+   "clauses": "Pool 5 x Paladin level, Bonus Action, touch, any amount up to the pool; in the same use, 5 points may end Poisoned and do not also restore Hit Points (classes.md:5550); Long Rest refill.",
+   "shape": "In M2 scope. Owner decision 27 December 2026 (final): existing choices (parameterless mechanical decisions, 15b-35), any legal amount from the points remaining, and a separate 5-point cure offered only when Poisoned with at least 5 left. One use, no double count, no forced spend. The generalized amount-entry contract stays a Known Unknown for M3. See readiness R-LOH.",
+   "judgment": "the chooser (Sojourner, or the GameMaster for a GM-run companion) selects the cure and the amount from the offered options",
+   "depends_on": [],
+   "runtime": "a gap today; a new operation (one Bonus Action use, settled at delivery)",
+   "unblocks": "Paladin 1 healing",
+   "changes_facts": true
+  },
+  {
+   "id": "P3-03",
+   "priority": "P3",
+   "title": "Species grants at character levels 3 and 5",
+   "components": [
+    "character_origins.elf/elven_lineage",
+    "character_origins.tiefling/fiendish_legacy",
+    "character_origins.dragonborn/draconic_flight",
+    "character_origins.goliath/large_form"
+   ],
+   "clauses": "Elf and Tiefling learn a fixed spell at 3 and 5 (by the recorded lineage or legacy), always prepared, once per Long Rest without a slot; Draconic Flight and Large Form from 5, once per Long Rest. Advancement refuses these levels for every class today. Per the ruling in the preparation README: admit the levels and record each grant at the gain (fixed by the recorded choice and the level, so no new player choice); refuse casting or activation by name until M3 or its operation, so the use starts unspent. Falsifier: a gain that leaves the grant unrecorded, or any route that casts or activates one before M3.",
+   "shape": "none for admission; M3 needs the per-lineage spell tables typed (today prose: C27 types only the lineage options' speed and resistance facts)",
+   "judgment": "deterministic from recorded choices; verify that creation records the spellcasting-ability choice (character-origins.md:194, :339) and keep sheets without it legal",
+   "depends_on": [],
+   "runtime": "advancement.SPECIES_LEVEL_GRANTS",
+   "unblocks": "Elf/Tiefling characters past level 2; Dragonborn/Goliath past 4",
+   "changes_facts": false
+  }
+ ]
+}

@@ -1,0 +1,6592 @@
+{
+ "schema": "m2-progression-matrix/1",
+ "scope": "Single-class Barbarian, Fighter, Monk, Paladin, Ranger and Rogue, levels 1-5, SRD 5.2.1 classes.md tables and their SRD subclasses. Multiclass is M4; casting is M3.",
+ "binding": {
+  "code_revision": "98469ace",
+  "package_uuid": "1299484e-c72d-509b-bd8d-d0169ee1f8d2",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "projection_uuid": "25e1654b-2db5-5d8a-b340-f0a060407f29",
+  "adapter_version": "15b-d20-33",
+  "manifest_version": "15b-manifest-24",
+  "note": "real_index() in tests/services/dnd5e_state/builders.py builds this projection offline. The recorded C27 binding also names override set 521a6242-e6bc-5e76-9564-323c4c0deacb (docs/architecture/issue-15d-srd-playability.md, M1 readiness); the validator asserts the projection only."
+ },
+ "status_vocabulary": {
+  "evidence": "Existing code executes or judges it and a named existing test exercises it. The test was NOT run for this matrix; credit needs a run on the M2 head.",
+  "guard": "Code refuses by name before any die or write. Open for playability.",
+  "unknown": "Not determined from code read here; the cell states the question.",
+  "gap": "No execution, no recording and no named refusal located, or a legal option is not offered; the cell states what is missing.",
+  "n/a": "Nothing to do on this surface (stated why)."
+ },
+ "tables": {
+  "classes.barbarian": {
+   "anchor": [
+    "classes.md",
+    57,
+    "**Barbarian Features**"
+   ],
+   "rows": [
+    [
+     "1",
+     "+2",
+     "Rage, Unarmored Defense, Weapon Mastery",
+     "2",
+     "+2",
+     "2"
+    ],
+    [
+     "2",
+     "+2",
+     "Danger Sense, Reckless Attack",
+     "2",
+     "+2",
+     "2"
+    ],
+    [
+     "3",
+     "+2",
+     "Barbarian Subclass, Primal Knowledge",
+     "3",
+     "+2",
+     "2"
+    ],
+    [
+     "4",
+     "+2",
+     "Ability Score Improvement",
+     "3",
+     "+2",
+     "3"
+    ],
+    [
+     "5",
+     "+3",
+     "Extra Attack, Fast Movement",
+     "3",
+     "+2",
+     "3"
+    ]
+   ]
+  },
+  "classes.fighter": {
+   "anchor": [
+    "classes.md",
+    4557,
+    "**Fighter Features**"
+   ],
+   "rows": [
+    [
+     "1",
+     "+2",
+     "Fighting Style, Second Wind, Weapon Mastery",
+     "2",
+     "3"
+    ],
+    [
+     "2",
+     "+2",
+     "Action Surge (one use), Tactical Mind",
+     "2",
+     "3"
+    ],
+    [
+     "3",
+     "+2",
+     "Fighter Subclass",
+     "2",
+     "3"
+    ],
+    [
+     "4",
+     "+2",
+     "Ability Score Improvement",
+     "3",
+     "4"
+    ],
+    [
+     "5",
+     "+3",
+     "Extra Attack, Tactical Shift",
+     "3",
+     "4"
+    ]
+   ]
+  },
+  "classes.monk": {
+   "anchor": [
+    "classes.md",
+    4878,
+    "**Monk Features**"
+   ],
+   "rows": [
+    [
+     "1",
+     "+2",
+     "Martial Arts, Unarmored Defense",
+     "1d6",
+     "—",
+     "—"
+    ],
+    [
+     "2",
+     "+2",
+     "Monk's Focus, Unarmored Movement, Uncanny Metabolism",
+     "1d6",
+     "2",
+     "+10 ft."
+    ],
+    [
+     "3",
+     "+2",
+     "Deflect Attacks, Monk Subclass",
+     "1d6",
+     "3",
+     "+10 ft."
+    ],
+    [
+     "4",
+     "+2",
+     "Ability Score Improvement, Slow Fall",
+     "1d6",
+     "4",
+     "+10 ft."
+    ],
+    [
+     "5",
+     "+3",
+     "Extra Attack, Stunning Strike",
+     "1d8",
+     "5",
+     "+10 ft."
+    ]
+   ]
+  },
+  "classes.paladin": {
+   "anchor": [
+    "classes.md",
+    5270,
+    "**Paladin Features**"
+   ],
+   "rows": [
+    [
+     "1",
+     "+2",
+     "Lay On Hands, Spellcasting, Weapon Mastery",
+     "—",
+     "2",
+     "2",
+     "—",
+     "—",
+     "—",
+     "—"
+    ],
+    [
+     "2",
+     "+2",
+     "Fighting Style, Paladin's Smite",
+     "—",
+     "3",
+     "2",
+     "—",
+     "—",
+     "—",
+     "—"
+    ],
+    [
+     "3",
+     "+2",
+     "Channel Divinity, Paladin Subclass",
+     "2",
+     "4",
+     "3",
+     "—",
+     "—",
+     "—",
+     "—"
+    ],
+    [
+     "4",
+     "+2",
+     "Ability Score Improvement",
+     "2",
+     "5",
+     "3",
+     "—",
+     "—",
+     "—",
+     "—"
+    ],
+    [
+     "5",
+     "+3",
+     "Extra Attack, Faithful Steed",
+     "2",
+     "6",
+     "4",
+     "2",
+     "—",
+     "—",
+     "—"
+    ]
+   ]
+  },
+  "classes.ranger": {
+   "anchor": [
+    "classes.md",
+    6047,
+    "**Ranger Features**"
+   ],
+   "rows": [
+    [
+     "1",
+     "+2",
+     "Spellcasting, Favored Enemy, Weapon Mastery",
+     "2",
+     "2",
+     "2",
+     "—",
+     "—",
+     "—",
+     "—"
+    ],
+    [
+     "2",
+     "+2",
+     "Deft Explorer, Fighting Style",
+     "2",
+     "3",
+     "2",
+     "—",
+     "—",
+     "—",
+     "—"
+    ],
+    [
+     "3",
+     "+2",
+     "Ranger Subclass",
+     "2",
+     "4",
+     "3",
+     "—",
+     "—",
+     "—",
+     "—"
+    ],
+    [
+     "4",
+     "+2",
+     "Ability Score Improvement",
+     "2",
+     "5",
+     "3",
+     "—",
+     "—",
+     "—",
+     "—"
+    ],
+    [
+     "5",
+     "+3",
+     "Extra Attack",
+     "3",
+     "6",
+     "4",
+     "2",
+     "—",
+     "—",
+     "—"
+    ]
+   ]
+  },
+  "classes.rogue": {
+   "anchor": [
+    "classes.md",
+    6823,
+    "**Rogue Features**"
+   ],
+   "rows": [
+    [
+     "1",
+     "+2",
+     "Expertise, Sneak Attack, Thieves' Cant, Weapon Mastery",
+     "1d6"
+    ],
+    [
+     "2",
+     "+2",
+     "Cunning Action",
+     "1d6"
+    ],
+    [
+     "3",
+     "+2",
+     "Rogue Subclass, Steady Aim",
+     "2d6"
+    ],
+    [
+     "4",
+     "+2",
+     "Ability Score Improvement",
+     "2d6"
+    ],
+    [
+     "5",
+     "+3",
+     "Cunning Strike, Uncanny Dodge",
+     "3d6"
+    ]
+   ]
+  }
+ },
+ "levels": {
+  "classes.barbarian": {
+   "2": "admitted",
+   "3": "admitted",
+   "4": "refused",
+   "5": "refused"
+  },
+  "classes.fighter": {
+   "2": "admitted",
+   "3": "refused",
+   "4": "refused",
+   "5": "admitted"
+  },
+  "classes.monk": {
+   "2": "refused",
+   "3": "refused",
+   "4": "refused",
+   "5": "refused"
+  },
+  "classes.paladin": {
+   "2": "refused",
+   "3": "refused",
+   "4": "refused",
+   "5": "refused"
+  },
+  "classes.ranger": {
+   "2": "refused",
+   "3": "refused",
+   "4": "refused",
+   "5": "refused"
+  },
+  "classes.rogue": {
+   "2": "admitted",
+   "3": "refused",
+   "4": "refused",
+   "5": "admitted"
+  }
+ },
+ "levels_note": "Class verdict of advancement.gain_refusal for level N from a builder character of level N-1 with its species key replaced by Human (no SPECIES_LEVEL_GRANTS entry). Reachability and the as-built Elf verdicts are validated fields in 'chronology'.",
+ "rows": [
+  {
+   "id": "m2p.barbarian.1.core_traits",
+   "class": "classes.barbarian",
+   "level": 1,
+   "kind": "core_trait",
+   "title": "Hit Point Die D12; Strength and Constitution saves; 2 skills from 6; Simple and Martial weapons; Light and Medium armor and Shields",
+   "record": "classes.barbarian",
+   "srd": [
+    "classes.md",
+    5,
+    "**Core Barbarian Traits**"
+   ],
+   "inventory": [
+    "classes.barbarian",
+    "classes.barbarian/core_traits",
+    "classes.barbarian/as_a_level_1_character",
+    "classes.barbarian/class_features",
+    "classes.barbarian/progression"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "core_traits"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_proficiency_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1 is creation; a first level as a new class is m2p.barbarian.1.multiclass_entry"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "proficiencies are read by every operation"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.proficiency_legality",
+     "symbol": "grant_failures"
+    },
+    {
+     "module": "afterworlds.pipeline.rpg.sheet_legality",
+     "symbol": "hit_point_failures"
+    }
+   ],
+   "out_of_lane": "Starting Equipment (classes.md:35) belongs to the origins/equipment lane.",
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 1,
+      "skills": [
+       "athletics",
+       "survival"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "accepted; saves Strength and Constitution recorded with core_traits source"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 1,
+      "skills": [
+       "athletics",
+       "stealth"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "refused naming stealth as not on the Barbarian list; nothing stored"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.1.multiclass_entry",
+   "class": "classes.barbarian",
+   "level": 1,
+   "kind": "multiclass_entry",
+   "title": "As a Multiclass Character: Hit Point Die, Martial weapons, Shields",
+   "record": "classes.barbarian.as_a_multiclass_character",
+   "srd": [
+    "classes.md",
+    48,
+    "#### As a Multiclass Character"
+   ],
+   "inventory": [
+    "classes.barbarian.as_a_multiclass_character"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "as_a_multiclass_character"
+    ]
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "multiclass is M4"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "M4; admitted today by REVIEWED_LEVELS but outside M2"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "M4"
+   },
+   "milestone": "M4",
+   "blocks_martial": false,
+   "deferral": "Single-class M2 builds never take this path.",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "REVIEWED_LEVELS",
+     "contains": [
+      "classes.barbarian",
+      1
+     ]
+    }
+   ],
+   "controls": {}
+  },
+  {
+   "id": "m2p.barbarian.1.rage",
+   "class": "classes.barbarian",
+   "level": 1,
+   "kind": "feature",
+   "title": "Rage: Bonus Action entry, 2 uses (Short Rest one, Long Rest all), Resistance B/P/S, Rage Damage, Strength Advantage, no Concentration or spells, duration and extension",
+   "record": "classes.barbarian.rage",
+   "srd": [
+    "classes.md",
+    234,
+    "#### Level 1: Rage"
+   ],
+   "inventory": [
+    "classes.barbarian.rage"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.barbarian.rage",
+      null
+     ],
+     [
+      "rages",
+      2
+     ]
+    ],
+    "typed": [
+     "damage_resistance",
+     "duration",
+     "no_concentration_or_spells",
+     "rage",
+     "rage_damage",
+     "strength_advantage"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/ingestion/mechanical/test_rage_on_published_release.py"
+    ],
+    "note": "the rages usage counter is required by character_readiness"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_rage_combat.py",
+     "tests/ingestion/mechanical/test_rage_on_published_release.py",
+     "tests/pipeline/rpg/test_rest.py"
+    ],
+    "note": "No Concentration or Spells has no cast path to bind (m2p.cross.rage_vs_magic_initiate)."
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.rage",
+     "symbol": "terms"
+    },
+    {
+     "module": "afterworlds.pipeline.rpg.rage",
+     "symbol": "for_attack"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 1,
+      "armor": "hide",
+      "rages_expended": 0
+     },
+     "act": "rage enter, then Strength weapon hit",
+     "expect": "one use spent; damage includes +2 Rage Damage; B/P/S resistance applied"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 1,
+      "armor": "chain_mail"
+     },
+     "act": "rage enter",
+     "expect": "refused before any use is spent (Heavy armor entry restriction)"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.1.unarmored_defense",
+   "class": "classes.barbarian",
+   "level": 1,
+   "kind": "feature",
+   "title": "Unarmored Defense: 10 + Dex + Con without armor, Shield allowed",
+   "record": "classes.barbarian.unarmored_defense",
+   "srd": [
+    "classes.md",
+    258,
+    "#### Level 1: Unarmored Defense"
+   ],
+   "inventory": [
+    "classes.barbarian.unarmored_defense"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.barbarian.unarmored_defense",
+      null
+     ]
+    ],
+    "typed": [
+     "unarmored_defense"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_base_armor_class_legality.py",
+     "tests/services/dnd5e_state/test_base_armor_class_choice.py"
+    ],
+    "witness": [
+     "barbarian"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/orchestrator/test_base_armor_class_turn.py"
+    ],
+    "witness": [
+     "Barbarian"
+    ]
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.defense",
+     "symbol": "BARBARIAN_UNARMORED"
+    },
+    {
+     "module": "afterworlds.pipeline.rpg.armor_class_legality",
+     "symbol": "failures"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 1,
+      "dex": 14,
+      "con": 16,
+      "armor": null,
+      "shield": true
+     },
+     "act": "creature attack roll 15",
+     "expect": "target AC 17 (10+2+3+2); hit decided against 17"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 1,
+      "base_armor_class": "classes.monk.unarmored_defense"
+     },
+     "act": "sheet review",
+     "expect": "recorded base AC named as not gained; repair offered"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.1.weapon_mastery",
+   "class": "classes.barbarian",
+   "level": 1,
+   "kind": "feature",
+   "title": "Weapon Mastery: 2 Simple or Martial Melee kinds; change one after a Long Rest",
+   "record": "classes.barbarian.weapon_mastery",
+   "srd": [
+    "classes.md",
+    262,
+    "#### Level 1: Weapon Mastery"
+   ],
+   "inventory": [
+    "classes.barbarian.weapon_mastery"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.barbarian.weapon_mastery",
+      null
+     ],
+     [
+      "weapon_mastery",
+      2
+     ]
+    ],
+    "typed": [
+     "weapon_mastery"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_mastery_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "unknown",
+    "question": "Weapon Mastery play is class-generic code; no test located exercises it for this class",
+    "note": "Long Rest swap is offered and refused by name when taken (rest.REST_OPTIONS): guard."
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.mastery_legality",
+     "symbol": "failures"
+    },
+    {
+     "module": "afterworlds.pipeline.rpg.rest",
+     "symbol": "REST_OPTIONS",
+     "contains": "classes.barbarian.weapon_mastery"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 1,
+      "mastery": [
+       "greataxe",
+       "handaxe"
+      ]
+     },
+     "act": "Greataxe attack hits",
+     "expect": "Cleave offered as the Greataxe's mastery"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 1,
+      "mastery": [
+       "longbow",
+       "greataxe"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "refused: Longbow is not a Melee kind"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.2.danger_sense",
+   "class": "classes.barbarian",
+   "level": 2,
+   "kind": "feature",
+   "title": "Danger Sense: Advantage on Dexterity saves unless Incapacitated",
+   "record": "classes.barbarian.danger_sense",
+   "srd": [
+    "classes.md",
+    268,
+    "#### Level 2: Danger Sense"
+   ],
+   "inventory": [
+    "classes.barbarian.danger_sense"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.barbarian.danger_sense",
+      null
+     ],
+     [
+      "rages",
+      2
+     ],
+     [
+      "weapon_mastery",
+      2
+     ]
+    ],
+    "typed": [
+     "danger_sense"
+    ]
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "nothing is recorded at the gain; the level itself is admitted (see levels); no test names this feature"
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_danger_sense.py"
+    ],
+    "witness": [
+     "DANGER_SENSE"
+    ]
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.saves",
+     "symbol": "DANGER_SENSE"
+    },
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "REVIEWED_LEVELS",
+     "contains": [
+      "classes.barbarian",
+      2
+     ]
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 2
+     },
+     "act": "Dexterity save",
+     "expect": "rolled with Advantage"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 2,
+      "conditions": [
+       "incapacitated"
+      ]
+     },
+     "act": "Dexterity save",
+     "expect": "no Advantage from Danger Sense (inapplicable control)"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.2.reckless_attack",
+   "class": "classes.barbarian",
+   "level": 2,
+   "kind": "feature",
+   "title": "Reckless Attack: on the first attack roll of the turn, Advantage on Strength attacks and attacks against you have Advantage until your next turn",
+   "record": "classes.barbarian.reckless_attack",
+   "srd": [
+    "classes.md",
+    272,
+    "#### Level 2: Reckless Attack"
+   ],
+   "inventory": [
+    "classes.barbarian.reckless_attack"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.barbarian.reckless_attack",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "nothing is recorded at the gain; the level itself is admitted (see levels); no test names this feature"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "The player's choice at the first attack roll is never offered (attacks.py: optional activations cannot be selected), the standing effect on attacks against the Barbarian is absent, and C27 types nothing."
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.attacks",
+     "symbol": "__doc__"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 2
+     },
+     "act": "first attack of turn, player chooses reckless",
+     "expect": "Strength attacks this turn with Advantage; a creature's attack before the Barbarian's next turn has Advantage"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 2,
+      "attacks_this_turn": 1
+     },
+     "act": "choose reckless on the second attack",
+     "expect": "refused: only on the first attack roll of the turn"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.3.subclass",
+   "class": "classes.barbarian",
+   "level": 3,
+   "kind": "subclass_choice",
+   "title": "Barbarian Subclass: Path of the Berserker (the SRD's only one)",
+   "record": "classes.barbarian.barbarian_subclass",
+   "srd": [
+    "classes.md",
+    276,
+    "#### Level 3: Barbarian Subclass"
+   ],
+   "inventory": [
+    "classes.barbarian.barbarian_subclass",
+    "classes.barbarian.path_of_the_berserker"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.barbarian.barbarian_subclass",
+      null
+     ],
+     [
+      "rages",
+      3
+     ],
+     [
+      "weapon_mastery",
+      2
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "unknown",
+    "question": "setup's subclass judge is generic; no test located picks this class's SRD subclass at creation"
+   },
+   "advance": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_sheet_advancement.py"
+    ]
+   },
+   "play": {
+    "status": "n/a",
+    "why": "the subclass's features are their own rows"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "REVIEWED_SUBCLASSES",
+     "contains": [
+      "classes.barbarian",
+      3
+     ]
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 2,
+      "xp": 900
+     },
+     "act": "advance to 3 picking path_of_the_berserker",
+     "expect": "level 3 stored with the subclass and a third Rage use; survives reload"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 2,
+      "subclass": "classes.barbarian.path_of_the_berserker"
+     },
+     "act": "sheet review",
+     "expect": "premature subclass named; removal offered"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.3.rages_3",
+   "class": "classes.barbarian",
+   "level": 3,
+   "kind": "column",
+   "title": "Rages column 2 -> 3",
+   "record": null,
+   "srd": [
+    "classes.md",
+    91,
+    "<td>3</td>"
+   ],
+   "inventory": [
+    "classes.barbarian/progression"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "rages",
+      3
+     ]
+    ],
+    "typed": null
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_sheet_advancement.py"
+    ]
+   },
+   "advance": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_sheet_advancement.py"
+    ],
+    "note": "advancement.gained raises the counter maximum"
+   },
+   "play": {
+    "status": "unknown",
+    "question": "rage entry spends from the rages counter; no test located spends a third use at Barbarian 3"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "gained"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 3,
+      "rages_expended": 2
+     },
+     "act": "rage enter",
+     "expect": "third use spent"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 3,
+      "rages_expended": 3
+     },
+     "act": "rage enter",
+     "expect": "refused: no use left; nothing spent"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.3.primal_knowledge",
+   "class": "classes.barbarian",
+   "level": 3,
+   "kind": "feature",
+   "title": "Primal Knowledge: one more Barbarian-list skill; while raging, listed skills may be Strength checks",
+   "record": "classes.barbarian.primal_knowledge",
+   "srd": [
+    "classes.md",
+    280,
+    "#### Level 3: Primal Knowledge"
+   ],
+   "inventory": [
+    "classes.barbarian.primal_knowledge"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.barbarian.primal_knowledge",
+      null
+     ]
+    ],
+    "typed": [
+     "primal_knowledge"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_primal_knowledge_exchange.py",
+     "tests/services/dnd5e_state/test_primal_specialization.py"
+    ]
+   },
+   "advance": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_primal_knowledge_exchange.py"
+    ]
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/orchestrator/test_primal_hidden_turn.py"
+    ],
+    "note": "A contest check Primal Knowledge would offer is refused until a contest can ask (Surfaced for the Owner, item d).",
+    "witness": [
+     "primal_strength_skills",
+     "classes.barbarian.primal_knowledge"
+    ]
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.checks",
+     "symbol": "CHECK_CONTRIBUTING_FEATURES",
+     "contains": "classes.barbarian.primal_knowledge"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 3,
+      "raging": true
+     },
+     "act": "Intimidation check, player elects Strength",
+     "expect": "Strength modifier used, Rage's Strength Advantage applies"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 3,
+      "raging": false
+     },
+     "act": "Intimidation check as Strength",
+     "expect": "refused: Primal Knowledge's option applies only while raging"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.3.frenzy",
+   "class": "classes.barbarian",
+   "level": 3,
+   "kind": "subclass_feature",
+   "title": "Berserker Frenzy: Reckless Attack while raging adds Rage-Damage-many d6 to the first Strength hit of the turn",
+   "record": "classes.barbarian.path_of_the_berserker.frenzy",
+   "srd": [
+    "classes.md",
+    355,
+    "#### Level 3: Frenzy"
+   ],
+   "inventory": [
+    "classes.barbarian.path_of_the_berserker.frenzy"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "nothing is recorded at the gain; the level itself is admitted (see levels); no test names this feature"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "Depends on Reckless Attack (gap); untyped on C27; never applies today because no operation activates Reckless Attack (advancement.REVIEWED_SUBCLASSES comment)."
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "REVIEWED_SUBCLASSES",
+     "contains": [
+      "classes.barbarian",
+      3
+     ]
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 3,
+      "subclass": "path_of_the_berserker",
+      "raging": true,
+      "reckless": true
+     },
+     "act": "first Strength hit this turn",
+     "expect": "+2d6 of the weapon's type (Rage Damage +2 at level 3)"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 3,
+      "subclass": "path_of_the_berserker",
+      "raging": true,
+      "reckless": false
+     },
+     "act": "Strength hit",
+     "expect": "no Frenzy dice (inapplicable control)"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.4.asi",
+   "class": "classes.barbarian",
+   "level": 4,
+   "kind": "feat_choice",
+   "title": "Ability Score Improvement or another qualifying feat (see feat_alternatives)",
+   "record": "classes.barbarian.ability_score_improvement",
+   "srd": [
+    "classes.md",
+    286,
+    "#### Level 4: Ability Score Improvement"
+   ],
+   "inventory": [
+    "classes.barbarian.ability_score_improvement"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.barbarian.ability_score_improvement",
+      null
+     ],
+     [
+      "rages",
+      3
+     ]
+    ],
+    "typed": [
+     "ability_score_improvement"
+    ]
+   },
+   "creation": {
+    "status": "unknown",
+    "question": "Feat-choice judging (feat_legality) is class-generic code; no test located exercises it for this class"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal (REVIEWED_LEVELS has no level 4)",
+    "refusal": "Level 4 in this class brings ability score improvement, ... which needs a choice or a sheet change this sheet cannot record yet."
+   },
+   "play": {
+    "status": "n/a",
+    "why": "the chosen feat's effects are the feat's rows (origins lane for origin feats; Grappler in M2 shared actions)"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.feat_legality",
+     "symbol": "choices"
+    },
+    {
+     "module": "afterworlds.pipeline.rpg.feat_legality",
+     "symbol": "edited"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 3,
+      "xp": 2700,
+      "str": 16
+     },
+     "act": "advance to 4 taking ASI +2 Strength",
+     "expect": "Strength 18 stored with the ASI choice as source; level 4 stored; survives reload"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 3,
+      "xp": 2700,
+      "str": 19
+     },
+     "act": "advance to 4 taking ASI +2 Strength",
+     "expect": "refused: cap 20; nothing written"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.4.weapon_mastery_3",
+   "class": "classes.barbarian",
+   "level": 4,
+   "kind": "column",
+   "title": "Weapon Mastery column 2 -> 3: one more Simple or Martial Melee kind",
+   "record": null,
+   "srd": [
+    "classes.md",
+    101,
+    "<td>3</td>"
+   ],
+   "inventory": [
+    "classes.barbarian/progression",
+    "classes.barbarian.weapon_mastery"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "weapon_mastery",
+      3
+     ]
+    ],
+    "typed": null
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_mastery_legality.py"
+    ],
+    "note": "count_by_level read at the class level"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal (REVIEWED_LEVELS has no level 4; the known-count 'grown' refusal sits behind it)",
+    "refusal": "Level 4 in this class brings ability score improvement, ... which needs a choice or a sheet change this sheet cannot record yet.",
+    "note": "validated: the known-count refusal has different text ('adds a choice of'), so the allowlist is what refuses today (C5)"
+   },
+   "play": {
+    "status": "unknown",
+    "question": "Weapon Mastery play is class-generic code; no test located exercises it for this class"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "gain_refusal"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 3,
+      "mastery": [
+       "greataxe",
+       "handaxe"
+      ]
+     },
+     "act": "advance to 4 adding warhammer",
+     "expect": "three kinds recorded under the same choice"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 3
+     },
+     "act": "advance to 4 adding longbow",
+     "expect": "refused: not a Melee kind"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.5.extra_attack",
+   "class": "classes.barbarian",
+   "level": 5,
+   "kind": "feature",
+   "title": "Extra Attack: two attacks per Attack action",
+   "record": "classes.barbarian.extra_attack",
+   "srd": [
+    "classes.md",
+    290,
+    "#### Level 5: Extra Attack"
+   ],
+   "inventory": [
+    "classes.barbarian.extra_attack"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.barbarian.extra_attack",
+      null
+     ],
+     [
+      "rages",
+      3
+     ],
+     [
+      "weapon_mastery",
+      3
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal (REVIEWED_LEVELS has no Barbarian 5)",
+    "refusal": "Level 5 in this class brings extra attack, fast movement, ..."
+   },
+   "play": {
+    "status": "guard",
+    "by": "economy (a further attack roll in one Attack action refused: missing_authority)",
+    "refusal": "second attack of the Attack action refused before any die"
+   },
+   "milestone": "M2",
+   "successor_fact": "Extra Attack count (attacks per Attack action) for Barbarian, Fighter, Monk, Paladin and Ranger 5",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.economy",
+     "symbol": "__doc__",
+     "contains": "Extra Attack is prose-bound"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 5
+     },
+     "act": "Attack action, two weapon attacks",
+     "expect": "both resolved; a third refused"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 4
+     },
+     "act": "Attack action, two weapon attacks",
+     "expect": "second refused before any die (no Extra Attack)"
+    }
+   }
+  },
+  {
+   "id": "m2p.barbarian.5.fast_movement",
+   "class": "classes.barbarian",
+   "level": 5,
+   "kind": "feature",
+   "title": "Fast Movement: +10 ft. Speed without Heavy armor",
+   "record": "classes.barbarian.fast_movement",
+   "srd": [
+    "classes.md",
+    294,
+    "#### Level 5: Fast Movement"
+   ],
+   "inventory": [
+    "classes.barbarian.fast_movement"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.barbarian.fast_movement",
+      null
+     ]
+    ],
+    "typed": [
+     "fast_movement"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_trait_legality.py"
+    ],
+    "note": "judged in play, not recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Barbarian 5 refused"
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_c22_grant_runtime.py"
+    ]
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.spatial_turn",
+     "symbol": "granted_speeds"
+    },
+    {
+     "module": "afterworlds.pipeline.rpg.capability",
+     "symbol": "GRANT_BASELINE"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 5,
+      "armor": "hide",
+      "speed": 30
+     },
+     "act": "move 40 ft.",
+     "expect": "admitted (Speed 40)"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.barbarian",
+      "level": 5,
+      "armor": "plate",
+      "speed": 30
+     },
+     "act": "move 40 ft.",
+     "expect": "refused beyond 30 ft. (Heavy armor)"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.1.core_traits",
+   "class": "classes.fighter",
+   "level": 1,
+   "kind": "core_trait",
+   "title": "Hit Point Die D10; Strength and Constitution saves; 2 skills from 9; Simple and Martial weapons; all armor and Shields",
+   "record": "classes.fighter",
+   "srd": [
+    "classes.md",
+    4506,
+    "**Core Fighter Traits**"
+   ],
+   "inventory": [
+    "classes.fighter",
+    "classes.fighter/core_traits",
+    "classes.fighter/as_a_level_1_character",
+    "classes.fighter/class_features",
+    "classes.fighter/progression"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "core_traits"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_proficiency_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "read by every operation"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.proficiency_legality",
+     "symbol": "grant_failures"
+    }
+   ],
+   "out_of_lane": "Starting Equipment (classes.md:4536) belongs to the origins/equipment lane.",
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 1,
+      "skills": [
+       "athletics",
+       "perception"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "accepted"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 1,
+      "skills": [
+       "athletics",
+       "stealth"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "refused naming stealth"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.1.multiclass_entry",
+   "class": "classes.fighter",
+   "level": 1,
+   "kind": "multiclass_entry",
+   "title": "As a Multiclass Character",
+   "record": "classes.fighter.as_a_multiclass_character",
+   "srd": [
+    "classes.md",
+    4548,
+    "#### As a Multiclass Character"
+   ],
+   "inventory": [
+    "classes.fighter.as_a_multiclass_character"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "as_a_multiclass_character"
+    ]
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "M4"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Fighter 1 as a new class is not in REVIEWED_LEVELS"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "M4"
+   },
+   "milestone": "M4",
+   "blocks_martial": false,
+   "deferral": "Single-class M2 builds never take this path.",
+   "paths": [],
+   "controls": {}
+  },
+  {
+   "id": "m2p.fighter.1.fighting_style",
+   "class": "classes.fighter",
+   "level": 1,
+   "kind": "feature",
+   "title": "Fighting Style: one Fighting Style feat; may be replaced on each Fighter level gain",
+   "record": "classes.fighter.fighting_style",
+   "srd": [
+    "classes.md",
+    4713,
+    "#### Level 1: Fighting Style"
+   ],
+   "inventory": [
+    "classes.fighter.fighting_style"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.fighter.fighting_style",
+      null
+     ]
+    ],
+    "typed": [
+     "fighting_style"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_fighting_style.py",
+     "tests/ingestion/mechanical/test_fighting_style_on_published_release.py"
+    ],
+    "note": "an unmade pick is a note at setup and a sheet choice after"
+   },
+   "advance": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_fighting_style.py"
+    ],
+    "note": "fighting_style.level_offer offers the replacement on an admitted Fighter level"
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_fighting_style_play.py",
+     "tests/pipeline/rpg/test_fighting_style_controls.py"
+    ],
+    "witness": [
+     "fighter"
+    ]
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.fighting_style",
+     "symbol": "level_offer"
+    },
+    {
+     "module": "afterworlds.pipeline.rpg.fighting_style",
+     "symbol": "held_style_feats"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 1,
+      "style": "feats.archery"
+     },
+     "act": "Longbow attack",
+     "expect": "+2 to the attack roll"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 1,
+      "style": "feats.archery"
+     },
+     "act": "Longsword attack",
+     "expect": "no Archery bonus (inapplicable control)"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.1.second_wind",
+   "class": "classes.fighter",
+   "level": 1,
+   "kind": "feature",
+   "title": "Second Wind: Bonus Action, regain 1d10 + Fighter level HP; 2 uses; Short Rest one, Long Rest all",
+   "record": "classes.fighter.second_wind",
+   "srd": [
+    "classes.md",
+    4719,
+    "#### Level 1: Second Wind"
+   ],
+   "inventory": [
+    "classes.fighter.second_wind"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.fighter.second_wind",
+      null
+     ],
+     [
+      "second_wind",
+      2
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "guard",
+    "by": "validation.character_readiness",
+    "refusal": "a sheet without the second_wind usage counter is not ready",
+    "note": "only presence is required; the counter maximum against the level was not verified"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "No operation spends a use or heals; healing amount and regain are untyped on C27. A rest refuses by name while a use is expended (rest._untyped), so recovery is a guard."
+   },
+   "milestone": "M2",
+   "successor_fact": "Second Wind: Bonus Action cost, healing 1d10 + class level, uses expended per activation, regain (Short Rest 1, Long Rest all)",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.rest",
+     "symbol": "_untyped"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 1,
+      "hp": "3/12",
+      "second_wind_expended": 0
+     },
+     "act": "Second Wind",
+     "expect": "Bonus Action spent, one use spent, HP 3 + 1d10 + 1 capped at 12"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 1,
+      "second_wind_expended": 2
+     },
+     "act": "Second Wind",
+     "expect": "refused: no use left; nothing rolled"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.1.weapon_mastery",
+   "class": "classes.fighter",
+   "level": 1,
+   "kind": "feature",
+   "title": "Weapon Mastery: 3 Simple or Martial kinds; change one after a Long Rest",
+   "record": "classes.fighter.weapon_mastery",
+   "srd": [
+    "classes.md",
+    4727,
+    "#### Level 1: Weapon Mastery"
+   ],
+   "inventory": [
+    "classes.fighter.weapon_mastery"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.fighter.weapon_mastery",
+      null
+     ],
+     [
+      "weapon_mastery",
+      3
+     ]
+    ],
+    "typed": [
+     "weapon_mastery"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_mastery_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/ingestion/mechanical/test_m1_mastery_choice_on_published_release.py"
+    ],
+    "note": "Long Rest swap: guard (rest.REST_OPTIONS)",
+    "witness": [
+     "FIGHTER",
+     "Fighter"
+    ]
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.rest",
+     "symbol": "REST_OPTIONS",
+     "contains": "classes.fighter.weapon_mastery"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 1,
+      "mastery": [
+       "longsword",
+       "longbow",
+       "javelin"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "accepted"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 1,
+      "mastery": [
+       "longsword",
+       "longbow"
+      ]
+     },
+     "act": "Javelin attack",
+     "expect": "refused by name: an unmade mastery choice could cover the Javelin"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.2.action_surge",
+   "class": "classes.fighter",
+   "level": 2,
+   "kind": "feature",
+   "title": "Action Surge (one use): one additional action except Magic; Short or Long Rest",
+   "record": "classes.fighter.action_surge",
+   "srd": [
+    "classes.md",
+    4733,
+    "#### Level 2: Action Surge"
+   ],
+   "inventory": [
+    "classes.fighter.action_surge"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.fighter.action_surge",
+      1
+     ],
+     [
+      "second_wind",
+      2
+     ],
+     [
+      "weapon_mastery",
+      3
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_sheet_advancement.py"
+    ],
+    "note": "counter recorded"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "nothing is recorded at the gain; the level itself is admitted (see levels); no test names this feature"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "No operation grants the additional action; regain untyped (rest refuses while expended)."
+   },
+   "milestone": "M2",
+   "successor_fact": "Action Surge: extra action except Magic, once per turn, regain on Short or Long Rest",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "REVIEWED_LEVELS",
+     "contains": [
+      "classes.fighter",
+      2
+     ]
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 2
+     },
+     "act": "Attack, Action Surge, Attack",
+     "expect": "two Attack actions this turn; use spent"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 2,
+      "action_surge_expended": 1
+     },
+     "act": "Action Surge",
+     "expect": "refused: no use"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.2.tactical_mind",
+   "class": "classes.fighter",
+   "level": 2,
+   "kind": "feature",
+   "title": "Tactical Mind: after a failed check, spend Second Wind to add 1d10; not spent if still failed",
+   "record": "classes.fighter.tactical_mind",
+   "srd": [
+    "classes.md",
+    4739,
+    "#### Level 2: Tactical Mind"
+   ],
+   "inventory": [
+    "classes.fighter.tactical_mind"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.fighter.tactical_mind",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "nothing is recorded at the gain; the level itself is admitted (see levels); no test names this feature"
+   },
+   "play": {
+    "status": "guard",
+    "by": "checks.CHECK_CONTRIBUTING_FEATURES (Initiative exempt)",
+    "refusal": "every non-Initiative ability check of a Fighter 2+ refused before the die"
+   },
+   "milestone": "M2",
+   "successor_fact": "Tactical Mind: post-failure 1d10 bonus spending a Second Wind use, refunded on failure",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.checks",
+     "symbol": "CHECK_CONTRIBUTING_FEATURES",
+     "contains": "classes.fighter.tactical_mind"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 2,
+      "second_wind_expended": 0
+     },
+     "act": "Athletics check fails by 3, player uses Tactical Mind, d10=5",
+     "expect": "success; one Second Wind use spent"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 2,
+      "second_wind_expended": 2
+     },
+     "act": "Athletics check fails",
+     "expect": "Tactical Mind not offered (no use); failure stands"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.3.subclass",
+   "class": "classes.fighter",
+   "level": 3,
+   "kind": "subclass_choice",
+   "title": "Fighter Subclass: Champion",
+   "record": "classes.fighter.fighter_subclass",
+   "srd": [
+    "classes.md",
+    4743,
+    "#### Level 3: Fighter Subclass"
+   ],
+   "inventory": [
+    "classes.fighter.fighter_subclass",
+    "classes.fighter.champion"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.fighter.fighter_subclass",
+      null
+     ],
+     [
+      "second_wind",
+      2
+     ],
+     [
+      "weapon_mastery",
+      3
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_subclass_pick.py"
+    ],
+    "witness": [
+     "classes.fighter.champion"
+    ]
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal (no REVIEWED_LEVELS / REVIEWED_SUBCLASSES entry)",
+    "refusal": "Level 3 in this class brings fighter subclass, ..."
+   },
+   "play": {
+    "status": "n/a",
+    "why": "features are their own rows"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "subclass_choices"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 2,
+      "xp": 900
+     },
+     "act": "advance to 3 picking champion",
+     "expect": "stored; Heroic Warrior preference not asked (level 10)"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 2,
+      "xp": 900
+     },
+     "act": "advance to 3 with no subclass",
+     "expect": "refused: choose the subclass"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.3.improved_critical",
+   "class": "classes.fighter",
+   "level": 3,
+   "kind": "subclass_feature",
+   "title": "Champion Improved Critical: weapon and Unarmed Strike attacks crit on 19-20",
+   "record": "classes.fighter.champion.improved_critical",
+   "srd": [
+    "classes.md",
+    4791,
+    "#### Level 3: Improved Critical"
+   ],
+   "inventory": [
+    "classes.fighter.champion.improved_critical"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Fighter 3 refused"
+   },
+   "play": {
+    "status": "guard",
+    "by": "attacks.ATTACK_CONTRIBUTORS",
+    "refusal": "every attack of a Champion 3 refused before any die"
+   },
+   "milestone": "M2",
+   "successor_fact": "Critical range 19-20 for weapon and Unarmed Strike attack rolls",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.attacks",
+     "symbol": "ATTACK_CONTRIBUTORS",
+     "contains": "classes.fighter.champion.improved_critical"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 3,
+      "subclass": "champion"
+     },
+     "act": "weapon attack, natural 19",
+     "expect": "Critical Hit: damage dice doubled"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 3,
+      "subclass": "champion"
+     },
+     "act": "weapon attack, natural 18",
+     "expect": "no Critical Hit"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.3.remarkable_athlete",
+   "class": "classes.fighter",
+   "level": 3,
+   "kind": "subclass_feature",
+   "title": "Champion Remarkable Athlete: Advantage on Initiative and Strength (Athletics); after a Critical Hit move half Speed without Opportunity Attacks",
+   "record": "classes.fighter.champion.remarkable_athlete",
+   "srd": [
+    "classes.md",
+    4795,
+    "#### Level 3: Remarkable Athlete"
+   ],
+   "inventory": [
+    "classes.fighter.champion.remarkable_athlete"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "remarkable_athlete"
+    ]
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Fighter 3 refused"
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_champion_c24.py"
+    ],
+    "note": "the post-Critical move is untyped and unreachable while Improved Critical refuses attacks"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.checks",
+     "symbol": "INITIATIVE_CONTRIBUTORS",
+     "contains": "classes.fighter.champion.remarkable_athlete"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 3,
+      "subclass": "champion"
+     },
+     "act": "Athletics check",
+     "expect": "Advantage"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 3,
+      "subclass": "champion"
+     },
+     "act": "Acrobatics check",
+     "expect": "no Advantage (inapplicable control)"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.4.asi",
+   "class": "classes.fighter",
+   "level": 4,
+   "kind": "feat_choice",
+   "title": "Ability Score Improvement or another qualifying feat (Fighting Style feats included)",
+   "record": "classes.fighter.ability_score_improvement",
+   "srd": [
+    "classes.md",
+    4747,
+    "#### Level 4: Ability Score Improvement"
+   ],
+   "inventory": [
+    "classes.fighter.ability_score_improvement"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.fighter.ability_score_improvement",
+      null
+     ],
+     [
+      "second_wind",
+      3
+     ]
+    ],
+    "typed": [
+     "ability_score_improvement"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_m1_feat_legality.py",
+     "tests/pipeline/rpg/test_m1_asi_fighting_style_play.py"
+    ],
+    "note": "recorded style feat via ASI is judged; the pick offer omits style feats (feat_alternatives.F4)"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Fighter 4 refused"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "feat rows"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.feat_legality",
+     "symbol": "_feat_choice",
+     "contains": "_style_feat"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 3,
+      "xp": 2700,
+      "style": "feats.defense"
+     },
+     "act": "advance to 4 taking feats.archery",
+     "expect": "Archery recorded under the ASI choice; both styles apply"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 3,
+      "xp": 2700,
+      "style": "feats.archery"
+     },
+     "act": "advance to 4 taking feats.archery",
+     "expect": "refused: Archery already held (feats.md:17)"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.4.columns",
+   "class": "classes.fighter",
+   "level": 4,
+   "kind": "column",
+   "title": "Second Wind 2 -> 3 uses; Weapon Mastery 3 -> 4 kinds",
+   "record": null,
+   "srd": [
+    "classes.md",
+    4595,
+    "<td>3</td>"
+   ],
+   "inventory": [
+    "classes.fighter/progression"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "second_wind",
+      3
+     ],
+     [
+      "weapon_mastery",
+      4
+     ]
+    ],
+    "typed": null
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_mastery_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal (REVIEWED_LEVELS has no level 4; the known-count 'grown' refusal sits behind it)",
+    "refusal": "Level 4 in this class brings ability score improvement, ... which needs a choice or a sheet change this sheet cannot record yet."
+   },
+   "play": {
+    "status": "gap",
+    "missing": "Second Wind has no operation (m2p.fighter.1.second_wind); mastery count is read in play"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "gain_refusal"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 3
+     },
+     "act": "advance to 4 adding a fourth mastery kind",
+     "expect": "counter maximum 3 and four kinds stored"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 3
+     },
+     "act": "advance to 4 adding two kinds",
+     "expect": "refused: one more kind"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.5.extra_attack",
+   "class": "classes.fighter",
+   "level": 5,
+   "kind": "feature",
+   "title": "Extra Attack",
+   "record": "classes.fighter.extra_attack",
+   "srd": [
+    "classes.md",
+    4751,
+    "#### Level 5: Extra Attack"
+   ],
+   "inventory": [
+    "classes.fighter.extra_attack"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.fighter.extra_attack",
+      null
+     ],
+     [
+      "second_wind",
+      3
+     ],
+     [
+      "weapon_mastery",
+      4
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_sheet_advancement.py"
+    ],
+    "note": "admitted from a level-4 sheet (REVIEWED_LEVELS[(fighter,5)])"
+   },
+   "play": {
+    "status": "guard",
+    "by": "economy (second attack roll refused: missing_authority)",
+    "refusal": "second attack refused before any die"
+   },
+   "milestone": "M2",
+   "successor_fact": "Extra Attack count",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "REVIEWED_LEVELS",
+     "contains": [
+      "classes.fighter",
+      5
+     ]
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 5
+     },
+     "act": "Attack action, two attacks",
+     "expect": "both resolve"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 5
+     },
+     "act": "Attack action, three attacks",
+     "expect": "third refused"
+    }
+   }
+  },
+  {
+   "id": "m2p.fighter.5.tactical_shift",
+   "class": "classes.fighter",
+   "level": 5,
+   "kind": "feature",
+   "title": "Tactical Shift: Bonus Action Second Wind also moves half Speed without Opportunity Attacks",
+   "record": "classes.fighter.tactical_shift",
+   "srd": [
+    "classes.md",
+    4755,
+    "#### Level 5: Tactical Shift"
+   ],
+   "inventory": [
+    "classes.fighter.tactical_shift"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.fighter.tactical_shift",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "nothing is recorded at the gain; the level itself is admitted (see levels); no test names this feature"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "Depends on Second Wind (gap) and a move with Opportunity Attacks suppressed (#211 movement)."
+   },
+   "milestone": "M2",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 5,
+      "speed": 30
+     },
+     "act": "Second Wind then move 15 ft. away from an adjacent foe",
+     "expect": "no Opportunity Attack"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 5,
+      "speed": 30
+     },
+     "act": "Second Wind then move 20 ft.",
+     "expect": "only 15 ft. is free of Opportunity Attacks"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.1.core_traits",
+   "class": "classes.monk",
+   "level": 1,
+   "kind": "core_trait",
+   "title": "Hit Point Die D8; Strength and Dexterity saves; 2 skills from 6; Simple and Light Martial weapons; one Artisan's Tool or Musical Instrument; no armor",
+   "record": "classes.monk",
+   "srd": [
+    "classes.md",
+    4823,
+    "**Core Monk Traits**"
+   ],
+   "inventory": [
+    "classes.monk",
+    "classes.monk/core_traits",
+    "classes.monk/as_a_level_1_character",
+    "classes.monk/class_features",
+    "classes.monk/progression"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "core_traits"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_proficiency_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "read by every operation"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.proficiency_legality",
+     "symbol": "grant_failures"
+    }
+   ],
+   "out_of_lane": "Starting Equipment (classes.md:4857) belongs to the origins/equipment lane.",
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 1,
+      "tool": "brewers_supplies"
+     },
+     "act": "setup Accept",
+     "expect": "accepted"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 1,
+      "tool": "thieves_tools"
+     },
+     "act": "setup Accept",
+     "expect": "refused: not an Artisan's Tool or Musical Instrument"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.1.multiclass_entry",
+   "class": "classes.monk",
+   "level": 1,
+   "kind": "multiclass_entry",
+   "title": "As a Multiclass Character: Hit Point Die only",
+   "record": "classes.monk.as_a_multiclass_character",
+   "srd": [
+    "classes.md",
+    4869,
+    "#### As a Multiclass Character"
+   ],
+   "inventory": [
+    "classes.monk.as_a_multiclass_character"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "as_a_multiclass_character"
+    ]
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "M4"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "M4; admitted today by REVIEWED_LEVELS but outside M2"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "M4"
+   },
+   "milestone": "M4",
+   "blocks_martial": false,
+   "deferral": "Single-class M2 builds never take this path.",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "REVIEWED_LEVELS",
+     "contains": [
+      "classes.monk",
+      1
+     ]
+    }
+   ],
+   "controls": {}
+  },
+  {
+   "id": "m2p.monk.1.martial_arts",
+   "class": "classes.monk",
+   "level": 1,
+   "kind": "feature",
+   "title": "Martial Arts: Bonus Unarmed Strike; Martial Arts die 1d6 (1d8 at 5); Dexterity for attacks, damage and Grapple/Shove DC; only unarmed or Monk weapons, no armor or Shield",
+   "record": "classes.monk.martial_arts",
+   "srd": [
+    "classes.md",
+    5055,
+    "#### Level 1: Martial Arts"
+   ],
+   "inventory": [
+    "classes.monk.martial_arts"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.monk.martial_arts",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "guard",
+    "by": "attacks.ATTACK_CONTRIBUTORS",
+    "refusal": "every attack of a Monk refused before any die, armed or not"
+   },
+   "milestone": "M2",
+   "priority": "A Monk 1 cannot attack at all today.",
+   "successor_fact": "Martial Arts die by Monk level (1d6 levels 1-4, 1d8 level 5), Monk-weapon definition, Dexterity option, Bonus Action Unarmed Strike, armor/Shield condition",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.attacks",
+     "symbol": "ATTACK_CONTRIBUTORS",
+     "contains": "classes.monk.martial_arts"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 1,
+      "dex": 16,
+      "str": 10,
+      "armor": null
+     },
+     "act": "Unarmed Strike, then Bonus Action Unarmed Strike",
+     "expect": "both use Dex (+3); damage 1d6+3 each"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 1,
+      "armor": "leather"
+     },
+     "act": "Bonus Action Unarmed Strike",
+     "expect": "refused: Martial Arts needs no armor; ordinary Unarmed Strike still legal as the action"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.1.unarmored_defense",
+   "class": "classes.monk",
+   "level": 1,
+   "kind": "feature",
+   "title": "Unarmored Defense: 10 + Dex + Wis without armor or Shield",
+   "record": "classes.monk.unarmored_defense",
+   "srd": [
+    "classes.md",
+    5070,
+    "#### Level 1: Unarmored Defense"
+   ],
+   "inventory": [
+    "classes.monk.unarmored_defense"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.monk.unarmored_defense",
+      null
+     ]
+    ],
+    "typed": [
+     "unarmored_defense"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_base_armor_class_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/orchestrator/test_m1_integrated_masks.py",
+     "tests/pipeline/orchestrator/test_base_armor_class_turn.py"
+    ],
+    "witness": [
+     "monk"
+    ]
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.defense",
+     "symbol": "MONK_UNARMORED"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 1,
+      "dex": 16,
+      "wis": 14
+     },
+     "act": "creature attack",
+     "expect": "AC 15"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 1,
+      "dex": 16,
+      "wis": 14,
+      "shield": true
+     },
+     "act": "creature attack",
+     "expect": "Unarmored Defense inert: AC 10 + 3 + 2 (Shield) = 15 via the ordinary calculation, not 17"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.2.focus",
+   "class": "classes.monk",
+   "level": 2,
+   "kind": "feature",
+   "title": "Monk's Focus: Focus Points (2; Short/Long Rest all); Flurry of Blows, Patient Defense, Step of the Wind; save DC 8 + Wis + PB",
+   "record": "classes.monk.monks_focus",
+   "srd": [
+    "classes.md",
+    5074,
+    "#### Level 2: Monk's Focus"
+   ],
+   "inventory": [
+    "classes.monk.monks_focus"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.monk.monks_focus",
+      null
+     ],
+     [
+      "focus_points",
+      2
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "guard",
+    "by": "validation.character_readiness",
+    "refusal": "a sheet without the focus_points usage counter is not ready",
+    "note": "only presence is required; the counter maximum against the level was not verified"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal (no Monk 2 in REVIEWED_LEVELS)",
+    "refusal": "Level 2 in this class brings monks focus, unarmored movement, ..."
+   },
+   "play": {
+    "status": "gap",
+    "missing": "No operation for the three options; Disengage/Dash/Dodge as Bonus Actions depend on the shared-actions lane; regain untyped (rest refuses while expended)."
+   },
+   "milestone": "M2",
+   "successor_fact": "Focus Point costs per option and regain; option effects",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 2,
+      "focus": "0/2 expended"
+     },
+     "act": "Flurry of Blows",
+     "expect": "1 point spent; two Unarmed Strikes as the Bonus Action"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 2,
+      "focus": "2/2 expended"
+     },
+     "act": "Flurry of Blows",
+     "expect": "refused: no Focus Point"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.2.unarmored_movement",
+   "class": "classes.monk",
+   "level": 2,
+   "kind": "feature",
+   "title": "Unarmored Movement: +10 ft. without armor or Shield",
+   "record": "classes.monk.unarmored_movement",
+   "srd": [
+    "classes.md",
+    5091,
+    "#### Level 2: Unarmored Movement"
+   ],
+   "inventory": [
+    "classes.monk.unarmored_movement"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.monk.unarmored_movement",
+      null
+     ]
+    ],
+    "typed": [
+     "unarmored_movement"
+    ]
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded; the speed is read in play"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Monk 2 refused"
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_c22_grant_runtime.py"
+    ]
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.spatial_turn",
+     "symbol": "granted_speeds"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 2,
+      "speed": 30
+     },
+     "act": "move 40 ft.",
+     "expect": "admitted"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 2,
+      "speed": 30,
+      "shield": true
+     },
+     "act": "move 40 ft.",
+     "expect": "refused beyond 30 ft."
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.2.uncanny_metabolism",
+   "class": "classes.monk",
+   "level": 2,
+   "kind": "feature",
+   "title": "Uncanny Metabolism: on Initiative regain all Focus and heal Monk level + Martial Arts die; once per Long Rest",
+   "record": "classes.monk.uncanny_metabolism",
+   "srd": [
+    "classes.md",
+    5095,
+    "#### Level 2: Uncanny Metabolism"
+   ],
+   "inventory": [
+    "classes.monk.uncanny_metabolism"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.monk.uncanny_metabolism",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "gap",
+    "missing": "no usage counter: C27 states no entitlement quantity for the once-per-Long-Rest use"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Monk 2 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "Initiative side effects are not executed (checks.INITIATIVE_CONTRIBUTORS comment); untyped"
+   },
+   "milestone": "M2",
+   "successor_fact": "once-per-Long-Rest use, Focus regain, healing Monk level + Martial Arts die",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 2,
+      "focus": "2/2 expended",
+      "hp": "5/17"
+     },
+     "act": "roll Initiative, player uses it",
+     "expect": "Focus 0 expended; HP 5 + 2 + 1d6"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 2,
+      "uncanny_metabolism_used": true
+     },
+     "act": "roll Initiative",
+     "expect": "not offered until a Long Rest"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.3.deflect_attacks",
+   "class": "classes.monk",
+   "level": 3,
+   "kind": "feature",
+   "title": "Deflect Attacks: Reaction to reduce B/P/S attack damage by 1d10 + Dex + Monk level; at 0, spend 1 Focus to redirect",
+   "record": "classes.monk.deflect_attacks",
+   "srd": [
+    "classes.md",
+    5101,
+    "#### Level 3: Deflect Attacks"
+   ],
+   "inventory": [
+    "classes.monk.deflect_attacks"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.monk.deflect_attacks",
+      null
+     ],
+     [
+      "focus_points",
+      3
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Monk 3 refused"
+   },
+   "play": {
+    "status": "guard",
+    "by": "defense.ARMOR_CLASS_CONTRIBUTORS",
+    "refusal": "attacks against a Monk 3 refused before any die"
+   },
+   "milestone": "M2",
+   "successor_fact": "Deflect Attacks reduction and redirect",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.defense",
+     "symbol": "ARMOR_CLASS_CONTRIBUTORS",
+     "contains": "classes.monk.deflect_attacks"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 3,
+      "dex": 16
+     },
+     "act": "hit by a 9-piercing attack, player reacts, d10=4",
+     "expect": "damage 0 (9 - 10); redirect offered for 1 Focus"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 3
+     },
+     "act": "hit by a fire attack",
+     "expect": "Deflect not offered (fire is not B/P/S until level 13)"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.3.subclass",
+   "class": "classes.monk",
+   "level": 3,
+   "kind": "subclass_choice",
+   "title": "Monk Subclass: Warrior of the Open Hand",
+   "record": "classes.monk.monk_subclass",
+   "srd": [
+    "classes.md",
+    5107,
+    "#### Level 3: Monk Subclass"
+   ],
+   "inventory": [
+    "classes.monk.monk_subclass",
+    "classes.monk.warrior_of_the_open_hand"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.monk.monk_subclass",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "unknown",
+    "question": "setup's subclass judge is generic; no test located picks this class's SRD subclass at creation"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Monk 3 refused"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "features are their own rows"
+   },
+   "milestone": "M2",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 2
+     },
+     "act": "advance to 3 picking warrior_of_the_open_hand",
+     "expect": "stored, Focus max 3"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 2
+     },
+     "act": "advance to 3 picking champion",
+     "expect": "refused: not a Monk subclass"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.3.open_hand_technique",
+   "class": "classes.monk",
+   "level": 3,
+   "kind": "subclass_feature",
+   "title": "Open Hand Technique: on a Flurry hit, Addle, Push (Str save, 15 ft.) or Topple (Dex save, Prone)",
+   "record": "classes.monk.warrior_of_the_open_hand.open_hand_technique",
+   "srd": [
+    "classes.md",
+    5189,
+    "#### Level 3: Open Hand Technique"
+   ],
+   "inventory": [
+    "classes.monk.warrior_of_the_open_hand.open_hand_technique"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Monk 3 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "Depends on Flurry of Blows (gap); Push needs forced movement (#211); untyped"
+   },
+   "milestone": "M2",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 3,
+      "subclass": "open_hand"
+     },
+     "act": "Flurry hit, Topple, target fails Dex save vs DC 8+Wis+PB",
+     "expect": "target Prone"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 3,
+      "subclass": "open_hand"
+     },
+     "act": "Action Unarmed Strike hit, choose Topple",
+     "expect": "refused: only attacks granted by Flurry of Blows"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.4.asi",
+   "class": "classes.monk",
+   "level": 4,
+   "kind": "feat_choice",
+   "title": "Ability Score Improvement or another qualifying feat",
+   "record": "classes.monk.ability_score_improvement",
+   "srd": [
+    "classes.md",
+    5111,
+    "#### Level 4: Ability Score Improvement"
+   ],
+   "inventory": [
+    "classes.monk.ability_score_improvement"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.monk.ability_score_improvement",
+      null
+     ],
+     [
+      "focus_points",
+      4
+     ]
+    ],
+    "typed": [
+     "ability_score_improvement"
+    ]
+   },
+   "creation": {
+    "status": "unknown",
+    "question": "Feat-choice judging (feat_legality) is class-generic code; no test located exercises it for this class"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Monk 4 refused"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "feat rows"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.feat_legality",
+     "symbol": "choices"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 3,
+      "dex": 17,
+      "wis": 15
+     },
+     "act": "advance to 4 taking ASI +1 Dex +1 Wis",
+     "expect": "Dex 18, Wis 16; Unarmored Defense AC rises by 2"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 3
+     },
+     "act": "advance to 4 taking feats.archery",
+     "expect": "refused: no Fighting Style feature"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.4.slow_fall",
+   "class": "classes.monk",
+   "level": 4,
+   "kind": "feature",
+   "title": "Slow Fall: Reaction to reduce fall damage by 5 x Monk level",
+   "record": "classes.monk.slow_fall",
+   "srd": [
+    "classes.md",
+    5115,
+    "#### Level 4: Slow Fall"
+   ],
+   "inventory": [
+    "classes.monk.slow_fall"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.monk.slow_fall",
+      null
+     ]
+    ],
+    "typed": [
+     "slow_fall"
+    ]
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Monk 4 refused"
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_falls_c24.py",
+     "tests/pipeline/orchestrator/test_falls_c24_turn.py"
+    ],
+    "witness": [
+     "SLOW_FALL",
+     "slow_fall"
+    ]
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.falls",
+     "symbol": "SLOW_FALL"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 4,
+      "reaction": "available"
+     },
+     "act": "fall 30 ft., 3d6=11, player reacts",
+     "expect": "damage 0 (11 - 20); Reaction spent"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 4,
+      "reaction": "spent"
+     },
+     "act": "fall 30 ft.",
+     "expect": "full damage; Slow Fall not offered"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.5.extra_attack",
+   "class": "classes.monk",
+   "level": 5,
+   "kind": "feature",
+   "title": "Extra Attack",
+   "record": "classes.monk.extra_attack",
+   "srd": [
+    "classes.md",
+    5119,
+    "#### Level 5: Extra Attack"
+   ],
+   "inventory": [
+    "classes.monk.extra_attack"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.monk.extra_attack",
+      null
+     ],
+     [
+      "focus_points",
+      5
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Monk 5 refused"
+   },
+   "play": {
+    "status": "guard",
+    "by": "economy",
+    "refusal": "second attack refused (and every Monk attack refused by Martial Arts)"
+   },
+   "milestone": "M2",
+   "successor_fact": "Extra Attack count",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 5
+     },
+     "act": "Attack action, two Unarmed Strikes",
+     "expect": "both resolve with 1d8 Martial Arts die"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 4
+     },
+     "act": "Attack action, two Unarmed Strikes",
+     "expect": "second refused"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.5.stunning_strike",
+   "class": "classes.monk",
+   "level": 5,
+   "kind": "feature",
+   "title": "Stunning Strike: once per turn on a Monk weapon or Unarmed hit, 1 Focus: Con save or Stunned; success halves Speed and grants Advantage to the next attack",
+   "record": "classes.monk.stunning_strike",
+   "srd": [
+    "classes.md",
+    5123,
+    "#### Level 5: Stunning Strike"
+   ],
+   "inventory": [
+    "classes.monk.stunning_strike"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.monk.stunning_strike",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Monk 5 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "optional activation not selectable (attacks.py docstring); untyped"
+   },
+   "milestone": "M2",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.monk",
+      "level": 5,
+      "focus_expended": 0
+     },
+     "act": "Unarmed hit, Stunning Strike, target fails Con save",
+     "expect": "Stunned until the start of the Monk's next turn; 1 point spent"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.monk",
+      "level": 5,
+      "stunning_strike_this_turn": true
+     },
+     "act": "second hit, Stunning Strike",
+     "expect": "refused: once per turn; no point spent"
+    }
+   }
+  },
+  {
+   "id": "m2p.monk.5.martial_arts_die",
+   "class": "classes.monk",
+   "level": 5,
+   "kind": "column",
+   "title": "Martial Arts die 1d6 -> 1d8",
+   "record": null,
+   "srd": [
+    "classes.md",
+    4928,
+    "<td>1d8</td>"
+   ],
+   "inventory": [
+    "classes.monk/progression",
+    "classes.monk.martial_arts"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": null
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "read from level"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Monk 5 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "the Martial Arts column is not stated on C27 (no progression quantity, no typed fact)"
+   },
+   "milestone": "M2",
+   "successor_fact": "Martial Arts die by level",
+   "paths": [],
+   "controls": {}
+  },
+  {
+   "id": "m2p.paladin.1.core_traits",
+   "class": "classes.paladin",
+   "level": 1,
+   "kind": "core_trait",
+   "title": "Hit Point Die D10; Wisdom and Charisma saves; 2 skills from 6; Simple and Martial weapons; all armor and Shields",
+   "record": "classes.paladin",
+   "srd": [
+    "classes.md",
+    5217,
+    "**Core Paladin Traits**"
+   ],
+   "inventory": [
+    "classes.paladin",
+    "classes.paladin/core_traits",
+    "classes.paladin/as_a_level_1_character",
+    "classes.paladin/class_features",
+    "classes.paladin/progression"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "core_traits",
+     "progression"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_proficiency_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "read by every operation"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.proficiency_legality",
+     "symbol": "grant_failures"
+    }
+   ],
+   "out_of_lane": "Starting Equipment (classes.md:5247) belongs to the origins/equipment lane.",
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 1,
+      "skills": [
+       "athletics",
+       "religion"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "accepted"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 1,
+      "skills": [
+       "athletics",
+       "stealth"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "refused naming stealth"
+    }
+   }
+  },
+  {
+   "id": "m2p.paladin.1.multiclass_entry",
+   "class": "classes.paladin",
+   "level": 1,
+   "kind": "multiclass_entry",
+   "title": "As a Multiclass Character",
+   "record": "classes.paladin.as_a_multiclass_character",
+   "srd": [
+    "classes.md",
+    5260,
+    "#### As a Multiclass Character"
+   ],
+   "inventory": [
+    "classes.paladin.as_a_multiclass_character"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "as_a_multiclass_character"
+    ]
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "M4"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Paladin 1 not reviewed"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "M4"
+   },
+   "milestone": "M4",
+   "blocks_martial": false,
+   "deferral": "Single-class M2 builds never take this path.",
+   "paths": [],
+   "controls": {}
+  },
+  {
+   "id": "m2p.paladin.1.lay_on_hands",
+   "class": "classes.paladin",
+   "level": 1,
+   "kind": "feature",
+   "title": "Lay On Hands: pool 5 x Paladin level per Long Rest; Bonus Action touch restores any amount from the pool, or 5 to end Poisoned",
+   "record": "classes.paladin.lay_on_hands",
+   "srd": [
+    "classes.md",
+    5544,
+    "#### Level 1: Lay On Hands"
+   ],
+   "inventory": [
+    "classes.paladin.lay_on_hands"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.paladin.lay_on_hands",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "gap",
+    "missing": "no pool is recorded: C27 states no quantity and the sheet has no pool field"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "no operation; per OD-1 the player selects any legal amount from the existing choices, and curing Poisoned costs a separate 5 points"
+   },
+   "milestone": "M2",
+   "decision": "OD-1",
+   "successor_fact": "pool size 5 x level, Long Rest regain, Bonus Action, Poisoned cure cost 5",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 1,
+      "pool": 5,
+      "ally_hp": "2/10"
+     },
+     "act": "Lay On Hands for 3",
+     "expect": "ally 5/10, pool 2"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 1,
+      "pool": 2
+     },
+     "act": "Lay On Hands for 3",
+     "expect": "refused: pool holds 2; nothing changes"
+    }
+   }
+  },
+  {
+   "id": "m2p.paladin.1.spellcasting",
+   "class": "classes.paladin",
+   "level": 1,
+   "kind": "caster_feature",
+   "title": "Spellcasting: prepared spells (2/3/4/5/6), slots, casting ability, focus, Long Rest swap",
+   "record": "classes.paladin.spellcasting",
+   "srd": [
+    "classes.md",
+    5552,
+    "#### Level 1: Spellcasting"
+   ],
+   "inventory": [
+    "classes.paladin.spellcasting",
+    "classes.paladin/spell_list",
+    "classes.paladin/level_1_spells",
+    "classes.paladin/level_2_spells",
+    "classes.paladin/level_3_spells",
+    "classes.paladin/level_4_spells",
+    "classes.paladin/level_5_spells"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.paladin.spellcasting",
+      null
+     ],
+     [
+      "prepared_spells",
+      2
+     ]
+    ],
+    "typed": [
+     "spellcasting_ability"
+    ]
+   },
+   "creation": {
+    "status": "gap",
+    "missing": "Differential (probe_creation.py, offline mirror of rpg_setup._judge after the binding): on the builder's level-1 sheet, spell_access replaced by none, two legal prepared spells, Fireball always_prepared, or six prepared gives the identical problem list; each only removes the builder's own Fire Bolt cantrip failure (order_roles). Prepared count, list membership and spell level are not judged. Limits: the mirror is not _judge itself (no session or Rules Package binding), and the base sheet's unrelated missing hit_point_gains finding is held constant, not cleared."
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal ('prepared spells' named for every level 2-5)",
+    "refusal": "every Paladin level 2-5 refused (a blanket refusal M2 removes: m2p.cross.caster_level_gain_without_spells)"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "no cast operation (M3)"
+   },
+   "milestone": "M3",
+   "blocks_martial": false,
+   "deferral": "Owner direction (OD-2): spells, prepared spells, slots and casting are M3. M2 neither records nor judges them, shows them on the sheet as an explicit M3 deferral, and refuses only a cast, by name. No inventory retag.",
+   "paths": [
+    {
+     "module": "afterworlds.services.dnd5e_state.validation",
+     "symbol": "KNOWN_COUNT_ENTITLEMENTS",
+     "contains": "prepared_spells"
+    },
+    {
+     "module": "afterworlds.pipeline.rpg.order_roles",
+     "symbol": "failures"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 1,
+      "prepared": [
+       "spells.heroism",
+       "spells.searing_smite"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "accepted"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 1,
+      "prepared": [
+       "spells.fireball"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "refused: not a Paladin spell, level 3 has no slot, and one spell short; nothing stored"
+    }
+   }
+  },
+  {
+   "id": "m2p.paladin.1.weapon_mastery",
+   "class": "classes.paladin",
+   "level": 1,
+   "kind": "feature",
+   "title": "Weapon Mastery: 2 kinds the Paladin is proficient with; change any after a Long Rest",
+   "record": "classes.paladin.weapon_mastery",
+   "srd": [
+    "classes.md",
+    5570,
+    "#### Level 1: Weapon Mastery"
+   ],
+   "inventory": [
+    "classes.paladin.weapon_mastery"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.paladin.weapon_mastery",
+      null
+     ]
+    ],
+    "typed": [
+     "weapon_mastery"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_mastery_legality.py"
+    ],
+    "note": "requires_weapon_proficiency executed"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "unknown",
+    "question": "Weapon Mastery play is class-generic code; no test located exercises it for this class",
+    "note": "Long Rest swap: guard (REST_OPTIONS)"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.rest",
+     "symbol": "REST_OPTIONS",
+     "contains": "classes.paladin.weapon_mastery"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 1,
+      "mastery": [
+       "longsword",
+       "javelin"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "accepted"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 1,
+      "weapon_proficiencies": [
+       "simple"
+      ],
+      "mastery": [
+       "longsword",
+       "javelin"
+      ]
+     },
+     "act": "sheet review",
+     "expect": "Longsword named: not proficient"
+    }
+   }
+  },
+  {
+   "id": "m2p.paladin.2.fighting_style",
+   "class": "classes.paladin",
+   "level": 2,
+   "kind": "feature",
+   "title": "Fighting Style: a Fighting Style feat, or Blessed Warrior (2 Cleric cantrips, Charisma; replace one per Paladin level)",
+   "record": "classes.paladin.fighting_style",
+   "srd": [
+    "classes.md",
+    5576,
+    "#### Level 2: Fighting Style"
+   ],
+   "inventory": [
+    "classes.paladin.fighting_style"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.paladin.fighting_style",
+      null
+     ],
+     [
+      "prepared_spells",
+      3
+     ]
+    ],
+    "typed": [
+     "blessed_warrior",
+     "fighting_style"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_fighting_style.py"
+    ]
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Paladin 2 refused"
+   },
+   "play": {
+    "status": "unknown",
+    "question": "Fighting Style feat play is class-generic code; no test located exercises it for this class",
+    "note": "Blessed Warrior cantrips are M3 casting; the per-level cantrip swap is an advancement option (m2p.cross.per_gain_options)"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.fighting_style",
+     "symbol": "level_offer"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 1,
+      "xp": 300
+     },
+     "act": "advance to 2 taking feats.defense",
+     "expect": "Defense recorded; +1 AC in armor"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 1,
+      "xp": 300
+     },
+     "act": "advance to 2 taking feats.defense and Blessed Warrior",
+     "expect": "refused: one pick"
+    }
+   }
+  },
+  {
+   "id": "m2p.paladin.2.paladins_smite",
+   "class": "classes.paladin",
+   "level": 2,
+   "kind": "caster_feature",
+   "title": "Paladin's Smite: Divine Smite always prepared; one slotless cast per Long Rest",
+   "record": "classes.paladin.paladins_smite",
+   "srd": [
+    "classes.md",
+    5582,
+    "#### Level 2: Paladin's Smite"
+   ],
+   "inventory": [
+    "classes.paladin.paladins_smite"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.paladin.paladins_smite",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "M3 deferral (OD-2)"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Paladin 2 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "no cast operation"
+   },
+   "milestone": "M3",
+   "blocks_martial": false,
+   "deferral": "M3 (OD-2): listed on the sheet as deferred; not recorded or judged in M2; a cast is refused by name. ",
+   "paths": [],
+   "controls": {}
+  },
+  {
+   "id": "m2p.paladin.3.channel_divinity",
+   "class": "classes.paladin",
+   "level": 3,
+   "kind": "feature",
+   "title": "Channel Divinity: 2 uses (Short Rest one, Long Rest all); Divine Sense (Bonus Action, 10 minutes, 60 ft.)",
+   "record": "classes.paladin.channel_divinity",
+   "srd": [
+    "classes.md",
+    5586,
+    "#### Level 3: Channel Divinity"
+   ],
+   "inventory": [
+    "classes.paladin.channel_divinity"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "channel_divinity",
+      2
+     ],
+     [
+      "classes.paladin.channel_divinity",
+      null
+     ],
+     [
+      "prepared_spells",
+      4
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "guard",
+    "by": "validation.character_readiness",
+    "refusal": "a sheet without the channel_divinity usage counter is not ready",
+    "note": "only presence is required; the counter maximum against the level was not verified"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Paladin 3 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "no operation for Divine Sense or Sacred Weapon; regain untyped (rest refuses while expended); Divine Sense's detection needs scene knowledge (#211)"
+   },
+   "milestone": "M2",
+   "successor_fact": "Channel Divinity regain and Divine Sense effect",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 3,
+      "cd_expended": 0
+     },
+     "act": "Divine Sense",
+     "expect": "use spent; Undead within 60 ft. disclosed to the player with type"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 3,
+      "cd_expended": 2
+     },
+     "act": "Divine Sense",
+     "expect": "refused: no use"
+    }
+   }
+  },
+  {
+   "id": "m2p.paladin.3.subclass",
+   "class": "classes.paladin",
+   "level": 3,
+   "kind": "subclass_choice",
+   "title": "Paladin Subclass: Oath of Devotion",
+   "record": "classes.paladin.paladin_subclass",
+   "srd": [
+    "classes.md",
+    5603,
+    "#### Level 3: Paladin Subclass"
+   ],
+   "inventory": [
+    "classes.paladin.paladin_subclass",
+    "classes.paladin.oath_of_devotion"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.paladin.paladin_subclass",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "unknown",
+    "question": "setup's subclass judge is generic; no test located picks this class's SRD subclass at creation"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Paladin 3 refused"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "features are their own rows"
+   },
+   "milestone": "M2",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 2
+     },
+     "act": "advance to 3 picking oath_of_devotion",
+     "expect": "stored with Oath spells always prepared"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 2
+     },
+     "act": "advance to 3 with no subclass",
+     "expect": "refused"
+    }
+   }
+  },
+  {
+   "id": "m2p.paladin.3.oath_spells",
+   "class": "classes.paladin",
+   "level": 3,
+   "kind": "caster_feature",
+   "title": "Oath of Devotion Spells: Protection from Evil and Good, Shield of Faith (3); Aid, Zone of Truth (5); always prepared",
+   "record": "classes.paladin.oath_of_devotion.oath_of_devotion_spells",
+   "srd": [
+    "classes.md",
+    5931,
+    "#### Level 3: Oath of Devotion Spells"
+   ],
+   "inventory": [
+    "classes.paladin.oath_of_devotion.oath_of_devotion_spells"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "M3 deferral (OD-2)"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Paladin 3 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "no cast operation"
+   },
+   "milestone": "M3",
+   "blocks_martial": false,
+   "deferral": "M3 (OD-2): listed on the sheet as deferred; not recorded or judged in M2; a cast is refused by name. ",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "UNRECORDED_ACQUISITIONS",
+     "contains": "classes.paladin.oath_of_devotion.oath_of_devotion_spells"
+    }
+   ],
+   "controls": {}
+  },
+  {
+   "id": "m2p.paladin.3.sacred_weapon",
+   "class": "classes.paladin",
+   "level": 3,
+   "kind": "subclass_feature",
+   "title": "Sacred Weapon: with the Attack action, spend Channel Divinity: +Cha (min +1) to attacks with one Melee weapon for 10 minutes, Radiant option, light 20/20",
+   "record": "classes.paladin.oath_of_devotion.sacred_weapon",
+   "srd": [
+    "classes.md",
+    5968,
+    "#### Level 3: Sacred Weapon"
+   ],
+   "inventory": [
+    "classes.paladin.oath_of_devotion.sacred_weapon"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Paladin 3 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "optional activation not selectable; untyped; light source needs scene lighting (#211)"
+   },
+   "milestone": "M2",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 3,
+      "cha": 16,
+      "cd_expended": 0
+     },
+     "act": "Attack action with Sacred Weapon on a longsword",
+     "expect": "+3 attack bonus for 10 minutes; one use spent"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 3
+     },
+     "act": "Sacred Weapon on a longbow",
+     "expect": "refused: Melee weapon only"
+    }
+   }
+  },
+  {
+   "id": "m2p.paladin.4.asi",
+   "class": "classes.paladin",
+   "level": 4,
+   "kind": "feat_choice",
+   "title": "Ability Score Improvement or another qualifying feat (Fighting Style feats included)",
+   "record": "classes.paladin.ability_score_improvement",
+   "srd": [
+    "classes.md",
+    5607,
+    "#### Level 4: Ability Score Improvement"
+   ],
+   "inventory": [
+    "classes.paladin.ability_score_improvement"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "channel_divinity",
+      2
+     ],
+     [
+      "classes.paladin.ability_score_improvement",
+      null
+     ],
+     [
+      "prepared_spells",
+      5
+     ]
+    ],
+    "typed": [
+     "ability_score_improvement"
+    ]
+   },
+   "creation": {
+    "status": "unknown",
+    "question": "Feat-choice judging (feat_legality) is class-generic code; no test located exercises it for this class"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Paladin 4 refused"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "feat rows"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.feat_legality",
+     "symbol": "choices"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 3,
+      "str": 16,
+      "cha": 15
+     },
+     "act": "advance to 4 taking ASI +1 Str +1 Cha",
+     "expect": "stored"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 3,
+      "str": 12,
+      "dex": 12
+     },
+     "act": "advance to 4 taking feats.grappler",
+     "expect": "refused: Strength or Dexterity 13 when taken"
+    }
+   }
+  },
+  {
+   "id": "m2p.paladin.5.extra_attack",
+   "class": "classes.paladin",
+   "level": 5,
+   "kind": "feature",
+   "title": "Extra Attack",
+   "record": "classes.paladin.extra_attack",
+   "srd": [
+    "classes.md",
+    5611,
+    "#### Level 5: Extra Attack"
+   ],
+   "inventory": [
+    "classes.paladin.extra_attack"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "channel_divinity",
+      2
+     ],
+     [
+      "classes.paladin.extra_attack",
+      null
+     ],
+     [
+      "prepared_spells",
+      6
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Paladin 5 refused"
+   },
+   "play": {
+    "status": "guard",
+    "by": "economy",
+    "refusal": "second attack refused"
+   },
+   "milestone": "M2",
+   "successor_fact": "Extra Attack count",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 5
+     },
+     "act": "Attack action, two attacks",
+     "expect": "both resolve"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 4
+     },
+     "act": "Attack action, two attacks",
+     "expect": "second refused"
+    }
+   }
+  },
+  {
+   "id": "m2p.paladin.5.faithful_steed",
+   "class": "classes.paladin",
+   "level": 5,
+   "kind": "caster_feature",
+   "title": "Faithful Steed: Find Steed always prepared; one slotless cast per Long Rest",
+   "record": "classes.paladin.faithful_steed",
+   "srd": [
+    "classes.md",
+    5615,
+    "#### Level 5: Faithful Steed"
+   ],
+   "inventory": [
+    "classes.paladin.faithful_steed"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.paladin.faithful_steed",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "M3 deferral (OD-2)"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Paladin 5 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "no cast or summon operation"
+   },
+   "milestone": "M3",
+   "blocks_martial": false,
+   "deferral": "M3 (OD-2): listed on the sheet as deferred; not recorded or judged in M2; a cast is refused by name. ",
+   "paths": [],
+   "controls": {}
+  },
+  {
+   "id": "m2p.ranger.1.core_traits",
+   "class": "classes.ranger",
+   "level": 1,
+   "kind": "core_trait",
+   "title": "Hit Point Die D10; Strength and Dexterity saves; 3 skills from 8; Simple and Martial weapons; Light and Medium armor and Shields",
+   "record": "classes.ranger",
+   "srd": [
+    "classes.md",
+    5996,
+    "**Core Ranger Traits**"
+   ],
+   "inventory": [
+    "classes.ranger",
+    "classes.ranger/core_traits",
+    "classes.ranger/as_a_level_1_character",
+    "classes.ranger/class_features",
+    "classes.ranger/progression"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "core_traits",
+     "progression"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_proficiency_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "read by every operation"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.proficiency_legality",
+     "symbol": "grant_failures"
+    }
+   ],
+   "out_of_lane": "Starting Equipment (classes.md:6026) belongs to the origins/equipment lane.",
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 1,
+      "skills": [
+       "stealth",
+       "survival",
+       "perception"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "accepted"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 1,
+      "skills": [
+       "stealth",
+       "survival"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "refused: one skill still to choose"
+    }
+   }
+  },
+  {
+   "id": "m2p.ranger.1.multiclass_entry",
+   "class": "classes.ranger",
+   "level": 1,
+   "kind": "multiclass_entry",
+   "title": "As a Multiclass Character (includes one Ranger skill choice)",
+   "record": "classes.ranger.as_a_multiclass_character",
+   "srd": [
+    "classes.md",
+    6038,
+    "#### As a Multiclass Character"
+   ],
+   "inventory": [
+    "classes.ranger.as_a_multiclass_character"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "as_a_multiclass_character"
+    ]
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "M4"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement._entry_grants (a choice cannot be taken at a gain)",
+    "refusal": "refused naming the skill choice"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "M4"
+   },
+   "milestone": "M4",
+   "blocks_martial": false,
+   "deferral": "Single-class M2 builds never take this path.",
+   "paths": [],
+   "controls": {}
+  },
+  {
+   "id": "m2p.ranger.1.spellcasting",
+   "class": "classes.ranger",
+   "level": 1,
+   "kind": "caster_feature",
+   "title": "Spellcasting: prepared spells (2/3/4/5/6), slots, casting ability, focus, Long Rest swap",
+   "record": "classes.ranger.spellcasting",
+   "srd": [
+    "classes.md",
+    6321,
+    "#### Level 1: Spellcasting"
+   ],
+   "inventory": [
+    "classes.ranger.spellcasting",
+    "classes.ranger/spell_list",
+    "classes.ranger/level_1_spells",
+    "classes.ranger/level_2_spells",
+    "classes.ranger/level_3_spells",
+    "classes.ranger/level_4_spells",
+    "classes.ranger/level_5_spells"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.ranger.spellcasting",
+      null
+     ],
+     [
+      "prepared_spells",
+      2
+     ]
+    ],
+    "typed": [
+     "spellcasting_ability"
+    ]
+   },
+   "creation": {
+    "status": "gap",
+    "missing": "Differential (probe_creation.py, offline mirror of rpg_setup._judge after the binding): on the builder's level-1 sheet, spell_access replaced by none, two legal prepared spells, Fireball always_prepared, or six prepared gives the identical problem list; each only removes the builder's own Fire Bolt cantrip failure (order_roles). Prepared count, list membership and spell level are not judged. Limits: the mirror is not _judge itself (no session or Rules Package binding), and the base sheet's unrelated missing hit_point_gains finding is held constant, not cleared."
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal ('prepared spells' named for every level 2-5)",
+    "refusal": "every Ranger level 2-5 refused (a blanket refusal M2 removes: m2p.cross.caster_level_gain_without_spells)"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "no cast operation (M3)"
+   },
+   "milestone": "M3",
+   "blocks_martial": false,
+   "deferral": "Owner direction (OD-2): spells, prepared spells, slots and casting are M3. M2 neither records nor judges them, shows them on the sheet as an explicit M3 deferral, and refuses only a cast, by name. No inventory retag.",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.order_roles",
+     "symbol": "failures"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 1,
+      "prepared": [
+       "spells.cure_wounds",
+       "spells.ensnaring_strike"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "accepted"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 1,
+      "prepared": []
+     },
+     "act": "setup Accept",
+     "expect": "refused: two prepared spells to choose"
+    }
+   }
+  },
+  {
+   "id": "m2p.ranger.1.favored_enemy",
+   "class": "classes.ranger",
+   "level": 1,
+   "kind": "caster_feature",
+   "title": "Favored Enemy: Hunter's Mark always prepared; 2 slotless casts per Long Rest (3 at 5)",
+   "record": "classes.ranger.favored_enemy",
+   "srd": [
+    "classes.md",
+    6339,
+    "#### Level 1: Favored Enemy"
+   ],
+   "inventory": [
+    "classes.ranger.favored_enemy"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.ranger.favored_enemy",
+      null
+     ],
+     [
+      "favored_enemy",
+      2
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "M3 deferral (OD-2)"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "no cast operation; regain untyped (rest refuses while expended)"
+   },
+   "milestone": "M3",
+   "blocks_martial": false,
+   "deferral": "M3 (OD-2): listed on the sheet as deferred; not recorded or judged in M2; a cast is refused by name. The favored_enemy usage counter stays as today.",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.rest",
+     "symbol": "_untyped"
+    }
+   ],
+   "controls": {}
+  },
+  {
+   "id": "m2p.ranger.1.weapon_mastery",
+   "class": "classes.ranger",
+   "level": 1,
+   "kind": "feature",
+   "title": "Weapon Mastery: 2 proficient kinds; change any after a Long Rest",
+   "record": "classes.ranger.weapon_mastery",
+   "srd": [
+    "classes.md",
+    6345,
+    "#### Level 1: Weapon Mastery"
+   ],
+   "inventory": [
+    "classes.ranger.weapon_mastery"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.ranger.weapon_mastery",
+      null
+     ]
+    ],
+    "typed": [
+     "weapon_mastery"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_mastery_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "unknown",
+    "question": "Weapon Mastery play is class-generic code; no test located exercises it for this class"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.rest",
+     "symbol": "REST_OPTIONS",
+     "contains": "classes.ranger.weapon_mastery"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 1,
+      "mastery": [
+       "longbow",
+       "shortsword"
+      ]
+     },
+     "act": "Longbow hit",
+     "expect": "Slow applied"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 1,
+      "mastery": [
+       "longbow",
+       "longbow"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "refused: two different kinds"
+    }
+   }
+  },
+  {
+   "id": "m2p.ranger.2.deft_explorer",
+   "class": "classes.ranger",
+   "level": 2,
+   "kind": "feature",
+   "title": "Deft Explorer: Expertise in one proficient skill; two languages",
+   "record": "classes.ranger.deft_explorer",
+   "srd": [
+    "classes.md",
+    6352,
+    "#### Level 2: Deft Explorer"
+   ],
+   "inventory": [
+    "classes.ranger.deft_explorer"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.ranger.deft_explorer",
+      null
+     ],
+     [
+      "favored_enemy",
+      2
+     ],
+     [
+      "prepared_spells",
+      3
+     ]
+    ],
+    "typed": [
+     "expertise"
+    ]
+   },
+   "creation": {
+    "status": "gap",
+    "missing": "Expertise is judged (proficiency_legality); the two languages are untyped and no judge reads class languages"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Ranger 2 refused"
+   },
+   "play": {
+    "status": "guard",
+    "by": "checks._refuse_unmade_expertise (generic; no test names the Ranger)",
+    "refusal": "a check the unmade Expertise could cover is refused by name"
+   },
+   "milestone": "M2",
+   "successor_fact": "Deft Explorer languages: count 2, from the Character Creation language tables",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.checks",
+     "symbol": "_refuse_unmade_expertise"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 1
+     },
+     "act": "advance to 2 taking Expertise in survival and languages elvish, giant",
+     "expect": "stored"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 1,
+      "skills": [
+       "stealth",
+       "survival",
+       "perception"
+      ]
+     },
+     "act": "advance to 2 taking Expertise in arcana",
+     "expect": "refused: not proficient"
+    }
+   }
+  },
+  {
+   "id": "m2p.ranger.2.fighting_style",
+   "class": "classes.ranger",
+   "level": 2,
+   "kind": "feature",
+   "title": "Fighting Style: a Fighting Style feat, or Druidic Warrior (2 Druid cantrips, Wisdom; replace one per Ranger level)",
+   "record": "classes.ranger.fighting_style",
+   "srd": [
+    "classes.md",
+    6360,
+    "#### Level 2: Fighting Style"
+   ],
+   "inventory": [
+    "classes.ranger.fighting_style"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.ranger.fighting_style",
+      null
+     ]
+    ],
+    "typed": [
+     "druidic_warrior",
+     "fighting_style"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_fighting_style.py"
+    ]
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Ranger 2 refused"
+   },
+   "play": {
+    "status": "unknown",
+    "question": "Fighting Style feat play is class-generic code; no test located exercises it for this class",
+    "note": "Druidic Warrior cantrips: M3 casting"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.fighting_style",
+     "symbol": "level_offer"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 1
+     },
+     "act": "advance to 2 taking feats.archery",
+     "expect": "+2 to Longbow attacks"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 1
+     },
+     "act": "advance to 2 taking feats.great_weapon_fighting twice",
+     "expect": "refused"
+    }
+   }
+  },
+  {
+   "id": "m2p.ranger.3.subclass",
+   "class": "classes.ranger",
+   "level": 3,
+   "kind": "subclass_choice",
+   "title": "Ranger Subclass: Hunter",
+   "record": "classes.ranger.ranger_subclass",
+   "srd": [
+    "classes.md",
+    6366,
+    "#### Level 3: Ranger Subclass"
+   ],
+   "inventory": [
+    "classes.ranger.ranger_subclass",
+    "classes.ranger.hunter"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.ranger.ranger_subclass",
+      null
+     ],
+     [
+      "favored_enemy",
+      2
+     ],
+     [
+      "prepared_spells",
+      4
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "unknown",
+    "question": "setup's subclass judge is generic; no test located picks this class's SRD subclass at creation"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Ranger 3 refused"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "features are their own rows"
+   },
+   "milestone": "M2",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 2
+     },
+     "act": "advance to 3 picking hunter with colossus_slayer",
+     "expect": "stored with the Hunter's Prey option"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 2
+     },
+     "act": "advance to 3 picking hunter with no Hunter's Prey option",
+     "expect": "refused: choose an option"
+    }
+   }
+  },
+  {
+   "id": "m2p.ranger.3.hunters_lore",
+   "class": "classes.ranger",
+   "level": 3,
+   "kind": "subclass_feature",
+   "title": "Hunter's Lore: know Immunities, Resistances and Vulnerabilities of a creature marked by Hunter's Mark",
+   "record": "classes.ranger.hunter.hunters_lore",
+   "srd": [
+    "classes.md",
+    6738,
+    "#### Level 3: Hunter's Lore"
+   ],
+   "inventory": [
+    "classes.ranger.hunter.hunters_lore"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Ranger 3 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "depends on Hunter's Mark casting (M3)"
+   },
+   "milestone": "M3",
+   "blocks_martial": false,
+   "deferral": "Inert without Hunter's Mark; nothing to refuse until M3 casting.",
+   "paths": [],
+   "controls": {}
+  },
+  {
+   "id": "m2p.ranger.3.hunters_prey",
+   "class": "classes.ranger",
+   "level": 3,
+   "kind": "subclass_feature",
+   "title": "Hunter's Prey: Colossus Slayer (+1d8 once per turn to a damaged target) or Horde Breaker (one extra attack per turn); swap on Short or Long Rest",
+   "record": "classes.ranger.hunter.hunters_prey",
+   "srd": [
+    "classes.md",
+    6742,
+    "#### Level 3: Hunter's Prey"
+   ],
+   "inventory": [
+    "classes.ranger.hunter.hunters_prey"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": []
+   },
+   "creation": {
+    "status": "gap",
+    "missing": "the chosen option is not recorded (UNRECORDED_ACQUISITIONS names it on the subclass pick)"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Ranger 3 refused"
+   },
+   "play": {
+    "status": "guard",
+    "by": "attacks.ATTACK_CONTRIBUTORS",
+    "refusal": "every attack of a Hunter 3 refused before any die"
+   },
+   "milestone": "M2",
+   "successor_fact": "Hunter's Prey option choice, effects and rest swap",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.attacks",
+     "symbol": "ATTACK_CONTRIBUTORS",
+     "contains": "classes.ranger.hunter.hunters_prey"
+    },
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "UNRECORDED_ACQUISITIONS",
+     "contains": "classes.ranger.hunter.hunters_prey"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 3,
+      "option": "colossus_slayer",
+      "target_hp": "5/11"
+     },
+     "act": "weapon hit",
+     "expect": "+1d8 once this turn"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 3,
+      "option": "colossus_slayer",
+      "target_hp": "11/11"
+     },
+     "act": "weapon hit",
+     "expect": "no extra damage (target unhurt)"
+    }
+   }
+  },
+  {
+   "id": "m2p.ranger.4.asi",
+   "class": "classes.ranger",
+   "level": 4,
+   "kind": "feat_choice",
+   "title": "Ability Score Improvement or another qualifying feat (Fighting Style feats included)",
+   "record": "classes.ranger.ability_score_improvement",
+   "srd": [
+    "classes.md",
+    6370,
+    "#### Level 4: Ability Score Improvement"
+   ],
+   "inventory": [
+    "classes.ranger.ability_score_improvement"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.ranger.ability_score_improvement",
+      null
+     ],
+     [
+      "favored_enemy",
+      2
+     ],
+     [
+      "prepared_spells",
+      5
+     ]
+    ],
+    "typed": [
+     "ability_score_improvement"
+    ]
+   },
+   "creation": {
+    "status": "unknown",
+    "question": "Feat-choice judging (feat_legality) is class-generic code; no test located exercises it for this class"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Ranger 4 refused"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "feat rows"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.feat_legality",
+     "symbol": "choices"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 3,
+      "dex": 16,
+      "wis": 14
+     },
+     "act": "advance to 4 taking ASI +2 Dex",
+     "expect": "Dex 18"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 3
+     },
+     "act": "advance to 4 taking feats.boon_of_combat_prowess",
+     "expect": "refused: Level 19+"
+    }
+   }
+  },
+  {
+   "id": "m2p.ranger.5.extra_attack",
+   "class": "classes.ranger",
+   "level": 5,
+   "kind": "feature",
+   "title": "Extra Attack; Favored Enemy 2 -> 3; prepared 6; slots 4 + 2",
+   "record": "classes.ranger.extra_attack",
+   "srd": [
+    "classes.md",
+    6374,
+    "#### Level 5: Extra Attack"
+   ],
+   "inventory": [
+    "classes.ranger.extra_attack"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.ranger.extra_attack",
+      null
+     ],
+     [
+      "favored_enemy",
+      3
+     ],
+     [
+      "prepared_spells",
+      6
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Ranger 5 refused"
+   },
+   "play": {
+    "status": "guard",
+    "by": "economy",
+    "refusal": "second attack refused"
+   },
+   "milestone": "M2",
+   "successor_fact": "Extra Attack count",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 5
+     },
+     "act": "Attack action, two Longbow attacks",
+     "expect": "both resolve; two arrows spent"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.ranger",
+      "level": 4
+     },
+     "act": "Attack action, two attacks",
+     "expect": "second refused"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.1.core_traits",
+   "class": "classes.rogue",
+   "level": 1,
+   "kind": "core_trait",
+   "title": "Hit Point Die D8; Dexterity and Intelligence saves; 4 skills from 10; Simple and Finesse or Light Martial weapons; Thieves' Tools; Light armor",
+   "record": "classes.rogue",
+   "srd": [
+    "classes.md",
+    6768,
+    "**Core Rogue Traits**"
+   ],
+   "inventory": [
+    "classes.rogue",
+    "classes.rogue/core_traits",
+    "classes.rogue/as_a_level_1_character",
+    "classes.rogue/class_features",
+    "classes.rogue/progression"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "core_traits"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_proficiency_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "read by every operation"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.proficiency_legality",
+     "symbol": "grant_failures"
+    }
+   ],
+   "out_of_lane": "Starting Equipment (classes.md:6802) belongs to the origins/equipment lane.",
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 1,
+      "skills": [
+       "stealth",
+       "sleight_of_hand",
+       "perception",
+       "acrobatics"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "accepted"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 1,
+      "skills": [
+       "stealth",
+       "sleight_of_hand",
+       "perception",
+       "arcana"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "refused naming arcana"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.1.multiclass_entry",
+   "class": "classes.rogue",
+   "level": 1,
+   "kind": "multiclass_entry",
+   "title": "As a Multiclass Character (includes one Rogue skill choice)",
+   "record": "classes.rogue.as_a_multiclass_character",
+   "srd": [
+    "classes.md",
+    6814,
+    "#### As a Multiclass Character"
+   ],
+   "inventory": [
+    "classes.rogue.as_a_multiclass_character"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "as_a_multiclass_character"
+    ]
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "M4"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement._entry_grants",
+    "refusal": "refused naming the skill choice"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "M4"
+   },
+   "milestone": "M4",
+   "blocks_martial": false,
+   "deferral": "Single-class M2 builds never take this path.",
+   "paths": [],
+   "controls": {}
+  },
+  {
+   "id": "m2p.rogue.1.expertise",
+   "class": "classes.rogue",
+   "level": 1,
+   "kind": "feature",
+   "title": "Expertise in two proficient skills (two more at 6)",
+   "record": "classes.rogue.expertise",
+   "srd": [
+    "classes.md",
+    6958,
+    "#### Level 1: Expertise"
+   ],
+   "inventory": [
+    "classes.rogue.expertise"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.rogue.expertise",
+      null
+     ]
+    ],
+    "typed": [
+     "expertise"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_expertise_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/rpg/test_expertise_check_guard.py"
+    ]
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.checks",
+     "symbol": "_refuse_unmade_expertise"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 1,
+      "expertise": [
+       "stealth",
+       "sleight_of_hand"
+      ]
+     },
+     "act": "Stealth check",
+     "expect": "Proficiency Bonus doubled (+4)"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 1,
+      "expertise": [
+       "stealth"
+      ]
+     },
+     "act": "Perception check (Perception proficient)",
+     "expect": "refused by name: an Expertise choice is still open and could cover Perception"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.1.sneak_attack",
+   "class": "classes.rogue",
+   "level": 1,
+   "kind": "feature",
+   "title": "Sneak Attack: once per turn +1d6 (2d6 at 3, 3d6 at 5) with Finesse or Ranged weapon given Advantage, or an ally within 5 ft. of the target and no Disadvantage",
+   "record": "classes.rogue.sneak_attack",
+   "srd": [
+    "classes.md",
+    6964,
+    "#### Level 1: Sneak Attack"
+   ],
+   "inventory": [
+    "classes.rogue.sneak_attack"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.rogue.sneak_attack",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "guard",
+    "by": "attacks.prepare (SNEAK_ATTACK refusal for a Finesse or Ranged weapon)",
+    "refusal": "a Rogue's Finesse or Ranged attack refused before any die; other attacks play"
+   },
+   "milestone": "M2",
+   "priority": "A Rogue's principal attacks are refused today.",
+   "successor_fact": "Sneak Attack dice by Rogue level (1d6/1d6/2d6/2d6/3d6), once per turn, Advantage-or-ally eligibility, weapon property",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.attacks",
+     "symbol": "SNEAK_ATTACK"
+    },
+    {
+     "module": "afterworlds.pipeline.rpg.attacks",
+     "symbol": "ATTACK_CONTRIBUTORS",
+     "contains": "classes.rogue.sneak_attack"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 1,
+      "weapon": "rapier",
+      "ally_adjacent_to_target": true
+     },
+     "act": "attack hits",
+     "expect": "+1d6 piercing; a second hit this turn adds none"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 1,
+      "weapon": "rapier",
+      "ally_adjacent_to_target": true,
+      "disadvantage": true
+     },
+     "act": "attack hits",
+     "expect": "no Sneak Attack"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.1.thieves_cant",
+   "class": "classes.rogue",
+   "level": 1,
+   "kind": "feature",
+   "title": "Thieves' Cant and one other language",
+   "record": "classes.rogue.thieves_cant",
+   "srd": [
+    "classes.md",
+    6970,
+    "#### Level 1: Thieves' Cant"
+   ],
+   "inventory": [
+    "classes.rogue.thieves_cant"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.rogue.thieves_cant",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "gap",
+    "missing": "no judge reads class-granted languages; Thieves' Cant exists only as vocabulary (Language.THIEVES_CANT)"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "communication is narrative"
+   },
+   "milestone": "M2",
+   "successor_fact": "language grant: Thieves' Cant plus one choice",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 1,
+      "languages": [
+       "common",
+       "elvish",
+       "dwarvish",
+       "thieves_cant",
+       "giant"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "accepted"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 1,
+      "languages_without": "thieves_cant"
+     },
+     "act": "setup Accept",
+     "expect": "refused: Thieves' Cant omitted"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.1.weapon_mastery",
+   "class": "classes.rogue",
+   "level": 1,
+   "kind": "feature",
+   "title": "Weapon Mastery: 2 proficient kinds; change any after a Long Rest",
+   "record": "classes.rogue.weapon_mastery",
+   "srd": [
+    "classes.md",
+    6974,
+    "#### Level 1: Weapon Mastery"
+   ],
+   "inventory": [
+    "classes.rogue.weapon_mastery"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.rogue.weapon_mastery",
+      null
+     ]
+    ],
+    "typed": [
+     "weapon_mastery"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_mastery_legality.py"
+    ]
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "level 1"
+   },
+   "play": {
+    "status": "unknown",
+    "question": "Weapon Mastery play is class-generic code; no test located exercises it for this class",
+    "note": "Rapier/Shortbow masteries are masked by the Sneak Attack guard"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.rest",
+     "symbol": "REST_OPTIONS",
+     "contains": "classes.rogue.weapon_mastery"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 1,
+      "mastery": [
+       "dagger",
+       "shortbow"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "accepted"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 1,
+      "mastery": [
+       "greatsword",
+       "dagger"
+      ]
+     },
+     "act": "setup Accept",
+     "expect": "refused: not proficient with Greatsword"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.2.cunning_action",
+   "class": "classes.rogue",
+   "level": 2,
+   "kind": "feature",
+   "title": "Cunning Action: Dash, Disengage or Hide as a Bonus Action",
+   "record": "classes.rogue.cunning_action",
+   "srd": [
+    "classes.md",
+    6980,
+    "#### Level 2: Cunning Action"
+   ],
+   "inventory": [
+    "classes.rogue.cunning_action"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.rogue.cunning_action",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "nothing is recorded at the gain; the level itself is admitted (see levels); no test names this feature"
+   },
+   "play": {
+    "status": "unknown",
+    "question": "Dash, Disengage and Hide are the shared-actions lane's; whether a Bonus Action route exists depends on that lane's delivery"
+   },
+   "milestone": "M2",
+   "dependency": "shared-actions lane (Dash, Disengage, Hide)",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "REVIEWED_LEVELS",
+     "contains": [
+      "classes.rogue",
+      2
+     ]
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 2
+     },
+     "act": "Attack action then Bonus Action Disengage",
+     "expect": "move without Opportunity Attacks"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 2,
+      "bonus_action_spent": true
+     },
+     "act": "Bonus Action Dash",
+     "expect": "refused: Bonus Action spent"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.3.subclass",
+   "class": "classes.rogue",
+   "level": 3,
+   "kind": "subclass_choice",
+   "title": "Rogue Subclass: Thief",
+   "record": "classes.rogue.rogue_subclass",
+   "srd": [
+    "classes.md",
+    6984,
+    "#### Level 3: Rogue Subclass"
+   ],
+   "inventory": [
+    "classes.rogue.rogue_subclass",
+    "classes.rogue.thief"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.rogue.rogue_subclass",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_subclass_pick.py"
+    ],
+    "witness": [
+     "classes.rogue.thief"
+    ]
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Rogue 3 refused"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "features are their own rows"
+   },
+   "milestone": "M2",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 2
+     },
+     "act": "advance to 3 picking thief",
+     "expect": "stored; Climb Speed recorded by the following repair"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 2
+     },
+     "act": "advance to 3 picking hunter",
+     "expect": "refused"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.3.steady_aim",
+   "class": "classes.rogue",
+   "level": 3,
+   "kind": "feature",
+   "title": "Steady Aim: Bonus Action, Advantage on the next attack this turn if not moved; Speed 0 after",
+   "record": "classes.rogue.steady_aim",
+   "srd": [
+    "classes.md",
+    6988,
+    "#### Level 3: Steady Aim"
+   ],
+   "inventory": [
+    "classes.rogue.steady_aim"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.rogue.steady_aim",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Rogue 3 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "optional activation not selectable; needs 'has not moved this turn' from #211 movement"
+   },
+   "milestone": "M2",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 3,
+      "moved_this_turn": 0
+     },
+     "act": "Steady Aim then Shortbow attack",
+     "expect": "Advantage; Sneak Attack eligible; Speed 0 for the turn"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 3,
+      "moved_this_turn": 5
+     },
+     "act": "Steady Aim",
+     "expect": "refused: moved this turn"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.3.sneak_attack_2d6",
+   "class": "classes.rogue",
+   "level": 3,
+   "kind": "column",
+   "title": "Sneak Attack 1d6 -> 2d6 (3d6 at 5)",
+   "record": null,
+   "srd": [
+    "classes.md",
+    6851,
+    "<td>2d6</td>"
+   ],
+   "inventory": [
+    "classes.rogue/progression"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": null
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "read from level"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Rogue 3 refused; Rogue 5 admitted from a level-4 sheet"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "the Sneak Attack column is not stated on C27"
+   },
+   "milestone": "M2",
+   "successor_fact": "Sneak Attack dice by level",
+   "paths": [],
+   "controls": {}
+  },
+  {
+   "id": "m2p.rogue.3.fast_hands",
+   "class": "classes.rogue",
+   "level": 3,
+   "kind": "subclass_feature",
+   "title": "Thief Fast Hands: Bonus Action Sleight of Hand (lock, trap, pocket) or Utilize / Magic action for a magic item",
+   "record": "classes.rogue.thief.fast_hands",
+   "srd": [
+    "classes.md",
+    7060,
+    "#### Level 3: Fast Hands"
+   ],
+   "inventory": [
+    "classes.rogue.thief.fast_hands"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Rogue 3 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "no Bonus Action route for these checks; the Magic-action-for-an-item half depends on magic items (M4)"
+   },
+   "milestone": "M2",
+   "paths": [],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 3,
+      "subclass": "thief",
+      "thieves_tools": true
+     },
+     "act": "Bonus Action pick a lock (DC 15)",
+     "expect": "Dexterity (Sleight of Hand) check with Thieves' Tools; action still free"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 3,
+      "subclass": "thief",
+      "thieves_tools": false
+     },
+     "act": "Bonus Action pick a lock",
+     "expect": "refused: Thieves' Tools needed"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.3.second_story_work",
+   "class": "classes.rogue",
+   "level": 3,
+   "kind": "subclass_feature",
+   "title": "Thief Second-Story Work: Climb Speed equal to Speed; jump distance by Dexterity",
+   "record": "classes.rogue.thief.second_story_work",
+   "srd": [
+    "classes.md",
+    7068,
+    "#### Level 3: Second-Story Work"
+   ],
+   "inventory": [
+    "classes.rogue.thief.second_story_work"
+   ],
+   "c27": {
+    "entitlements": [],
+    "typed": [
+     "climber"
+    ]
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_trait_legality.py"
+    ],
+    "note": "Climb Speed recorded and judged"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Rogue 3 refused"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "Climb Speed is read (granted_speeds); Jumper is untyped and jumping has no operation located"
+   },
+   "milestone": "M2",
+   "successor_fact": "Jumper: Dexterity in place of Strength for jump distance",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.capability",
+     "symbol": "GRANT_BASELINE"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 3,
+      "subclass": "thief",
+      "speed": 30
+     },
+     "act": "climb 30 ft.",
+     "expect": "no extra movement cost"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 2,
+      "speed": 30
+     },
+     "act": "climb 30 ft.",
+     "expect": "costs 60 ft.; refused beyond Speed"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.4.asi",
+   "class": "classes.rogue",
+   "level": 4,
+   "kind": "feat_choice",
+   "title": "Ability Score Improvement or another qualifying feat",
+   "record": "classes.rogue.ability_score_improvement",
+   "srd": [
+    "classes.md",
+    6992,
+    "#### Level 4: Ability Score Improvement"
+   ],
+   "inventory": [
+    "classes.rogue.ability_score_improvement"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.rogue.ability_score_improvement",
+      null
+     ]
+    ],
+    "typed": [
+     "ability_score_improvement"
+    ]
+   },
+   "creation": {
+    "status": "unknown",
+    "question": "Feat-choice judging (feat_legality) is class-generic code; no test located exercises it for this class"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "Rogue 4 refused"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "feat rows"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.feat_legality",
+     "symbol": "choices"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 3
+     },
+     "act": "advance to 4 taking feats.skilled (history, insight, thieves_tools duplicate excluded)",
+     "expect": "three new proficiencies recorded"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 3
+     },
+     "act": "advance to 4 taking feats.archery",
+     "expect": "refused: no Fighting Style feature"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.5.cunning_strike",
+   "class": "classes.rogue",
+   "level": 5,
+   "kind": "feature",
+   "title": "Cunning Strike: forgo Sneak Attack dice for Poison (Poisoner's Kit), Trip or Withdraw; DC 8 + Dex + PB",
+   "record": "classes.rogue.cunning_strike",
+   "srd": [
+    "classes.md",
+    6996,
+    "#### Level 5: Cunning Strike"
+   ],
+   "inventory": [
+    "classes.rogue.cunning_strike"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.rogue.cunning_strike",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "nothing is recorded at the gain; the level itself is admitted (see levels); no test names this feature"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "depends on Sneak Attack (guard); options untyped"
+   },
+   "milestone": "M2",
+   "successor_fact": "Cunning Strike options, die costs, saves",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "REVIEWED_LEVELS",
+     "contains": [
+      "classes.rogue",
+      5
+     ]
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 5,
+      "sneak_attack_eligible": true
+     },
+     "act": "hit, choose Trip on a Medium target; it fails Dex save",
+     "expect": "2d6 Sneak Attack rolled (one die forgone); target Prone"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 5,
+      "poisoners_kit": false
+     },
+     "act": "choose Poison",
+     "expect": "refused before any die: Poisoner's Kit needed"
+    }
+   }
+  },
+  {
+   "id": "m2p.rogue.5.uncanny_dodge",
+   "class": "classes.rogue",
+   "level": 5,
+   "kind": "feature",
+   "title": "Uncanny Dodge: Reaction to halve a seen attacker's hit damage",
+   "record": "classes.rogue.uncanny_dodge",
+   "srd": [
+    "classes.md",
+    7010,
+    "#### Level 5: Uncanny Dodge"
+   ],
+   "inventory": [
+    "classes.rogue.uncanny_dodge"
+   ],
+   "c27": {
+    "entitlements": [
+     [
+      "classes.rogue.uncanny_dodge",
+      null
+     ]
+    ],
+    "typed": []
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "nothing recorded"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "nothing is recorded at the gain; the level itself is admitted (see levels); no test names this feature"
+   },
+   "play": {
+    "status": "guard",
+    "by": "defense.ARMOR_CLASS_CONTRIBUTORS",
+    "refusal": "attacks against a Rogue 5 refused before any die"
+   },
+   "milestone": "M2",
+   "successor_fact": "Uncanny Dodge halving (round down), Reaction, seen attacker",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.defense",
+     "symbol": "ARMOR_CLASS_CONTRIBUTORS",
+     "contains": "classes.rogue.uncanny_dodge"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 5,
+      "reaction": "available"
+     },
+     "act": "hit for 9 by a seen attacker, player reacts",
+     "expect": "4 damage taken; Reaction spent"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.rogue",
+      "level": 5,
+      "attacker_unseen": true
+     },
+     "act": "hit for 9",
+     "expect": "Uncanny Dodge not offered; 9 taken"
+    }
+   }
+  },
+  {
+   "id": "m2p.cross.proficiency_bonus_5",
+   "class": "*",
+   "level": 5,
+   "kind": "column",
+   "title": "Proficiency Bonus +2 -> +3 at character level 5 (every table)",
+   "record": null,
+   "srd": [
+    "character-creation.md",
+    808,
+    "**4: Adjust Proficiency Bonus.**"
+   ],
+   "inventory": [],
+   "c27": {
+    "entitlements": [],
+    "typed": null
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "derived, not recorded"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "derived"
+   },
+   "play": {
+    "status": "unknown",
+    "question": "derived from the typed play.proficiency bands wherever read; no witness at character level 5 was located in this review"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.checks",
+     "symbol": "_PB_COMPONENT"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 5
+     },
+     "act": "Athletics check (proficient)",
+     "expect": "+3 proficiency"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.fighter",
+      "level": 4
+     },
+     "act": "Athletics check (proficient)",
+     "expect": "+2 proficiency"
+    }
+   }
+  },
+  {
+   "id": "m2p.cross.hit_points_per_level",
+   "class": "*",
+   "level": 2,
+   "kind": "column",
+   "title": "Hit Points per level after 1: roll or fixed (7 Barbarian; 6 Fighter, Paladin, Ranger; 5 Monk, Rogue) + Con, min 1; Con increase raises the maximum per level",
+   "record": null,
+   "srd": [
+    "character-creation.md",
+    775,
+    "**2: Adjust Hit Points and Hit Point Dice.**"
+   ],
+   "inventory": [],
+   "c27": {
+    "entitlements": [],
+    "typed": null
+   },
+   "creation": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_m1_open_maximum_sheet.py"
+    ],
+    "witness": [
+     "hit_point"
+    ]
+   },
+   "advance": {
+    "status": "evidence",
+    "tests": [
+     "tests/services/dnd5e_state/test_sheet_advancement.py"
+    ],
+    "note": "only for admitted levels",
+    "witness": [
+     "hit_point"
+    ]
+   },
+   "play": {
+    "status": "evidence",
+    "tests": [
+     "tests/pipeline/orchestrator/test_m1_open_maximum_turn.py"
+    ],
+    "witness": [
+     "hit_point"
+    ]
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.sheet_legality",
+     "symbol": "hit_point_failures"
+    }
+   ],
+   "controls": {}
+  },
+  {
+   "id": "m2p.cross.caster_level_gain_without_spells",
+   "class": "*",
+   "level": 2,
+   "kind": "choice_option",
+   "title": "Paladin and Ranger levels 2-5 gained with their non-spell features; spell entitlements shown as explicit M3 deferrals, not a reason to refuse the level",
+   "record": null,
+   "srd": [
+    "character-creation.md",
+    806,
+    "**3: Record New Class Features.**"
+   ],
+   "inventory": [],
+   "c27": {
+    "entitlements": [],
+    "typed": null
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "creation already accepts levels 1-5"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "refusal": "every Paladin and Ranger level 2-5 refused, naming prepared spells among others"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "casting is M3; each cast is refused by name"
+   },
+   "milestone": "M2",
+   "why_m2": "OD-2: M2 is non-spell progression and sheet legality; a blanket refusal would block the Paladin and Ranger martial capabilities.",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "gain_refusal"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 1,
+      "xp": 300
+     },
+     "act": "advance to 2 taking feats.defense",
+     "expect": "level 2 stored with Defense; prepared spells 3 and Paladin's Smite listed as M3 deferrals; nothing spell-related recorded"
+    },
+    "refusal": {
+     "given": {
+      "class": "classes.paladin",
+      "level": 2
+     },
+     "act": "cast Divine Smite",
+     "expect": "refused by name as an M3 deferral before any die; the level and sheet unchanged"
+    }
+   }
+  },
+  {
+   "id": "m2p.cross.species_level_grants",
+   "class": "*",
+   "level": 3,
+   "kind": "species_at_level",
+   "title": "Character level 3 and 5 gains for species with level grants (Elf, Tiefling spells at 3 and 5; Dragonborn Draconic Flight, Goliath Large Form at 5): no blanket refusal",
+   "record": null,
+   "srd": [
+    "character-origins.md",
+    180,
+    "#### Elf"
+   ],
+   "inventory": [],
+   "c27": {
+    "entitlements": [],
+    "typed": null
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "setup never reads SPECIES_LEVEL_GRANTS (only advancement.gain_refusal does; read, not run), and under OD-2 species spells are an M3 deferral at creation as well"
+   },
+   "advance": {
+    "status": "guard",
+    "by": "advancement.SPECIES_LEVEL_GRANTS",
+    "refusal": "the whole level refused for an Elf or Tiefling at character level 3 and 5, Dragonborn and Goliath at 5"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "use is m2p.cross.species_grant_use"
+   },
+   "milestone": "M2",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.advancement",
+     "symbol": "SPECIES_LEVEL_GRANTS",
+     "contains": "character_origins.elf"
+    }
+   ],
+   "controls": {
+    "positive": {
+     "given": {
+      "species": "elf",
+      "lineage": "high_elf",
+      "class": "classes.fighter",
+      "level": 2
+     },
+     "act": "advance to 3",
+     "expect": "level gained; the Elven Lineage level-3 spell listed as an M3 deferral, not recorded"
+    },
+    "refusal": {
+     "given": {
+      "species": "elf",
+      "lineage": null,
+      "class": "classes.fighter",
+      "level": 2
+     },
+     "act": "advance to 3",
+     "expect": "refused naming the Elven Lineage choice still to record; nothing written or rolled"
+    }
+   },
+   "why_m2": "Today SPECIES_LEVEL_GRANTS refuses the whole level. OD-2: the level is gained; a species spell is an explicit M3 deferral; Draconic Flight and Large Form belong to the origins lane."
+  },
+  {
+   "id": "m2p.cross.species_grant_use",
+   "class": "*",
+   "level": 3,
+   "kind": "species_at_level",
+   "title": "Casting the species spells; using Draconic Flight and Large Form",
+   "record": null,
+   "srd": [
+    "character-origins.md",
+    180,
+    "#### Elf"
+   ],
+   "inventory": [],
+   "c27": {
+    "entitlements": [],
+    "typed": null
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "recording is m2p.cross.species_level_grants"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "recording is m2p.cross.species_level_grants"
+   },
+   "play": {
+    "status": "gap",
+    "missing": "no cast operation; Draconic Flight and Large Form have no operation located"
+   },
+   "milestone": "M3",
+   "blocks_martial": false,
+   "deferral": "Species spells are M3 (OD-2); Draconic Flight and Large Form are the origins lane's. Each use is refused by name until then.",
+   "paths": [],
+   "controls": {
+    "refusal": {
+     "given": {
+      "species": "elf",
+      "lineage": "high_elf",
+      "class": "classes.fighter",
+      "level": 2
+     },
+     "act": "cast Detect Magic without a slot twice before a Long Rest",
+     "expect": "second refused"
+    }
+   }
+  },
+  {
+   "id": "m2p.cross.per_gain_options",
+   "class": "*",
+   "level": 2,
+   "kind": "choice_option",
+   "title": "Options taken at any level gain: Fighter style replacement (classes.md:4717), Blessed/Druidic Warrior cantrip swap (:5580, :6364), Magic Initiate spell change (feats.md:41)",
+   "record": null,
+   "srd": [
+    "feats.md",
+    41,
+    "_Spell Change._"
+   ],
+   "inventory": [],
+   "c27": {
+    "entitlements": [],
+    "typed": null
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "gain-time options"
+   },
+   "advance": {
+    "status": "gap",
+    "missing": "Fighter style replacement is offered (fighting_style.level_offer); the cantrip swap and Magic Initiate's spell change are not offered at a gain"
+   },
+   "play": {
+    "status": "n/a",
+    "why": "sheet options"
+   },
+   "milestone": "M3",
+   "blocks_martial": false,
+   "deferral": "Each is optional; a gain without the offer is legal (declining). M2 records that the option was not offered so the row stays open; M3 offers it with spell lists.",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.fighting_style",
+     "symbol": "level_offer"
+    }
+   ],
+   "controls": {}
+  },
+  {
+   "id": "m2p.cross.rage_vs_magic_initiate",
+   "class": "classes.barbarian",
+   "level": 1,
+   "kind": "choice_option",
+   "title": "Rage forbids casting and Concentration; an Acolyte or Sage Barbarian holds Magic Initiate spells",
+   "record": null,
+   "srd": [
+    "classes.md",
+    248,
+    "_No Concentration or Spells._"
+   ],
+   "inventory": [],
+   "c27": {
+    "entitlements": [],
+    "typed": null
+   },
+   "creation": {
+    "status": "n/a",
+    "why": "legal combination"
+   },
+   "advance": {
+    "status": "n/a",
+    "why": "none"
+   },
+   "play": {
+    "status": "guard",
+    "by": "rage (entry and extension refused while concentrating)",
+    "refusal": "no cast path exists yet"
+   },
+   "milestone": "M3",
+   "blocks_martial": false,
+   "deferral": "M3's cast operation must refuse while raging.",
+   "paths": [
+    {
+     "module": "afterworlds.pipeline.rpg.rage",
+     "symbol": "__doc__",
+     "contains": "No Concentration or Spells"
+    }
+   ],
+   "controls": {}
+  }
+ ],
+ "feat_alternatives": {
+  "rule": [
+   "classes.md",
+   288,
+   "You gain the Ability Score Improvement feat (see \"Feats\") or another feat of your choice for which you qualify."
+  ],
+  "category_rule": [
+   "feats.md",
+   11,
+   "_Category._"
+  ],
+  "srd_legal_at_class_level_4": {
+   "feats.ability_score_improvement": "General, Level 4+; +2 or +1/+1, cap 20; repeatable",
+   "feats.grappler": "General, Level 4+, Strength or Dexterity 13+ when taken; +1 Str or Dex, cap 20",
+   "feats.alert": "Origin; not repeatable",
+   "feats.magic_initiate": "Origin; repeatable with a different spell list each time",
+   "feats.savage_attacker": "Origin; not repeatable",
+   "feats.skilled": "Origin; repeatable",
+   "fighting_style_feats": "Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting: only with a Fighting Style feature (Fighter 1, Paladin 2, Ranger 2)",
+   "epic_boons": "never (Level 19+)"
+  },
+  "offered_today_builder_sage": [
+   "feats.ability_score_improvement",
+   "feats.alert",
+   "feats.grappler",
+   "feats.savage_attacker",
+   "feats.skilled"
+  ],
+  "offered_today_note": "feat_legality.choices on a builder Sage at class level 4 (any of the six classes; probe in validate_matrix.py). Magic Initiate is absent because the Sage already holds it and 'a different spell list' is untyped (M1 hold). Fighting Style feats are absent for Fighter, Paladin and Ranger because feat_legality._feat_choice skips style feats.",
+  "findings": {
+   "F1": "Grappler's minimum is judged when taken (grants._minimum_met_when_taken): origin increases count, its own increase does not.",
+   "F2": "Single-class levels 1-5 hold at most one level-gained feat with an increase (the class level 4 choice); Fighting Style feats carry none. The M1 'feat acquisition order' hold therefore cannot arise in M2 single-class builds (checked by validate_matrix.py).",
+   "F3": "General feats need character level 4; the choice comes at class level 4, so single-class builds always qualify (M4 multiclass differs).",
+   "F4": "Fighting Style feats via the level 4 choice are judged and executed when recorded (test_m1_asi_fighting_style_play.py) but are never offered on the sheet or setup screen: a legal alternative is not offered (gap)."
+  }
+ },
+ "decisions": {
+  "OD-1": "Decided by the Owner, 27 December 2026: 'Use the existing choices in M2. Let the player select any legal amount, with a separate 5-point cost to cure Poisoned.' Each legal amount (1 to the points remaining) is a fixed option on the existing decision protocol; the cure's 5 points restore no Hit Points. The general numeric-entry protocol (Known Unknown 'Parameterized adjustments') stays deferred.",
+  "OD-2": "Settled by the Owner, 27 December 2026: M2 is non-spell progression and sheet legality; casting, prepared spells, slots and species spells are an explicit M3 deferral; no blanket level refusals; no inventory retag."
+ },
+ "drift": {
+  "D-1": "advancement.REVIEWED_LEVELS admits levels by allowlist; levels 3 (but Barbarian), 4 and most 2 and 5 are refused, so creation at level N is legal where advancement to N is not.",
+  "D-2": "inventory.json labels Paladin and Ranger spellcasting and spell-list rows M2; OD-2 defers them to M3 explicitly in the plan. No retag (Owner)."
+ },
+ "blocks_martial_meaning": "On a deferral row: would leaving this row at its later milestone block a martial build once every M2 row is delivered. Always false; where a gate blocks today, its unblocking is an M2 row (why_m2).",
+ "chronology": {
+  "reachable_from_level_1": {
+   "classes.barbarian": 3,
+   "classes.fighter": 2,
+   "classes.monk": 1,
+   "classes.paladin": 1,
+   "classes.ranger": 1,
+   "classes.rogue": 2
+  },
+  "as_built_elf": {
+   "classes.barbarian": {
+    "2": "admitted",
+    "3": "refused",
+    "4": "refused",
+    "5": "refused"
+   },
+   "classes.fighter": {
+    "2": "admitted",
+    "3": "refused",
+    "4": "refused",
+    "5": "refused"
+   },
+   "classes.monk": {
+    "2": "refused",
+    "3": "refused",
+    "4": "refused",
+    "5": "refused"
+   },
+   "classes.paladin": {
+    "2": "refused",
+    "3": "refused",
+    "4": "refused",
+    "5": "refused"
+   },
+   "classes.ranger": {
+    "2": "refused",
+    "3": "refused",
+    "4": "refused",
+    "5": "refused"
+   },
+   "classes.rogue": {
+    "2": "admitted",
+    "3": "refused",
+    "4": "refused",
+    "5": "refused"
+   }
+  },
+  "checks": {
+   "C1": {
+    "status": "guard",
+    "by": "rpg_sheet._blocking",
+    "claim": "An unmade level-4 feat choice blocks the next level: rpg_sheet._blocking refuses while feat_legality.choices is non-empty (read, not run)."
+   },
+   "C2": {
+    "status": "guard",
+    "by": "advancement.eligibility_failures (setup); grants.unchosen_subclass_features (play)",
+    "claim": "A level-3+ sheet with no subclass is refused at setup (validated on the level-4 builder). On a stored sheet that already lacks it, gain_refusal admits Fighter/Rogue 5, rpg_sheet._blocking has no subclass check, and advance's revision judge (eligibility_revision_failures) excludes a fault the stored sheet already had; play then refuses operations a subclass feature could change (tests/pipeline/rpg/test_unchosen_subclass_play.py, not run). Reachable today only by a legacy sheet; once M2 admits level 3, advance's picks_refusal requires the pick at the gain.",
+    "residual": "M2 decides whether a gain on a legacy sheet without its subclass is refused (blocking) or stays grandfathered; the M1 readiness note lists this as not yet guarded."
+   },
+   "C3": {
+    "status": "n/a",
+    "why": "holds by data",
+    "claim": "General feats need character level 4; single-class builds reach the choice at class level 4 = character level 4, so they always qualify (F3)."
+   },
+   "C4": {
+    "status": "guard",
+    "by": "grants._minimum_met_when_taken",
+    "claim": "Grappler's Strength or Dexterity 13 is judged when taken; its own +1 does not count (F1)."
+   },
+   "C5": {
+    "status": "guard",
+    "by": "advancement.gain_refusal",
+    "claim": "Barbarian 4 and Fighter 4 Weapon Mastery growth: refused today by the REVIEWED_LEVELS allowlist text; the known-count 'grown' refusal is behind it and must also be replaced by a recorder. Validated: the known-count refusal text ('adds a choice of') differs from the allowlist text."
+   },
+   "C6": {
+    "status": "n/a",
+    "why": "holds by data",
+    "claim": "Feat acquisition order cannot arise at levels 1-5 single-class (F2)."
+   },
+   "C7": {
+    "status": "guard",
+    "by": "advancement.SPECIES_LEVEL_GRANTS",
+    "claim": "as_built_elf: an Elf is refused at character level 3 and 5 where the class alone is admitted."
+   },
+   "C8": {
+    "status": "gap",
+    "missing": "advancement from level 1 to 5",
+    "claim": "Fighter 5 and Rogue 5 are admitted only from a level-4 sheet made at creation; no character advanced from level 1 reaches them."
+   }
+  }
+ },
+ "settled": {
+  "short_rest_hit_point_dice": "Not a decision: rules-glossary.md:1283 lets the player decide to spend an additional Hit Point Die after each roll, so the rest lane asks one die at a time and needs no upfront count.",
+  "party_model": "Owner ruling 27 December 2026 (review-15d-m2/preparation/party/README.md, OD-M2-1): one Sojourner directs one hero; the GM runs classed companions with persistent sheets, XP and advancement. This matrix's advancement rows apply to companions' sheets unchanged; only who chooses differs (the GM for a companion)."
+ }
+}
