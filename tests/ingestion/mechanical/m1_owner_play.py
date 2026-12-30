@@ -210,7 +210,8 @@ def _served(db: Path, port: int) -> Iterator[httpx.Client]:
 
 class Playtest:
     def __init__(self, db: Path, port: int, ask: Ask, out: Out) -> None:
-        self.db, self.port, self.ask, self.out = db, port, ask, out
+        self.db, self.port, self._ask, self.out = db, port, ask, out
+        self.bound: str | None = None  # the story the current steps play
         self.provider = ScriptedProvider()
         self.provider.responders["writer"] = _narrate_results
         self.dice = Dice()
@@ -223,6 +224,22 @@ class Playtest:
         self.level_2: dict[str, Any] = {"method": "fixed"}  # step 7's Hit Points
         self.sage_default = True  # step 13's increase was the default
         self.s: Spine
+
+    def ask(self, key: str, question: str, default: str) -> str:
+        """The Owner's answer; then, in browser mode, the bound story must
+        still exist (the app can delete it while the runner waits), else
+        ``Halt``. One read per answer, never a timed poll; terminal mode
+        skips it (the runner's own next request fails on a missing story)."""
+        answer = self._ask(key, question, default)
+        if self.browser and self.bound is not None:
+            resp = self.s.client.get(f"/api/stories/{self.bound}")
+            if resp.status_code == 404:
+                raise Halt(
+                    f"story {self.bound} no longer exists (deleted in the app?);"
+                    " the runner plays only the story bound when it was created."
+                    " Do not delete or replace it during the playtest"
+                )
+        return answer
 
     # -- reporting ---------------------------------------------------------
 
@@ -344,6 +361,9 @@ class Playtest:
         try:
             self.story()
         except Halt as halt:
+            # Always a failure (whatever the choices): play.py's exit status
+            # and the summary read only ``results``.
+            self.results.append(("the story ran to the end", False))
             self.out(f"    Refused: {halt}")
             self.out("    The story cannot continue from here. Run play.py again.")
 
@@ -394,16 +414,21 @@ class Playtest:
         story but the first)."""
         key = "create" if title == "Deep" else f"create-{title.lower()}"
         what = f'Create an RPG story "{title}", character name {name}'
+        self.bound = None  # the earlier story's steps are done
         if self.here(key, what):
             resp = self.s.client.post(
                 "/api/stories",
                 json={"title": title, "mode": "rpg", "character_name": name},
             )
             assert resp.status_code == 201, resp.text
-            return str(resp.json()["story_id"])
+            self.bound = str(resp.json()["story_id"])
+            return self.bound
         stories = self.s.client.get("/api/stories").json()["stories"]
-        [story] = [x["story_id"] for x in stories if x["title"] == title]
-        return str(story)
+        found = [str(x["story_id"]) for x in stories if x["title"] == title]
+        if len(found) != 1:
+            raise Halt(f"{len(found)} stories titled {title!r}, not one: {found}")
+        self.bound = found[0]
+        return self.bound
 
     def world(self, story: str) -> None:
         """Confirm the world, then select the certified Rules Package."""

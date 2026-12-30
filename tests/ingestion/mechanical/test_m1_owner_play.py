@@ -11,9 +11,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import httpx
 import pytest
 
-from tests.ingestion.mechanical.m1_owner_play import run
+from tests.ingestion.mechanical.m1_owner_play import _free_port, run
 from tests.ingestion.mechanical.test_bounded_d20_on_published_release import g1_store
 
 __all__ = ["g1_store"]  # fixture used by pytest
@@ -70,3 +71,54 @@ def test_the_owner_playtest_plays_through_with_default_choices(
     assert "C25" not in transcript, transcript
     # The open increase: refused by name before any die, then picked.
     assert "make the choice on the sheet first" in transcript, transcript
+
+
+def test_a_story_deleted_in_the_app_halts_the_runner_by_name(
+    request: pytest.FixtureRequest, tmp_path: Path
+) -> None:
+    """An Owner browser run: Deep deleted in the app (local story
+    deletion request) and recreated while the runner waited, which then hit a
+    bare 404 on the deleted id. The runner now stops by name, cleanly."""
+    cached = os.environ.get("CRD21_G1_STORE")
+    store = Path(cached) if cached else request.getfixturevalue("g1_store")
+    port = _free_port()
+    lines: list[str] = []
+    made: list[str] = []
+    with httpx.Client(base_url=f"http://127.0.0.1:{port}") as browser:
+
+        def create() -> str:
+            body = {"title": "Deep", "mode": "rpg", "character_name": "Brom"}
+            resp = browser.post("/api/stories", json=body)
+            assert resp.status_code == 201, resp.text
+            return str(resp.json()["story_id"])
+
+        def ask(key: str, question: str, default: str) -> str:
+            if key == "mode":
+                return "b"
+            if key == "browser-create":
+                made.append(create())
+                return ""
+            assert key == "browser-setup" and len(made) == 1, (key, made)
+            req = browser.post(
+                "/api/data-requests",
+                json={"kind": "deletion", "scope": "story", "story_id": made[0]},
+            ).json()
+            path = f"/api/data-requests/{req['request_id']}"
+            scope = browser.get(f"{path}/deletion-preview").json()["scope_revision"]
+            for step, body in (
+                ("confirm", {"expected_revision": 1, "scope_revision": scope}),
+                ("execute", {"expected_revision": 2}),
+            ):
+                resp = browser.post(f"{path}/{step}", json=body)
+                assert resp.status_code == 200, resp.text
+            made.append(create())  # the replacement Deep
+            return ""
+
+        game = run(store, ask, lines.append, tmp_path, port=port)
+    transcript = "\n".join(lines)
+    assert f"Refused: story {made[0]} no longer exists" in transcript, transcript
+    assert game.bound == made[0] and len(made) == 2, transcript
+    # Interrupted is never success: play.py exits 1 on any False result.
+    assert ("the story ran to the end", False) in game.results, transcript
+    assert "0 failed" not in transcript, transcript
+    assert "FAILED: the story ran to the end" in transcript, transcript
