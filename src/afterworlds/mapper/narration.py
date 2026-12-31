@@ -186,9 +186,9 @@ def translate(
         work.out.refused.append(reason)
         # What the same Turn says after it may make it fit: the creature that
         # stood in the way lands or leaves.
-        if not isinstance(report, GoneReport | EnterPlace) and not (
-            isinstance(report, ThingReport | CreatureReport)
-            and slug(report.name) in gone
+        if (
+            not isinstance(report, GoneReport | EnterPlace)
+            and _subject(report) not in gone
         ):
             dropped[i] = len(work.out.updates), reason
     again: set[int] = set()
@@ -213,7 +213,10 @@ def translate(
         else:
             again.update((i, *later))
     work.out.again = [order[i] for i in sorted(again)]
+    unsettled = {_subject(r) for r in work.out.again}
     for plan in planned:
+        if slug(plan.name) in unsettled:
+            continue  # the story said, though the map couldn't take it
         try:
             work.planned(plan)
         except _Dropped as exc:
@@ -670,7 +673,8 @@ class _Work:
     def sizes(self, thing_id: str, what: str, **told: int | None) -> None:
         """The sizes the story gives a thing it told of before, where they
         differ from what the map holds. One end told past where the map has
-        the other takes the other with it: the thing is as thick as it was."""
+        the other takes the other with it: the thing is as thick as it was, or
+        where that was never known, the other end no longer is."""
         thing = self.snap.feature(thing_id)
         level = self.snap.level(thing_id)
         if level is not None:
@@ -778,6 +782,10 @@ class _Work:
                 height_ft=plan.height_ft if thing.height_ft is None else None,
             )
         elif thing is not None:
+            low = plan.underside_ft if thing.bottom_ft is None else thing.bottom_ft
+            high = plan.top_ft if thing.top_ft is None else thing.top_ft
+            if low is not None and isinstance(high, int) and high <= low:
+                raise _Dropped(f"{plan.name}: the planned height doesn't fit it")
             self.sizes(
                 found,
                 plan.name,

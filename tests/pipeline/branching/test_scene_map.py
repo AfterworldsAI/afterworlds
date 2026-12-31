@@ -37,7 +37,7 @@ from afterworlds.mapper.models import (
     blank_snapshot,
 )
 from afterworlds.mapper.narration import PartyMember, translate
-from afterworlds.mapper.updates import apply_all
+from afterworlds.mapper.updates import UpdateRefused, apply_all
 from afterworlds.mapper.views import MAX_ROUTE_SQUARES, player_snapshot
 from afterworlds.models.enums import IntentType, PacingStage, StoryMode
 from afterworlds.models.node import (
@@ -1399,3 +1399,81 @@ def test_a_ledge_told_under_the_start_of_a_flight_does_not_stop_it() -> None:
     )
     line = replace(_flight(("B2", "C2", "D2"), (0, 5, 10)), token_id="hero")
     assert _ends(told, line) == ["D2"]
+
+
+def _with_gallery(you_at: tuple[int, int], up_ft: int = 0) -> Snapshot:
+    gallery = Level(
+        level_id="gallery",
+        kind="balcony",
+        label="gallery",
+        squares=_sq("B2", "C2"),
+        height_ft=10,
+        underside_ft=9,
+    )
+    snap = _room(door="open", you_at=you_at)
+    snap = snap.model_copy(update={"levels": (gallery,)})
+    return _up(snap, up_ft) if up_ft else snap
+
+
+def test_the_drawn_flight_counts_its_height_as_the_scene_and_the_story_do(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    session, service = db
+    _begin(session, _with_gallery((1, 1), 15))
+    scene = service.check(STORY, DrawnRoute(squares=("B2", "C2", "D2")))
+    assert "in the air, 5 ft up" in scene.scene_text
+    assert scene.move_text is not None
+    assert "B2 (5 ft up) C2 (5 ft up) D2 (15 ft up)" in scene.move_text
+
+
+def test_a_flight_that_lands_on_a_balcony_is_told_so() -> None:
+    snap = _with_gallery((0, 1))
+    you = _you(snap)
+    over = move_text(snap, you, _sq("A2", "A2", "B2"), (0, 5, 10))
+    assert "B2 (on gallery)" in over
+    assert "goes onto gallery" in over and "over gallery" not in over
+    past = move_text(snap, you, _sq("A2", "B2", "C2"), (15, 15, 15))
+    assert "passes over gallery" in past
+
+
+def test_who_rises_where_there_is_no_room_goes_up_through_no_floor() -> None:
+    """A stage whose underside is 4 ft up, beside someone beneath a beam."""
+    side = tuple((c, r) for c in (0, 1) for r in range(3))
+    stage = Level(
+        level_id="stage", kind="platform", squares=side, height_ft=5, underside_ft=4
+    )
+    beam = Feature(
+        feature_id="beam",
+        kind="beam",
+        squares=((2, 0), (2, 1), (2, 2)),
+        blocks_step=True,
+        bottom_ft=6,
+        top_ft=30,
+    )
+    snap = _room(you_at=(2, 1), door="open").model_copy(
+        update={"levels": (stage,), "features": (beam,), "vwalls": ("        ",) * 3}
+    )
+    up = settle_heights(snap, YOU, [HeightReport(who="You", height_ft=10)], revision=0)
+    assert up is not None
+    # Nowhere in the room is there the space, so they stay where they are.
+    with pytest.raises(UpdateRefused):
+        apply_all(snap, [up], current_revision=0, seed=1)
+
+
+def test_a_height_in_the_place_they_left_is_not_theirs_in_the_next(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    session, _ = db
+    _begin(session, _room(you_at=(0, 2)))
+    recorder = NarrationRecorder(
+        lambda _sid: PartyMember(ref=party_ref(STORY), label="You"), clock=lambda: NOW
+    )
+    old = HeightReport(who="You", height_ft=20, place="the cellar")
+    seen = CreatureReport(name="You", room="hall", height_ft=15, place="the cellar")
+    new = HeightReport(who="You", height_ft=5, place="the tower")
+    enter = EnterPlace(place="the tower", room="belfry")
+    for told, rises in (([old, seen, enter], []), ([old, enter, new], [new])):
+        out = recorder.record(
+            session, STORY, told, turn_id=None, branching=True, moving=True
+        )
+        assert out.rises == rises

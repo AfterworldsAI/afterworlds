@@ -115,12 +115,22 @@ class NarrationRecorder:
         if moving:
             member = self._party_reader(story_id)
             name = slug(member.label) if member is not None else ""
-            out.rises = [
+            into = [slug(r.place) for r in reports if isinstance(r, EnterPlace)]
+
+            def here_now(r: SpatialReport) -> bool:
+                """Whether *r* is about the place the Turn ends in: how high
+                they were in the one they left says nothing of it."""
+                if not into or hold_place or not r.place:
+                    return True
+                return slug(r.place) == into[-1]
+
+            ours = [
                 r
                 for r in reports
                 if isinstance(r, HeightReport) and slug(r.who) == name
             ]
-            reports = [r for r in reports if r not in out.rises]
+            reports = [r for r in reports if r not in ours]
+            out.rises = [r for r in ours if here_now(r)]
             seen: list[HeightReport] = []
             for i, r in enumerate(reports):
                 # A creature report can give the Sojourner's height as well;
@@ -130,7 +140,8 @@ class NarrationRecorder:
                     and slug(r.name) == name
                     and r.height_ft is not None
                 ):
-                    seen.append(HeightReport(who=r.name, height_ft=r.height_ft))
+                    if here_now(r):
+                        seen.append(HeightReport(who=r.name, height_ft=r.height_ft))
                     reports[i] = r.model_copy(update={"height_ft": None})
             out.rises = [*seen, *out.rises]
         if not reports and not planned:

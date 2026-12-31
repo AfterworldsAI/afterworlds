@@ -350,6 +350,23 @@ describe("heights on the map (issue #211, flight)", () => {
     expect(back[0]?.squares.map(label)).toEqual(["B2"]);
   });
 
+  it("goes the way the map offers round what is in the air's way", () => {
+    // The offered way, once: a line drawn on from there goes straight.
+    const allowance = {
+      ...JUDGED,
+      routes: { C2: ["A2", "A3", "B3", "C3", "C2"] },
+    };
+    const still = [{ squares: [], flyAt: 10 }];
+    const go = (legs: Leg[], to: string) =>
+      extendLegs(FLAT, allowance, sq("A2"), legs, sq(to), 10)
+        .flatMap((l) => l.squares)
+        .map(label);
+    expect(go(still, "C2")).toEqual(["A3", "B3", "C3", "C2"]);
+    expect(go(still, "C3")).toEqual(["B3", "C3"]);
+    const higher = [{ squares: [], flyAt: 15 }];
+    expect(go(higher, "C2")).toEqual(["B2", "C2"]);
+  });
+
   const JUDGED = {
     token_id: "t",
     speed_ft: 0,

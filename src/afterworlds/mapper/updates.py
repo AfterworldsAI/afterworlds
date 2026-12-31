@@ -476,8 +476,8 @@ def _aside(
     snap: Snapshot, token: Token, up_ft: int, *, base_revision: int
 ) -> MoveToken | None:
     """The move that brings *token* to *up_ft* above the nearest square of the
-    room with the space there, when its own hasn't it: across at the height it is, then
-    straight up or down. ``None`` where the map has no way."""
+    room with the space there, when its own hasn't it: across at the height it
+    is, then straight up or down. ``None`` where the map has no way."""
     z = heights.z_of(snap, token)
     if token.square is None or z is None:
         return None
@@ -507,8 +507,10 @@ def _aside(
         feet = [z] * len(route) + rest
         route += [square] * len(rest)
         path = [flight.Point(s, h) for s, h in zip(route, feet, strict=True)]
+        body = heights.body_ft(token.footprint)
         if (
             flight.path_refusal(snap, token, path, judged=True) is None
+            and heights.clear_of_levels(snap, token_squares(there), goal, body)
             and footprint_free(snap, token, square, z_ft=goal) is None
         ):
             return MoveToken(
@@ -843,6 +845,13 @@ def _size_feature(snap: Snapshot, feature: Feature, u: SetExtent) -> Snapshot:
         raise UpdateRefused(f"{name} has no opening to size")
     bottom = u.bottom_ft if u.bottom_ft is not None else feature.bottom_ft
     top: Top | None = u.top_ft if u.top_ft is not None else feature.top_ft
+    if bottom is not None and isinstance(top, int) and top <= bottom:
+        # Told of one end alone, past the only one the map has: that one is
+        # out of date.
+        if u.top_ft is None and feature.bottom_ft is None:
+            top = None
+        elif u.bottom_ft is None and feature.top_ft is None:
+            bottom = None
     if bottom is not None and isinstance(top, int) and top <= bottom:
         raise UpdateRefused(f"{name}'s top is above its underside")
     sized = feature.model_copy(

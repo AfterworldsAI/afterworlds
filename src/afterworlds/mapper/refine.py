@@ -411,7 +411,7 @@ def clear_aloft(
         key=lambda s: (snap.pit_at(s) is not None, chebyshev(s, at), s),
     ):
         trial = token.model_copy(update={"square": sq})
-        if near is not None and not _beside(snap, sq, near):
+        if near is not None and _placed(snap, near) and not _beside(snap, sq, near):
             continue
         try:
             return at_height_told(snap, trial, up_ft)

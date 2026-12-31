@@ -68,7 +68,9 @@ Unknown stays unknown until one of these gives it. The map never guesses a heigh
 - **Sight and cover** follow lines from the viewer's eyes to four heights on the target. What a wall, a
   ledge or a thing of known height stops of the four gives none, half, three-quarters or full, in place
   of the thing's stated cover. With no heights on the map, sight is computed exactly as before, and a wall
-  told to be very high hides exactly what one of unknown height does.
+  told to be very high hides exactly what one of unknown height does. A balcony or bridge
+  whose underside nobody gave hides no one past it, as on a flat map; the line of sight names that
+  underside as unknown.
 - **A height told later** never leaves someone inside what it changes. Whoever a thing, a level or a pit
   would cut through goes to the nearest place they fit; where there is none the change is refused and
   noted. A ceiling lower than a ledge or a creature in the air already there is refused, and so is a ledge

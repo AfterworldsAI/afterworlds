@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 
 from afterworlds.mapper import coords, heights
@@ -42,17 +42,20 @@ from afterworlds.mapper.models import (
 PARTY = "party"
 
 
-def party_sight(truth: Snapshot) -> frozenset[Square]:
-    """Squares the party sees now: geometric sight from each party token,
-    limited to lit areas and the squares beside the viewer (v1 light is all or
-    nothing per room; senses beyond that are Sojourn's)."""
+def party_sight(
+    truth: Snapshot, *, among: Collection[Square] | None = None
+) -> frozenset[Square]:
+    """Squares the party sees now, or those of *among* it does: geometric
+    sight from each party token, limited to lit areas and the squares beside
+    the viewer (v1 light is all or nothing per room; senses beyond that are
+    Sojourn's)."""
     lit = lit_areas(truth)
     seen: set[Square] = set()
     for t in truth.tokens:
         if t.side != PARTY or t.square is None or t.hidden:
             continue
         span = heights.span_ft(truth, t)
-        for s in visible_squares(truth, t.square, viewer_ft=span):
+        for s in visible_squares(truth, t.square, viewer_ft=span, among=among):
             area = truth.area_at(s)
             near = max(abs(s[0] - t.square[0]), abs(s[1] - t.square[1])) <= 1
             if near or (area is not None and area.area_id in lit):
@@ -238,20 +241,19 @@ def player_snapshot(
             "coarse": coarse,
         }
     )
-    # A creature standing on what the party takes for the floor (over a
-    # hidden pit, say) is shown standing, so its height gives nothing away.
-    return player.model_copy(
-        update={
-            "tokens": tuple(
-                (
-                    heights.at_height(player, t, t.square, t.z_ft)
-                    if t.z_ft is not None and t.square is not None
-                    else t
-                )
-                for t in player.tokens
-            )
-        }
-    )
+
+    def as_seen(t: Token) -> Token:
+        """A creature standing on what the party takes for the floor (over a
+        hidden pit, say) is shown standing, so its height gives nothing away;
+        one seen up on what they haven't seen is shown as high as it is."""
+        z = heights.z_of(truth, t)
+        if t.square is None or z is None:
+            return t
+        if t.z_ft is None and z <= (heights.z_of(player, t) or 0):
+            return t
+        return heights.at_height(player, t, t.square, z)
+
+    return player.model_copy(update={"tokens": tuple(map(as_seen, player.tokens))})
 
 
 #: The most squares a drawn route may hold, its start included: what the

@@ -833,6 +833,16 @@ export function extendLegs(
   if (at >= 0) return cutLegs(legs, at);
   if (last.flyAt !== null) {
     const from = before[before.length - 1] ?? start;
+    // From where someone in the air is, at the height they are, the map
+    // offers the way round what is there.
+    const offered =
+      before.length === 1 &&
+      last.flyAt === startZ &&
+      surfaceBelow(snap, start, startZ, footprint) !== startZ
+        ? traceRoute(allowance, start, target)
+        : null;
+    if (offered !== null)
+      return [...legs.slice(0, -1), { ...last, squares: offered.slice(1) }];
     return [
       ...legs.slice(0, -1),
       { ...last, squares: [...last.squares, ...straightLine(from, target)] },

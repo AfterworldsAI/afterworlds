@@ -63,14 +63,14 @@ def floor_ft(snap: Snapshot, square: Square) -> int:
     """The lowest place to stand at *square*: a pit's floor, the top of
     whatever is solid from the floor up, or the floor. A level whose
     underside isn't known counts as solid until it is."""
-    base = _ground_ft(snap, square)
+    base = ground_ft(snap, square)
     if not snap.levels:
         return base
     solid = [lv.height_ft for lv in levels_at(snap, square) if lv.underside_ft is None]
     return max([base, *solid])
 
 
-def _ground_ft(snap: Snapshot, square: Square) -> int:
+def ground_ft(snap: Snapshot, square: Square) -> int:
     """The floor itself at *square*, or a pit's, with nothing raised."""
     pit = snap.pit_at(square) if snap.pits else None
     return -pit.depth_ft if pit is not None else 0
@@ -173,13 +173,14 @@ def is_aloft(snap: Snapshot, token: Token) -> bool:
 def span_ft(snap: Snapshot, token: Token) -> tuple[int, int] | None:
     """``(bottom, top)`` of *token*'s space. One standing across uneven
     ground takes from the lowest square under it to its full height above
-    the highest."""
+    the highest; a pit beside its feet is not under them."""
     z = z_of(snap, token)
     if z is None:
         return None
     low = z
     if token.z_ft is None:
-        low = min(surfaces(snap, s)[-1] for s in token_squares(token))
+        tops = ((s, surfaces(snap, s)[-1]) for s in token_squares(token))
+        low = min([z, *(top for s, top in tops if not over_pit(snap, s, top))])
     return low, z + body_ft(token.footprint)
 
 
@@ -233,7 +234,7 @@ def room_to_stand(
     rules or the story judge)."""
     if not clear_of_levels(snap, squares, z_ft, body):
         return False
-    if z_ft <= max(_ground_ft(snap, s) for s in squares):
+    if z_ft <= max(ground_ft(snap, s) for s in squares):
         return True
     areas = (snap.area_at(s) for s in squares)
     return not any(
@@ -512,15 +513,16 @@ def headroom(
     missing: list[Missing] = []
     for square in squares:
         area = snap.area_at(square)
-        if area is None:
+        overhead = [low for low, high, _ in slabs(snap, square) if z_ft < high]
+        known += overhead
+        if overhead and (area is None or area.ceiling_ft is None):
+            pass  # the ceiling is above what is known to be overhead
+        elif area is None:
             missing.append(Missing("ceiling", ""))
         elif area.ceiling_ft is not None:
             known.append(area.ceiling_ft)
         elif area.indoors and not area.open_above:
             missing.append(Missing("ceiling", area.area_id))
-        for low, high, _ in slabs(snap, square):
-            if z_ft < high:
-                known.append(low)
         for lv in levels_at(snap, square):
             if (
                 lv.underside_ft is None
@@ -589,6 +591,10 @@ def above_doorway(snap: Snapshot, edge: Edge, body: int, *z_ft: int) -> bool:
     # side, so the line itself is crossed at the height of the higher.
     climbs = max(z_ft) - min(z_ft) > FEET_PER_SQUARE
     at, sill = max(z_ft) if climbs else min(z_ft), sill_ft(snap, door)
+    if body > FEET_PER_SQUARE:
+        # A big creature's feet are on its highest square, which may be a
+        # step up beside the door.
+        sill = max(sill, min(at, sill + FEET_PER_SQUARE))
     if at <= sill or at + body <= sill + door_size(door)[1]:
         return False
     return not no_lintel(snap, edge, door) and not passes_over(snap, edge, at)

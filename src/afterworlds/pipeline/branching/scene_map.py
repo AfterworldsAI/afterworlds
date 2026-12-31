@@ -389,7 +389,11 @@ def move_text(
     ]
     flies = any(aloft)
     squares = " ".join(
-        f"{coords.label(s)} ({z} ft up)" if z_ft is not None else coords.label(s)
+        (
+            f"{coords.label(s)} ({_height_words(player, mover, s, z)})"
+            if z_ft is not None
+            else coords.label(s)
+        )
         for s, z in zip(route, at, strict=True)
     )
     passed: list[str] = []
@@ -449,6 +453,11 @@ def move_text(
         if any(s in near for s in lv.squares):
             under = lv.underside_ft if lv.underside_ft is not None else 0
             verb = how(lv.squares, under, lv.height_ft)
+            if any(
+                s in lv.squares and z == lv.height_ft and not up
+                for s, z, up in zip(route[1:], at[1:], aloft[1:], strict=True)
+            ):
+                verb = "goes onto"
             note(lv.level_id, f"{verb} {lv.label or lv.level_id}")
     for t in player.tokens:
         if t.token_id == mover.token_id or t.square is None:
@@ -476,6 +485,23 @@ def move_text(
         " the end of the line unless the prose stops them short; say where."
     )
     return "\n".join(lines)
+
+
+def _height_words(player: Snapshot, mover: Token, square: Square, z_ft: int) -> str:
+    """How high *mover* is at *square*, counted as the scene and the story's
+    own reports count it: from what is beneath them there."""
+    there = heights.at_height(player, mover, square, z_ft)
+    under = heights.surface_under(player, there)
+    if under is not None and under != z_ft:
+        return f"{z_ft - under} ft up"
+    if heights.over_pit(player, square, z_ft):
+        pit = player.pit_at(square)
+        assert pit is not None  # noqa: S101 — it is over one
+        return f"down in {pit.label or pit.pit_id}"
+    level = next(
+        (lv for lv in heights.levels_at(player, square) if lv.height_ft == z_ft), None
+    )
+    return "0 ft up" if level is None else f"on {level.label or level.level_id}"
 
 
 def _heights_along(
@@ -693,10 +719,16 @@ def explored_along(
 ) -> MarkExplored | None:
     """The squares the party saw from any square of *move*'s route that it
     hadn't explored: in a dark room, the squares beside each step."""
-    seen: set[Square] = set()
     mover = truth.token(move.token_id)
-    if mover is None:
+    unseen = {
+        (c, r)
+        for r in range(truth.height)
+        for c in range(truth.width)
+        if not truth.is_explored((c, r))
+    }
+    if mover is None or not unseen:
         return None
+    seen: set[Square] = set()
     along = _heights_along(truth, mover, move.route, move.z_ft)
     for square, z in zip(move.route, along, strict=True):
         at = truth.model_copy(
@@ -711,11 +743,10 @@ def explored_along(
                 )
             }
         )
-        seen |= party_sight(at)
-    new = [s for s in sorted(seen) if not truth.is_explored(s)]
-    if not new:
+        seen |= party_sight(at, among=unseen - seen)
+    if not seen:
         return None
-    return MarkExplored(base_revision=revision, squares=tuple(new))
+    return MarkExplored(base_revision=revision, squares=tuple(sorted(seen)))
 
 
 # -- the service ------------------------------------------------------------

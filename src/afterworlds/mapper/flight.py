@@ -382,6 +382,13 @@ def path_refusal(
             continue
         if abs(a.z_ft - b.z_ft) > STEP_FT:
             return i, TOO_STEEP
+        low, high = min(a.z_ft, b.z_ft), max(a.z_ft, b.z_ft)
+        if not (dc or dr) and any(
+            low < top and under < high
+            for s in _squares(b.square, token.footprint)
+            for under, top, _ in heights.slabs(snap, s)
+        ):
+            return i, THROUGH_FLOOR
         reason = refusal(found, token.footprint, judged=judged)
         if reason is not None:
             return i, reason

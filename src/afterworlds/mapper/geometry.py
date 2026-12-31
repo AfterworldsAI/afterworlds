@@ -21,8 +21,9 @@ these gives exactly the flat answers.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Literal
 
 import numpy as np
@@ -281,6 +282,8 @@ _LOW, _HIGH = float("-inf"), float("inf")
 _AIM = (1 / 8, 3 / 8, 5 / 8, 7 / 8)
 #: How far up a creature its eyes are.
 _EYES = 0.8
+#: How thick a floor whose underside nobody gave is, for sight past it.
+_THIN_FT = 1
 #: A thing of unknown height is taken as reaching past anyone
 #: standing beside it; only a line above that turns on the height.
 _STANDING_FT = 5
@@ -344,6 +347,16 @@ class _Relief:
         ]
         self.open = transparency(snap, limited=False)
         self.whole = transparency(snap) if self.flat else self.open
+        #: The cells that hold anything besides level floor.
+        self.rough = np.zeros(self.open.shape, dtype=np.bool_)
+        for x, y in self.lines:
+            self.rough[y, x] = True
+        raised = (s for lv in snap.levels for s in lv.squares)
+        dug = (s for p in snap.pits for s in p.squares)
+        for c, r in (*raised, *dug):
+            self.rough[2 * r : 2 * r + 3, 2 * c : 2 * c + 3] = True
+        for c, r in self.things:
+            self.rough[2 * r + 1, 2 * c + 1] = True
 
     def _stand(self, edge: Edge, part: _Part) -> None:
         """Put *part* along *edge*: on the line and at both its ends, where a
@@ -385,15 +398,20 @@ class _Relief:
     def _ground(self, square: Square) -> list[_Part]:
         snap = self.snap
         out = []
-        solid = [
-            lv for lv in heights.levels_at(snap, square) if lv.underside_ft is None
-        ]
-        for lv in solid:
-            out.append(_Part(_LOW, lv.height_ft, "solid", lv.level_id))
-        if not solid:
-            out.append(_Part(_LOW, heights.floor_ft(snap, square), "solid", "floor"))
-        for low, high, lv in heights.slabs(snap, square):
-            out.append(_Part(low, high, "solid", lv.level_id))
+        floor: float = heights.ground_ft(snap, square)
+        for lv in heights.levels_at(snap, square):
+            low: float = _LOW
+            if lv.underside_ft is not None:
+                low = lv.underside_ft
+            elif lv.kind in heights.OPEN_KINDS:
+                # Open beneath, the story said, but not from how high: only
+                # its top counts until it does.
+                low = lv.height_ft - _THIN_FT
+            if low == _LOW:
+                floor = _LOW
+            out.append(_Part(low, lv.height_ft, "solid", lv.level_id))
+        if floor != _LOW:
+            out.append(_Part(_LOW, floor, "solid", "floor"))
         return out
 
     def at(self, cell: tuple[int, int]) -> tuple[_Part, ...]:
@@ -438,14 +456,17 @@ class _Relief:
         *,
         flat: bool = True,
         ends: bool = True,
+        among: Iterable[int] | None = None,
     ) -> str | None:
         """What stops the line from *eye* feet at the first cell to *aim* at
         the last, or ``None``. *own* names levels that don't count: the ones
         the square aimed at belongs to. Without *flat*, what a flat map blocks
         too is left out, but for a thing wholly above or below whoever is at
-        either end of the line; without *ends*, so are the ends of walls."""
+        either end of the line; without *ends*, so are the ends of walls.
+        *among* gives the only cells to look at, by index."""
         last = len(cells) - 1
-        for i, cell in enumerate(cells):
+        for i in range(len(cells)) if among is None else among:
+            cell = cells[i]
             parts = self.at(cell)
             if not parts:
                 continue
@@ -474,9 +495,40 @@ def _edge_cell(edge: Edge) -> tuple[int, int]:
     return 2 * edge.col, 2 * edge.row + 1
 
 
+@lru_cache(maxsize=1 << 14)
+def _line(dx: int, dy: int) -> npt.NDArray[np.intp]:
+    """The cells of a line from the origin, as rows of x and y."""
+    return np.asarray(tcod.los.bresenham((0, 0), (dx, dy)), dtype=np.intp).T
+
+
 def _cells(origin: Square, target: Square) -> list[tuple[int, int]]:
     line = tcod.los.bresenham(_square_cell(origin), _square_cell(target)).tolist()
     return [(x, y) for x, y in line]
+
+
+def _relief_of(snap: Snapshot) -> _Relief:
+    """The relief of *snap*, kept for the next look at the same ground: a move
+    is seen from every square of its route."""
+    global _last_relief
+    ground = (
+        snap.terrain,
+        snap.hwalls,
+        snap.vwalls,
+        snap.wall_tops,
+        snap.levels,
+        snap.pits,
+        snap.features,
+        snap.areas,
+    )
+    kept = _last_relief
+    if kept is not None and all(a is b for a, b in zip(kept[0], ground, strict=True)):
+        return kept[1]
+    relief = _Relief(_capped(snap))
+    _last_relief = (ground, relief)
+    return relief
+
+
+_last_relief: tuple[tuple[object, ...], _Relief] | None = None
 
 
 def _fov(grid: npt.NDArray[np.bool_], viewer: Square) -> npt.NDArray[np.bool_]:
@@ -515,8 +567,16 @@ class _Sight:
         shown = bool(self.whole[y, x])
         if not shown and not self.open[y, x]:
             return False
-        relief, cells = self.relief, _cells(self.viewer, square)
-        placed = [p for c in cells for p in relief._placed(c)]
+        relief, (x0, y0) = self.relief, _square_cell(self.viewer)
+        xs, ys = _line(x - x0, y - y0)
+        rough = np.flatnonzero(relief.rough[ys + y0, xs + x0]).tolist()
+        above = eye > 0 and min(aims) > 0
+        if shown and above and not rough:
+            return True
+        cells = [
+            (a + x0, b + y0) for a, b in zip(xs.tolist(), ys.tolist(), strict=True)
+        ]
+        placed = [p for i in rough for p in relief._placed(cells[i])]
         ends = (cells[0], cells[-1])
         if (
             shown
@@ -527,7 +587,9 @@ class _Sight:
             return True
         crossed = any(p.flat for p in placed)
         for aim in aims:
-            if relief.stopped(cells, eye, aim, own, flat=not shown) is not None:
+            if relief.stopped(
+                cells, eye, aim, own, flat=not shown, among=rough if above else None
+            ):
                 continue
             if shown or crossed:
                 return True
@@ -547,7 +609,11 @@ def _eye(span: tuple[int, int]) -> float:
 
 
 def visible_squares(
-    snap: Snapshot, viewer: Square, *, viewer_ft: tuple[int, int] | None = None
+    snap: Snapshot,
+    viewer: Square,
+    *,
+    viewer_ft: tuple[int, int] | None = None,
+    among: Collection[Square] | None = None,
 ) -> frozenset[Square]:
     """Squares geometrically visible from *viewer* (light and senses are
     Sojourn's), by someone whose space is *viewer_ft* (standing there, when
@@ -555,9 +621,10 @@ def visible_squares(
     at least partly in view; a raised square by its top and a pit by its
     mouth, so a ledge or a pit in view is seen to be there. Whether a
     creature on it is seen is :func:`seen_squares`. The floor beneath a balcony
-    counts for its square as the top does."""
-    snap = _capped(snap)
-    relief = _Relief(snap)
+    counts for its square as the top does. With *among*, only those squares
+    are looked for."""
+    relief = _relief_of(snap)
+    snap = relief.snap
     sight = _Sight(relief, viewer)
     if not relief:
         seen = sight.whole
@@ -565,7 +632,7 @@ def visible_squares(
             (c, r)
             for r in range(snap.height)
             for c in range(snap.width)
-            if seen[2 * r + 1, 2 * c + 1]
+            if seen[2 * r + 1, 2 * c + 1] and (among is None or (c, r) in among)
         )
     seen = sight.open | sight.whole
     eye = _eye(viewer_ft or _standing_span(snap, viewer))
@@ -575,6 +642,8 @@ def visible_squares(
             if not seen[2 * r + 1, 2 * c + 1]:
                 continue
             square = (c, r)
+            if among is not None and square not in among:
+                continue
             rock = snap.terrain[r][c] in _SOLID
             if square == viewer or (rock and sight.whole[2 * r + 1, 2 * c + 1]):
                 out.add(square)
@@ -601,8 +670,8 @@ def seen_squares(snap: Snapshot, viewer: Token, target: Token) -> frozenset[Squa
     eyes, body = heights.span_ft(snap, viewer), heights.span_ft(snap, target)
     if eyes is None or body is None:
         return frozenset()
-    snap = _capped(snap)
-    relief = _Relief(snap)
+    relief = _relief_of(snap)
+    snap = relief.snap
     aims = [body[0] + part * (body[1] - body[0]) for part in _AIM]
     out: set[Square] = set()
     for origin in token_squares(viewer):
@@ -676,8 +745,9 @@ def sight_line(
     """What lies between someone at *origin* and someone at *target*, whose
     spaces are *origin_ft* and *target_ft* (standing on their squares, when
     not given)."""
-    snap = _capped(snap)
-    relief = _Relief(snap)
+    relief = _relief_of(snap)
+    if relief.snap.features is not snap.features:
+        snap = snap.model_copy(update={"features": relief.snap.features})
     grid = relief.open
     eyes = origin_ft or _standing_span(snap, origin)
     body = target_ft or _standing_span(snap, target)
@@ -714,6 +784,13 @@ def sight_line(
             continue
         if x % 2 == 1 and y % 2 == 1:
             sq = ((x - 1) // 2, (y - 1) // 2)
+            unknown += [
+                f"underside:{lv.level_id}"
+                for lv in heights.levels_at(snap, sq)
+                if lv.underside_ft is None
+                and lv.kind in heights.OPEN_KINDS
+                and low < lv.height_ft - _THIN_FT
+            ]
             for f in snap.features:
                 if sq not in f.squares or f.cover_geometry == "none":
                     continue

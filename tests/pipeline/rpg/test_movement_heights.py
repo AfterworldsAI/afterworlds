@@ -28,6 +28,7 @@ from afterworlds.mapper.views import player_snapshot
 from afterworlds.pipeline.rpg.committed import entered
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.movement import (
+    CORNER,
     DIFFICULT_LANDING,
     IN_THE_AIR,
     NO_ROOM,
@@ -1142,3 +1143,58 @@ def test_a_step_down_through_a_door_onto_a_hidden_pit_is_recorded(depth: int) ->
     )
     assert done.stopped_by == "pit:trap"
     assert z(after(truth, done)) == -depth
+
+
+@pytest.mark.parametrize("route", [("E5", "F5"), ("E5", "D5", "D6")])
+def test_who_stands_over_a_pit_no_one_has_found_walks_on(
+    route: tuple[str, ...],
+) -> None:
+    """The record has them in the air there; the walk is still a walk."""
+    snap = with_pit(ground(), "E5", 20, "trap", True)
+    hero = token("hero", "E5", 0, "party").model_copy(update={"z_ft": 0})
+    snap = snap.model_copy(update={"tokens": (hero,)})
+    done = resolve(
+        snap,
+        player_snapshot(snap),
+        HERO,
+        rules(),
+        MoveIntent(route=sq(*route)),
+        dice=SystemRandomDiceService(1),
+        roller=("character", "hero"),
+        revision=0,
+    )
+    assert done.status == "completed"
+    moved = after(snap, done).token("hero")
+    assert moved is not None and moved.square == sq(route[-1])[0]
+    assert z(after(snap, done)) == 0
+
+
+@pytest.mark.parametrize("route", [("E5", "F6"), ("F6", "E5")])
+def test_no_corner_is_cut_past_a_thing_at_either_end_of_the_step(
+    route: tuple[str, str],
+) -> None:
+    walker = token("hero", route[0], 0, "party")
+    ledge = Level(level_id="l", kind="ledge", squares=sq("E5", "F5"), height_ft=5)
+    statue = thing("statue", "F5", "full")
+    snap = ground().model_copy(
+        update={"tokens": (walker,), "levels": (ledge,), "features": (statue,)}
+    )
+    assert go(snap, *route).refused == CORNER
+    # A pillar on the floor beside a higher ledge, the same both ways.
+    high = ledge.model_copy(update={"squares": sq("E5"), "height_ft": 10})
+    pillar = thing("statue", "F5", 8)
+    snap = snap.model_copy(update={"levels": (high,), "features": (pillar,)})
+    assert go(snap, *route).refused == CORNER
+
+
+def test_a_large_creature_goes_through_a_door_beside_a_low_dais() -> None:
+    snap = doorway()
+    [door] = snap.features
+    assert door.edge is not None
+    a, b = door.edge.sides()
+    dais = Level(level_id="d", kind="dais", squares=((b[0], b[1] + 1),), height_ft=1)
+    hero = token("hero", coords.label(a), 0, "party", 2)
+    snap = snap.model_copy(update={"tokens": (hero,), "levels": (dais,)})
+    big = replace(HERO, size="large")
+    route = (a, b)
+    assert preview(snap, big, rules(), MoveIntent(route=route)).refused is None

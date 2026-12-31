@@ -1200,3 +1200,62 @@ def test_a_solid_beam_between_two_on_one_square_hides_them(sight: Any) -> None:
     for other in snap.tokens:
         assert seen_squares(snap, aside, other)
     assert (4, 4) in visible_squares(snap, (0, 4))
+
+
+YARD_LONG = tuple((7, r) for r in range(SIZE))
+
+
+@pytest.mark.parametrize("kind", ["balcony", "platform"])
+def test_a_balcony_of_unknown_thickness_hides_no_one_past_it(kind: Any) -> None:
+    """Between two on the floor it is as on a flat map, and is named."""
+    goblin = token("goblin", "K5", 0, "hostile")
+    over = Level(level_id="deck", kind=kind, squares=YARD_LONG, height_ft=10)
+    snap = put(ground(), HERO, goblin, levels=(over,))
+    line = sight_between(snap, HERO, goblin)
+    assert line is not None
+    assert (line.clear, line.obstruction) == (True, "none")
+    assert line.unknown == ("underside:deck",)
+    assert player_snapshot(snap).token("goblin") is not None
+    # Its top still hides who is on the floor from who is up past it.
+    up = token("hero", "E5", 30, "party")
+    near = token("goblin", "I5", 0, "hostile")
+    assert not seen_squares(put(snap, up, near), up, near)
+    # A dais or a ledge is solid from the floor up.
+    dais = over.model_copy(update={"kind": "dais"})
+    solid = sight_between(put(snap, HERO, goblin, levels=(dais,)), HERO, goblin)
+    assert solid is not None and not solid.clear
+
+
+@pytest.mark.parametrize("hidden", [False, True])
+def test_a_large_creature_beside_a_pit_sees_and_is_seen_from_the_floor(
+    hidden: bool,
+) -> None:
+    pit = with_pit(ground(), "G5", 60, "shaft", hidden)
+    ogre = token("ogre", "F5", 0, "party", 2)
+    goblin = token("goblin", "K9", 0, "hostile")
+    assert heights.span_ft(put(pit, ogre), ogre) == (0, 10)
+    seen = visible_squares(pit, (5, 4), viewer_ft=heights.span_ft(pit, ogre))
+    assert len(seen) == SIZE * SIZE
+    assert player_snapshot(put(pit, ogre, goblin)).token("goblin") is not None
+
+
+def test_a_known_deck_overhead_settles_the_height_in_a_room_of_unknown_height() -> None:
+    deck = BALCONY.model_copy(update={"squares": ((4, 4), (5, 4))})
+    snap = put(ground(indoors=True), HERO, levels=(deck,))
+    path = [Point((4, 4), 5), Point((5, 4), 5)]
+    assert flight.path_refusal(snap, HERO, path) is None
+    # Beside the deck, the room's own ceiling is still what counts.
+    out = [Point((4, 4), 5), Point((3, 4), 5)]
+    assert flight.path_refusal(snap, HERO, out) is not None
+
+
+def test_a_large_creature_seen_on_a_ledge_no_one_has_seen_is_shown_up_there() -> None:
+    ogre = token("ogre", "C3", 0, "hostile", 2)
+    kael = token("kael", "A1", 0, "party")
+    ledge = Level(level_id="loft", kind="ledge", squares=((2, 2),), height_ft=25)
+    pillar = thing("pillar", "B2", "full").model_copy(update={"blocks_sight": "full"})
+    snap = put(ground(), kael, ogre, levels=(ledge,), features=(pillar,))
+    seen = player_snapshot(snap)
+    found = seen.token("ogre")
+    assert found is not None and seen.levels == ()
+    assert heights.z_of(seen, found) == 25

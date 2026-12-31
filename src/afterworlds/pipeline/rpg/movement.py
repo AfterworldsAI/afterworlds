@@ -710,7 +710,12 @@ def _corner_cut(
         for e in lines
     ):
         return True
-    return any(snap.char(n) in "# " or _blocked(snap, n, z_ft, body) for n in (n1, n2))
+    # Past a thing at either height, and at any between them.
+    span = (min(from_ft, z_ft), max(from_ft, z_ft) + body)
+    return any(
+        snap.char(n) in "# " or heights.thing_blocking(snap, n, span) is not None
+        for n in (n1, n2)
+    )
 
 
 def walk(
@@ -2134,12 +2139,16 @@ def _record_heights(
     as the mover chose them. A step or a jump onto a pit ends over it, before
     the fall."""
     mover = truth.token(profile.token_id)
-    if mover is None or not w.steps or not truth.levels:
+    if mover is None or not w.steps:
+        return {}
+    # Over a pit no one has found, the record has them in the air.
+    aloft = heights.is_aloft(truth, mover)
+    if not aloft and not truth.levels:
         return {}
     z = [heights.z_of(truth, mover) or 0]
     for s in w.steps:
         z += [z[-1]] * len(s.through) + [s.z_ft]
-    if heights.crossing_heights(truth, mover, travelled) == tuple(z):
+    if not aloft and heights.crossing_heights(truth, mover, travelled) == tuple(z):
         return {}
     return {"z_ft": tuple(z), "judged": True}
 

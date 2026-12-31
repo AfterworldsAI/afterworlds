@@ -764,3 +764,57 @@ def test_a_creature_comes_in_on_a_bridge_when_there_is_no_other_floor() -> None:
     # A second one has nowhere: the pit itself is no place to come in.
     more = _tell({**BAT, "name": "owl"}, on=told.snapshot)
     assert more.refused and more.snapshot.token("owl") is None
+
+
+def test_a_creature_near_what_has_no_place_yet_still_comes_in() -> None:
+    den = {"kind": "room", "name": "den"}
+    snap = _squares(_tell({"kind": "room", "name": "hall"}, den).snapshot)
+    gate = {"kind": "door", "name": "gate", "room": "den"}
+    guard = {"kind": "creature", "name": "guard", "room": "hall", "near": "gate"}
+    told = _tell(gate, guard, on=snap)
+    assert (told.refused, _tok(told.snapshot, "guard").square is None) == ([], False)
+
+
+def test_a_door_the_same_turn_says_is_gone_does_not_come_back() -> None:
+    yard = {"kind": "room", "name": "yard"}
+    hall = {"kind": "room", "name": "hall", "beside": "yard", "side": "east"}
+    snap = _tell(yard, hall).snapshot
+    hatch = {"kind": "door", "name": "hatch", "room": "yard", "wall": "east"}
+    told = _tell(
+        {**hatch, "leads_to": "den"},
+        {**BAT, "room": "den"},
+        {"kind": "gone", "thing": "hatch"},
+        on=snap,
+    )
+    assert told.snapshot.features == ()
+
+
+def test_the_planner_leaves_alone_what_the_story_said_and_the_map_refused() -> None:
+    up = _squares(
+        _tell({"kind": "room", "name": "hall"}, {**BAT, "height_ft": 20}).snapshot
+    )
+    told = _tell(
+        {"kind": "room", "name": "hall", "ceiling_ft": 15},
+        on=up,
+        planned=(PlannedHeights(name="hall", ceiling_ft=40),),
+    )
+    area = told.snapshot.area("hall")
+    assert area is not None and area.ceiling_ft is None
+    assert told.refused
+
+
+@pytest.mark.parametrize(
+    ("first", "then", "ends"),
+    [
+        ({"top_ft": 12}, {"underside_ft": 15}, (15, None)),
+        ({"underside_ft": 12}, {"top_ft": 10}, (None, 10)),
+    ],
+)
+def test_a_later_word_on_one_end_leaves_the_other_unknown_when_they_clash(
+    first: dict[str, int], then: dict[str, int], ends: tuple[int | None, int | None]
+) -> None:
+    beam = {"kind": "thing", "name": "beam", "room": "hall", "what": "beam"}
+    snap = _tell(HALL, {**beam, **first}).snapshot
+    told = _tell({**beam, **then}, on=snap)
+    [thing] = told.snapshot.features
+    assert (told.refused, (thing.bottom_ft, thing.top_ft)) == ([], ends)

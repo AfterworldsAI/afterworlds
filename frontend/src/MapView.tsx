@@ -868,8 +868,7 @@ export default function MapView({
     const flying = last.flyAt !== null;
     const highest = highestAt(snap, here.square, here.z, wide);
     /** *feet*, or as high as they get here when that is lower. */
-    const within = (feet: number) =>
-      highest > here.z ? Math.min(feet, highest) : feet;
+    const within = (feet: number) => Math.min(feet, Math.max(highest, here.z));
     // Whoever is in the air can't walk until they have landed.
     const mustLand =
       flying && here.z > surface && (last.squares.length > 0 || fromTheAir);
@@ -881,7 +880,9 @@ export default function MapView({
               <input
                 type="checkbox"
                 checked={flying}
-                disabled={disabled || mustLand}
+                disabled={
+                  disabled || mustLand || (!flying && highest <= here.z)
+                }
                 onChange={(e) =>
                   goOn(e.target.checked ? within(here.z + TAKE_OFF_FT) : null)
                 }

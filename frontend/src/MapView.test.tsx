@@ -794,6 +794,25 @@ describe("heights on the map (issue #211, flight)", () => {
     });
   });
 
+  it("offers no flight where there is no height to rise", async () => {
+    await show(
+      yard({
+        areas: [
+          {
+            area_id: "tavern",
+            label: "tavern",
+            level: "gridded",
+            indoors: true,
+            bounds: [0, 0, 6, 6],
+            ceiling_ft: 5,
+          },
+        ],
+        levels: [],
+      }),
+    );
+    expect(screen.getByRole("checkbox", { name: "Fly" })).toBeDisabled();
+  });
+
   it("lets someone in the air land where they are", async () => {
     const you = {
       token_id: "you",
