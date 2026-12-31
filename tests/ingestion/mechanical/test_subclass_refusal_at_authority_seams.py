@@ -1256,6 +1256,57 @@ SOURCE_BACKED_TUPLE_FIELDS: tuple[str, ...] = (
     "WeaponProficiencyGrantFact.categories",
     "WeaponProficiencyGrantFact.qualified",
     "ZeroHitPointSaveOptionFact.dc_resets_on_finishing",
+    # Tuple fields declared at the recorded C28 commit (``ec968d34``) that had
+    # no row here when C29 was selected. Each is reached by a
+    # first-family exemplar; ``ActionAllowanceFact.excluding``,
+    # ``CriticalHitRuleFact.made_with``, ``FlightRuleFact.fall_conditions``,
+    # ``GearRuleFact.for_rules``/``on_damage_types``, ``LanguageGrantFact.known``
+    # and ``UnarmedStrikeOptionFact.shove_outcomes`` by its real empty instance.
+    # Schema 41 (C29) adds no tuple field.
+    "AbilitySubstitutionFact.rolls",
+    "ActionAllowanceFact.excluding",
+    "AreaSaveAttackFact.areas",
+    "AreaSaveAttackFact.dice_by_character_level",
+    "ArmorDonDoffFact.rows",
+    "BindingFact.target_must_have_any_of",
+    "BonusActionGrantFact.grants",
+    "BonusActionPackageFact.takes",
+    "CarryingCapacityFact.rows",
+    "CharacterSizeFact.sizes",
+    "CoinValuesFact.rows",
+    "CreatureDetectionFact.creature_types",
+    "CreatureDetectionFact.reveals",
+    "CriticalHitRuleFact.made_with",
+    "DamageDieOptionFact.die_by_level",
+    "DamageDieOptionFact.made_with",
+    "EffectEndsOnFact.on",
+    "ExtraDamageDiceFact.count_by_level",
+    "ExtraDamageDiceFact.weapon_properties",
+    "ExtraDamageDiceFact.weapon_range_classes",
+    "FeatureOptionSelectionFact.options",
+    "FeatureOptionSelectionFact.replace_on_finishing",
+    "FlightRuleFact.fall_conditions",
+    "FuelDurationFact.in_any_of",
+    "GearCatalogueFact.rows",
+    "GearRuleFact.capacity",
+    "GearRuleFact.for_rules",
+    "GearRuleFact.on_damage_types",
+    "GrappleEscapeFact.checks",
+    "HitDamageReductionReactionFact.damage_includes_any_of",
+    "ItemCheckBonusFact.skills",
+    "LanguageGrantFact.from_tables",
+    "LanguageGrantFact.known",
+    "PackContentsFact.contents",
+    "SkillCheckUseFact.uses",
+    "StartingEquipmentFact.options",
+    "ThrownItemSaveFact.only_creature_types",
+    "ThrownRestraintFact.object_immunities",
+    "TraitChoiceFact.options",
+    "TurnRiderFact.effects",
+    "UnarmedStrikeOptionFact.save_abilities",
+    "UnarmedStrikeOptionFact.shove_outcomes",
+    "UsesByProficiencyBonusFact.regained_on_finishing",
+    "WeaponSetBenefitGateFact.members",
 )
 
 #: The one optional tuple field among them, refused by its own declared type.
@@ -1341,7 +1392,7 @@ _ACCEPTED_SOURCES = (
     # Schema 39's (C27): Burst of Ingenuity fills ``rolls``.
     ("monsters.sphinxes.sphinx_of_wonder", "reactions"),
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c28.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c29.json"
 
 
 @cache

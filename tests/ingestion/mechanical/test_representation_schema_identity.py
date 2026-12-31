@@ -693,7 +693,12 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: features and the qualifier groups of raw candidate C28 (CRD Issue
 #: 15d). Schema 39 (``SCHEMA_39_HASH``, bound into the recorded C27)
 #: stays its historical anchor.
-EXPECTED_SCHEMA_HASH = "c983d73c93968b987cd21553eb4e258d147e1f56745619f23f9fee658667fdbd"  # noqa: E501  # pragma: allowlist secret
+#:
+#: Restamped at schema 41 the same way: the Blindsight and Truesight
+#: senses and Darkvision unimpeded by magical Darkness of raw candidate
+#: C29 (CRD Issue 15d). Schema 40 (``SCHEMA_40_HASH``, bound into the
+#: recorded C28) stays its historical anchor.
+EXPECTED_SCHEMA_HASH = "6dd5c8e09ee746ad28869393c2671a42b2c93db4108d6c8a60d579a94448f7b7"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:

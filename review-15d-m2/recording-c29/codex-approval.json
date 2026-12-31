@@ -1,0 +1,104 @@
+{
+  "approver": "Codex (under Owner delegation)",
+  "approver_is_owner": false,
+  "approval_sentence": "I, Codex, approve local recording and selection of the verified C29 printed creature senses only, 309 grants in 257 stat blocks, preview SHA256 c77e83740c7b8b5351d21a9ec9eda06b52857bb53897a962358e2174155ec6dd, oracle identity 45dd60b7435451ac28a0b497bc5f7e581b6631937f55f1905aead1a454e82e3e under schema 41 at b2bad9b25ccf2a8e70d901423c543b30ce393c07 on 31 December 2026 Pacific using Owner standing delegation to record verified SRD data. Combined evidence only: raw 85ba0d75f50e8b6a7478941d431f62ae8520f5c9b8ce6a18b79943b54a5bd967 on ec968d34 (C27 adapter, raw selection alone fails), supplement 69c741f4322427c5c67b19dabd265f9ad178c8f40ceef65c9e502da3d54707e1 on exact M2 C28 snapshot, independent delta 0988c66a27b1596684b69e1e3ca922bc60b4f0f7c8a334bbb5dd8a47861eaf50. Codex independently matched the supplement selection and verified all 46 operations with S1 on C28, 46/46 refused on C29, rechecked selection using the current working adapter too. This approves the data only, not the runtime adapter, publication, activation, gameplay acceptance or merge. It is not personal Owner approval.",
+  "approval_sentence_source": "Codex's approval paragraph, relayed to the recording session on 2026-12-31 Pacific and recorded verbatim; not the Owner's words",
+  "assignment": "You own receipt, guard and recorder. Write the approval under recording-c29 now, verify with guards and dry run the landing scripts. Raw report tracked in place. C16 renders unchanged. Gitattributes rule already present. Give Codex exact fixed SHA-256 of the scripts to run and command in .claude-pr/m2-rec29/progress.md promptly. Do NOT run recording yourself (I will run it on the isolated input copy), no private inputs or store reads, no edits to src or controls yet, no git writes or CI. No changes to native packet. Keep prior restrictions.",
+  "owner_delegation": "You can approve future recordings of verified SRD data.",
+  "owner_delegation_source": "The Owner's own message of 2026-12-07, quoted in review-15d-m1/recording-c14/owner-acceptance-2026-12-07.md",
+  "approved_on": "2026-12-31",
+  "receipt": "review-15d-m2/recording-c29/codex-approval-2026-12-31.md",
+  "receipt_sha256": "e9ef22e030fca6e55f049d41522cd123de8a4ef3cad2b1aefd41cf73d76bad24",
+  "approved_commit": "b2bad9b25ccf2a8e70d901423c543b30ce393c07",
+  "approved_commit_role": "HEAD: the commit holding the packet review-15d-m2/native-c29",
+  "native_commit": "ec968d34fd33b95de1664fe73dbec57a35af7216",
+  "native_commit_role": "the commit the native run used; differs from the approved commit only inside review-15d-m2/native-c29/",
+  "approved_branch": "crd-15d/m2-martial-party",
+  "recording_branch": "crd-15d/m2-martial-party",
+  "approved_packet": "review-15d-m2/native-c29/",
+  "approved_packet_report_sha256": "85ba0d75f50e8b6a7478941d431f62ae8520f5c9b8ce6a18b79943b54a5bd967",
+  "approved_supplement_report_sha256": "69c741f4322427c5c67b19dabd265f9ad178c8f40ceef65c9e502da3d54707e1",
+  "approved_delta_report_sha256": "0988c66a27b1596684b69e1e3ca922bc60b4f0f7c8a334bbb5dd8a47861eaf50",
+  "approved_builder_sha256": "fde96363d0ec848531b98f111aebacf5c76d96e7a4c4733311906bbfd979237d",
+  "approved_verifier_sha256": "22ffd70bc544767f68db14c750971810dc34a33edd7733fdc5392545d1292482",
+  "approved_delta_check_sha256": "c82065da1be57c23db836262fde109e667d58cdd29651be506112b698af50ba8",
+  "approved_sandbox_sha256": "576c6ea75b799ad9c4b7eeeecf648c88a25cb8f0088bb3c8582674f5ac1ce42e",
+  "schema_patch_sha256": "9470c90e5c3420bf7dd2d5bcb2bd0772d8162855784827fa0d4dfe726ca7272b",
+  "c29_sha256": "434f172d25fb272d07a6a0f52fb34cf7b12af1e29a90fc076fbef9541a16b2cf",
+  "span_leads_sha256": "bf6e820ec9b7982540fb349d55c8a08bda4b47ad6b3196baf1608a420b5780f3",
+  "prior_oracle_sha256": "344bb8a83546b4188e4e5997194f46b738f96b30251927c3125a8213ae15aca6",
+  "selected_oracle_py_sha256": "b756e5581a1d6bd88a3866e87179694406dc719b20a7dda071ee3ea9defc3552",
+  "reviewed_preview_sha256": "c77e83740c7b8b5351d21a9ec9eda06b52857bb53897a962358e2174155ec6dd",
+  "certified_capability_sha256": "addf274f02e7685adeaca7d7ef3029240410b93f706c89b6041918e9ba06aa9f",
+  "selection_snapshot_tree_sha256": "d23b7d01764a4004f71df020e270ce611c228d461b3da8f02e979bd29c7b7591",
+  "summary": "types 309 printed creature senses on 257 stat blocks, across 4 batches (schema 41)",
+  "proposals": {
+    "spell-descriptions": {
+      "proposal_identity": "b1aba321e2315ad8af0d6f5c6c8b98049645a59943df24fcf07905061724290d",
+      "rendered_sha256": "73e378b3602813b29423149c3ad5566f6a34f0da1c021c5fe3418bdb31ee47b5"
+    },
+    "animals": {
+      "proposal_identity": "60862351c1a95dc3973f32c4b9904034dba305df3a50d1f0be922a292e2998ab",
+      "rendered_sha256": "dfab01591efdf60952795b6293629500e9ddd6feff2e2fba9369968e14ac72be"
+    },
+    "magic-items": {
+      "proposal_identity": "0ca94d6413ac997d03c8a1ace451576b77e2aa6ff6d75b642c906a97b0f8ea1d",
+      "rendered_sha256": "cf74c637ffa3ff759027f1c4ec6483161e925d903b49aca81a7c76a3f985a30f"
+    },
+    "monsters": {
+      "proposal_identity": "607ae31ee491104802346149d615663afd30e6d37a31e83e43806feea917bb3e",
+      "rendered_sha256": "513cce9867a74785b76ad087f513e83eeb5691a086da2cf61fc938cbc4c0d9e1"
+    }
+  },
+  "replaced_proposals": {
+    "spell-descriptions": {
+      "proposal_identity": "421092fa93310355f95d459385d6840fe64fde5613d4a6d7dc19e237cbb08a3a",
+      "rendered_sha256": "3f1876b71e57751e3584a2edcd4ccd92c18ab309635b532f4384f9b09bac1a0d",
+      "declared_schema": "5d-representation-schema-28"
+    },
+    "animals": {
+      "proposal_identity": "5cd4afd2db45c3265db83b73e9b635a6d9efd82429bbb76ac4eef23d08af807b",
+      "rendered_sha256": "c717d2ef6b1839a723330bc63aa639a53ed2ebac1a08a6bb2dcd7a83fb97dae6",
+      "declared_schema": "5d-representation-schema-28"
+    },
+    "magic-items": {
+      "proposal_identity": "73da17054257643daba3ecc76579a001ccc41d165f3a5802da0bfbe921deaee8",
+      "rendered_sha256": "2fb0d9cc42b8f70ddcc97a64df83c991e05cf8ebf018c4079043419968832580",
+      "declared_schema": "5d-representation-schema-36"
+    },
+    "monsters": {
+      "proposal_identity": "e06a5cc7b069ba3b2ec904d773ceb927540419b1a2f7403cd801ccc45d1cfb11",
+      "rendered_sha256": "d26257da94534fbe1a628dde78dcc8c115e2829d84b0b466819cf11568f5a0fb",
+      "declared_schema": "5d-representation-schema-39"
+    }
+  },
+  "schema": [
+    "5d-representation-schema-41",
+    "6dd5c8e09ee746ad28869393c2671a42b2c93db4108d6c8a60d579a94448f7b7"
+  ],
+  "lift": "5d-lift-schema-40-to-41",
+  "oracle_identity": "45dd60b7435451ac28a0b497bc5f7e581b6631937f55f1905aead1a454e82e3e",
+  "projection": "a79a4d5d-4490-53f1-8bd1-ae890ea198fa",
+  "projection_payload_hash": "ebb63e768fca409482cc80ca22742064ca68b859501179bb02a39a371979dbc6",
+  "prior_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c28.json",
+  "prior_projection": "23788f18-67cd-53aa-97e4-139bf47a3a4d",
+  "successor_oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c29.json",
+  "scope": "the verified C29 printed creature senses only: 309 grants in 257 stat blocks",
+  "permits": [
+    "landing schema 41 in src: exactly schema41.patch",
+    "recording the C29 successor on the unchanged recorded C28 successor under schema 41",
+    "selecting the recorded C29 successor locally in this worktree, with its consequential ingestion and selector tests and controls",
+    "verifying native reproduction in an isolated copy of the private inputs"
+  ],
+  "does_not_permit": [
+    "the runtime adapter (capability.py, CERTIFIED_RELEASE, certification pins)",
+    "production publication, deployment or activation",
+    "acceptance of gameplay",
+    "merging to main",
+    "git writes (commit, stage), pushing, CI",
+    "rewriting the packet, its reports or prior oracles",
+    "a repeated native preview",
+    "edits to private inputs, live data or baselines"
+  ],
+  "boundary": "Recording installs local worktree data authority only; only acceptance evidence (reviewer, accepted_at, rule) differs from the reviewed preview, on the four touched batches. The builder's asserted report was never written; the native evidence is the raw report, its SUPPLEMENT and the delta, used together. The raw report's selection alone fails (C27 certified release at ec968d34)."
+}

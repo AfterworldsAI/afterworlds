@@ -128,6 +128,7 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_38_VERSION,
     SCHEMA_39_VERSION,
     SCHEMA_40_VERSION,
+    SCHEMA_41_VERSION,
     accepted_schema_contracts,
     lift_path,
 )
@@ -200,6 +201,7 @@ EARLIER_CONTRACTS = sorted(
         SCHEMA_38_VERSION,
         SCHEMA_39_VERSION,
         SCHEMA_40_VERSION,
+        SCHEMA_41_VERSION,
     }
 )
 

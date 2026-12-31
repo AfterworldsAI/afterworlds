@@ -1034,6 +1034,11 @@ class Sense(StrEnum):
     #: with a range of 60 feet"*. The sense's rules stay with
     #: ``glossary.tremorsense``.
     TREMORSENSE = "tremorsense"
+    #: Schema 41 (CRD Issue 15d C29): stat blocks print *"Blindsight 60
+    #: ft."* and *"Truesight 120 ft."* on their Senses line. The senses'
+    #: rules stay with ``glossary.blindsight`` and ``glossary.truesight``.
+    BLINDSIGHT = "blindsight"
+    TRUESIGHT = "truesight"
 
 
 class LevelDirection(StrEnum):
@@ -5028,6 +5033,10 @@ class SensoryCapabilityFact:
     contextual is a fact about narration, not about the rule, so these are
     typed rather than prose-bound. ``range_feet`` is set only for a grant that
     states one; a removal has no range.
+
+    ``unimpeded_by_magical_darkness`` (schema 41, CRD Issue 15d C29) is a
+    Darkvision grant's printed *"(unimpeded by magical Darkness)"*. False
+    states nothing and is omitted, so every accepted grant keeps its key.
     """
 
     FAMILY: ClassVar[FactFamily] = FactFamily.SENSORY_CAPABILITY
@@ -5035,6 +5044,7 @@ class SensoryCapabilityFact:
     sense: Sense
     can_perceive: bool
     range_feet: int | None = None
+    unimpeded_by_magical_darkness: bool = False
 
 
 @dataclass(frozen=True)
@@ -14306,6 +14316,9 @@ def _check_sensory_capability(fact: SensoryCapabilityFact) -> list[str]:
         *_enum_field(fact.sense, Sense, "sense"),
         *_bool_field(fact.can_perceive, "can_perceive"),
         *_optional_int_field(fact.range_feet, "range_feet"),
+        *_bool_field(
+            fact.unimpeded_by_magical_darkness, "unimpeded_by_magical_darkness"
+        ),
     ]
     if findings:
         return findings
@@ -14313,6 +14326,13 @@ def _check_sensory_capability(fact: SensoryCapabilityFact) -> list[str]:
         findings.append("a removed capability carries a range; the source states none")
     elif fact.range_feet is not None and fact.range_feet <= 0:
         findings.append(f"sense range {fact.range_feet} is not a distance")
+    elif fact.unimpeded_by_magical_darkness and (
+        fact.sense is not Sense.DARKVISION or not fact.can_perceive
+    ):
+        findings.append(
+            "only a Darkvision grant is unimpeded by magical Darkness; "
+            f"{fact.sense.value} states no such exception"
+        )
     return findings
 
 
@@ -16093,18 +16113,22 @@ def _build_speed_modification(p: Mapping[str, Any]) -> SpeedModificationFact:
 
 
 def _build_sensory_capability(p: Mapping[str, Any]) -> SensoryCapabilityFact:
+    # Schema 41's field is omitted when false, so an accepted grant has no key.
+    raw_unimpeded = p.get("unimpeded_by_magical_darkness", False)
     _reject(
         FactFamily.SENSORY_CAPABILITY,
         [
             *_json_enum(p["sense"], Sense, "sense"),
             *_bool_field(p["can_perceive"], "can_perceive"),
             *_optional_int_field(p["range_feet"], "range_feet"),
+            *_bool_field(raw_unimpeded, "unimpeded_by_magical_darkness"),
         ],
     )
     return SensoryCapabilityFact(
         sense=Sense(p["sense"]),
         can_perceive=p["can_perceive"],
         range_feet=p["range_feet"],
+        unimpeded_by_magical_darkness=raw_unimpeded,
     )
 
 
@@ -19827,7 +19851,7 @@ assert (
 #: ``excluding``, ``HealingFact.plus_class_level``). Each field is omitted
 #: when unset, so every accepted fact key and provenance coordinate has the
 #: same canonical form under 39 and 40.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-40"
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-41"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -20585,6 +20609,13 @@ def _introductions() -> tuple[_Introduction, ...]:
             _Introduction("vocabulary_member", vocabulary, member, SCHEMA_40)
             for member in members
         )
+    # Schema 41 adds two Sense members; its one field on an accepted family
+    # is omit-when-false and registered in :data:`_POST_SCHEMA_3_FIELDS`.
+    for vocabulary, members in _SCHEMA_41_VOCABULARY_MEMBERS.items():
+        rows.extend(
+            _Introduction("vocabulary_member", vocabulary, member, SCHEMA_41)
+            for member in members
+        )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -20768,6 +20799,7 @@ def _collect_post_schema_3(
             (_SCHEMA_34_MEMBER_INDEX, SCHEMA_34),
             (_SCHEMA_35_MEMBER_INDEX, SCHEMA_35),
             (_SCHEMA_40_MEMBER_INDEX, SCHEMA_40),
+            (_SCHEMA_41_MEMBER_INDEX, SCHEMA_41),
         ):
             if (
                 type(value).__name__,
@@ -21788,6 +21820,21 @@ _SCHEMA_40_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
     for member in members
 )
 
+SCHEMA_41 = "5d-representation-schema-41"
+
+#: Schema 41 (CRD Issue 15d C29, printed creature senses) adds two members
+#: to an accepted vocabulary and one field on an accepted family
+#: (``SensoryCapabilityFact.unimpeded_by_magical_darkness``); no family.
+_SCHEMA_41_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
+    "Sense": (Sense.BLINDSIGHT.value, Sense.TRUESIGHT.value),
+}
+
+_SCHEMA_41_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
+    (vocabulary, member)
+    for vocabulary, members in _SCHEMA_41_VOCABULARY_MEMBERS.items()
+    for member in members
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -22789,6 +22836,12 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_40,
         }
     ),
+    SCHEMA_41: frozenset(
+        {
+            "5d-representation-schema-4",
+            *(f"5d-representation-schema-{n}" for n in range(5, 42)),
+        }
+    ),
 }
 
 _register_post_schema_3(
@@ -22814,6 +22867,17 @@ _register_post_schema_3(
             ("Applicability", "perception", _empty_none),
             ("Applicability", "target_role", _empty_none),
         )
+    )
+)
+
+_register_post_schema_3(
+    # Schema 41 (CRD Issue 15d C29). The Darkvision exception, omitted when
+    # false, so every accepted sense grant keeps its payload and fact key.
+    _PostSchema3Field(
+        owner="SensoryCapabilityFact",
+        key="unimpeded_by_magical_darkness",
+        introduced_in=SCHEMA_41,
+        is_empty=_empty_false,
     )
 )
 

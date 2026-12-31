@@ -13,7 +13,30 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c28.json`** (SHA-256 `344bb8a8…aca6`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c29.json`** (SHA-256 `c9e85683…33f1`)
+— the CRD Issue 15d C29 successor for the same official-order release at
+representation schema 41 (`6dd5c8e0…f7b7`, registered lift
+`5d-lift-schema-40-to-41`), oracle identity `45dd60b7…2e3e`,
+projection `a79a4d5d-4490-53f1-8bd1-ae890ea198fa`. On 2026-12-31 Codex approved the
+C29 preview (SHA-256 `c77e8374…c6dd`, packet committed at
+`b2bad9b2`, native run on `ec968d34`) for local recording and
+selection, under the Owner's standing delegation to approve recordings
+of verified SRD data; the Owner did not approve it personally. The
+approval covers the data only, not the runtime adapter, publication,
+activation, gameplay acceptance or merge.
+`review-15d-m2/recording-c29/record_successor.py` recorded it natively on
+the C28 successor (2026-12-31 UTC). Four batches (spell-descriptions,
+animals, magic-items, monsters) were excised, and each exact approved
+C29 proposal accepted in its place: 309 printed creature senses
+(Darkvision, Blindsight, Tremorsense, Truesight) on 257 stat blocks.
+Only the touched batches' reviewer, time and rule differ from the
+reviewed preview (`c77e8374…`, a simulation, preserved). The other
+twenty batches' rows equal C28's. The native evidence is the raw report,
+its SUPPLEMENT and the delta report, used together.
+Record: `review-15d-m2/recording-c29/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c28.json`** (SHA-256 `344bb8a8…aca6`).
+What follows describes it as it was accepted
 — the CRD Issue 15d C28 successor for the same official-order release at
 representation schema 40 (`c983d73c…fdbd`, registered lift
 `5d-lift-schema-39-to-40`), oracle identity `2b0287d3…1688`,
