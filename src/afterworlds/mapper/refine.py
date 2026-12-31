@@ -366,11 +366,11 @@ def _seeded_placements(
         ]
         squares = area.squares()
         order = sorted(squares, key=lambda s: (rng.randint(0, 1 << 30), s))
-        if p.height_ft:
-            # Above a pit or someone else's square, when no other is left.
-            order.sort(key=lambda s: s in taken or staged.pit_at(s) is not None)
+        # On what is raised there, or above a pit or someone else's square,
+        # when no other is left.
+        order.sort(key=lambda s: s in taken or staged.pit_at(s) is not None)
         for sq in order:
-            if sq in taken and not p.height_ft:
+            if sq in taken and not p.height_ft and not heights.levels_at(staged, sq):
                 continue
             trial = token.model_copy(update={"square": sq})
             others = tuple(
@@ -472,7 +472,7 @@ def at_height_told(snap: Snapshot, token: Token, up_ft: int) -> Token:
     below. Raises :class:`RefinementFailed` where there isn't any."""
     if not up_ft:
         return standing(snap, token)
-    _check_ground(snap, token, over="# ")
+    _check_ground(snap, token)
     aloft = flight.raised(snap, token.model_copy(update={"z_ft": None}), up_ft)
     if aloft is None or not heights.is_aloft(snap, aloft):
         # Too low over the top of what is raised there: up from beneath it.
@@ -508,18 +508,27 @@ def standing(snap: Snapshot, token: Token) -> Token:
         raise exc
 
 
-def _check_ground(snap: Snapshot, token: Token, over: str = "# _") -> None:
-    """Refuses rock, a pit or the map's edge under *token*: what *over* names."""
+def _check_ground(snap: Snapshot, token: Token, stands_ft: int | None = None) -> None:
+    """Refuses rock or the map's edge under *token*, and for one that stands,
+    at *stands_ft*, a pit with nothing over it to stand on."""
     for s in token_squares(token):
-        if not snap.on_map(s) or snap.char(s) in over:
+        if (
+            not snap.on_map(s)
+            or snap.char(s) == "#"
+            or (
+                stands_ft is not None
+                and snap.char(s) == "_"
+                and not heights.held_over(snap, s, stands_ft)
+            )
+        ):
             raise RefinementFailed(
                 f"{token.label or token.token_id} has no room at {coords.label(s)}"
             )
 
 
 def _check_room(snap: Snapshot, token: Token) -> None:
-    _check_ground(snap, token)
     z = heights.z_of(snap, token) or 0
+    _check_ground(snap, token, z)
     span = (z, z + heights.body_ft(token.footprint))
     for s in token_squares(token):
         for other in snap.tokens:

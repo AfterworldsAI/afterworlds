@@ -9,6 +9,8 @@ from pydantic import TypeAdapter
 
 from afterworlds.mapper import heights
 from afterworlds.mapper.models import (
+    Level,
+    Pit,
     PlaceToken,
     RefineArea,
     Snapshot,
@@ -691,3 +693,74 @@ def test_a_creature_in_the_air_may_be_over_a_pit(hidden: bool) -> None:
     bat_ = _tok(refine_area(sketch, named, seed=SEED), "bat")
     # So far above the pit's floor, or above what looks like floor.
     assert (bat_.square, bat_.z_ft) == (over, 20 if hidden else 10)
+
+
+@pytest.mark.parametrize(("start", "up_ft"), [(10, 0), (0, 10)])
+def test_who_lands_or_rises_where_a_thing_is_does_so_beside_it(
+    start: int, up_ft: int
+) -> None:
+    """Down onto a pillar, or up through a beam."""
+    what = {"what": "pillar", "top_ft": 5}
+    if up_ft:
+        what = {"what": "beam", "underside_ft": 8, "top_ft": 9}  # type: ignore[dict-item]
+    told = {"kind": "thing", "name": "post", "room": "hall", **what}
+    snap = _squares(_tell(HALL, told, {**BAT, "height_ft": start}).snapshot)
+    [post] = snap.features
+    over = heights.at_height(snap, _tok(snap, "bat"), post.squares[0], start)
+    snap = snap.model_copy(update={"tokens": (over,)})
+    out = _tell({"kind": "height", "who": "bat", "height_ft": up_ft}, on=snap)
+    bat = _tok(out.snapshot, "bat")
+    assert (out.refused, _up(out.snapshot, "bat")) == ([], up_ft)
+    assert bat.square not in post.squares
+    assert _stands_clear(out.snapshot, "bat")
+
+
+@pytest.mark.parametrize("hidden", [False, True])
+def test_a_creature_may_stand_on_a_bridge_over_a_pit(hidden: bool) -> None:
+    """Codex review of PR 267: what is over the pit holds them up."""
+    pit = {"kind": "pit", "name": "shaft", "room": "hall", "depth_ft": 10}
+    sketch = _tell(HALL, pit, BAT).snapshot
+    dug = sketch.pits[0].model_copy(update={"hidden": hidden})
+    sketch = sketch.model_copy(update={"pits": (dug,)})
+    over = _squares(sketch).pits[0].squares[0]
+    deck = Level(
+        level_id="deck", height_ft=5, underside_ft=4, squares=(over,), area_id="hall"
+    )
+    bat = _tok(sketch, "bat").token_id
+
+    def on(*levels: Level, seeded: bool = False) -> Token:
+        u = RefineArea(
+            base_revision=0,
+            area="hall",
+            seed_placements=True,
+            levels=levels,
+            placements=() if seeded else ((bat, over),),
+        )
+        return _tok(refine_area(sketch, u, seed=SEED), "bat")
+
+    assert (on(deck).square, on(deck).z_ft) == (over, None)
+    with pytest.raises(UpdateRefused, match="no room"):
+        on()
+    # Left to the seed, on it only when there is nowhere else.
+    assert on(deck, seeded=True).square != over
+
+
+def test_a_creature_comes_in_on_a_bridge_when_there_is_no_other_floor() -> None:
+    snap = _squares(_tell({**HALL, "width_ft": 10, "length_ft": 10}).snapshot)
+    area = snap.area("hall")
+    assert area is not None
+    every = area.squares()
+    snap = snap.model_copy(
+        update={
+            "terrain": tuple(row.replace(".", "_") for row in snap.terrain),
+            "pits": (Pit(pit_id="shaft", squares=every, depth_ft=10),),
+            "levels": (
+                Level(level_id="deck", height_ft=5, underside_ft=4, squares=every[:1]),
+            ),
+        }
+    )
+    told = _tell(BAT, on=snap)
+    assert (told.refused, _tok(told.snapshot, "bat").square) == ([], every[0])
+    # A second one has nowhere: the pit itself is no place to come in.
+    more = _tell({**BAT, "name": "owl"}, on=told.snapshot)
+    assert more.refused and more.snapshot.token("owl") is None

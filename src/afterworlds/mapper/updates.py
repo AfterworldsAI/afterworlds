@@ -472,39 +472,44 @@ def _in_a_beam(snap: Snapshot, token: Token) -> bool:
     )
 
 
-def land_beside(
-    snap: Snapshot, token: Token, *, base_revision: int
+def _aside(
+    snap: Snapshot, token: Token, up_ft: int, *, base_revision: int
 ) -> MoveToken | None:
-    """The move that brings *token* down on the nearest free square when
-    someone holds the one beneath it: across at the height it is, then
-    straight down. ``None`` where the map has no way."""
+    """The move that brings *token* to *up_ft* above the nearest square of the
+    room with the space there, when its own hasn't it: across at the height it is, then
+    straight up or down. ``None`` where the map has no way."""
     z = heights.z_of(snap, token)
     if token.square is None or z is None:
         return None
     at, told = token.square, heights.as_told(snap)
     near = [
         (at[0] + dc, at[1] + dr)
-        for dc in range(-_LANDS_WITHIN, _LANDS_WITHIN + 1)
-        for dr in range(-_LANDS_WITHIN, _LANDS_WITHIN + 1)
-        if dc or dr
+        for dc in range(-_ASIDE_WITHIN, _ASIDE_WITHIN + 1)
+        for dr in range(-_ASIDE_WITHIN, _ASIDE_WITHIN + 1)
+        if (dc or dr) and snap.area_at((at[0] + dc, at[1] + dr)) == snap.area_at(at)
     ]
     for square in sorted(near, key=lambda s: (chebyshev(s, at), s)):
         there = token.model_copy(update={"square": square, "z_ft": z})
-        if any(not snap.on_map(s) or told.pit_at(s) for s in token_squares(there)):
+        if not all(snap.on_map(s) for s in token_squares(there)):
             continue
         floor = heights.surface_under(told, there)
         if floor is None or floor > z:
             continue
+        if any(
+            told.pit_at(s) and not heights.held_over(told, s, floor)
+            for s in token_squares(there)
+        ):
+            continue
+        goal = _told_height(snap, there, floor, up_ft)
         route = list(_straight(at, square))
-        down = list(range(z - FEET_PER_SQUARE, floor, -FEET_PER_SQUARE)) + [floor] * (
-            floor < z
-        )
-        feet = [z] * len(route) + down
-        route += [square] * len(down)
+        way = FEET_PER_SQUARE if goal > z else -FEET_PER_SQUARE
+        rest = [*range(z + way, goal, way), *([goal] if goal != z else [])]
+        feet = [z] * len(route) + rest
+        route += [square] * len(rest)
         path = [flight.Point(s, h) for s, h in zip(route, feet, strict=True)]
         if (
             flight.path_refusal(snap, token, path, judged=True) is None
-            and footprint_free(snap, token, square, z_ft=floor) is None
+            and footprint_free(snap, token, square, z_ft=goal) is None
         ):
             return MoveToken(
                 base_revision=base_revision,
@@ -516,33 +521,38 @@ def land_beside(
     return None
 
 
+def _told_height(snap: Snapshot, token: Token, floor: int, up_ft: int) -> int:
+    """*up_ft* above *floor*, or up against a known ceiling lower than that."""
+    if not up_ft:
+        return floor
+    return max(floor, flight.below_ceiling(snap, token, floor + up_ft))
+
+
 def raised_to(
     snap: Snapshot, token: Token, up_ft: int, *, base_revision: int
 ) -> SetElevation | MoveToken | None:
     """The update that leaves *token*, on its square, *up_ft* above the surface
     beneath it as the story tells it; ``None`` when it is there. A pit no one
-    has found is floor to the story, a known ceiling holds it lower, and over
-    someone else's square it comes down beside them."""
+    has found is floor to the story, a known ceiling holds it lower, and where
+    someone or something has that space it goes beside them."""
     under = heights.surface_under(heights.as_told(snap), token)
     if under is None:
         return None
-    z = under
-    if up_ft:
-        z = max(under, flight.below_ceiling(snap, token, under + up_ft))
+    z = _told_height(snap, token, under, up_ft)
     if z == heights.z_of(snap, token):
         return None
-    assert token.square is not None  # noqa: S101 — a surface is under it
-    if z == under and footprint_free(snap, token, token.square, z_ft=z) is not None:
-        beside = land_beside(snap, token, base_revision=base_revision)
-        if beside is not None:
-            return beside
-    return SetElevation(
+    straight = SetElevation(
         base_revision=base_revision, token_id=token.token_id, z_ft=z, judged=True
     )
+    try:
+        _set_elevation(snap, straight)
+    except UpdateRefused:
+        return _aside(snap, token, up_ft, base_revision=base_revision) or straight
+    return straight
 
 
-#: How far from the square beneath someone looks for a free one to land on.
-_LANDS_WITHIN = 2
+#: How far from its square someone goes for the space to rise or land.
+_ASIDE_WITHIN = 2
 
 
 def _straight(a: Square, b: Square) -> Iterator[Square]:

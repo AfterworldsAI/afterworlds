@@ -76,6 +76,12 @@ def _ground_ft(snap: Snapshot, square: Square) -> int:
     return -pit.depth_ft if pit is not None else 0
 
 
+def held_over(snap: Snapshot, square: Square, z_ft: int) -> bool:
+    """Whether something raised at *square* (a bridge over a pit) has its top
+    at *z_ft* or under it."""
+    return any(lv.height_ft <= z_ft for lv in levels_at(snap, square))
+
+
 def slabs(snap: Snapshot, square: Square) -> list[tuple[int, int, Level]]:
     """``(underside, top, level)`` for each level held up over *square*,
     lowest first."""
