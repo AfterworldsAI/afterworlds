@@ -153,7 +153,9 @@ def footprint_free(
     span: tuple[int, int] | None = None
     if all(snap.on_map(s) for s in reach):
         here = heights.z_of(snap, token)
-        if z_ft is None and here is not None:
+        if z_ft is None and square == token.square:
+            z_ft = here
+        elif z_ft is None and here is not None:
             body = heights.body_ft(token.footprint)
             z_ft = heights.footing(snap, reach, here, body)
         if z_ft is not None:

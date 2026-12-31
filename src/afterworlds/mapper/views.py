@@ -19,19 +19,23 @@ import json
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from afterworlds.mapper import coords
+from afterworlds.mapper import coords, heights
 from afterworlds.mapper.geometry import (
-    distance_to_token_ft,
     is_door,
     lit_areas,
-    sight_line,
+    seen_squares,
+    sight_between,
     visible_squares,
 )
 from afterworlds.mapper.models import (
     SUN_CHARS,
+    Area,
+    Feature,
+    Level,
     Snapshot,
     Square,
     Token,
+    door_sides,
     token_squares,
 )
 
@@ -47,13 +51,45 @@ def party_sight(truth: Snapshot) -> frozenset[Square]:
     for t in truth.tokens:
         if t.side != PARTY or t.square is None or t.hidden:
             continue
-        for s in visible_squares(truth, t.square):
+        span = heights.span_ft(truth, t)
+        for s in visible_squares(truth, t.square, viewer_ft=span):
             area = truth.area_at(s)
             near = max(abs(s[0] - t.square[0]), abs(s[1] - t.square[1])) <= 1
             if near or (area is not None and area.area_id in lit):
                 seen.add(s)
     return frozenset(seen)
 
+
+def party_sees(truth: Snapshot, target: Token) -> bool:
+    """Whether the party sees *target* now, where it is, up and down
+    included: someone in it has a clear line to some of the creature, on a
+    lit square or beside them. A creature down in a hidden pit is under what
+    hides the pit."""
+    if any(
+        p.hidden and set(token_squares(target)) & set(p.squares) for p in truth.pits
+    ):
+        under = heights.surface_under(truth, target)
+        if under is not None and under < 0 and heights.z_of(truth, target) == under:
+            return False
+    lit = lit_areas(truth)
+    for t in truth.tokens:
+        if t.side != PARTY or t.square is None or t.hidden:
+            continue
+        seen = seen_squares(truth, t, target)
+        if not seen:
+            continue
+        near = heights.distance_between_ft(truth, t, target)
+        if near is not None and near <= BESIDE_FT:
+            return True
+        for s in seen:
+            area = truth.area_at(s)
+            if area is not None and area.area_id in lit:
+                return True
+    return False
+
+
+#: Beside someone: the next square, or just above or below.
+BESIDE_FT = 5
 
 #: The ref of a token the narration put on the map (issue #211 M3); its game
 #: creature, if any, is made elsewhere.
@@ -67,7 +103,8 @@ def player_snapshot(
 
     *sees* is the set of squares the party sees now (default
     :func:`party_sight`); party tokens are always shown, other creatures only
-    when one of their squares is seen."""
+    when they are seen where they are (:func:`party_sees`; with *sees* given,
+    when one of their squares is in it)."""
     seen = frozenset(party_sight(truth) if sees is None else sees)
     known = {
         (c, r)
@@ -109,7 +146,7 @@ def player_snapshot(
         if f.hidden:
             continue
         if f.edge is not None:
-            if touches_known(*f.edge.sides()):
+            if any(touches_known(*sides) for sides in door_sides(f)):
                 features.append(f)
         elif any(s in known for s in f.squares):
             features.append(f)
@@ -126,8 +163,29 @@ def player_snapshot(
         if t.square is None and t.ref.startswith(STORY_REF):
             # A creature the narration placed, at the narration's precision.
             return True
+        if sees is None:
+            return party_sees(truth, t)
         return any(s in seen for s in token_squares(t))
 
+    def ceiling_known(area: Area) -> bool:
+        """A ceiling is seen by whoever has seen into the space, or is in it."""
+        if any(s in known for s in area.squares()):
+            return True
+        zones = {z.zone_id for z in truth.coarse.zones if z.area_id == area.area_id}
+        party = {t.token_id for t in truth.tokens if t.side == PARTY}
+        return any(
+            p.zone_id in zones and p.token_id in party for p in truth.coarse.placements
+        )
+
+    areas = tuple(
+        (
+            a
+            if (a.ceiling_ft is None and not a.open_above) or ceiling_known(a)
+            else a.model_copy(update={"ceiling_ft": None, "open_above": False})
+        )
+        for a in truth.areas
+    )
+    wall_tops = tuple(w for w in truth.wall_tops if touches_known(*w.edge.sides()))
     tokens = tuple(t for t in truth.tokens if shown(t))
     token_ids = {t.token_id for t in tokens}
     levels = tuple(
@@ -165,8 +223,10 @@ def player_snapshot(
             sun_rows[r][c] = truth.sun[r][c]
         joined = tuple("".join(r) for r in sun_rows)
         sun = joined if any(row.strip() for row in joined) else ()
-    return truth.model_copy(
+    player = truth.model_copy(
         update={
+            "areas": areas,
+            "wall_tops": wall_tops,
             "terrain": tuple("".join(r) for r in terrain),
             "sun": sun,
             "hwalls": tuple("".join(r) for r in hwalls),
@@ -176,6 +236,20 @@ def player_snapshot(
             "levels": levels,
             "tokens": tokens,
             "coarse": coarse,
+        }
+    )
+    # A creature standing on what the party takes for the floor (over a
+    # hidden pit, say) is shown standing, so its height gives nothing away.
+    return player.model_copy(
+        update={
+            "tokens": tuple(
+                (
+                    heights.at_height(player, t, t.square, t.z_ft)
+                    if t.z_ft is not None and t.square is not None
+                    else t
+                )
+                for t in player.tokens
+            )
         }
     )
 
@@ -258,33 +332,40 @@ def text_view(player: Snapshot, *, label: str) -> str:
     lines = [f"[Scene map: {label}]"]
     for area in player.areas:
         detail = "squares" if area.level == "gridded" else "sketch"
-        lines.append(f"Area {area.area_id}: {area.label} ({detail})")
+        lines.append(f"Area {area.area_id}: {area.label} ({detail}{_above(area)})")
     for t in player.tokens:
         where = (
             coords.label(t.square) if t.square is not None else _coarse_at(player, t)
         )
-        lines.append(f"{t.side} {t.token_id} ({t.label or t.ref}) at {where}")
+        lines.append(
+            f"{t.side} {t.token_id} ({t.label or t.ref}) at {where}{_up(player, t)}"
+        )
     for f in player.features:
         if is_door(f) and f.edge is not None:
             a, b = f.edge.sides()
             near = a if player.char(a) not in " " else b
             name, state = f.label or f.feature_id, f.state or "closed"
-            lines.append(f"{name}: {state}, by {coords.label(near)}")
+            lines.append(f"{name}: {state}, by {coords.label(near)}{_opening(f)}")
         elif f.squares:
             at = ", ".join(coords.label(s) for s in f.squares)
-            lines.append(f"{f.label or f.feature_id} at {at}")
+            lines.append(f"{f.label or f.feature_id} at {at}{_extent(f)}")
         elif is_door(f):
             # Named by the story, not yet drawn (issue #211 M3).
-            lines.append(f"{f.label or f.feature_id}: {f.state or 'closed'}")
+            lines.append(
+                f"{f.label or f.feature_id}: {f.state or 'closed'}{_opening(f)}"
+            )
     for lv in player.levels:
         name = lv.label or lv.level_id
         if lv.squares:
             at = ", ".join(coords.label(s) for s in lv.squares)
-            lines.append(f"{name}: {lv.kind} {lv.height_ft} ft up, at {at}")
+            lines.append(
+                f"{name}: {lv.kind} {lv.height_ft} ft up{_beneath(lv)}, at {at}"
+            )
         else:
             wall = f" along the {lv.along} wall" if lv.along else ""
             lines.append(
-                f"{name}: {lv.kind} {lv.height_ft} ft up, in {lv.area_id}{wall}"
+                f"{name}: {lv.kind} {lv.height_ft} ft up{_beneath(lv)},"
+                f" in {lv.area_id}{wall}"
             )
     for p in player.pits:
         if p.squares:
@@ -302,14 +383,15 @@ def text_view(player: Snapshot, *, label: str) -> str:
         for other in player.tokens:
             if other.side == PARTY or other.square is None:
                 continue
-            line = sight_line(
-                player, viewer.square, other.square, ignore=(viewer.token_id,)
-            )
-            dist = distance_to_token_ft(viewer.square, other)
+            line = sight_between(player, viewer, other, ignore=(viewer.token_id,))
+            assert line is not None  # noqa: S101 — both have squares
+            dist = heights.distance_between_ft(player, viewer, other)
+            unset = ", ".join(_named(player, line.unknown))
+            unknown = f", not settled: the height of {unset}" if unset else ""
             lines.append(
                 f"{viewer.token_id} to {other.token_id}: {dist} ft,"
                 f" line {'clear' if line.clear else 'blocked'},"
-                f" obstruction {line.obstruction}"
+                f" obstruction {line.obstruction}{unknown}"
             )
     for rel in player.coarse.relations:
         via = f" via {rel.via}" if rel.via else ""
@@ -319,6 +401,66 @@ def text_view(player: Snapshot, *, label: str) -> str:
     if sun:
         lines.append(f"Sun: {sun}")
     return "\n".join(lines)
+
+
+def _above(area: Area) -> str:
+    """The ceiling the story settled; nothing while it is unknown."""
+    if area.ceiling_ft is not None:
+        return f", ceiling {area.ceiling_ft} ft"
+    return ", open above" if area.open_above else ""
+
+
+def _up(player: Snapshot, token: Token) -> str:
+    """How high a creature is, when it isn't standing on its square's top."""
+    if token.z_ft is None or token.square is None:
+        return ""
+    under = heights.surface_under(player, token)
+    if token.z_ft != under:
+        return f", in the air, {token.z_ft - (under or 0)} ft up"
+    over = [
+        lv.label or lv.level_id
+        for s in token_squares(token)
+        for low, _, lv in heights.slabs(player, s)
+        if low >= token.z_ft
+    ]
+    return f", beneath {over[0]}" if over else ""
+
+
+def _opening(door: Feature) -> str:
+    """The size the story gave a door, where it gave one."""
+    parts = []
+    if door.width_ft is not None:
+        parts.append(f"{door.width_ft} ft wide")
+    if door.height_ft is not None:
+        parts.append(f"{door.height_ft} ft high")
+    return f", {' and '.join(parts)}" if parts else ""
+
+
+def _extent(thing: Feature) -> str:
+    if thing.bottom_ft is not None:
+        return f", {thing.bottom_ft} ft up"
+    if isinstance(thing.top_ft, int):
+        return f", {thing.top_ft} ft high"
+    return ", up to the ceiling" if thing.top_ft == "full" else ""
+
+
+def _beneath(level: Level) -> str:
+    if level.underside_ft is None:
+        return ""
+    return f" with {level.underside_ft} ft of space beneath"
+
+
+def _named(player: Snapshot, unknown: tuple[str, ...]) -> list[str]:
+    """Sight's unknown heights by the names the story uses."""
+    out = []
+    for item in unknown:
+        kind, _, thing = item.partition(":")
+        feature = player.feature(thing)
+        if kind == "wall_top":
+            out.append("a wall")
+        elif feature is not None:
+            out.append(feature.label or feature.feature_id)
+    return list(dict.fromkeys(out))
 
 
 def sun_text(snapshot: Snapshot) -> str:

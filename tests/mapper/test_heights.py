@@ -1,0 +1,676 @@
+"""Heights on the map: surfaces, doorways, sharing a square, distance, sight
+and what the player is shown of them (issue #211, flight)."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from afterworlds.mapper import heights
+from afterworlds.mapper.flight import MapFlight, Point, flight_steps
+from afterworlds.mapper.geometry import (
+    seen_squares,
+    sight_between,
+    sight_line,
+    visible_squares,
+)
+from afterworlds.mapper.models import (
+    AddLevel,
+    Edge,
+    Feature,
+    Level,
+    MoveToken,
+    Pit,
+    PlaceToken,
+    SetCeiling,
+    SetElevation,
+    SetExtent,
+    SetFeatureState,
+    SetWallTop,
+    Snapshot,
+    SpatialUpdate,
+    Token,
+    door_lines,
+    door_width_squares,
+)
+from afterworlds.mapper.updates import (
+    AIRBORNE,
+    UpdateRefused,
+    apply_all,
+    content_hash,
+    footprint_free,
+)
+from afterworlds.mapper.views import player_snapshot, text_view
+from tests.mapper.test_flight_contract import SIZE, ground, thing, token
+
+
+def do(snap: Snapshot, *updates: SpatialUpdate) -> Snapshot:
+    return apply_all(snap, updates, current_revision=0, seed=1)
+
+
+def refused(snap: Snapshot, *updates: SpatialUpdate) -> str:
+    with pytest.raises(UpdateRefused) as caught:
+        do(snap, *updates)
+    return caught.value.reason
+
+
+def put(snap: Snapshot, *tokens: Token, **more: Any) -> Snapshot:
+    return snap.model_copy(update={"tokens": tokens, **more})
+
+
+def wall(snap: Snapshot, *edges: Edge) -> Snapshot:
+    rows = [list(r) for r in snap.vwalls]
+    for e in edges:
+        rows[e.row][e.col] = "|"
+    return snap.model_copy(update={"vwalls": tuple("".join(r) for r in rows)})
+
+
+HERO = token("hero", "E5", 0, "party")
+GOBLIN = token("goblin", "E6", 0, "hostile")
+BALCONY = Level(
+    level_id="balcony",
+    kind="balcony",
+    label="the balcony",
+    squares=((4, 5), (4, 6)),
+    height_ft=11,
+    underside_ft=10,
+)
+
+
+def move(route: str, *z: int) -> MoveToken:
+    from afterworlds.mapper import coords
+
+    return MoveToken(
+        base_revision=0,
+        token_id="hero",
+        route=tuple(coords.parse(s) for s in route.split()),
+        z_ft=z or None,
+    )
+
+
+def lift(z: int | None, who: str = "hero") -> SetElevation:
+    return SetElevation(base_revision=0, token_id=who, z_ft=z)
+
+
+# -- the record ----------------------------------------------------------------
+
+
+def test_an_unset_height_is_not_in_the_record() -> None:
+    dumped = json.dumps(put(ground(), HERO).model_dump(mode="json"))
+    for name in ("z_ft", "ceiling_ft", "open_above", "wall_tops", "underside_ft"):
+        assert name not in dumped
+    door = Feature(feature_id="d", kind="door", edge=Edge(orient="v", col=1, row=1))
+    assert not {"width_ft", "height_ft", "bottom_ft", "top_ft"} & set(
+        door.model_dump(mode="json")
+    )
+
+
+def test_a_creature_that_lands_leaves_the_record_as_it_was() -> None:
+    before = put(ground(), HERO)
+    aloft = do(before, lift(15))
+    assert content_hash(aloft) != content_hash(before)
+    assert content_hash(do(aloft, lift(None))) == content_hash(before)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        lambda: Level(level_id="b", height_ft=5, underside_ft=5, squares=((0, 0),)),
+        lambda: Feature(feature_id="b", kind="beam", bottom_ft=9, top_ft=9),
+        lambda: Feature(feature_id="b", kind="table", height_ft=3),
+        lambda: SetCeiling(base_revision=0, area_id="yard"),
+        lambda: SetCeiling(
+            base_revision=0, area_id="yard", ceiling_ft=9, open_above=True
+        ),
+        lambda: MoveToken(
+            base_revision=0, token_id="h", route=((0, 0), (0, 1)), z_ft=(0,)
+        ),
+    ],
+)
+def test_heights_that_contradict_themselves_are_not_a_record(bad: Any) -> None:
+    with pytest.raises(ValidationError):
+        bad()
+
+
+# -- moving through the air -----------------------------------------------------
+
+
+def test_a_flying_move_ends_at_its_height() -> None:
+    snap = do(put(ground(), HERO), move("E5 E6 E7", 0, 5, 10))
+    assert MapFlight(snap).position("hero") == {
+        "square": "E7",
+        "z_ft": 10,
+        "surface_ft": 0,
+    }
+
+
+def test_a_move_without_heights_never_lands_a_flier() -> None:
+    aloft = do(put(ground(), HERO), lift(10))
+    assert AIRBORNE in refused(aloft, move("E5 E6"))
+
+
+def test_a_flying_step_rises_no_more_than_a_square() -> None:
+    assert "rises" in refused(put(ground(), HERO), move("E5 E6", 0, 10))
+    assert "isn't a step" not in refused(put(ground(), HERO), move("E5 E7", 0, 5))
+
+
+def test_a_flight_must_start_where_the_creature_is() -> None:
+    assert "not 5 ft up" in refused(put(ground(), HERO), move("E5 E6", 5, 5))
+
+
+def test_a_flier_passes_over_and_stops_above_someone() -> None:
+    snap = do(put(ground(), HERO, GOBLIN), move("E5 E6", 0, 5))
+    assert snap.token("hero") == HERO.model_copy(update={"square": (4, 5), "z_ft": 5})
+    assert "occupied" in refused(put(ground(), HERO, GOBLIN), move("E5 E6"))
+    # Two abreast in one square of air still collide.
+    bat = token("bat", "E6", 8, "hostile")
+    assert "occupied" in refused(put(ground(), HERO, bat), move("E5 E6", 0, 5))
+
+
+def test_someone_walks_beneath_a_flier_but_not_through_a_low_one() -> None:
+    high = put(ground(), HERO, token("bat", "E6", 5, "hostile"))
+    assert do(high, move("E5 E6")).token("hero").square == (4, 5)  # type: ignore[union-attr]
+    low = put(ground(), HERO, token("bat", "E6", 3, "hostile"))
+    assert "occupied" in refused(low, move("E5 E6"))
+
+
+def test_a_large_creature_is_ten_feet_high() -> None:
+    ogre = token("ogre", "E6", 0, "hostile", footprint=2)
+    snap = put(ground(), token("hero", "E5", 5, "party"), ogre)
+    assert "occupied" in refused(snap, move("E5 E6", 5, 5))
+    above = put(ground(), token("hero", "E5", 10, "party"), ogre)
+    assert do(above, move("E5 E6", 10, 10)).token("hero").z_ft == 10  # type: ignore[union-attr]
+
+
+def test_a_ceiling_stops_a_climb_and_an_unknown_one_must_be_asked_first() -> None:
+    room = put(ground(indoors=True, ceiling_ft=12), HERO)
+    assert do(room, move("E5 E6", 0, 5)).token("hero").z_ft == 5  # type: ignore[union-attr]
+    assert "height" in refused(room, lift(8))
+    unsaid = put(ground(indoors=True), HERO)
+    assert "isn't known" in refused(unsaid, move("E5 E6", 0, 5))
+    told = do(unsaid, SetCeiling(base_revision=0, area_id="yard", ceiling_ft=20))
+    assert do(told, move("E5 E6", 0, 5)).token("hero").z_ft == 5  # type: ignore[union-attr]
+    roofless = do(unsaid, SetCeiling(base_revision=0, area_id="yard", open_above=True))
+    assert do(roofless, lift(100)).token("hero").z_ft == 100  # type: ignore[union-attr]
+
+
+def test_a_ceiling_can_not_be_lower_than_what_is_already_there() -> None:
+    room = put(ground(indoors=True), token("bat", "E6", 20, "hostile"))
+    low = SetCeiling(base_revision=0, area_id="yard", ceiling_ft=15)
+    assert "higher than that ceiling" in refused(room, low)
+    raised = put(ground(indoors=True), levels=(BALCONY,))
+    assert "higher than that ceiling" in refused(
+        raised, SetCeiling(base_revision=0, area_id="yard", ceiling_ft=11)
+    )
+
+
+def test_someone_over_a_pit_does_not_drop_into_it() -> None:
+    rows = [list(r) for r in ground().terrain]
+    rows[5][4] = "_"
+    snap = put(
+        ground(),
+        HERO,
+        pits=(Pit(pit_id="pit", squares=((4, 5),), depth_ft=10),),
+        terrain=tuple("".join(r) for r in rows),
+    )
+    over = do(snap, move("E5 E6", 0, 0))
+    assert MapFlight(over).position("hero") == {
+        "square": "E6",
+        "z_ft": 0,
+        "surface_ft": -10,
+    }
+    assert do(over, lift(None)).token("hero").z_ft is None  # type: ignore[union-attr]
+
+
+# -- balconies and beams ----------------------------------------------------------
+
+
+def under_balcony() -> Snapshot:
+    return put(ground(), HERO, levels=(BALCONY,))
+
+
+def test_a_walker_goes_beneath_a_balcony_and_out_again() -> None:
+    beneath = do(under_balcony(), move("E5 E6"))
+    assert MapFlight(beneath).position("hero") == {
+        "square": "E6",
+        "z_ft": 0,
+        "surface_ft": 0,
+    }
+    assert "beneath the balcony" in text_view(player_snapshot(beneath), label="x")
+    out = do(beneath, move("E6 F6"))
+    assert out.token("hero") == HERO.model_copy(update={"square": (5, 5)})
+
+
+def test_a_balcony_is_climbed_onto_by_naming_its_height() -> None:
+    top = do(under_balcony(), move("E5 E6", 0, 11))
+    assert top.token("hero").z_ft is None  # type: ignore[union-attr]
+    assert heights.z_of(top, top.token("hero")) == 11  # type: ignore[arg-type]
+
+
+def test_a_balcony_too_low_to_stand_beneath_is_stepped_onto() -> None:
+    low = BALCONY.model_copy(update={"height_ft": 4, "underside_ft": 3})
+    snap = do(put(ground(), HERO, levels=(low,)), move("E5 E6"))
+    assert heights.z_of(snap, snap.token("hero")) == 4  # type: ignore[arg-type]
+
+
+def test_one_beneath_and_one_on_top_share_the_balconys_square() -> None:
+    snap = put(
+        ground(),
+        HERO,
+        token("goblin", "E6", 0, "hostile").model_copy(update={"z_ft": None}),
+        levels=(BALCONY,),
+    )
+    after = do(snap, move("E5 E6"))
+    assert [heights.z_of(after, t) for t in after.tokens] == [0, 11]
+
+
+def test_nobody_flies_up_through_a_balcony() -> None:
+    beneath = do(under_balcony(), move("E5 E6"))
+    assert "something is in the way" in refused(beneath, lift(15)) or "height" in (
+        refused(beneath, lift(15))
+    )
+    assert "height" in refused(beneath, move("E6 E6 E6", 0, 5, 10))
+
+
+def test_a_balcony_with_no_known_underside_is_a_question_from_below() -> None:
+    unsaid = BALCONY.model_copy(update={"underside_ft": None})
+    snap = put(ground(), HERO, levels=(unsaid,))
+    # On foot it is what it always was: a place to climb up to.
+    assert heights.z_of(do(snap, move("E5 E6")), HERO) is not None
+    step = flight_steps(snap, [Point((4, 4), 0), Point((4, 5), 5)])[0]
+    assert step.headroom.kind == "unknown"
+    assert step.wire()["missing"] == [{"fact": "underside", "thing": "balcony"}]
+    told = do(snap, SetExtent(base_revision=0, thing_id="balcony", bottom_ft=10))
+    step = flight_steps(told, [Point((4, 4), 0), Point((4, 5), 5)])[0]
+    assert step.headroom.wire() == {"kind": "ceiling", "ceiling_ft": 10}
+
+
+def test_raising_a_balcony_over_someone_leaves_them_on_the_floor() -> None:
+    snap = put(ground(), GOBLIN)
+    after = do(snap, AddLevel(base_revision=0, level=BALCONY))
+    assert heights.z_of(after, after.tokens[0]) == 0
+    dais = BALCONY.model_copy(
+        update={"kind": "dais", "underside_ft": None, "height_ft": 3}
+    )
+    after = do(snap, AddLevel(base_revision=0, level=dais))
+    assert heights.z_of(after, after.tokens[0]) == 3
+
+
+def beam(bottom: int | None, top: Any = 11) -> Feature:
+    return thing("beam", "E6", top).model_copy(update={"bottom_ft": bottom})
+
+
+@pytest.mark.parametrize(
+    ("z", "passes"), [(0, True), (4, True), (5, False), (10, False), (11, True)]
+)
+def test_a_beam_is_passed_under_and_over(z: int, passes: bool) -> None:
+    snap = put(ground(), token("hero", "E5", z, "party"), features=(beam(9),))
+    if passes:
+        assert do(snap, move("E5 E6", z, z)).token("hero").square == (4, 5)  # type: ignore[union-attr]
+    else:
+        assert "in the way" in refused(snap, move("E5 E6", z, z))
+
+
+def test_the_beam_in_the_step_record_has_an_underside() -> None:
+    snap = put(ground(), features=(beam(9),))
+    under = flight_steps(snap, [Point((4, 4), 0), Point((4, 5), 0)])[0]
+    assert under.obstacle is None
+    into = flight_steps(snap, [Point((4, 4), 5), Point((4, 5), 5)])[0]
+    assert into.wire()["obstacle"] == {
+        "feature_id": "beam",
+        "top_ft": 11,
+        "bottom_ft": 9,
+    }
+
+
+def test_the_gamemasters_answer_is_kept() -> None:
+    """An unknown height is asked for once: saved, the map answers it."""
+    snap = put(ground(), features=(thing("pillar", "E6", None),))
+    path = [Point((4, 4), 10), Point((4, 5), 10)]
+    step = flight_steps(snap, path)[0]
+    assert step.wire()["obstacle"] == {"feature_id": "pillar", "top_ft": "unknown"}
+    assert step.wire()["missing"] == [{"fact": "top", "thing": "pillar"}]
+    told = do(snap, SetExtent(base_revision=0, thing_id="pillar", top_ft=8))
+    step = flight_steps(told, path)[0]
+    assert step.wire()["obstacle"] == {"feature_id": "pillar", "top_ft": 8}
+    assert "missing" not in step.wire()
+
+
+# -- walls and doors --------------------------------------------------------------
+
+LINE = Edge(orient="v", col=5, row=4)
+
+
+def door(**size: Any) -> Feature:
+    return Feature(
+        feature_id="door",
+        kind="door",
+        label="oak door",
+        edge=LINE,
+        state="open",
+        **size,
+    )
+
+
+def doorway(**size: Any) -> Snapshot:
+    return put(
+        wall(ground(indoors=True, ceiling_ft=30), LINE),
+        HERO,
+        features=(door(**size),),
+    )
+
+
+def test_an_unsized_door_is_five_by_seven() -> None:
+    """The Owner's default (Dec 30)."""
+    snap = doorway()
+    low = flight_steps(snap, [Point((4, 4), 2), Point((5, 4), 2)])[0]
+    assert not low.wall_crossed
+    assert low.wire()["door"] == {"feature_id": "door", "width_ft": 5, "height_ft": 7}
+    high = flight_steps(snap, [Point((4, 4), 3), Point((5, 4), 3)])[0]
+    assert high.wall_crossed and high.wall_blocks
+
+
+def test_a_flier_can_not_go_through_the_wall_above_an_open_door() -> None:
+    aloft = do(doorway(), lift(15))
+    assert "wall" in refused(aloft, move("E5 F5", 15, 15))
+    tall = do(doorway(height_ft=20), lift(15))
+    assert do(tall, move("E5 F5", 15, 15)).token("hero").square == (5, 4)  # type: ignore[union-attr]
+
+
+def test_climbing_while_crossing_needs_the_height_of_both_ends() -> None:
+    assert "wall" in refused(doorway(), move("E5 F5", 0, 5))
+    assert do(doorway(height_ft=10), move("E5 F5", 0, 5)).token("hero").z_ft == 5  # type: ignore[union-attr]
+
+
+def test_a_shut_door_is_a_wall() -> None:
+    shut = do(
+        doorway(),
+        SetFeatureState(base_revision=0, feature_id="door", state="closed"),
+    )
+    assert "wall" in refused(shut, move("E5 F5", 0, 0))
+
+
+@pytest.mark.parametrize(
+    ("feet", "squares"), [(None, 1), (3, 1), (5, 1), (7, 1), (8, 2), (10, 2), (15, 3)]
+)
+def test_a_doors_width_in_squares(feet: int | None, squares: int) -> None:
+    assert door_width_squares(feet) == squares
+
+
+def test_a_wide_door_opens_on_every_square_it_spans() -> None:
+    lines = [LINE.along(i) for i in range(2)]
+    snap = put(
+        wall(ground(indoors=True, ceiling_ft=30), *lines),
+        HERO,
+        features=(door(width_ft=10),),
+    )
+    assert door_lines(snap.features[0]) == tuple(lines)
+    assert do(snap, move("E5 F5")).token("hero").square == (5, 4)  # type: ignore[union-attr]
+    second = do(snap, move("E5 E6"), move("E6 F6"))
+    assert second.token("hero").square == (5, 5)  # type: ignore[union-attr]
+    shut = do(snap, SetFeatureState(base_revision=0, feature_id="door", state="closed"))
+    assert "wall" in refused(shut, move("E5 E6"), move("E6 F6"))
+
+
+def test_widening_a_door_takes_the_wall_beside_it() -> None:
+    snap = put(
+        wall(ground(indoors=True), LINE.along(-1), LINE),
+        features=(door(),),
+    )
+    wide = SetExtent(base_revision=0, thing_id="door", width_ft=10, height_ft=9)
+    fitted = do(snap, wide).features[0]
+    assert door_lines(fitted) == (LINE.along(-1), LINE)
+    assert fitted.height_ft == 9
+    alone = put(wall(ground(indoors=True), LINE), features=(door(),))
+    assert "no room" in refused(alone, wide)
+
+
+def test_a_low_wall_is_flown_over_and_an_outdoor_one_asked_about() -> None:
+    yard = put(wall(ground(), LINE), token("hero", "E5", 10, "party"))
+    path = [Point((4, 4), 10), Point((5, 4), 10)]
+    step = flight_steps(yard, path)[0]
+    assert step.wire()["wall_top_ft"] == "unknown"
+    assert step.wire()["missing"] == [{"fact": "wall_top", "thing": "v:5:4"}]
+    assert "isn't known" in refused(yard, move("E5 F5", 10, 10))
+    told = do(yard, SetWallTop(base_revision=0, edges=(LINE,), top_ft=8))
+    assert do(told, move("E5 F5", 10, 10)).token("hero").square == (5, 4)  # type: ignore[union-attr]
+    assert "wall" in refused(do(told, lift(5)), move("E5 F5", 5, 5))
+
+
+def test_a_corner_is_cut_only_below_the_walls_top() -> None:
+    yard = do(
+        wall(ground(), LINE), SetWallTop(base_revision=0, edges=(LINE,), top_ft=8)
+    )
+    low = flight_steps(yard, [Point((4, 4), 5), Point((5, 5), 5)])[0]
+    assert low.corner_blocked
+    over = flight_steps(yard, [Point((4, 4), 10), Point((5, 5), 10)])[0]
+    assert not over.corner_blocked
+
+
+# -- distance -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("z", "feet"), [(0, 5), (5, 5), (6, 6), (10, 10), (15, 15), (30, 30)]
+)
+def test_the_distance_to_someone_above_counts_the_height(z: int, feet: int) -> None:
+    snap = put(ground(), token("hero", "E5", z, "party"), GOBLIN)
+    assert heights.distance_between_ft(snap, *snap.tokens) == feet
+
+
+def test_on_level_ground_it_is_the_grids_distance() -> None:
+    ogre = token("ogre", "H8", 0, "hostile", footprint=2)
+    snap = put(ground(), HERO, ogre)
+    assert heights.distance_between_ft(snap, HERO, ogre) == 15
+    assert heights.distance_between_ft(snap, ogre, HERO) == 15
+    unplaced = ogre.model_copy(update={"square": None})
+    assert heights.distance_between_ft(snap, HERO, unplaced) is None
+
+
+def test_the_larger_of_across_and_up_decides() -> None:
+    snap = put(ground(), HERO, token("bat", "E9", 10, "hostile"))
+    assert heights.distance_between_ft(snap, *snap.tokens) == 20
+
+
+# -- sight and cover ------------------------------------------------------------------
+
+
+def test_a_flat_map_gives_the_flat_answers() -> None:
+    snap = put(wall(ground(), LINE), HERO, token("goblin", "H5", 0, "hostile"))
+    line = sight_between(snap, *snap.tokens)
+    assert line is not None and not line.clear and line.unknown == ()
+
+
+def walled(top: int | None, *tokens: Token) -> Snapshot:
+    edges = tuple(Edge(orient="v", col=8, row=r) for r in range(SIZE))
+    snap = put(wall(ground(), *edges), *tokens)
+    if top is None:
+        return snap
+    return do(snap, SetWallTop(base_revision=0, edges=edges, top_ft=top))
+
+
+def test_a_flier_sees_over_a_wall_that_a_walker_does_not() -> None:
+    goblin = token("goblin", "L5", 0, "hostile")
+    down = walled(8, HERO, goblin)
+    assert not seen_squares(down, *down.tokens)
+    assert (11, 4) not in visible_squares(down, (4, 4))
+    up = walled(8, token("hero", "E5", 30, "party"), goblin)
+    assert seen_squares(up, *up.tokens) == {(11, 4)}
+    assert (11, 4) in visible_squares(up, (4, 4), viewer_ft=(30, 35))
+    # Tight against the far side of the wall, it is still hidden.
+    near = walled(8, token("hero", "A5", 10, "party"), token("g", "I5", 0, "hostile"))
+    assert not seen_squares(near, *near.tokens)
+
+
+def test_a_wall_of_unknown_height_blocks_and_says_so() -> None:
+    goblin = token("goblin", "L5", 0, "hostile")
+    line = sight_between(walled(None), token("hero", "E5", 30, "party"), goblin)
+    assert line is not None and not line.clear
+    assert line.unknown == ("wall_top:v:8:4",)
+    snap = walled(None, token("hero", "E5", 30, "party"), goblin)
+    text = text_view(snap, label="yard")
+    assert "not settled: the height of a wall" in text
+
+
+def test_a_low_wall_screens_part_of_someone_behind_it() -> None:
+    snap = walled(3, HERO, token("goblin", "I5", 0, "hostile"))
+    line = sight_between(snap, *snap.tokens)
+    assert line is not None and line.clear
+    assert line.screened == line.obstruction == "half"
+    assert "wall" in line.passes_through
+
+
+def test_cover_on_the_ground_is_no_cover_from_above() -> None:
+    barrels = thing("barrels", "E6", 4).model_copy(update={"cover_geometry": "half"})
+    goblin = token("goblin", "E7", 0, "hostile")
+    level = put(ground(), HERO, goblin, features=(barrels,))
+    line = sight_between(level, *level.tokens)
+    assert line is not None and line.obstruction == "half"
+    above = put(ground(), token("hero", "E5", 25, "party"), goblin, features=(barrels,))
+    line = sight_between(above, *above.tokens)
+    assert line is not None and line.obstruction == "none"
+    # With no height given, the cover stays and the map says what decides it.
+    unsaid = above.model_copy(
+        update={"features": (barrels.model_copy(update={"top_ft": None}),)}
+    )
+    line = sight_between(unsaid, *unsaid.tokens)
+    assert line is not None
+    assert line.obstruction == "half" and line.unknown == ("top:barrels",)
+
+
+def test_a_creature_overhead_is_not_in_the_line_between_two_below() -> None:
+    goblin = token("goblin", "E7", 0, "hostile")
+    under = put(ground(), HERO, goblin, token("bat", "E6", 10, "neutral"))
+    line = sight_between(under, HERO, goblin, ignore=("hero", "goblin"))
+    assert line is not None and line.creatures == ()
+    between = put(ground(), HERO, goblin, token("bat", "E6", 0, "neutral"))
+    line = sight_between(between, HERO, goblin, ignore=("hero", "goblin"))
+    assert line is not None and line.creatures == ("bat",)
+
+
+def test_a_balcony_hides_who_is_on_it_from_who_is_beneath() -> None:
+    wide = BALCONY.model_copy(
+        update={"squares": tuple((c, r) for c in range(3, 9) for r in range(3, 9))}
+    )
+    snap = put(
+        ground(),
+        HERO.model_copy(update={"z_ft": 0}),
+        token("goblin", "F5", 0, "hostile"),
+        levels=(wide,),
+    )
+    assert heights.z_of(snap, snap.tokens[1]) == 11
+    assert not seen_squares(snap, *snap.tokens)
+    line = sight_between(snap, *snap.tokens)
+    assert line is not None and not line.clear and line.obstruction == "full"
+    # From out in the yard, someone at its edge is in view.
+    out = put(snap, token("hero", "A5", 0, "party"), token("g", "D5", 0, "hostile"))
+    assert seen_squares(out, *out.tokens)
+
+
+def test_a_ledge_in_view_is_drawn_even_when_who_is_on_it_is_not_seen() -> None:
+    ledge = Level(
+        level_id="ledge",
+        squares=tuple((c, r) for c in range(8, 12) for r in range(SIZE)),
+        height_ft=15,
+    )
+    snap = put(ground(), HERO, token("goblin", "L5", 0, "hostile"), levels=(ledge,))
+    seen = visible_squares(snap, (4, 4))
+    assert (11, 4) in seen
+    assert not seen_squares(snap, *snap.tokens)
+    # Behind the ledge, the floor is out of sight from the floor.
+    assert (13, 4) not in seen
+    assert (15, 4) not in seen
+    assert (15, 4) in visible_squares(snap, (4, 4), viewer_ft=(40, 45))
+
+
+def test_a_lintel_screens_the_top_of_someone_tall() -> None:
+    lines = tuple(Edge(orient="v", col=8, row=r) for r in range(SIZE))
+    snap = put(
+        wall(ground(indoors=True), *lines),
+        HERO,
+        token("ogre", "I5", 0, "hostile", footprint=2),
+        features=(door().model_copy(update={"edge": Edge(orient="v", col=8, row=4)}),),
+    )
+    line = sight_between(snap, *snap.tokens)
+    assert line is not None and line.clear
+    assert "wall" in line.passes_through and line.screened == "none"
+    low = do(snap, SetExtent(base_revision=0, thing_id="door", height_ft=5))
+    line = sight_between(low, *low.tokens)
+    assert line is not None and line.clear and line.screened == "half"
+
+
+def test_someone_straight_above_is_in_plain_view() -> None:
+    snap = put(ground(), HERO, token("bat", "E5", 20, "hostile"))
+    assert seen_squares(snap, *snap.tokens) == {(4, 4)}
+    line = sight_line(snap, (4, 4), (4, 4), target_ft=(20, 25))
+    assert line.clear and line.distance_ft == 20
+
+
+# -- what the player is shown ------------------------------------------------
+
+
+def explored(snap: Snapshot) -> Snapshot:
+    return snap.model_copy(update={"explored": tuple("1" * SIZE for _ in range(SIZE))})
+
+
+def test_an_unseen_flier_and_its_height_are_not_in_the_player_view() -> None:
+    hidden = token("bat", "E9", 10, "hostile").model_copy(update={"hidden": True})
+    with_bat = player_snapshot(explored(put(ground(), HERO, hidden)))
+    without = player_snapshot(explored(put(ground(), HERO)))
+    assert with_bat == without
+
+
+def test_a_ceiling_and_a_walls_height_wait_until_the_party_has_been_there() -> None:
+    edge = Edge(orient="v", col=8, row=4)
+    dark = do(
+        wall(ground(indoors=True), edge),
+        SetCeiling(base_revision=0, area_id="yard", ceiling_ft=40),
+        SetWallTop(base_revision=0, edges=(edge,), top_ft=9),
+    )
+    unseen = player_snapshot(dark)
+    assert unseen.areas[0].ceiling_ft is None and unseen.wall_tops == ()
+    seen = player_snapshot(explored(dark))
+    assert seen.areas[0].ceiling_ft == 40 and seen.wall_tops
+
+
+def test_someone_hovering_at_floor_height_does_not_give_a_hidden_pit_away() -> None:
+    rows = [list(r) for r in ground().terrain]
+    rows[4][6] = "_"
+    pit = Pit(pit_id="pit", squares=((6, 4),), depth_ft=20, hidden=True)
+    goblin = token("goblin", "G5", 0, "hostile").model_copy(update={"z_ft": 0})
+    truth = explored(
+        put(ground(), HERO, goblin, pits=(pit,), terrain=tuple(map("".join, rows)))
+    )
+    plain = explored(put(ground(), HERO, goblin.model_copy(update={"z_ft": None})))
+    assert player_snapshot(truth) == player_snapshot(plain)
+
+
+def test_the_scene_in_words_tells_heights() -> None:
+    snap = explored(
+        put(
+            ground(),
+            HERO,
+            token("bat", "E9", 15, "hostile"),
+            features=(
+                beam(9).model_copy(update={"label": "roof beam"}),
+                door(width_ft=3, height_ft=6).model_copy(update={"state": "closed"}),
+            ),
+        )
+    )
+    text = text_view(player_snapshot(snap), label="yard")
+    assert "hostile bat (creature:bat) at E9, in the air, 15 ft up" in text
+    assert "hero to bat: 20 ft" in text
+    assert "roof beam at E6, 9 ft up" in text
+    assert "oak door: closed, by E5, 3 ft wide and 6 ft high" in text
+
+
+def test_placing_a_token_checks_the_height_it_is_placed_at() -> None:
+    snap = put(ground(), GOBLIN)
+    bat = token("bat", "E6", 10, "neutral")
+    assert do(snap, PlaceToken(base_revision=0, token=bat)).token("bat") == bat
+    standing = token("rat", "E6", 0, "neutral")
+    assert "occupied" in refused(snap, PlaceToken(base_revision=0, token=standing))
+    assert footprint_free(snap, HERO, (4, 5), z_ft=5) is None
