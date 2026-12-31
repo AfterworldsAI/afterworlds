@@ -367,8 +367,8 @@ def _seeded_placements(
         squares = area.squares()
         order = sorted(squares, key=lambda s: (rng.randint(0, 1 << 30), s))
         if p.height_ft:
-            # Above someone else's square, when no other is left.
-            order.sort(key=lambda s: s in taken)
+            # Above a pit or someone else's square, when no other is left.
+            order.sort(key=lambda s: s in taken or staged.pit_at(s) is not None)
         for sq in order:
             if sq in taken and not p.height_ft:
                 continue
@@ -406,7 +406,10 @@ def clear_aloft(
     given); ``None`` when none is."""
     at = token.square
     assert at is not None  # noqa: S101 — the caller placed it
-    for sq in sorted(area.squares(), key=lambda s: (chebyshev(s, at), s)):
+    for sq in sorted(
+        area.squares(),
+        key=lambda s: (snap.pit_at(s) is not None, chebyshev(s, at), s),
+    ):
         trial = token.model_copy(update={"square": sq})
         if near is not None and not _beside(snap, sq, near):
             continue
@@ -469,7 +472,7 @@ def at_height_told(snap: Snapshot, token: Token, up_ft: int) -> Token:
     below. Raises :class:`RefinementFailed` where there isn't any."""
     if not up_ft:
         return standing(snap, token)
-    _check_ground(snap, token)
+    _check_ground(snap, token, over="# ")
     aloft = flight.raised(snap, token.model_copy(update={"z_ft": None}), up_ft)
     if aloft is None or not heights.is_aloft(snap, aloft):
         # Too low over the top of what is raised there: up from beneath it.
@@ -505,10 +508,10 @@ def standing(snap: Snapshot, token: Token) -> Token:
         raise exc
 
 
-def _check_ground(snap: Snapshot, token: Token) -> None:
-    """Refuses rock, a pit or the map's edge under *token*."""
+def _check_ground(snap: Snapshot, token: Token, over: str = "# _") -> None:
+    """Refuses rock, a pit or the map's edge under *token*: what *over* names."""
     for s in token_squares(token):
-        if not snap.on_map(s) or snap.char(s) in "# _":
+        if not snap.on_map(s) or snap.char(s) in over:
             raise RefinementFailed(
                 f"{token.label or token.token_id} has no room at {coords.label(s)}"
             )

@@ -80,6 +80,7 @@ from afterworlds.models.spatial_narration import (
     RoomReport,
     SpatialReport,
     StateReport,
+    StopReport,
     SunReport,
     ThingReport,
     WallSide,
@@ -176,8 +177,9 @@ def translate(
     work = _Work(Translation(snapshot=snap), revision, seed, judged)
     work.plan_rooms(reports)
     gone = {slug(r.thing) for r in reports if isinstance(r, GoneReport)}
-    dropped: list[tuple[SpatialReport, int, str]] = []
-    for report in _in_order(reports):
+    order = _in_order(reports)
+    dropped: dict[int, tuple[int, str]] = {}
+    for i, report in enumerate(order):
         reason = _applied(work, report, reports, party)
         if reason is None:
             continue
@@ -188,20 +190,46 @@ def translate(
             isinstance(report, ThingReport | CreatureReport)
             and slug(report.name) in gone
         ):
-            dropped.append((report, len(work.out.updates), reason))
-    for report, done, reason in dropped:
+            dropped[i] = len(work.out.updates), reason
+    again: set[int] = set()
+    for i, (done, reason) in dropped.items():
+        # What the Turn says later of the same thing still has the last word.
+        later = [
+            j
+            for j, r in enumerate(order)
+            if j > i
+            and j not in dropped
+            and _subject(r) is not None
+            and _subject(r) == _subject(order[i])
+        ]
         if len(work.out.updates) > done and (
-            _applied(work, report, reports, party) is None
+            _applied(work, order[i], reports, party) is None
         ):
             work.out.refused.remove(reason)
+            for j in later:
+                refused = _applied(work, order[j], reports, party)
+                if refused is not None:
+                    work.out.refused.append(refused)
         else:
-            work.out.again.append(report)
+            again.update((i, *later))
+    work.out.again = [order[i] for i in sorted(again)]
     for plan in planned:
         try:
             work.planned(plan)
         except _Dropped as exc:
             work.out.refused.append(exc.reason)
     return work.out
+
+
+def _subject(report: SpatialReport) -> str | None:
+    """What *report* is about; ``None`` for one no later word changes."""
+    if isinstance(report, HeightReport):
+        return slug(report.who)
+    if isinstance(report, StateReport):
+        return slug(report.thing)
+    if isinstance(report, GoneReport | EnterPlace | SunReport | StopReport):
+        return None
+    return slug(report.name)
 
 
 def _applied(

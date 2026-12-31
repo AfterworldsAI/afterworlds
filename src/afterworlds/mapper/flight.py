@@ -415,7 +415,7 @@ def raised(snap: Snapshot, token: Token, up_ft: int) -> Token | None:
     """*token*, standing where it is placed, *up_ft* above the surface there,
     or up against a known ceiling lower than that; ``None`` where something
     else is in the way at that height."""
-    under = heights.surface_under(snap, token)
+    under = heights.surface_under(heights.as_told(snap), token)
     if token.square is None or under is None:
         return token
     z = below_ceiling(snap, token, under + up_ft)

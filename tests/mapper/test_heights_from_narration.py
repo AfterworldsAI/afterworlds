@@ -650,3 +650,44 @@ def test_a_room_full_below_still_has_space_above(seed: int) -> None:
     drawn = _laid(_tell(small, *crowd, *flock).snapshot, seed)
     assert drawn is not None
     assert len({t.square for t in drawn.tokens if t.label.startswith("bat")}) == 4
+
+
+def test_what_a_turn_says_last_of_a_thing_stands_when_the_first_is_tried_again() -> (
+    None
+):
+    """Codex review of PR 267: two ceilings, and a landing that lets the
+    first in after the second."""
+    up = _squares(_tell(HALL, {**BAT, "height_ft": 20}).snapshot)
+    low, high = {**HALL, "ceiling_ft": 8}, {**HALL, "ceiling_ft": 40}
+    lands = {"kind": "height", "who": "bat", "height_ft": 0}
+    told = _tell(low, high, lands, on=up)
+    area = told.snapshot.area("hall")
+    assert area is not None
+    assert (told.refused, area.ceiling_ft) == ([], 40)
+    # What is told again after a drawn move keeps that order as well.
+    waits = _tell(low, high, on=up)
+    assert [r.ceiling_ft for r in waits.again] == [8, 40]  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("hidden", [False, True])
+def test_a_creature_in_the_air_may_be_over_a_pit(hidden: bool) -> None:
+    """Codex review of PR 267: it needs its space, not a floor."""
+    bat = {**BAT, "height_ft": 20}
+    pit = {"kind": "pit", "name": "shaft", "room": "hall", "depth_ft": 10}
+    sketch = _tell(HALL, pit, bat).snapshot
+    if hidden:
+        dug = sketch.pits[0].model_copy(update={"hidden": True})
+        sketch = sketch.model_copy(update={"pits": (dug,)})
+    laid = _squares(sketch)
+    over = laid.pits[0].squares[0]
+    # Given no square by name, it goes over the floor.
+    assert _tok(laid, "bat").square not in laid.pits[0].squares
+    named = RefineArea(
+        base_revision=0,
+        area="hall",
+        seed_placements=True,
+        placements=((_tok(sketch, "bat").token_id, over),),
+    )
+    bat_ = _tok(refine_area(sketch, named, seed=SEED), "bat")
+    # So far above the pit's floor, or above what looks like floor.
+    assert (bat_.square, bat_.z_ft) == (over, 20 if hidden else 10)
