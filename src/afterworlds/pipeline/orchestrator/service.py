@@ -5140,6 +5140,18 @@ class OrchestratorService:
         )
         assert scene.mover is not None and scene.intent is not None  # noqa: S101
         base_mover = scene.mover
+        if continuation.surfaces:
+            # On top of a balcony or beneath it, as the paused move had it.
+            scene = replace(
+                scene,
+                intent=replace(
+                    scene.intent,
+                    surfaces=tuple(
+                        (_parse_square(s), z) for s, z in continuation.surfaces
+                    ),
+                ),
+            )
+        assert scene.intent is not None  # noqa: S101 — checked above
         # The rest goes on through the way only when the Sojourner keeps
         # going (``hop``), but every walk of it passes the route's last square
         # on that way, so a square only passed there (an ally's) is passed.
@@ -6661,7 +6673,12 @@ class OrchestratorService:
         if self._narration is None:
             return persisted
         reports = extracted.proposal_set.spatial if extracted is not None else []
-        if not branching and not reports:
+        planned = (
+            persisted.planner_result.plan.heights
+            if persisted.planner_result is not None
+            else []
+        )
+        if not branching and not reports and not planned:
             return persisted
         try:
             path = branch_path(session, story_id, node_id) if branching else None
@@ -6674,6 +6691,8 @@ class OrchestratorService:
                 hold_place=paused,
                 path=path,
                 branching=branching,
+                planned=planned,
+                moving=branching_scene is not None and branching_scene.move is not None,
             )
             notes = list(recorded.refused)
             if branching and self._branching_scene is not None:
@@ -6690,6 +6709,8 @@ class OrchestratorService:
                             else None
                         ),
                         stops=recorded.stops,
+                        rises=recorded.rises,
+                        again=recorded.again,
                     )
                 )
             elif recorded.stops:

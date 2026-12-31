@@ -1177,11 +1177,15 @@ class MoveContinuation:
     hop: dict[str, Any] | None = None
     #: #231 M2-DSH-01: its Dash or Disengage was taken as a Bonus Action.
     bonus_action: bool = False
+    #: The surfaces the mover chose where there is more than one, as
+    #: ``(square label, feet)`` (``MoveIntent.surfaces``).
+    surfaces: tuple[tuple[str, int], ...] = ()
 
     def dump(self) -> dict[str, Any]:
         return {
-            # Only when set, so a continuation saved before it reads the same.
+            # Only when set, so a continuation saved before them reads the same.
             **({"bonus_action": True} if self.bonus_action else {}),
+            **({"surfaces": [list(s) for s in self.surfaces]} if self.surfaces else {}),
             "hop": self.hop,
             "carried": list(self.carried),
             "paused_by": self.paused_by,
@@ -1208,6 +1212,7 @@ class MoveContinuation:
             carried=_carried(data.get("carried")),
             hop=data.get("hop"),
             bonus_action=bool(data.get("bonus_action", False)),
+            surfaces=tuple((str(s), int(z)) for s, z in data.get("surfaces", ())),
         )
 
     def remaining(self, stopped_by: str | None) -> tuple[tuple[str, ...], int | None]:

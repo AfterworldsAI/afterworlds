@@ -114,6 +114,10 @@ class MovePathDTO(BaseModel):
     squares: list[Annotated[str, Field(pattern=r"^[A-Z]{1,2}[1-9][0-9]{0,2}$")]] = (
         Field(min_length=2, max_length=MAX_ROUTE_SQUARES)
     )
+    #: How high the character is at each square, in feet: which surface of a
+    #: square that has two, or a line through the air. Left out for a line on
+    #: foot that climbs nothing.
+    z_ft: list[Annotated[StrictInt, Field(ge=-10_000, le=10_000)]] | None = None
     dash: StrictBool = False
     disengage: StrictBool = False
     view_hash: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None = None
@@ -121,6 +125,12 @@ class MovePathDTO(BaseModel):
     #: along this route (each foot then costs extra); the Sojourner's choice.
     drag: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     schema_version: Literal[1] = 1
+
+    @model_validator(mode="after")
+    def _a_height_for_each_square(self) -> MovePathDTO:
+        if self.z_ft is not None and len(self.z_ft) != len(self.squares):
+            raise ValueError("a route gives a height for each of its squares")
+        return self
 
 
 class TurnSubmissionRequest(BaseModel):
@@ -151,6 +161,8 @@ class SceneAllowanceDTO(BaseModel):
     #: A Branching story's allowance: nothing is priced or spent, the story
     #: judges how far a move gets, and costs are drawn distances only.
     judged: bool = False
+    #: Whether a route may be drawn through the air, with heights.
+    flying: bool = False
     schema_version: Literal[1] = 1
 
 

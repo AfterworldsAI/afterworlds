@@ -40,8 +40,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from afterworlds.mapper.models import Snapshot, Square, Token, token_squares
+from afterworlds.mapper import heights
+from afterworlds.mapper.models import Snapshot, Square, Token
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.reactions import along
 from afterworlds.services.dnd5e_state.turn import TurnCreature
 
 __all__ = ["COMMITTED", "NOT_YET", "Terms", "entered", "is_committed", "terms"]
@@ -113,25 +115,17 @@ def terms(creature: TurnCreature, entry: str) -> Terms:
 def entered(
     truth: Snapshot, mover: Token, travelled: Sequence[Square]
 ) -> tuple[Token, ...]:
-    """The tokens whose spaces *mover*'s footprint entered along
-    *travelled*, in the order it first entered each. One it already shared a
-    square with where it set out is not entered."""
-
-    def cover(square: Square) -> set[Square]:
-        return set(token_squares(mover.model_copy(update={"square": square})))
-
+    """The tokens whose spaces *mover* entered along *travelled*, up and down
+    included, in the order it first entered each. One whose space it already
+    shared where it set out is not entered."""
     if not travelled:
         return ()
-    others = [
-        t for t in truth.tokens if t.token_id != mover.token_id and t.square is not None
-    ]
-    start = cover(travelled[0])
-    seen = {t.token_id for t in others if start.intersection(token_squares(t))}
+    start, *path = along(truth, mover, travelled)
+    seen = {t.token_id for t in heights.sharing_space(truth, start)}
     found: list[Token] = []
-    for square in travelled[1:]:
-        here = cover(square)
-        for t in others:
-            if t.token_id not in seen and here.intersection(token_squares(t)):
+    for placed in path:
+        for t in heights.sharing_space(truth, placed):
+            if t.token_id not in seen:
                 seen.add(t.token_id)
                 found.append(t)
     return tuple(found)

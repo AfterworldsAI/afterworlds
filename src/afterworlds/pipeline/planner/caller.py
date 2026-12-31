@@ -31,7 +31,8 @@ PRODUCE_PLAN_TOOL_SPEC: dict[str, Any] = {
     "name": PRODUCE_PLAN_TOOL_NAME,
     "description": (
         "Produce a structured plan for the Writer pass: scene goal, next beat,"
-        " facts needed, and optional notes. Call this tool exactly once."
+        " facts needed, optional notes, and heights for new places. Call this"
+        " tool exactly once."
     ),
     "input_schema": {
         "type": "object",
@@ -66,6 +67,51 @@ PRODUCE_PLAN_TOOL_SPEC: dict[str, Any] = {
                     " constraints not captured elsewhere. Pass null (or omit)"
                     " when there is nothing to add. Never pass an empty string."
                 ),
+            },
+            "heights": {
+                "type": "array",
+                "description": (
+                    "Heights, in feet, for rooms, doors, balconies, bridges"
+                    " and beams this beat brings into the story for the first"
+                    " time. Leave it out when the beat brings in none."
+                ),
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "description": "What the Writer will call it.",
+                        },
+                        "ceiling_ft": {
+                            "type": "integer",
+                            "description": "An indoor space: floor to ceiling.",
+                        },
+                        "open_above": {
+                            "type": "boolean",
+                            "description": "An indoor space open to the sky.",
+                        },
+                        "width_ft": {
+                            "type": "integer",
+                            "description": "A door, gate or doorway: its width.",
+                        },
+                        "height_ft": {
+                            "type": "integer",
+                            "description": "A door, gate or doorway: its height.",
+                        },
+                        "underside_ft": {
+                            "type": "integer",
+                            "description": (
+                                "A balcony, bridge or beam: how high the open"
+                                " space beneath it is."
+                            ),
+                        },
+                        "top_ft": {
+                            "type": "integer",
+                            "description": "A thing or beam: how high its top is.",
+                        },
+                    },
+                    "required": ["name"],
+                },
             },
         },
         "required": ["scene_goal", "next_beat", "facts_needed"],

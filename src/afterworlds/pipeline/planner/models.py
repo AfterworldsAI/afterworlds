@@ -2,7 +2,18 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from collections.abc import Sequence
+from typing import Any
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+)
+
+from afterworlds.models.spatial_narration import PlannedHeights
 
 
 class PlannerOutput(BaseModel):
@@ -18,6 +29,27 @@ class PlannerOutput(BaseModel):
     next_beat: str
     facts_needed: list[str]
     notes: str | None = None
+    #: Heights for places and things new to the scene map this beat (issue
+    #: #211). Left out of the serialized plan when there are none, so a plan
+    #: without them reads as it always did.
+    heights: list[PlannedHeights] = Field(
+        default_factory=list, exclude_if=lambda v: not v
+    )
+
+    @field_validator("heights", mode="before")
+    @classmethod
+    def _heights_that_can_be(cls, v: Any) -> Any:
+        """The usable heights only. They are an aid to the map: one that
+        can't be read leaves that height unknown and never fails the Turn."""
+        if not isinstance(v, Sequence) or isinstance(v, str):
+            return []
+        kept = []
+        for item in v:
+            try:
+                kept.append(PlannedHeights.model_validate(item))
+            except ValidationError:
+                continue
+        return kept
 
     @field_validator("scene_goal", "next_beat")
     @classmethod

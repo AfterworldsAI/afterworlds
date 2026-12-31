@@ -27,7 +27,7 @@ from afterworlds.mapper.updates import apply_all
 from afterworlds.mapper.views import player_snapshot
 from afterworlds.models.enums import IntentType, StoryMode
 from afterworlds.models.extractor import ExtractorProposalSet, ExtractorRoutingSummary
-from afterworlds.models.spatial_narration import SpatialReport
+from afterworlds.models.spatial_narration import PlannedHeights, SpatialReport
 from afterworlds.pipeline.extractor.models import ExtractorResult
 from afterworlds.pipeline.orchestrator import (
     CapabilityProfileAwareSafetyPolicy,
@@ -331,3 +331,31 @@ def test_without_the_recorder_the_extractor_is_not_asked(
             assert store.active_scene(session, s.story_id) is None
     finally:
         s.orch.close()
+
+
+def test_the_planner_sets_the_ceilings_of_a_new_place(story: _Story) -> None:
+    planner = story.orch._planner_service
+    planned = [PlannedHeights(name="mill floor", ceiling_ft=25)]
+    plan = planner.plan
+
+    def with_heights(*args: Any, **kwargs: Any) -> Any:
+        result = plan(*args, **kwargs)
+        return result.model_copy(
+            update={"plan": result.plan.model_copy(update={"heights": planned})}
+        )
+
+    planner.plan = with_heights  # type: ignore[method-assign]
+    story.turn("We step into the Old Mill.", ARRIVE)
+    floor = story.place("old-mill")[1].snapshot.area("mill-floor")
+    assert floor is not None
+    assert floor.ceiling_ft == 25
+    # The Writer describes the room the map will show.
+    assert any("ceiling_ft" in text for _, text in story.seen.writer)
+    # Said once, it stays: the story's own word changes it, the plan doesn't.
+    planned[:] = [PlannedHeights(name="mill floor", ceiling_ft=40)]
+    story.turn("I look up.", [])
+    assert story.place("old-mill")[1].snapshot.area("mill-floor").ceiling_ft == 25
+    story.turn(
+        "I look up again.", [{"kind": "room", "name": "mill floor", "ceiling_ft": 30}]
+    )
+    assert story.place("old-mill")[1].snapshot.area("mill-floor").ceiling_ft == 30

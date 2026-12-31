@@ -54,6 +54,9 @@ class RoomReport(_Report):
     beside: str = ""
     side: WallSide | None = None
     description: str = ""
+    #: How high its ceiling is, or that it stands open to the sky.
+    ceiling_ft: int | None = Field(default=None, ge=1, le=1000)
+    open_above: bool = False
 
 
 class DoorReport(_Report):
@@ -67,10 +70,14 @@ class DoorReport(_Report):
     leads_to: str = ""
     state: Literal["open", "closed", "locked", "broken"] | None = None
     secret: bool = False
+    #: The opening's size, when the story gives it.
+    width_ft: int | None = Field(default=None, ge=1, le=200)
+    height_ft: int | None = Field(default=None, ge=1, le=500)
 
 
 class ThingReport(_Report):
-    """A thing in a room: furniture, a pillar, a rope, a statue."""
+    """A thing in a room: furniture, a pillar, a rope, a statue, a beam
+    overhead."""
 
     kind: Literal["thing"] = "thing"
     name: str = Field(min_length=1)
@@ -84,10 +91,15 @@ class ThingReport(_Report):
         "stairs",
         "bush",
         "light_source",
+        "beam",
         "other",
     ] = "other"
     #: Something it stands next to (a ledge, a door, another thing).
     beside: str = ""
+    #: How high its top is above the floor, when the story gives it.
+    top_ft: int | None = Field(default=None, ge=1, le=1000)
+    #: How high its underside is, for something held up off the floor.
+    underside_ft: int | None = Field(default=None, ge=1, le=1000)
 
 
 class LedgeReport(_Report):
@@ -99,6 +111,8 @@ class LedgeReport(_Report):
     wall: WallSide | None = None
     height_ft: int = Field(ge=1, le=200)
     shape: Literal["ledge", "dais", "stage", "balcony", "platform"] = "ledge"
+    #: How high the open space beneath it is, for a balcony or a bridge.
+    underside_ft: int | None = Field(default=None, ge=1, le=200)
 
 
 class PitReport(_Report):
@@ -123,6 +137,8 @@ class CreatureReport(_Report):
     room: str = Field(min_length=1)
     near: str = ""
     hostile: bool = True
+    #: How far above the surface below it is, when it is in the air.
+    height_ft: int | None = Field(default=None, ge=0, le=1000)
 
 
 class StateReport(_Report):
@@ -131,6 +147,15 @@ class StateReport(_Report):
     kind: Literal["state"] = "state"
     thing: str = Field(min_length=1)
     state: Literal["open", "closed", "locked", "broken"]
+
+
+class HeightReport(_Report):
+    """Someone rises, sinks, lands or falls: how far above the surface below
+    them they now are, 0 when they are down."""
+
+    kind: Literal["height"] = "height"
+    who: str = Field(min_length=1)
+    height_ft: int = Field(ge=0, le=1000)
 
 
 class SunReport(_Report):
@@ -170,6 +195,7 @@ SpatialReport = Annotated[
     | PitReport
     | CreatureReport
     | StateReport
+    | HeightReport
     | SunReport
     | GoneReport
     | StopReport,
@@ -177,12 +203,33 @@ SpatialReport = Annotated[
 ]
 
 
+class PlannedHeights(BaseModel):
+    """The heights the Planner gives something new on the scene map (issue
+    #211, flight), by the name the story uses: only what nothing has said
+    yet, and never over what the narration says."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1)
+    #: A room's ceiling, or that it stands open to the sky.
+    ceiling_ft: int | None = Field(default=None, ge=1, le=1000)
+    open_above: bool = False
+    #: A door's opening.
+    width_ft: int | None = Field(default=None, ge=1, le=200)
+    height_ft: int | None = Field(default=None, ge=1, le=500)
+    #: The underside of a balcony, a bridge or a beam, and a thing's top.
+    underside_ft: int | None = Field(default=None, ge=1, le=1000)
+    top_ft: int | None = Field(default=None, ge=1, le=1000)
+
+
 __all__ = [
     "CreatureReport",
     "DoorReport",
     "EnterPlace",
     "GoneReport",
+    "HeightReport",
     "LedgeReport",
+    "PlannedHeights",
     "RoomReport",
     "RoomSize",
     "SpatialReport",

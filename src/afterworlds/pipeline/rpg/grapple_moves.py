@@ -279,8 +279,8 @@ def push_ends(
     must be one this Turn read (*everyone*) to be written. An unread one, an
     unread grappler or a missing token refuses, before any die. *ended*: the
     instances an earlier landed push in the Turn already ended."""
+    from afterworlds.mapper import heights
     from afterworlds.pipeline.rpg import grapple
-    from afterworlds.pipeline.rpg.reactions import gap_ft
 
     truth = plan.after.truth
     seen = _with_placed(plan.scene, everyone, read)
@@ -306,8 +306,8 @@ def push_ends(
         b = truth.token_by_ref(held_ref)
         reach = _range_ft(grappler) if grappler is not None else None
         gap = (
-            gap_ft(a, a.square, b)
-            if a is not None and b is not None and a.square is not None
+            heights.distance_between_ft(truth, a, b)
+            if a is not None and b is not None
             else None
         )
         if reach is None or gap is None:
@@ -595,8 +595,8 @@ def check_ranges(
     read (*read*, read-only, for one this Turn did not name); a pair neither
     of whose tokens a leg moved is not judged on it. Typed only where
     ``ending_a_grapple`` types the range end (C27: unchanged)."""
+    from afterworlds.mapper import heights
     from afterworlds.pipeline.rpg import grapple
-    from afterworlds.pipeline.rpg.reactions import gap_ft
     from afterworlds.services.dnd5e_state.turn import TurnCreature
 
     if not legs or hero.index is None:
@@ -632,11 +632,17 @@ def check_ranges(
                     continue  # neither moved here: not this Turn's movement
                 # Both moved (a drag): where they end. One: every square it
                 # passed, against the other where it stands.
+                # #267: up and down included; a passed square at the height
+                # the token ends at (on the surface there when standing).
                 gaps = (
-                    [gap_ft(a, a.square, b)]
+                    [heights.distance_between_ft(truth, a, b)]
                     if len(moving) == 2
                     else [
-                        gap_ft(moving[0], square, b if moving[0] is a else a)
+                        heights.distance_between_ft(
+                            truth,
+                            moving[0].model_copy(update={"square": square}),
+                            b if moving[0] is a else a,
+                        )
                         for square in paths[moving[0].token_id]
                     ]
                 )
