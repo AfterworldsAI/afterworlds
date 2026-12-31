@@ -758,6 +758,21 @@ def _asked(snap: Snapshot, *path: tuple[str, int]) -> tuple[heights.Missing, ...
     return tuple(m for step in flight_steps(snap, points) for m in step.missing)
 
 
+def test_no_one_is_lowered_into_a_beam() -> None:
+    """Down is checked as up is; the story may land someone past a beam, not
+    in it (Codex review of PR 267)."""
+    snap = put(ground(), token("bat", "E6", 15, "neutral"), features=(beam(8, 10),))
+
+    def down(z: int, *, judged: bool) -> SetElevation:
+        return SetElevation(base_revision=0, token_id="bat", z_ft=z, judged=judged)
+
+    for judged in (True, False):
+        assert "in the way" in refused(snap, down(6, judged=judged))
+        assert do(snap, down(10, judged=judged)).tokens[0].z_ft == 10
+    assert "in the way" in refused(snap, down(0, judged=False))
+    assert do(snap, down(0, judged=True)).tokens[0].z_ft is None
+
+
 def test_each_answer_is_saved_and_not_asked_again() -> None:
     balcony = BALCONY.model_copy(update={"underside_ft": None})
     snap = put(

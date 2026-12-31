@@ -533,7 +533,7 @@ def _set_elevation(snap: Snapshot, u: SetElevation) -> Snapshot:
     if z < under:
         raise UpdateRefused(f"{coords.label(token.square)}: {flight.BELOW}")
     if z > here:
-        # Up: everything between has to be clear. Down, it already was.
+        # Up: everything between has to be clear.
         way = flight.step(
             snap,
             flight.Point(token.square, here),
@@ -551,6 +551,14 @@ def _set_elevation(snap: Snapshot, u: SetElevation) -> Snapshot:
                 for low, high, _ in heights.slabs(snap, s)
             ):
                 raise UpdateRefused(f"{coords.label(s)}: {flight.OBSTACLE}")
+    elif z < here:
+        # Down: where it ends, and what is between unless the story judged it
+        # (it says someone landed; they came down round the beam).
+        body = heights.body_ft(token.footprint)
+        falling = (z, z + body if u.judged else here + body)
+        for s in token_squares(token):
+            if _in_column(snap, s, falling, u.judged):
+                raise UpdateRefused(f"{coords.label(s)}: {flight.OBSTACLE}")
     reason = footprint_free(snap, token, token.square, sharing=u.sharing, z_ft=z)
     if reason is not None:
         raise UpdateRefused(reason)
@@ -560,7 +568,7 @@ def _set_elevation(snap: Snapshot, u: SetElevation) -> Snapshot:
 def _in_column(
     snap: Snapshot, square: Square, rising: tuple[int, int], judged: bool
 ) -> bool:
-    """Whether a thing at *square* stops a creature rising through *rising*;
+    """Whether a thing at *square* stops a creature going through *rising*;
     one of unknown height does, unless the story *judged* the move."""
     met = [
         heights.in_the_way(snap, f, square, rising)
