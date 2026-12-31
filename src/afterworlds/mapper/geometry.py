@@ -236,6 +236,29 @@ def transparency(snap: Snapshot, *, limited: bool = True) -> npt.NDArray[np.bool
     return grid
 
 
+def _capped(snap: Snapshot) -> Snapshot:
+    """*snap* for sight: a thing of unknown height that stands beneath a
+    raised level reaches no higher than that level, so it hides no one on
+    top."""
+    if not any(lv.underside_ft is not None for lv in snap.levels):
+        return snap
+    out = []
+    for f in snap.features:
+        open_top = f.top_ft is None and not heights.hangs_unknown(f)
+        tops = [_cap(snap, f, s) for s in f.squares] if open_top else []
+        known = [t for t in tops if t is not None]
+        if known and len(known) == len(tops):
+            f = f.model_copy(update={"top_ft": max(known)})
+        out.append(f)
+    return snap.model_copy(update={"features": tuple(out)})
+
+
+def _cap(snap: Snapshot, feature: Feature, square: Square) -> int | None:
+    base = heights.base_ft(snap, feature, square)
+    over = (low for low, _, _ in heights.slabs(snap, square) if low > base)
+    return min(over, default=None)
+
+
 def screens_by_height(feature: Feature) -> bool:
     """Whether how much *feature* covers is worked out from how high it is
     (``SightLine.screened``), not taken from its ``cover_geometry``."""
@@ -513,6 +536,7 @@ def visible_squares(
     at least partly in view; a raised square by its top and a pit by its
     mouth, so a ledge or a pit in view is seen to be there. Whether a
     creature on it is seen is :func:`seen_squares`."""
+    snap = _capped(snap)
     relief = _Relief(snap)
     sight = _Sight(relief, viewer)
     if not relief:
@@ -549,6 +573,7 @@ def seen_squares(snap: Snapshot, viewer: Token, target: Token) -> frozenset[Squa
     eyes, body = heights.span_ft(snap, viewer), heights.span_ft(snap, target)
     if eyes is None or body is None:
         return frozenset()
+    snap = _capped(snap)
     relief = _Relief(snap)
     aims = [body[0] + part * (body[1] - body[0]) for part in _AIM]
     out: set[Square] = set()
@@ -620,6 +645,7 @@ def sight_line(
     """What lies between someone at *origin* and someone at *target*, whose
     spaces are *origin_ft* and *target_ft* (standing on their squares, when
     not given)."""
+    snap = _capped(snap)
     relief = _Relief(snap)
     grid = relief.open
     eyes = origin_ft or _standing_span(snap, origin)

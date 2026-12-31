@@ -449,10 +449,12 @@ def _beside_order(
 
 
 def _flat(snap: Snapshot, thing: str) -> Snapshot:
-    """*snap* with *thing* of no stated height, so what lies across the floor
-    between two creatures counts however low or high it is."""
+    """*snap* with no raised levels and *thing* of no stated height, so what
+    lies across the floor between two creatures counts however low or high it
+    is."""
     return snap.model_copy(
         update={
+            "levels": (),
             "features": tuple(
                 (
                     f.model_copy(update={"top_ft": None, "bottom_ft": None})
@@ -460,7 +462,7 @@ def _flat(snap: Snapshot, thing: str) -> Snapshot:
                     else f
                 )
                 for f in snap.features
-            )
+            ),
         }
     )
 

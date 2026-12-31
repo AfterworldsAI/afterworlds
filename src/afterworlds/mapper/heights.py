@@ -417,7 +417,7 @@ def in_the_way(
     if feature.top_ft == "full" or low <= base:
         return True  # its bottom is within them, however high it goes
     if feature.top_ft is None:
-        if any(under <= low for under, _, _ in slabs(snap, square)):
+        if any(base < under <= low for under, _, _ in slabs(snap, square)):
             return False  # it stands beneath the level they are on
         # Whoever stands on the floor walks into it, however high it is.
         return True if low <= surfaces(snap, square)[-1] else None

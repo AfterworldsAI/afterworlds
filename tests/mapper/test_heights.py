@@ -433,6 +433,41 @@ def test_a_beam_told_only_its_underside_stops_whoever_its_underside_is_in() -> N
         assert heights.in_the_way(snap, beam, (5, 4), (low, low + 5)) is meets
 
 
+def test_a_pillar_beneath_a_balcony_hides_no_one_on_top_of_it() -> None:
+    """Of unknown height, it reaches no higher than what it stands under."""
+    pillar = thing("pillar", "E6", None).model_copy(
+        update={"blocks_sight": "full", "cover_geometry": "full"}
+    )
+    deck = BALCONY.model_copy(update={"squares": ((3, 5), (4, 5), (5, 5))})
+    top = (token("hero", "D6", 0, "party"), token("g", "F6", 0, "hostile"))
+    snap = put(ground(), *top, features=(pillar,), levels=(deck,))
+    line = sight_between(snap, *top)
+    assert line is not None
+    assert (line.clear, line.obstruction, line.unknown) == (True, "none", ())
+    assert seen_squares(snap, *top) == {(5, 5)}
+    below = [t.model_copy(update={"z_ft": 0}) for t in top]
+    under = put(snap, *below, features=(pillar,), levels=(deck,))
+    line = sight_between(under, *below)
+    assert line is not None
+    assert (line.clear, line.obstruction) == (False, "full")
+    assert seen_squares(under, *below) == frozenset()
+
+
+def test_a_beam_above_a_balcony_keeps_its_unknown_top() -> None:
+    """Codex review of PR 267: only what stands beneath the balcony ends
+    there."""
+    at = (4, 5)
+    balcony = BALCONY.model_copy(update={"squares": (at,)})
+    above = thing("beam", "E6", None).model_copy(update={"bottom_ft": 12})
+    below = thing("crate", "E6", None)
+    for feature, meets in ((above, None), (below, False)):
+        snap = put(ground(), features=(feature,), levels=(balcony,))
+        assert heights.in_the_way(snap, feature, at, (15, 20)) is meets
+        [step] = flight_steps(snap, [Point((4, 4), 15), Point(at, 15)])
+        asked = [m.thing for m in step.missing]
+        assert asked == (["beam"] if meets is None else [])
+
+
 def test_a_wide_creature_on_foot_meets_a_wall_with_any_of_its_squares() -> None:
     """Codex review of PR 267: every line its space crosses counts, up a step
     too, but for the wall beside a doorway it squeezes through."""
