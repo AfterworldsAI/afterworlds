@@ -171,17 +171,10 @@ def is_aloft(snap: Snapshot, token: Token) -> bool:
 
 
 def span_ft(snap: Snapshot, token: Token) -> tuple[int, int] | None:
-    """``(bottom, top)`` of *token*'s space. One standing across uneven
-    ground takes from the lowest square under it to its full height above
-    the highest; a pit beside its feet is not under them."""
+    """``(bottom, top)`` of *token*'s space: a cube up from its feet, which
+    are on the highest square under it."""
     z = z_of(snap, token)
-    if z is None:
-        return None
-    low = z
-    if token.z_ft is None:
-        tops = ((s, surfaces(snap, s)[-1]) for s in token_squares(token))
-        low = min([z, *(top for s, top in tops if not over_pit(snap, s, top))])
-    return low, z + body_ft(token.footprint)
+    return None if z is None else (z, z + body_ft(token.footprint))
 
 
 def at_height(snap: Snapshot, token: Token, square: Square, z_ft: int) -> Token:

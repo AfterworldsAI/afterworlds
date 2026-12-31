@@ -1198,3 +1198,31 @@ def test_a_large_creature_goes_through_a_door_beside_a_low_dais() -> None:
     big = replace(HERO, size="large")
     route = (a, b)
     assert preview(snap, big, rules(), MoveIntent(route=route)).refused is None
+
+
+def test_a_large_creature_climbs_over_who_stands_beneath_its_other_half() -> None:
+    """Codex review of PR 267: its body is a cube up from its feet."""
+    deck = Level(
+        level_id="deck",
+        kind="balcony",
+        squares=sq("C1", "C2"),
+        height_ft=15,
+        underside_ft=14,
+    )
+    big = token("hero", "B3", 0, "party", 2)
+    goblin = token("goblin", "B2", 0, "hostile")
+    snap = ground().model_copy(update={"tokens": (big, goblin), "levels": (deck,)})
+    done = resolve(
+        snap,
+        snap,
+        replace(HERO, size="large"),
+        rules(),
+        MoveIntent(route=sq("B3", "B2"), surfaces=((sq("B2")[0], 15),)),
+        dice=SystemRandomDiceService(1),
+        roller=("character", "hero"),
+        revision=0,
+    )
+    assert done.status == "completed"
+    there = after(snap, done)
+    hero = there.token("hero")
+    assert hero is not None and heights.span_ft(there, hero) == (15, 25)
