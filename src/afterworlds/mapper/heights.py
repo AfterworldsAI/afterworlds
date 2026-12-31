@@ -18,6 +18,9 @@ from afterworlds.mapper.models import (
     Edge,
     Feature,
     Level,
+    SetCeiling,
+    SetExtent,
+    SetWallTop,
     Snapshot,
     Square,
     Token,
@@ -60,8 +63,10 @@ def floor_ft(snap: Snapshot, square: Square) -> int:
     """The lowest place to stand at *square*: a pit's floor, the top of
     whatever is solid from the floor up, or the floor. A level whose
     underside isn't known counts as solid until it is."""
-    pit = snap.pit_at(square)
+    pit = snap.pit_at(square) if snap.pits else None
     base = -pit.depth_ft if pit is not None else 0
+    if not snap.levels:
+        return base
     solid = [lv.height_ft for lv in levels_at(snap, square) if lv.underside_ft is None]
     return max([base, *solid])
 
@@ -69,6 +74,8 @@ def floor_ft(snap: Snapshot, square: Square) -> int:
 def slabs(snap: Snapshot, square: Square) -> list[tuple[int, int, Level]]:
     """``(underside, top, level)`` for each level held up over *square*,
     lowest first."""
+    if not snap.levels:
+        return []
     floor = floor_ft(snap, square)
     out = [
         (lv.underside_ft, lv.height_ft, lv)
@@ -169,18 +176,50 @@ def footing(snap: Snapshot, squares: Sequence[Square], near_ft: int, body: int) 
     """The surface a creature *body* feet high steps onto at *squares* from
     *near_ft*: the nearest one it has the height to stand on, the lower of
     two as near. With no room on any but the top, the top."""
-    top = _top_of(snap, squares)
-    options = {_under(snap, squares, h) for s in squares for h in surfaces(snap, s)}
-    fits = [
-        h
-        for h in options
-        if all(
-            not (low < h + body and h < high)
-            for s in squares
-            for low, high, _ in slabs(snap, s)
-        )
-    ]
+    each = [surfaces(snap, s) for s in squares]
+    top = max(found[-1] for found in each)
+    if all(len(found) == 1 for found in each):
+        return top
+    options = {_under(snap, squares, h) for found in each for h in found}
+    fits = [h for h in options if clear_of_levels(snap, squares, h, body)]
     return min(fits or [top], key=lambda h: (abs(h - near_ft), h))
+
+
+def clear_of_levels(
+    snap: Snapshot, squares: Iterable[Square], z_ft: int, body: int
+) -> bool:
+    """Whether no raised level cuts through a space *body* feet high whose
+    bottom is at *z_ft* over *squares*."""
+    return not any(
+        low < z_ft + body and z_ft < high
+        for s in squares
+        for low, high, _ in slabs(snap, s)
+    )
+
+
+def crossing_heights(
+    snap: Snapshot,
+    token: Token,
+    route: Sequence[Square],
+    surfaces_: Mapping[Square, int] | None = None,
+) -> tuple[int, ...]:
+    """As :func:`walked_heights`, for a mover that jumps the pits on its way:
+    over one it doesn't start in, it is as high as before it."""
+    out: list[int] = []
+    start = snap.pit_at(route[0]) if route else None
+    inside = start is not None
+    here = token
+    for i, square in enumerate(route):
+        pit = snap.pit_at(square)
+        inside = inside and pit is not None and pit == start
+        if i and pit is not None and not inside:
+            out.append(out[-1])
+            continue
+        if i:
+            here = at_height(snap, token, route[i - 1], out[-1])
+        step = route[max(0, i - 1) : i + 1]
+        out.append(walked_heights(snap, here, step, surfaces_)[-1])
+    return tuple(out)
 
 
 def walked_heights(
@@ -301,6 +340,8 @@ def in_the_way(
     if feature.top_ft == "full":
         return True
     if feature.top_ft is None:
+        if any(under <= low for under, _, _ in slabs(snap, square)):
+            return False  # it stands beneath the level they are on
         # Whoever stands on the floor walks into it, however high it is.
         return True if low <= surfaces(snap, square)[-1] else None
     return low < feature.top_ft
@@ -466,6 +507,10 @@ def line_fact(
             for s in edge.sides()
             if snap.on_map(s) and snap.char(s) not in _SOLID
         ]
+        shut = shown is not None and opening(snap, edge) is None
+        if shut and shown is not None:
+            # A shut door stands as high as its opening, whatever the wall.
+            floors.append(sill_ft(snap, shown) + door_size(shown)[1] - 1)
         if low <= max([0, *floors]):
             return LineFact(True, crossed=True)
         return LineFact(
@@ -538,14 +583,64 @@ def _wall_on(snap: Snapshot, edge: Edge) -> bool:
     return inside and snap.wall(edge)
 
 
-# -- what the record still doesn't say ----------------------------------------------
+# -- answers -------------------------------------------------------------------
 
 
-def unset_heights(snap: Snapshot) -> tuple[Missing, ...]:
-    """Each indoor space whose ceiling nothing has given yet, for whoever
-    sets a new map's heights."""
-    return tuple(
-        Missing("ceiling", a.area_id)
-        for a in snap.areas
-        if a.indoors and not a.open_above and a.ceiling_ft is None
+def _wall_run(snap: Snapshot, edge: Edge) -> tuple[Edge, ...]:
+    """The wall *edge* is part of: the lines that run on from it, straight
+    and unbroken, between the same two spaces."""
+
+    def beside(e: Edge) -> tuple[str | None, ...]:
+        areas = (snap.area_at(s) for s in e.sides())
+        return tuple(a.area_id if a is not None else None for a in areas)
+
+    def stands(e: Edge) -> bool:
+        across, down = (e.col, e.row) if e.orient == "h" else (e.row, e.col)
+        length = snap.width if e.orient == "h" else snap.height
+        depth = snap.height if e.orient == "h" else snap.width
+        return across < length and down <= depth and snap.wall(e)
+
+    run = [edge]
+    for way in (-1, 1):
+        i = way
+        while True:
+            try:
+                nxt = edge.along(i)
+            except ValueError:
+                break  # off the map
+            if not stands(nxt) or beside(nxt) != beside(edge):
+                break
+            run.append(nxt)
+            i += way
+    return tuple(sorted(run, key=lambda e: (e.row, e.col)))
+
+
+def answered(
+    snap: Snapshot, missing: Missing, feet: int | None, *, base_revision: int
+) -> SetCeiling | SetExtent | SetWallTop:
+    """The update that saves an answer to *missing*, so it isn't asked again:
+    *feet*, or ``None`` for no end (open to the sky; a wall or a thing no one
+    passes over). A wall's is saved for the whole of it."""
+    if missing.fact == "ceiling":
+        return SetCeiling(
+            base_revision=base_revision,
+            area_id=missing.thing,
+            ceiling_ft=feet,
+            open_above=feet is None,
+        )
+    top: Top = "full" if feet is None else feet
+    if missing.fact == "wall_top":
+        orient, col, row = missing.thing.split(":")
+        edge = Edge(orient=orient, col=int(col), row=int(row))  # type: ignore[arg-type]
+        return SetWallTop(
+            base_revision=base_revision, edges=_wall_run(snap, edge), top_ft=top
+        )
+    if missing.fact == "top":
+        return SetExtent(
+            base_revision=base_revision, thing_id=missing.thing, top_ft=top
+        )
+    if feet is None:
+        raise ValueError("an underside is so many feet up")
+    return SetExtent(
+        base_revision=base_revision, thing_id=missing.thing, bottom_ft=feet
     )

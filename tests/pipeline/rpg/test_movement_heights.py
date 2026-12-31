@@ -1,0 +1,274 @@
+"""Walking where the map has more than one height (issue #211, flight): on
+top of a balcony or beneath it, past those above and below, and reach and
+sight that count up and down. No one flies in RPG Mode yet."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from afterworlds.mapper import coords, heights
+from afterworlds.mapper.models import Feature, Level, MoveToken, Snapshot, Token
+from afterworlds.mapper.updates import apply_all
+from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
+from afterworlds.pipeline.rpg.movement import (
+    IN_THE_AIR,
+    OCCUPIED_END,
+    OVER_BUDGET,
+    SOLID,
+    THROUGH_CREATURE,
+    MoveIntent,
+    MoveOutcome,
+    MoverProfile,
+    preview,
+    resolve,
+    route_from_words,
+)
+from afterworlds.pipeline.rpg.reactions import along, leaves_reach
+from afterworlds.pipeline.rpg.spatial_claims import (
+    ClaimContradictsGeometry,
+    SpatialClaim,
+    check_claim,
+)
+from afterworlds.pipeline.rpg.spatial_turn import RouteRefused, _surfaces
+from tests.mapper.test_flight_contract import ground, thing, token
+from tests.pipeline.rpg.movement_support import rules
+
+HERO = MoverProfile(token_id="hero", walk_ft=60, strength=10)
+GALLERY = tuple(coords.parse(s) for s in ("H4", "H5", "H6", "I4", "I5", "I6"))
+
+
+def sq(*labels: str) -> tuple[tuple[int, int], ...]:
+    return tuple(coords.parse(s) for s in labels)
+
+
+def scene(*tokens: Token, things: tuple[Feature, ...] = (), top: int = 10) -> Snapshot:
+    """A yard with a gallery *top* ft up, open beneath, two squares deep."""
+    return ground().model_copy(
+        update={
+            "tokens": tokens,
+            "features": things,
+            "levels": (
+                Level(
+                    level_id="gallery",
+                    kind="balcony",
+                    label="gallery",
+                    squares=GALLERY,
+                    height_ft=top,
+                    underside_ft=top - 1,
+                ),
+            ),
+        }
+    )
+
+
+def go(snap: Snapshot, *route: str, **intent: Any) -> MoveOutcome:
+    return resolve(
+        snap,
+        snap,
+        HERO,
+        rules(),
+        MoveIntent(route=sq(*route), **intent),
+        dice=SystemRandomDiceService(1),
+        roller=("character", "hero"),
+        revision=0,
+    )
+
+
+def after(snap: Snapshot, outcome: MoveOutcome) -> Snapshot:
+    return apply_all(snap, outcome.updates, current_revision=0, seed=1)
+
+
+def z(snap: Snapshot, token_id: str = "hero") -> int | None:
+    found = snap.token(token_id)
+    assert found is not None
+    return heights.z_of(snap, found)
+
+
+ON_TOP = {"surfaces": tuple((s, 10) for s in GALLERY)}
+WALKER = token("hero", "F5", 0, "party")
+
+
+def test_a_walker_goes_beneath_a_balcony_it_does_not_climb() -> None:
+    snap = scene(WALKER)
+    done = go(snap, "F5", "G5", "H5", "I5")
+    assert (done.status, done.movement_spent_ft) == ("completed", 15)
+    assert z(after(snap, done)) == 0
+
+
+def test_a_walker_climbs_onto_the_balcony_it_chose() -> None:
+    snap = scene(WALKER)
+    done = go(snap, "F5", "G5", "H5", "I5", **ON_TOP)
+    # Two squares on foot and 10 ft climbed at 1 extra foot each, then on.
+    assert (done.status, done.movement_spent_ft) == ("completed", 35)
+    up = after(snap, done)
+    assert z(up) == 10
+    hero = up.token("hero")
+    assert hero is not None
+    assert hero.z_ft is None  # on its square's top surface
+    # And down again: on the gallery it stays up, and off it climbs down.
+    along_it = go(up, "I5", "H5")
+    assert (along_it.movement_spent_ft, z(after(up, along_it))) == (5, 10)
+    down = go(up, "I5", "H5", "G5")
+    assert (down.movement_spent_ft, z(after(up, down))) == (30, 0)
+
+
+def test_a_surface_that_is_not_there_is_refused() -> None:
+    snap = scene(WALKER)
+    refused = go(snap, "F5", "G5", "H5", surfaces=((coords.parse("H5"), 7),))
+    assert refused.refused == "no room to end there"
+
+
+def test_there_has_to_be_the_height_to_walk_beneath() -> None:
+    snap = scene(WALKER, top=5)  # 4 ft beneath it
+    low = go(snap, "F5", "G5", "H5")
+    # Too low to walk under, so the step is up onto it.
+    assert z(after(snap, low)) == 5
+
+
+def test_a_creature_above_or_beneath_is_not_in_the_way() -> None:
+    guard = token("guard", "H5", 0, "hostile")  # on top, as H5's surface
+    snap = scene(WALKER, guard)
+    under = go(snap, "F5", "G5", "H5", "I5")
+    assert (under.status, under.movement_spent_ft) == ("completed", 15)
+    ends = go(snap, "F5", "G5", "H5")
+    assert ends.status == "completed"
+    # Up there, it is.
+    assert go(snap, "F5", "G5", "H5", **ON_TOP).refused == OCCUPIED_END
+    assert go(snap, "F5", "G5", "H5", "I5", **ON_TOP).refused == THROUGH_CREATURE
+
+
+def test_an_unseen_creature_overhead_does_not_stop_the_move() -> None:
+    lurker = token("lurker", "H5", 0, "hostile").model_copy(update={"hidden": True})
+    truth = scene(WALKER, lurker)
+    known = scene(WALKER)
+    done = resolve(
+        truth,
+        known,
+        HERO,
+        rules(),
+        MoveIntent(route=sq("F5", "G5", "H5", "I5")),
+        dice=SystemRandomDiceService(1),
+        roller=("character", "hero"),
+        revision=0,
+    )
+    assert (done.status, done.movement_spent_ft) == ("completed", 15)
+
+
+def test_a_beam_overhead_is_not_a_solid_square() -> None:
+    beam = thing("beam", "G5", 10).model_copy(update={"kind": "beam", "bottom_ft": 9})
+    assert go(scene(WALKER, things=(beam,)), "F5", "G5").status == "completed"
+    low = beam.model_copy(update={"bottom_ft": 3})
+    assert go(scene(WALKER, things=(low,)), "F5", "G5").refused == SOLID
+
+
+def test_a_statue_beneath_the_balcony_is_not_in_the_way_on_it() -> None:
+    snap = scene(WALKER, things=(thing("statue", "H5", None),))
+    assert go(snap, "F5", "G5", "H5").refused == SOLID
+    assert go(snap, "F5", "G5", "H5", **ON_TOP).status == "completed"
+
+
+def test_climbing_costs_its_movement() -> None:
+    slow = MoverProfile(token_id="hero", walk_ft=30, strength=10)
+    route = MoveIntent(route=sq("F5", "G5", "H5", "I5"), **ON_TOP)
+    assert preview(scene(WALKER), slow, rules(), route).refused == OVER_BUDGET
+
+
+@pytest.mark.parametrize(
+    ("words", "end"),
+    [
+        ("I climb onto the gallery", 10),
+        ("I run up to the gallery", 10),
+        ("I duck under the gallery", 0),
+        ("I walk beneath the gallery", 0),
+    ],
+)
+def test_words_say_on_top_or_beneath(words: str, end: int) -> None:
+    snap = scene(WALKER)
+    found = route_from_words(words, snap, HERO, rules())
+    assert found is not None
+    assert found.route[-1] == coords.parse("H5")
+    done = resolve(
+        snap,
+        snap,
+        HERO,
+        rules(),
+        MoveIntent(route=found.route, surfaces=found.surfaces),
+        dice=SystemRandomDiceService(1),
+        roller=("character", "hero"),
+        revision=0,
+    )
+    assert z(after(snap, done)) == end
+
+
+def test_a_place_named_beside_the_balcony_is_still_the_place() -> None:
+    statue = thing("statue", "C5", None).model_copy(update={"label": "statue"})
+    snap = scene(WALKER, things=(statue,))
+    found = route_from_words(
+        "I walk to the statue under the gallery", snap, HERO, rules()
+    )
+    assert found is not None
+    assert (found.destination, found.surfaces) == ("statue", ())
+
+
+# -- drawn with heights --------------------------------------------------------
+
+
+def test_a_drawn_route_says_which_surface() -> None:
+    snap = scene(WALKER)
+    route = sq("F5", "G5", "H5")
+    assert _surfaces(snap, WALKER, route, None) == ()
+    assert _surfaces(snap, WALKER, route, (0, 0, 0)) == ()
+    assert _surfaces(snap, WALKER, route, (0, 0, 10)) == ((coords.parse("H5"), 10),)
+
+
+@pytest.mark.parametrize("z_ft", [(0, 5, 10), (0, 0, 7), (0, 0, 15), (0, 5, 0)])
+def test_a_drawn_flight_is_refused_not_begun(z_ft: tuple[int, ...]) -> None:
+    snap = scene(WALKER)
+    with pytest.raises(RouteRefused) as caught:
+        _surfaces(snap, WALKER, sq("F5", "G5", "H5"), z_ft)
+    assert caught.value.reason == IN_THE_AIR
+
+
+def test_whoever_is_in_the_air_does_not_walk() -> None:
+    aloft = scene(token("hero", "F5", 20, "party"))
+    done = go(aloft, "F5", "G5")
+    assert (done.refused, done.updates) == (IN_THE_AIR, ())
+
+
+# -- reach, distance and cover -------------------------------------------------
+
+
+def test_reach_counts_up_and_down() -> None:
+    # The guard on the gallery, 10 ft up, is 10 ft from whoever walks below.
+    guard = token("guard", "H5", 0, "hostile")
+    snap = scene(WALKER, guard)
+    path = along(snap, WALKER, sq("G5", "F5"))
+    assert not leaves_reach(snap, path, guard, 5)
+    assert leaves_reach(snap, along(snap, WALKER, sq("G5", "F5", "E5")), guard, 10)
+    level = snap.model_copy(update={"levels": ()})
+    assert leaves_reach(level, along(level, WALKER, sq("G5", "F5")), guard, 5)
+
+
+def test_a_claim_is_held_to_the_distance_up_and_down() -> None:
+    guard = token("guard", "H5", 0, "hostile")
+    snap = scene(token("hero", "G5", 0, "party"), guard)
+    check_claim(snap, SpatialClaim("hero", "guard", distance_ft=10))
+    with pytest.raises(ClaimContradictsGeometry):
+        check_claim(snap, SpatialClaim("hero", "guard", distance_ft=5))
+
+
+def test_a_jumped_pit_is_crossed_at_the_height_of_its_edge() -> None:
+    from tests.mapper.test_flight_contract import with_pit
+
+    snap = with_pit(scene(WALKER), "E5", 30, "pit", False)
+    at = along(snap, WALKER, sq("F5", "E5", "D5"))
+    assert [heights.z_of(snap, t) for t in at] == [0, 0, 0]
+    assert isinstance(at[0], Token)
+
+
+def test_the_record_keeps_an_ordinary_walk_as_it_was() -> None:
+    [move] = go(scene(WALKER), "F5", "G5").updates
+    assert isinstance(move, MoveToken)
+    assert "z_ft" not in move.model_dump()

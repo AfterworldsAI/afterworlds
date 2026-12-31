@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from afterworlds.mapper import heights
+from afterworlds.mapper import coords, heights
 from afterworlds.mapper.flight import MapFlight, Point, flight_steps
 from afterworlds.mapper.geometry import (
     seen_squares,
@@ -674,3 +674,63 @@ def test_placing_a_token_checks_the_height_it_is_placed_at() -> None:
     standing = token("rat", "E6", 0, "neutral")
     assert "occupied" in refused(snap, PlaceToken(base_revision=0, token=standing))
     assert footprint_free(snap, HERO, (4, 5), z_ft=5) is None
+
+
+def test_a_shut_door_is_in_the_way_as_high_as_its_opening() -> None:
+    shut = Feature(
+        feature_id="gate",
+        kind="door",
+        edge=Edge(orient="v", col=5, row=4),
+        state="closed",
+        height_ft=12,
+    )
+    snap = put(ground(), token("hero", "E5", 0, "party"), features=(shut,))
+    for z, blocks in ((1, True), (11, True), (12, None)):
+        [step] = flight_steps(snap, (Point((4, 4), z), Point((5, 4), z)))
+        assert step.wall_blocks is blocks
+
+
+# -- an answer is saved, so it is asked once -----------------------------------
+
+
+def _asked(snap: Snapshot, *path: tuple[str, int]) -> tuple[heights.Missing, ...]:
+    points = [Point(coords.parse(s), z) for s, z in path]
+    return tuple(m for step in flight_steps(snap, points) for m in step.missing)
+
+
+def test_each_answer_is_saved_and_not_asked_again() -> None:
+    balcony = BALCONY.model_copy(update={"underside_ft": None})
+    snap = put(
+        ground(indoors=True),
+        token("hero", "D5", 0, "party"),
+        features=(thing("crate", "E8", None),),
+        levels=(balcony,),
+    )
+    path = (("D8", 5), ("E8", 5))
+    asked = _asked(snap, *path)
+    assert {m.fact for m in asked} == {"ceiling", "top"}
+    for missing in asked:
+        answer = 40 if missing.fact == "ceiling" else 4
+        snap = do(snap, heights.answered(snap, missing, answer, base_revision=0))
+    assert _asked(snap, *path) == ()
+    under = heights.Missing("underside", balcony.level_id)
+    after = do(snap, heights.answered(snap, under, 8, base_revision=0))
+    level = after.level(balcony.level_id)
+    assert level is not None
+    assert level.underside_ft == 8
+    sky = heights.answered(
+        ground(indoors=True), heights.Missing("ceiling", "yard"), None, base_revision=0
+    )
+    assert do(ground(indoors=True), sky).areas[0].open_above
+
+
+def test_a_walls_answer_is_for_the_whole_of_it() -> None:
+    lines = [Edge(orient="v", col=5, row=r) for r in range(2, 7)]
+    snap = wall(ground(), *lines)
+    [asked] = _asked(snap, ("E5", 5), ("F5", 5))
+    assert asked == heights.Missing("wall_top", "v:5:4")
+    after = do(snap, heights.answered(snap, asked, 10, base_revision=0))
+    assert _asked(after, ("E3", 5), ("F3", 5)) == ()
+    assert [after.wall_top(e) for e in lines] == [10] * 5
+    full = do(snap, heights.answered(snap, asked, None, base_revision=0))
+    assert full.wall_top(lines[0]) == "full"

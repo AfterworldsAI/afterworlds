@@ -9,6 +9,7 @@ the narration moves the Sojourner as far as the prose let them.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -28,9 +29,11 @@ from afterworlds.mapper.models import (
     SetFeatureState,
     Snapshot,
     Token,
+    WallTop,
     blank_snapshot,
 )
 from afterworlds.mapper.narration import PartyMember, translate
+from afterworlds.mapper.updates import apply_all
 from afterworlds.mapper.views import MAX_ROUTE_SQUARES, player_snapshot
 from afterworlds.models.enums import IntentType, PacingStage, StoryMode
 from afterworlds.models.node import (
@@ -40,7 +43,12 @@ from afterworlds.models.node import (
     StateDelta,
 )
 from afterworlds.models.session import BranchingSessionState, BranchNode, BranchTree
-from afterworlds.models.spatial_narration import EnterPlace, RoomReport, StopReport
+from afterworlds.models.spatial_narration import (
+    EnterPlace,
+    HeightReport,
+    RoomReport,
+    StopReport,
+)
 from afterworlds.models.story import Arc, Chapter, Story
 from afterworlds.persistence.crud.node import create_node
 from afterworlds.persistence.crud.session_state import (
@@ -54,6 +62,7 @@ from afterworlds.pipeline.branching.scene_map import (
     NOT_LAID_OUT,
     PIT_IN_WAY,
     BranchingMove,
+    BranchingScene,
     BranchingSceneService,
     branch_path,
     explored_along,
@@ -62,6 +71,7 @@ from afterworlds.pipeline.branching.scene_map import (
     party_ref,
     path_in,
     settle,
+    settle_heights,
     step_refusal,
 )
 from afterworlds.pipeline.rpg.movement import (
@@ -758,3 +768,197 @@ def test_after_the_narration_your_sketched_room_is_laid_out(
     session.commit()
     view = service.view(STORY)
     assert view is not None and view["allowance"]["judged"] is True  # type: ignore[index]
+
+
+# -- through the air (issue #211, flight) ---------------------------------------
+
+
+def _up(snap: Snapshot, z_ft: int) -> Snapshot:
+    return snap.model_copy(
+        update={
+            "tokens": tuple(
+                t.model_copy(update={"z_ft": z_ft}) if t.token_id == YOU else t
+                for t in snap.tokens
+            )
+        }
+    )
+
+
+def _walled(snap: Snapshot, top: int) -> Snapshot:
+    """The wall between the rooms *top* ft high."""
+    return snap.model_copy(
+        update={
+            "wall_tops": tuple(
+                WallTop(edge=Edge(orient="v", col=3, row=r), top_ft=top)
+                for r in range(3)
+            )
+        }
+    )
+
+
+def _flight(labels: tuple[str, ...], z_ft: tuple[int, ...]) -> BranchingMove:
+    return replace(_move(*labels), z_ft=z_ft)
+
+
+def _checked(
+    db: tuple[Session, BranchingSceneService], snap: Snapshot, drawn: DrawnRoute
+) -> BranchingScene:
+    session, service = db
+    _begin(session, snap)
+    return service.check(STORY, drawn)
+
+
+OVER = ("A2", "B2", "C2", "D2", "E2")
+
+
+def test_a_line_through_the_air_goes_over_a_wall(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    drawn = DrawnRoute(squares=("A3", "B3", "C3", "D3"), z_ft=(0, 5, 10, 10))
+    scene = _checked(db, _walled(_room(you_at=(0, 2)), 10), drawn)
+    assert scene.move is not None
+    assert scene.move.z_ft == (0, 5, 10, 10)
+    assert scene.move_text is not None
+    assert "A3 (0 ft up) B3 (5 ft up) C3 (10 ft up) D3 (10 ft up)" in scene.move_text
+    assert "goes through the air and ends in the air" in scene.move_text
+    assert "is the story's to judge" in scene.move_text
+
+
+@pytest.mark.parametrize(
+    ("z_ft", "reason", "at"),
+    [
+        ((0, 5, 5, 5), "a wall is in the way", "D3"),
+        ((0, 10, 10, 10), "it rises more than one step", "B3"),
+        ((5, 5, 10, 10), NOT_AT_START, "A3"),
+    ],
+)
+def test_a_line_through_the_air_is_refused_where_the_map_stops_it(
+    db: tuple[Session, BranchingSceneService],
+    z_ft: tuple[int, ...],
+    reason: str,
+    at: str,
+) -> None:
+    session, service = db
+    _begin(session, _walled(_room(you_at=(0, 2)), 10))
+    with pytest.raises(RouteRefused) as no:
+        service.check(STORY, DrawnRoute(squares=("A3", "B3", "C3", "D3"), z_ft=z_ft))
+    assert (no.value.reason, no.value.at) == (reason, at)
+
+
+def test_a_wall_of_unknown_height_is_the_storys_to_judge(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    drawn = DrawnRoute(squares=("A3", "B3", "C3", "D3"), z_ft=(0, 5, 10, 10))
+    assert _checked(db, _room(you_at=(0, 2)), drawn).move is not None
+
+
+def test_a_line_flies_through_a_shut_door_as_a_walk_does(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    """Whether the door opens is the story's; the flight ends before one it
+    left shut, in the air where it was."""
+    snap = _room(door="closed")
+    drawn = DrawnRoute(squares=OVER, z_ft=(0, 1, 1, 1, 1))
+    scene = _checked(db, snap, drawn)
+    assert scene.move is not None
+    settled = settle(snap, scene.move, [], revision=0)
+    assert settled.update is not None
+    assert (settled.update.route, settled.update.z_ft) == (
+        _sq("A2", "B2", "C2"),
+        (0, 1, 1),
+    )
+
+
+def test_a_settled_flight_stays_in_the_air() -> None:
+    snap = _walled(_room(you_at=(0, 2)), 10)
+    move = _flight(("A3", "B3", "C3", "D3"), (0, 5, 10, 10))
+    settled = settle(snap, move, [], revision=0)
+    assert settled.update is not None
+    after = apply_all(snap, [settled.update], current_revision=0, seed=1)
+    you = after.token(YOU)
+    assert you is not None
+    assert (you.square, you.z_ft) == ((3, 2), 10)
+
+
+def test_a_line_in_the_air_with_no_heights_keeps_the_one_it_is_at(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    snap = _up(_walled(_room(you_at=(0, 2)), 10), 15)
+    scene = _checked(db, snap, DrawnRoute(squares=("A3", "B3", "C3")))
+    assert scene.move is not None
+    assert scene.move.z_ft == (15, 15, 15)
+
+
+def test_in_the_air_the_sojourner_can_draw_past_what_is_below() -> None:
+    snap = _walled(_room(), 10)
+    ground = judged_allowance(player_snapshot(snap), snap.tokens[0])
+    assert ground.flying
+    assert "B1" not in ground.costs  # the table is there
+    aloft = _up(snap, 10)
+    air = judged_allowance(player_snapshot(aloft), aloft.tokens[0])
+    # Over the table, whose top the story never gave, and over the wall.
+    assert {"B1", "D3", "G1"} <= set(air.costs)
+
+
+def test_the_prose_brings_the_sojourner_down_after_the_flight() -> None:
+    snap = _walled(_room(you_at=(0, 2)), 10)
+    move = _flight(("A3", "B3", "C3", "D3"), (0, 5, 10, 10))
+    settled = settle(snap, move, [], revision=0)
+    assert settled.update is not None
+    after = apply_all(snap, [settled.update], current_revision=0, seed=1)
+    lands = HeightReport(who="You", height_ft=0)
+    down = settle_heights(after, YOU, [lands], revision=0)
+    assert down is not None
+    landed = apply_all(after, [down], current_revision=0, seed=1).token(YOU)
+    assert landed is not None
+    assert landed.z_ft is None
+    assert settle_heights(after, YOU, [], revision=0) is None
+    still = HeightReport(who="You", height_ft=10)
+    assert settle_heights(after, YOU, [still], revision=0) is None
+
+
+def test_the_drawn_flight_says_what_it_passes_over_and_under() -> None:
+    snap = _room(you_at=(0, 0))
+    beam = Feature(
+        feature_id="beam",
+        kind="beam",
+        label="beam",
+        squares=((2, 0),),
+        blocks_step=True,
+        bottom_ft=20,
+        top_ft=21,
+    )
+    table = snap.features[1].model_copy(update={"top_ft": 3})
+    snap = snap.model_copy(update={"features": (snap.features[0], table, beam)})
+    text = move_text(snap, _sq("A1", "B1", "C1"), (0, 5, 5))
+    assert "passes over table" in text
+    assert "passes under beam" in text
+
+
+def test_flying_over_a_pit_is_drawn_where_walking_in_is_not(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    snap = _room().model_copy(
+        update={"pits": (Pit(pit_id="shaft", squares=((2, 1),), depth_ft=10),)}
+    )
+    session, service = db
+    _begin(session, snap)
+    over = DrawnRoute(squares=("A2", "B2", "C2"), z_ft=(0, 0, 0))
+    assert service.check(STORY, over).move is not None
+    into = DrawnRoute(squares=("A2", "B2", "C2"), z_ft=(0, 0, -10))
+    with pytest.raises(RouteRefused) as no:
+        service.check(STORY, into)
+    assert no.value.reason == PIT_IN_WAY
+
+
+def test_the_sojourners_height_waits_for_their_drawn_move(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    session, _ = db
+    recorder = NarrationRecorder(
+        lambda _sid: PartyMember(ref=party_ref(STORY), label="You"), clock=lambda: NOW
+    )
+    rise = HeightReport(who="you", height_ft=10)
+    moving = recorder.record(session, STORY, [rise], turn_id=None, moving=True)
+    assert (moving.rises, moving.staged) == ([rise], [])
+    assert recorder.record(session, STORY, [rise], turn_id=None).rises == []

@@ -36,7 +36,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from afterworlds.mapper import coords, store
+from afterworlds.mapper import coords, heights, store
 from afterworlds.mapper.models import (
     MapRecord,
     RefineArea,
@@ -91,6 +91,7 @@ from afterworlds.pipeline.rpg.movement import (
     DOOR_SHUT_PREFIX,
     EFFECT_HELD,
     HOUSE_RULE_SQUEEZING,
+    IN_THE_AIR,
     NOT_AT_START,
     NOT_YOURS,
     OUT_OF_MOVEMENT,
@@ -128,11 +129,11 @@ from afterworlds.pipeline.rpg.reactions import (
     READY_PREFIX,
     OpportunityTrigger,
     ReactorRefusal,
+    along,
     can_shut,
     creature_tokens,
     eligible_reaches,
     entries_into,
-    gap_ft,
     in_order,
     opportunity_triggers,
     ready_trigger_id,
@@ -165,6 +166,11 @@ _MOVE_VERBS = re.compile(
     r"jog|stride|edge|retreat|back away|charge)(?:s|es|ed|ing)?\b",
     re.IGNORECASE,
 )
+_CLIMB_VERBS = re.compile(
+    r"\b(?:climb|clamber|duck|crawl)(?:s|ed|ing)?\b.*"
+    r"\b(?:onto|on to|up to|atop|on top of|under|underneath|beneath|below)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -174,6 +180,9 @@ class DrawnRoute:
     squares: tuple[str, ...]
     dash: bool = False
     disengage: bool = False
+    #: How high the character is at each square, in feet, where the view gave
+    #: a choice: on top of a balcony or beneath it, or through the air.
+    z_ft: tuple[int, ...] | None = None
     #: The ``view_hash`` of the view the route was drawn on.
     view_hash: str | None = None
 
@@ -444,11 +453,7 @@ class SpatialTurnService:
             if not _MOVE_VERBS.search(user_input):
                 return SceneTurn(record, revision, player, text, mover, None)
             return self._from_sketch(record, revision, user_input, mover, spent)
-        words = (
-            route_from_words(user_input, player, mover.profile, mover.rules)
-            if _MOVE_VERBS.search(user_input)
-            else None
-        )
+        words = _route_named(user_input, player, mover)
         if drawn is None and words is not None and words.area is not None:
             return self._into_area(record, revision, player, text, mover, spent, words)
         warnings: list[str] = []
@@ -467,6 +472,7 @@ class SpatialTurnService:
                 dash=words.dash,
                 disengage=words.disengage,
                 source="words",
+                surfaces=words.surfaces,
             )
         return SceneTurn(
             record, revision, player, text, mover, intent, tuple(warnings), spent
@@ -528,6 +534,7 @@ class SpatialTurnService:
                 dash=words.dash,
                 disengage=words.disengage,
                 source="words",
+                surfaces=words.surfaces,
             )
         return SceneTurn(
             record,
@@ -726,7 +733,11 @@ class SpatialTurnService:
         if token is None or token.square != route[0]:
             raise RouteRefused(NOT_AT_START, coords.label(route[0]))
         return MoveIntent(
-            route=route, dash=drawn.dash, disengage=drawn.disengage, source="drawn"
+            route=route,
+            dash=drawn.dash,
+            disengage=drawn.disengage,
+            source="drawn",
+            surfaces=_surfaces(player, token, route, drawn.z_ft),
         )
 
     # -- adjudication and staging ----------------------------------------------
@@ -858,6 +869,7 @@ class SpatialTurnService:
                 document=document,
                 creatures=creatures,
                 opened=opened,
+                surfaces=scene.intent.surfaces,
             )
             # Issue #211 M2c: a creature's Ready the move sets off as it
             # enters the squares readied for, which Disengage doesn't stop.
@@ -870,6 +882,7 @@ class SpatialTurnService:
                 document=document,
                 creatures=creatures,
                 opened=opened,
+                surfaces=scene.intent.surfaces,
             )
         except ReactorRefusal as exc:
             # #231 M1 (AC6): the refusal reaches the player, so a reactor the
@@ -1181,6 +1194,7 @@ class SpatialTurnService:
             paused_by=paused.trigger_id,
             carried=_pair(carried),
             hop=hop_data(scene.intent.coarse_hop),
+            surfaces=tuple((coords.label(s), z) for s, z in scene.intent.surfaces),
         )
 
     def walk_on(
@@ -1950,8 +1964,7 @@ class SpatialTurnService:
         sees = sees_at(
             truth,
             reactor=reactor,
-            mover_token=mover.token_id,
-            square=square,
+            mover=along(truth, mover, outcome.travelled, intent.surfaces)[step],
             doors=doors,
         )
         if sees is False:
@@ -2032,12 +2045,13 @@ class SpatialTurnService:
             return None
         walked, _ = planned(truth, known, profile, rules, intent)
         opened = opened_doors(walked)
+        path = along(truth, mover, outcome.travelled, intent.surfaces)
         hits: list[tuple[CharacterPause, int]] = []
         for reactor, ref, subject, held, entries in candidates:
             for step in entries:
                 pause = cls._ready_lands(
                     truth,
-                    mover,
+                    path[step],
                     outcome.travelled[step],
                     step,
                     # A Ready comes as the creature enters the square,
@@ -2075,7 +2089,8 @@ class SpatialTurnService:
         subject: TurnSubject,
         held: ReadiedAction,
     ) -> CharacterPause | None:
-        """The Ready's pause where the mover enters its squares on *square*,
+        """The Ready's pause where *mover*, placed there, enters its squares
+        on *square*,
         or ``None`` when the character can't make the response there: they
         don't see the creature, the readied weapon has no ammunition left to
         fire, the creature is beyond the readied melee weapon's reach or the
@@ -2098,7 +2113,7 @@ class SpatialTurnService:
             except LookupError:
                 return None
             if farthest is not None:
-                gap = gap_ft(mover, square, reactor)
+                gap = heights.distance_between_ft(truth, mover, reactor)
                 if gap is None or gap > farthest:
                     return None
             reach = weapon_reach or 0
@@ -2111,8 +2126,7 @@ class SpatialTurnService:
         sees = sees_at(
             truth,
             reactor=reactor,
-            mover_token=mover.token_id,
-            square=square,
+            mover=mover,
             doors=doors,
         )
         if sees is False:
@@ -2253,7 +2267,8 @@ class SpatialTurnService:
                 f"where {mover.token_id} stops at the edge of "
                 f"{pause.token_id}'s reach can't be placed on its route",
             )
-        distance = gap_ft(mover, end, reactor)
+        there = along(truth, mover, leg.travelled)[-1]
+        distance = heights.distance_between_ft(truth, there, reactor)
         if distance is None:
             raise AdjudicationRefusal(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -2351,6 +2366,46 @@ def _creature_knows(truth: Snapshot, aware_of: tuple[str, ...]) -> Snapshot:
 
 class _FallAhead(Exception):  # noqa: N818 — a signal, not an error
     """The rest of a paused move reached a fall (issue #211 M2b2)."""
+
+
+def _route_named(text: str, player: Snapshot, mover: Mover) -> WordsRoute | None:
+    """The route *text* names, when it tells of a move. Climbing onto or
+    ducking under something is one only for what has a top and an underside:
+    climbing onto a table moves no one on the map."""
+    if _MOVE_VERBS.search(text):
+        return route_from_words(text, player, mover.profile, mover.rules)
+    if _CLIMB_VERBS.search(text):
+        found = route_from_words(text, player, mover.profile, mover.rules)
+        return found if found is not None and found.surfaces else None
+    return None
+
+
+def _surfaces(
+    player: Snapshot,
+    token: Token,
+    route: tuple[Square, ...],
+    z_ft: tuple[int, ...] | None,
+) -> tuple[tuple[Square, int], ...]:
+    """The surfaces a drawn route with heights walks on. One that leaves them
+    is a flight, which no rule plays yet, so it is refused, never begun."""
+    if z_ft is None:
+        return ()
+    if len(z_ft) != len(route):
+        raise RouteRefused("a route gives a height for each of its squares")
+    if z_ft[0] != heights.z_of(player, token):
+        raise RouteRefused(NOT_AT_START, coords.label(route[0]))
+    walked = heights.crossing_heights(player, token, route)
+    chosen = []
+    for s, z, level in zip(route[1:], z_ft[1:], walked[1:], strict=True):
+        placed = heights.at_height(player, token, s, z)
+        if z == level and not heights.is_aloft(player, placed):
+            continue
+        if player.pit_at(s) is not None and z == level:
+            continue  # over a pit it jumps
+        if heights.is_aloft(player, placed) or z not in heights.surfaces(player, s):
+            raise RouteRefused(IN_THE_AIR, coords.label(s))
+        chosen.append((s, z))
+    return tuple(chosen)
 
 
 class _NoFallDice:

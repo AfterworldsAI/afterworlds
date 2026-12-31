@@ -29,6 +29,7 @@ from afterworlds.mapper.narration import PartyMember, place_seed, slug, translat
 from afterworlds.mapper.views import player_snapshot, text_view
 from afterworlds.models.spatial_narration import (
     EnterPlace,
+    HeightReport,
     PlannedHeights,
     SpatialReport,
     StopReport,
@@ -49,6 +50,9 @@ class NarrationRecord:
     #: Where the prose stopped a drawn move (Branching Mode): not facts
     #: about a place, so the caller settles them against the move.
     stops: list[StopReport] = field(default_factory=list)
+    #: How high the prose left the Sojourner whose drawn move is still to be
+    #: settled, handed back for the same reason.
+    rises: list[HeightReport] = field(default_factory=list)
 
 
 class NarrationRecorder:
@@ -87,6 +91,7 @@ class NarrationRecorder:
         path: store.Path = None,
         branching: bool = False,
         planned: Sequence[PlannedHeights] = (),
+        moving: bool = False,
     ) -> NarrationRecord:
         """Stage *reports* in *session*. With *hold_place* (play waits on a
         roll or reaction) the party can't go to another place: such an
@@ -94,12 +99,23 @@ class NarrationRecorder:
         that branch of the story. A *branching* story notes the place entered
         at *node_id*, so each branch keeps its own scene. The Planner's
         *planned* heights fill in what the story leaves out of the place the
-        party ends the Turn in (issue #211, flight). ``stop`` reports
+        party ends the Turn in (issue #211, flight). While a drawn move is
+        *moving* the Sojourner, the heights the prose gives them are handed
+        back too, for after it settles. ``stop`` reports
         are handed back in :attr:`NarrationRecord.stops`. Raises only for a
         store failure."""
         out = NarrationRecord()
         out.stops = [r for r in reports if isinstance(r, StopReport)]
         reports = [r for r in reports if not isinstance(r, StopReport)]
+        if moving:
+            member = self._party_reader(story_id)
+            name = slug(member.label) if member is not None else ""
+            out.rises = [
+                r
+                for r in reports
+                if isinstance(r, HeightReport) and slug(r.who) == name
+            ]
+            reports = [r for r in reports if r not in out.rises]
         if not reports and not planned:
             return out
         active = store.active_scene(session, story_id, path)

@@ -55,6 +55,7 @@ it.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -64,12 +65,11 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatureAttackRange,
     EntrySection,
 )
-from afterworlds.mapper import coords
+from afterworlds.mapper import coords, heights
 from afterworlds.mapper.geometry import (
-    distance_to_token_ft,
     edge_between,
     lit_areas,
-    visible_squares,
+    seen_squares,
 )
 from afterworlds.mapper.models import (
     Snapshot,
@@ -96,6 +96,7 @@ from afterworlds.services.dnd5e_state.coordination import (
 from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
 
 __all__ = [
+    "along",
     "OpportunityTrigger",
     "ReactorRefusal",
     "can_shut",
@@ -253,12 +254,23 @@ def _eligible(creature: TurnCreature) -> list[CreatureAttackFact]:
     return out
 
 
-def _at(snap: Snapshot, token_id: str, square: Square, doors: set[str]) -> Snapshot:
-    """*snap* with token *token_id* standing on *square* and *doors* open."""
-    tokens = tuple(
-        t.model_copy(update={"square": square}) if t.token_id == token_id else t
-        for t in snap.tokens
-    )
+def along(
+    snap: Snapshot,
+    mover: Token,
+    travelled: Sequence[Square],
+    surfaces: tuple[tuple[Square, int], ...] = (),
+) -> list[Token]:
+    """*mover* where it is at each square of *travelled*, as high as the move
+    has it there: on the surface it stands on, or over a pit it jumps."""
+    at = heights.crossing_heights(snap, mover, travelled, dict(surfaces))
+    return [
+        heights.at_height(snap, mover, s, z) for s, z in zip(travelled, at, strict=True)
+    ]
+
+
+def _at(snap: Snapshot, placed: Token, doors: set[str]) -> Snapshot:
+    """*snap* with the mover as *placed* and *doors* open."""
+    tokens = tuple(placed if t.token_id == placed.token_id else t for t in snap.tokens)
     features = tuple(
         f.model_copy(update={"state": "open"}) if f.feature_id in doors else f
         for f in snap.features
@@ -272,7 +284,7 @@ def _sees(
     """Whether *reactor* geometrically sees any square *mover* occupies, one of
     them lit (``None``: it sees only dark ones, so sight there is not
     judged)."""
-    seen = {s for r in token_squares(reactor) for s in visible_squares(snap, r)}
+    seen = seen_squares(snap, reactor, mover)
     visible = [s for s in token_squares(mover) if s in seen]
     if not visible:
         return False
@@ -287,39 +299,18 @@ def sees_at(
     snap: Snapshot,
     *,
     reactor: Token,
-    mover_token: str,
-    square: Square,
+    mover: Token,
     doors: set[str],
 ) -> bool | None:
-    """Whether *reactor* sees the mover standing on *square*, with *doors*
+    """Whether *reactor* sees *mover* where it is placed, with *doors*
     open, judged as :func:`opportunity_triggers` judges a creature reactor's
     sight (``None``: only dark squares of it are in view)."""
-    scene = _at(snap, mover_token, square, doors)
-    placed = scene.token(mover_token)
-    assert placed is not None  # noqa: S101 — _at keeps the mover
-    return _sees(scene, reactor, placed, lit_areas(scene))
-
-
-def gap_ft(mover: Token, anchor: Square, token: Token) -> int | None:
-    """The distance between *token* and *mover* standing at *anchor*."""
-    return _gap(mover, anchor, token)
+    scene = _at(snap, mover, doors)
+    return _sees(scene, reactor, mover, lit_areas(scene))
 
 
 def _reach(attack: CreatureAttackFact) -> int:
     return attack.reach_ft or DEFAULT_REACH_FT
-
-
-def _gap(mover: Token, anchor: Square, token: Token) -> int | None:
-    """The distance between *token* and *mover* standing at *anchor*: the
-    nearest pair of squares the two occupy, so a mover larger than one square
-    counts every square it fills."""
-    gaps = [
-        distance_to_token_ft(s, token)
-        for s in token_squares(mover.model_copy(update={"square": anchor}))
-    ]
-    if not gaps or any(g is None for g in gaps):
-        return None
-    return min(g for g in gaps if g is not None)
 
 
 def eligible_reaches(creature: TurnCreature) -> list[int]:
@@ -329,13 +320,13 @@ def eligible_reaches(creature: TurnCreature) -> list[int]:
 
 
 def leaves_reach(
-    travelled: tuple[Square, ...], mover: Token, token: Token, reach_ft: int
+    snap: Snapshot, path: Sequence[Token], token: Token, reach_ft: int
 ) -> bool:
-    """Whether the move along *travelled* (the mover's anchor squares) leaves
-    *reach_ft* of *token* at any step: from within it to beyond it. A gap
-    that can't be measured counts as leaving, so a doubt refuses."""
-    for a, b in zip(travelled, travelled[1:], strict=False):
-        da, db = _gap(mover, a, token), _gap(mover, b, token)
+    """Whether the move along *path* (:func:`along`) leaves *reach_ft* of
+    *token* at any step, up and down included: from within it to beyond it.
+    A gap that can't be measured counts as leaving, so a doubt refuses."""
+    gaps = [heights.distance_between_ft(snap, m, token) for m in path]
+    for da, db in zip(gaps, gaps[1:], strict=False):
         if da is None or db is None:
             return True
         if da <= reach_ft < db:
@@ -344,18 +335,18 @@ def leaves_reach(
 
 
 def _crossings(
-    travelled: tuple[Square, ...],
-    mover: Token,
+    snap: Snapshot,
+    path: Sequence[Token],
     token: Token,
     attacks: list[CreatureAttackFact],
 ) -> list[tuple[int, list[CreatureAttackFact]]]:
-    """Each step of *travelled* (the mover's anchor squares) that leaves the
+    """Each step of *path* (the mover at each square it travels) that leaves the
     reach of one or more of *attacks* (15b-42), with those attacks: from
     within an attack's reach of *token* to beyond it. A mover that comes back
     into a reach and leaves it again leaves it again."""
     out: list[tuple[int, list[CreatureAttackFact]]] = []
-    for i, (a, b) in enumerate(zip(travelled, travelled[1:], strict=False)):
-        da, db = _gap(mover, a, token), _gap(mover, b, token)
+    gaps = [heights.distance_between_ft(snap, m, token) for m in path]
+    for i, (da, db) in enumerate(zip(gaps, gaps[1:], strict=False)):
         if da is None or db is None:
             return []
         crossed = [x for x in attacks if da <= _reach(x) < db]
@@ -555,6 +546,7 @@ def opportunity_triggers(
     document: TurnCoordination,
     creatures: dict[str, TurnCreature],
     opened: tuple[tuple[int, str], ...] = (),
+    surfaces: tuple[tuple[Square, int], ...] = (),
 ) -> tuple[OpportunityTrigger, ...]:
     """Every Opportunity Attack the move along *travelled* (the squares it
     passes, in order, from where it starts) triggers, ordered by where it
@@ -562,7 +554,8 @@ def opportunity_triggers(
     creature each token stands for, read for the Turn; a combatant whose
     creature was not read refuses. *opened* holds each door the move opens,
     with the travelled square from which it stands open: sight and light are
-    judged as the scene stands when the attack happens."""
+    judged as the scene stands when the attack happens. *surfaces* is the
+    move's own (``MoveIntent.surfaces``): reach and sight count height."""
     encounter = document.encounter
     if encounter is None or disengage or len(travelled) < 2:
         return ()
@@ -572,6 +565,7 @@ def opportunity_triggers(
     order = [e.subject for e in encounter.order]
     if _has(mover, ConditionKind.INVISIBLE):
         return ()
+    path = along(snap, moving, travelled, surfaces)
     found: list[tuple[int, int, OpportunityTrigger]] = []
     for token_id, subject in creature_tokens(snap).items():
         token = snap.token(token_id)
@@ -621,15 +615,13 @@ def opportunity_triggers(
         attacks = _eligible(creature)
         if not attacks:
             continue
-        for step, crossed in _crossings(travelled, moving, token, attacks):
+        for step, crossed in _crossings(snap, path, token, attacks):
             square = travelled[step]
             # The scene as it is when the attack happens: a torch the mover
             # carries lights the interruption point's area, and a door the
             # move opened on the way no longer blocks sight.
-            scene = _at(snap, mover_token, square, {d for i, d in opened if i <= step})
-            placed = scene.token(mover_token)
-            assert placed is not None
-            sees = _sees(scene, token, placed, lit_areas(scene))
+            scene = _at(snap, path[step], {d for i, d in opened if i <= step})
+            sees = _sees(scene, token, path[step], lit_areas(scene))
             if sees is False:
                 continue
             if sees is None:
@@ -756,6 +748,7 @@ def ready_triggers(
     document: TurnCoordination,
     creatures: dict[str, TurnCreature],
     opened: tuple[tuple[int, str], ...] = (),
+    surfaces: tuple[tuple[Square, int], ...] = (),
 ) -> tuple[OpportunityTrigger, ...]:
     """Every readied attack a GameMaster creature holds that the move along
     *travelled* sets off (ADR-015b 15b-43): each step at which the mover
@@ -777,6 +770,7 @@ def ready_triggers(
     if moving is None or _has(mover, ConditionKind.INVISIBLE):
         return ()  # the trigger is a circumstance the creature perceives
     order = [e.subject for e in encounter.order]
+    path = along(snap, moving, travelled, surfaces)
     found: list[OpportunityTrigger] = []
     for token_id, subject in creature_tokens(snap).items():
         held = encounter.readied_by(subject)
@@ -838,7 +832,7 @@ def ready_triggers(
                     continue
             else:
                 assert fact is not None  # noqa: S101 — an attack names its entry
-                gap = _gap(moving, square, token)
+                gap = heights.distance_between_ft(snap, path[step], token)
                 if gap is not None:
                     bands = readied_bands(fact, gap)
                     if not bands:
@@ -846,8 +840,7 @@ def ready_triggers(
             sees = sees_at(
                 snap,
                 reactor=token,
-                mover_token=mover_token,
-                square=square,
+                mover=path[step],
                 doors=before,
             )
             if sees is False:

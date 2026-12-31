@@ -1116,9 +1116,13 @@ class MoveContinuation:
     #: through the way after the route's last square, as plain data (the
     #: way, the area, the zone, the crossing square's label, passable).
     hop: dict[str, Any] | None = None
+    #: The surfaces the mover chose where there is more than one, as
+    #: ``(square label, feet)`` (``MoveIntent.surfaces``).
+    surfaces: tuple[tuple[str, int], ...] = ()
 
     def dump(self) -> dict[str, Any]:
         return {
+            **({"surfaces": [list(s) for s in self.surfaces]} if self.surfaces else {}),
             "hop": self.hop,
             "carried": list(self.carried),
             "paused_by": self.paused_by,
@@ -1144,6 +1148,7 @@ class MoveContinuation:
             paused_by=str(data.get("paused_by", "")),
             carried=_carried(data.get("carried")),
             hop=data.get("hop"),
+            surfaces=tuple((str(s), int(z)) for s, z in data.get("surfaces", ())),
         )
 
     def remaining(self, stopped_by: str | None) -> tuple[tuple[str, ...], int | None]:

@@ -4907,6 +4907,18 @@ class OrchestratorService:
         if scene is None or scene.mover is None or scene.intent is None:
             raise RuntimeError("the paused move's map or mover is gone")
         base_mover = scene.mover
+        if continuation.surfaces:
+            # On top of a balcony or beneath it, as the paused move had it.
+            scene = replace(
+                scene,
+                intent=replace(
+                    scene.intent,
+                    surfaces=tuple(
+                        (_parse_square(s), z) for s, z in continuation.surfaces
+                    ),
+                ),
+            )
+        assert scene.intent is not None  # noqa: S101 — checked above
         # The rest goes on through the way only when the Sojourner keeps
         # going (``hop``), but every walk of it passes the route's last square
         # on that way, so a square only passed there (an ally's) is passed.
@@ -6448,6 +6460,7 @@ class OrchestratorService:
                 path=path,
                 branching=branching,
                 planned=planned,
+                moving=branching_scene is not None and branching_scene.move is not None,
             )
             notes = list(recorded.refused)
             if branching and self._branching_scene is not None:
@@ -6464,6 +6477,7 @@ class OrchestratorService:
                             else None
                         ),
                         stops=recorded.stops,
+                        rises=recorded.rises,
                     )
                 )
             elif recorded.stops:

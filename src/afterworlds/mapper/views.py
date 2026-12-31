@@ -279,6 +279,9 @@ class Allowance:
     #: movement is priced or spent, the story judges how far a move gets,
     #: and ``costs`` are drawn distances only.
     judged: bool = False
+    #: Whether a route may be drawn through the air, with heights. Never in
+    #: RPG Mode while no flight rule is played there.
+    flying: bool = False
 
     def as_json(self) -> dict[str, object]:
         body: dict[str, object] = {
@@ -292,6 +295,8 @@ class Allowance:
         if self.judged:
             # Only when set, so every RPG view (and its hash) is unchanged.
             body["judged"] = True
+        if self.flying:
+            body["flying"] = True
         return body
 
 

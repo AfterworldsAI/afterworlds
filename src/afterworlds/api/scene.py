@@ -20,6 +20,7 @@ def drawn_route(move_path: MovePathDTO | None) -> DrawnRoute | None:
         return None
     return DrawnRoute(
         squares=tuple(move_path.squares),
+        z_ft=tuple(move_path.z_ft) if move_path.z_ft is not None else None,
         dash=move_path.dash,
         disengage=move_path.disengage,
         view_hash=move_path.view_hash,
