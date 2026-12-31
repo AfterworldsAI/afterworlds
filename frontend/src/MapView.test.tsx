@@ -1,3 +1,4 @@
+import type { MapSnapshot } from "./mapModel";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -740,6 +741,56 @@ describe("heights on the map (issue #211, flight)", () => {
     expect(onSendMove.mock.calls[0]?.[0]).toMatchObject({
       squares: ["A1", "A1", "A1"],
       z_ft: [10, 5, 0],
+    });
+  });
+
+  it("knows beneath from on top where the floor there is raised", async () => {
+    const scene = yard();
+    const [gallery] = (scene.snapshot as unknown as MapSnapshot).levels;
+    const { underside_ft, ...solid } = gallery!;
+    expect(underside_ft).toBeDefined();
+    const step = { ...solid, level_id: "step", label: "step", height_ft: 4 };
+    const { container } = await show(yard({ levels: [step, gallery!] }));
+    tapSquare(container, "B1");
+    tapSquare(container, "C1");
+    expect(screen.getByRole("radio", { name: "Beneath it" })).toBeChecked();
+    expect(
+      screen.getByText(/Route to C1, beneath gallery\./),
+    ).toBeInTheDocument();
+  });
+
+  it("asks a wide creature too, whichever of its squares is under one", async () => {
+    // Codex review of PR 267: its north-west square, B1, has only the floor.
+    const wide = {
+      token_id: "you",
+      glyph: "Y",
+      side: "party",
+      label: "You",
+      square: [0, 0],
+      footprint: 2,
+    };
+    const high = {
+      level_id: "gallery",
+      kind: "balcony",
+      label: "gallery",
+      squares: [
+        [2, 0],
+        [2, 1],
+      ],
+      height_ft: 15,
+      underside_ft: 14,
+    };
+    const { container, onSendMove } = await show(
+      yard({ tokens: [wide], levels: [high] }),
+    );
+    tapSquare(container, "B1");
+    expect(screen.getByRole("radio", { name: "Beneath it" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "On top of gallery" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send move" }));
+    await waitFor(() => expect(onSendMove).toHaveBeenCalled());
+    expect(onSendMove.mock.calls[0]?.[0]).toMatchObject({
+      squares: ["A1", "B1"],
+      z_ft: [0, 15],
     });
   });
 

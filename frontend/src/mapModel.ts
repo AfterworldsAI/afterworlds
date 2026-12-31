@@ -492,7 +492,7 @@ export function surfacesAt(snap: MapSnapshot, sq: Square): number[] {
 
 /** The squares on the map beneath someone *footprint* squares across whose
  * north-west square is *sq*. */
-function squaresUnder(
+export function squaresUnder(
   snap: MapSnapshot,
   sq: Square,
   footprint: number,

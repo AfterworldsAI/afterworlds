@@ -43,6 +43,7 @@ import {
   sameSquare,
   sketch,
   squaresOf,
+  squaresUnder,
   sunRuns,
   surfaceBelow,
   tokenHeight,
@@ -762,11 +763,16 @@ export default function MapView({
   const end = path.length > 1 && at ? at.square : null;
   const withHeights = needsHeights(snap, path, wide);
   const upAtEnd = at ? at.z - surfaceBelow(snap, at.square, at.z, wide) : 0;
+  const footings = at ? footingsAt(snap, at.square, wide) : [];
+  const topAtEnd = footings[footings.length - 1];
   const levelAtEnd = at
     ? snap.levels.find(
         (lv) =>
           lv.underside_ft !== undefined &&
-          lv.squares.some((s) => sameSquare(s, at.square)),
+          lv.height_ft === topAtEnd &&
+          squaresUnder(snap, at.square, wide).some((sq) =>
+            lv.squares.some((s) => sameSquare(s, sq)),
+          ),
       )
     : undefined;
   const raisedName = levelAtEnd ? levelAtEnd.label || levelAtEnd.level_id : "";
@@ -774,12 +780,12 @@ export default function MapView({
     at !== null &&
     last.flyAt === null &&
     levelAtEnd !== undefined &&
-    footingsAt(snap, at.square, wide).length > 1;
+    footings.length > 1;
   const endsWhere =
     upAtEnd > 0
       ? `, ${upAtEnd} ft up in the air`
       : choosesTop
-        ? at.z > 0
+        ? at.z === topAtEnd
           ? `, on top of ${raisedName}`
           : `, beneath ${raisedName}`
         : "";
@@ -912,7 +918,7 @@ export default function MapView({
                 <input
                   type="radio"
                   name={`${view?.map_id ?? "map"}-side`}
-                  checked={at.z > 0 === onTop}
+                  checked={(at.z === topAtEnd) === onTop}
                   disabled={disabled}
                   onChange={() => changeLeg({ onTop })}
                 />{" "}
