@@ -12,6 +12,7 @@ import {
   feetInTheAir,
   footingsAt,
   heightNotes,
+  highestAt,
   label,
   moverSquare,
   needsHeights,
@@ -347,6 +348,107 @@ describe("heights on the map (issue #211, flight)", () => {
     expect(there[0]?.squares.map(label)).toEqual(["B2", "C2", "D2"]);
     const back = extendLegs(FLAT, allowance, sq("A1"), there, sq("B2"));
     expect(back[0]?.squares.map(label)).toEqual(["B2"]);
+  });
+
+  const JUDGED = {
+    token_id: "t",
+    speed_ft: 0,
+    dash_ft: 0,
+    costs: {},
+    warnings: {},
+    routes: {},
+    judged: true,
+    flying: true,
+    schema_version: 1,
+  } as const;
+
+  it("keeps a flight and its landing when the walk on goes far", () => {
+    const legs: Leg[] = [
+      { squares: [sq("B1")], flyAt: 5 },
+      { squares: [], flyAt: 0 },
+      { squares: [], flyAt: null },
+    ];
+    // The server prices routes from where the move starts, not from here.
+    const routes = { D3: ["A1", "A2", "B3", "C3", "D3"] };
+    const on = extendLegs(
+      FLAT,
+      { ...JUDGED, routes },
+      sq("A1"),
+      legs,
+      sq("D3"),
+    );
+    expect(said(pathOf(FLAT, sq("A1"), 0, on))).toBe(
+      "A1@0 B1@5 B1@0 C2@0 D3@0",
+    );
+    // With no straight way on, nothing drawn is lost.
+    const wall = {
+      ...FLAT,
+      vwalls: Array.from({ length: 12 }, () => "  |" + " ".repeat(10)),
+    };
+    expect(
+      extendLegs(wall, { ...JUDGED, routes }, sq("A1"), legs, sq("D3")),
+    ).toEqual(legs);
+  });
+
+  it("cuts back to a landing with the landing kept", () => {
+    const legs: Leg[] = [
+      { squares: [sq("B1"), sq("C1")], flyAt: 10 },
+      { squares: [], flyAt: 0 },
+      { squares: [sq("D1")], flyAt: null },
+    ];
+    const cut = (to: string) =>
+      said(
+        pathOf(
+          FLAT,
+          sq("A1"),
+          0,
+          extendLegs(FLAT, JUDGED, sq("A1"), legs, sq(to)),
+        ),
+      );
+    expect(cut("C1")).toBe("A1@0 B1@5 C1@10 C1@5 C1@0");
+    expect(cut("B1")).toBe("A1@0 B1@5 B1@10");
+  });
+
+  it("chooses a side of this balcony, not of one passed before it", () => {
+    const two: MapSnapshot = {
+      ...FLAT,
+      levels: [
+        { ...gallery, squares: [sq("B1")] },
+        { ...gallery, level_id: "loft", squares: [sq("D1"), sq("E1")] },
+      ],
+    };
+    const squares = ["B1", "C1", "D1", "E1"].map(sq);
+    const up = chooseSide(two, sq("A1"), 0, [{ squares, flyAt: null }], true);
+    expect(said(pathOf(two, sq("A1"), 0, up))).toBe(
+      "A1@0 B1@0 C1@0 D1@10 E1@10",
+    );
+  });
+
+  it("knows how high someone gets under what is overhead", () => {
+    const [area] = snap.areas;
+    const room: MapSnapshot = {
+      ...withGallery,
+      areas: [{ ...area!, bounds: [0, 0, 20, 20], ceiling_ft: 30 }],
+    };
+    expect(highestAt(room, sq("A1"), 0)).toBe(25);
+    expect(highestAt(room, sq("C1"), 0)).toBe(4);
+    expect(highestAt(room, sq("C1"), 10)).toBe(25);
+    expect(highestAt(withGallery, sq("A1"), 0)).toBe(Infinity);
+  });
+
+  it("goes over no wall above a gate taller than its wall", () => {
+    const edge = { orient: "v" as const, col: 1, row: 0 };
+    const gate: MapSnapshot = {
+      ...FLAT,
+      vwalls: Array.from({ length: 12 }, () => " |" + " ".repeat(11)),
+      features: [{ feature_id: "g", kind: "door", squares: [], edge }],
+      wall_tops: [{ edge, top_ft: 5 }],
+    };
+    expect(stepAllowed(gate, sq("A1"), sq("B1"), 3)).toBe(true);
+    // Down off a deck, the door is beneath it.
+    const wall: MapSnapshot = { ...gate, wall_tops: [] };
+    expect(stepAllowed(wall, sq("A1"), sq("B1"), 0, 10)).toBe(false);
+    expect(stepAllowed(wall, sq("A1"), sq("B1"), 0, 5)).toBe(true);
   });
 
   it("draws a wide door across each of its squares", () => {

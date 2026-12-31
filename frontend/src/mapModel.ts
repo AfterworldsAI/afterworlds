@@ -375,8 +375,14 @@ function doorOn(snap: MapSnapshot, edge: MapEdge): MapFeature | undefined {
 /** Whether a wall the party knows of stands between two orthogonal
  * neighbours. A door's line is a wall in the wall layer, but the door can be
  * passed, so it doesn't block a drawn step. Nor does a wall that ends below
- * someone walking *low* ft up. */
-function walled(snap: MapSnapshot, a: Square, b: Square, low: number): boolean {
+ * someone walking from *low* to *high* ft up, or the other way. */
+function walled(
+  snap: MapSnapshot,
+  a: Square,
+  b: Square,
+  low: number,
+  high = low,
+): boolean {
   let edge: MapEdge;
   if (a[1] === b[1]) {
     edge = { orient: "v", col: Math.max(a[0], b[0]), row: a[1] };
@@ -393,12 +399,21 @@ function walled(snap: MapSnapshot, a: Square, b: Square, low: number): boolean {
   )?.top_ft;
   if (typeof top === "number" && low >= top) return false;
   const door = doorOn(snap, edge);
-  return door === undefined || aboveDoor(snap, door, low);
+  if (door === undefined) return true;
+  // A climb is on the lower side, so the line is crossed as high as it goes.
+  const at = high - low > FEET_PER_SQUARE ? high : low;
+  if (typeof top === "number" && at >= top) return false;
+  return aboveDoor(snap, door, at, top);
 }
 
 /** Whether someone walking *low* ft up over *door* meets the wall above its
- * opening. */
-function aboveDoor(snap: MapSnapshot, door: MapFeature, low: number): boolean {
+ * opening, in a wall that reaches *top*. */
+function aboveDoor(
+  snap: MapSnapshot,
+  door: MapFeature,
+  low: number,
+  top?: number | "full",
+): boolean {
   const edge = door.edge;
   if (edge === null) return false;
   const sides: Square[] = [
@@ -409,28 +424,30 @@ function aboveDoor(snap: MapSnapshot, door: MapFeature, low: number): boolean {
     door.bottom_ft ??
     Math.max(0, ...sides.map((s) => surfacesAt(snap, s)[0] ?? 0));
   const opening = sill + (door.height_ft ?? DOOR_HEIGHT_FT);
+  if (typeof top === "number" && top <= opening) return false;
   return low > sill && low + FEET_PER_SQUARE > opening;
 }
 
 /** A single step the drawing allows (the server checks it again), by someone
- * at least *low* ft up all along it. */
+ * from *low* to *high* ft up along it. */
 export function stepAllowed(
   snap: MapSnapshot,
   a: Square,
   b: Square,
   low = 0,
+  high = low,
 ): boolean {
   const dc = b[0] - a[0];
   const dr = b[1] - a[1];
   if (Math.max(Math.abs(dc), Math.abs(dr)) !== 1) return false;
-  if (dc === 0 || dr === 0) return !walled(snap, a, b, low);
+  if (dc === 0 || dr === 0) return !walled(snap, a, b, low, high);
   const viaCol: Square = [b[0], a[1]];
   const viaRow: Square = [a[0], b[1]];
   return (
-    !walled(snap, a, viaCol, low) &&
-    !walled(snap, viaCol, b, low) &&
-    !walled(snap, a, viaRow, low) &&
-    !walled(snap, viaRow, b, low)
+    !walled(snap, a, viaCol, low, high) &&
+    !walled(snap, viaCol, b, low, high) &&
+    !walled(snap, a, viaRow, low, high) &&
+    !walled(snap, viaRow, b, low, high)
   );
 }
 
@@ -468,21 +485,21 @@ export function traceRoute(
 }
 
 /** The route after a tap on *target*: a tap on the route cuts it back
- * there, a tap beside its end adds one square, and a far tap fills the
- * server's route to the target (path drawing doc). */
+ * there, a tap beside its end adds one square, where *steps* says it can,
+ * and a far tap fills the server's route to the target (path drawing doc). */
 export function extendRoute(
   snap: MapSnapshot,
   allowance: SceneAllowance,
   route: Square[],
   target: Square,
-  low = 0,
+  steps: (a: Square, b: Square) => boolean = (a, b) => stepAllowed(snap, a, b),
 ): Square[] {
   const first = route[0];
   const last = route[route.length - 1];
   if (first === undefined || last === undefined) return route;
   const at = route.findIndex((s) => sameSquare(s, target));
   if (at >= 0) return route.slice(0, at + 1);
-  if (stepAllowed(snap, last, target, low)) return [...route, target];
+  if (steps(last, target)) return [...route, target];
   const traced = traceRoute(allowance, first, target);
   if (traced === null) return route;
   const through = traced.findIndex((s) => sameSquare(s, last));
@@ -571,6 +588,48 @@ function ceilingOver(snap: MapSnapshot, [c, r]: Square): number | undefined {
     ({ bounds: [c0, r0, w, h] }) =>
       c >= c0 && c < c0 + w && r >= r0 && r < r0 + h,
   )?.ceiling_ft;
+}
+
+/** The most feet up someone who is *z* ft up over *sq* gets there, beneath
+ * the ceiling and whatever is raised over them; `Infinity` where neither is
+ * known. */
+export function highestAt(
+  snap: MapSnapshot,
+  sq: Square,
+  z: number,
+  footprint = 1,
+): number {
+  const body = footprint * FEET_PER_SQUARE;
+  let most = Infinity;
+  for (const s of squaresUnder(snap, sq, footprint)) {
+    most = Math.min(most, (ceilingOver(snap, s) ?? Infinity) - body);
+    for (const lv of snap.levels)
+      if (
+        lv.underside_ft !== undefined &&
+        lv.height_ft > z &&
+        holds(lv.squares, s)
+      )
+        most = Math.min(most, lv.underside_ft - body);
+  }
+  return most;
+}
+
+/** Whether a step on foot can be drawn from *a* to *b*: no wall between them
+ * at those heights, and no climb through a level over the lower one. */
+function walks(snap: MapSnapshot, a: Point, b: Point, footprint: number) {
+  const [lower, higher] = a.z < b.z ? [a, b] : [b, a];
+  const through =
+    lower.z !== higher.z &&
+    squaresUnder(snap, lower.square, footprint).some((s) =>
+      snap.levels.some(
+        (lv) =>
+          lv.underside_ft !== undefined &&
+          lv.underside_ft >= lower.z &&
+          lv.underside_ft <= higher.z &&
+          holds(lv.squares, s),
+      ),
+    );
+  return !through && stepAllowed(snap, a.square, b.square, lower.z, higher.z);
 }
 
 /** The heights a walker *footprint* squares across can stand at on *sq*,
@@ -783,9 +842,33 @@ export function extendLegs(
   // would take next: on a bridge, over a low wall.
   const path = pathOf(snap, start, startZ, legs, footprint);
   const from = path[path.length - 1] ?? { square: start, z: startZ };
-  const next = walkedHeight(snap, from, target, footprint, last.onTop);
-  const low = Math.min(from.z, next);
-  const after = extendRoute(snap, allowance, before, target, low);
+  const next = (at: Point, square: Square): Point => ({
+    square,
+    z: walkedHeight(snap, at, square, footprint, last.onTop),
+  });
+  const beside = Math.max(
+    Math.abs(from.square[0] - target[0]),
+    Math.abs(from.square[1] - target[1]),
+  );
+  const standing = surfaceBelow(snap, start, startZ, footprint) === startZ;
+  if (beside > 1 && (!standing || legs.some((leg) => leg.flyAt !== null))) {
+    // The server's routes start where the move does, on foot: from the end of
+    // a flight the walk goes straight on, as far as the target or not at all.
+    let here = from;
+    const line = straightLine(from.square, target);
+    for (const square of line) {
+      const there = next(here, square);
+      if (!walks(snap, here, there, footprint)) return legs;
+      here = there;
+    }
+    return [
+      ...legs.slice(0, -1),
+      { ...last, squares: [...last.squares, ...line] },
+    ];
+  }
+  const after = extendRoute(snap, allowance, before, target, () =>
+    walks(snap, from, next(from, target), footprint),
+  );
   const kept = before.every((s, i) => {
     const other = after[i];
     return other !== undefined && sameSquare(s, other);
@@ -797,15 +880,15 @@ export function extendLegs(
       { ...last, squares: [...last.squares, ...more] },
     ];
   }
+  if (legs.some((leg) => leg.flyAt !== null)) return legs;
   // The server's own route replaced the drawing.
   return [{ ...last, squares: after.slice(1) }];
 }
 
-/** *legs* cut back to the *count*-th square after the start. */
 /** The legs once the player says which side of a balcony the drawn move ends
- * on. A choice covers the line back to the last one: later choices never
- * change squares already chosen, and a walk that was on top by itself stays
- * there until the end. */
+ * on. A choice covers the line back to the last one, or to where this balcony
+ * begins: later choices never change squares already chosen, and a walk that
+ * was on top by itself stays there until the end. */
 export function chooseSide(
   snap: MapSnapshot,
   start: Square,
@@ -825,8 +908,22 @@ export function chooseSide(
     last.onTop === undefined
       ? onTop || at.z !== tops[tops.length - 1]
       : squares.length <= (last.chosenAt ?? 0);
-  if (open || squares.length < 2)
-    return [...legs.slice(0, -1), { ...last, ...chosen }];
+  if (open || squares.length < 2) {
+    let from = squares.length;
+    while (
+      from > 0 &&
+      footingsAt(snap, squares[from - 1] as Square, footprint).length > 1
+    )
+      from -= 1;
+    if (from === 0 || from === squares.length)
+      return [...legs.slice(0, -1), { ...last, ...chosen }];
+    const here = squares.slice(from);
+    return [
+      ...legs.slice(0, -1),
+      { ...last, squares: squares.slice(0, from) },
+      { squares: here, ...chosen, chosenAt: here.length },
+    ];
+  }
   return [
     ...legs.slice(0, -1),
     { ...last, squares: squares.slice(0, -1) },
@@ -834,13 +931,16 @@ export function chooseSide(
   ];
 }
 
+/** *legs* cut back to the *count*-th square after the start, with the climb
+ * or landing drawn there. */
 function cutLegs(legs: Leg[], count: number): Leg[] {
   const out: Leg[] = [];
   let left = count;
   for (const leg of legs) {
+    if (out.length > 0 && left === 0 && leg.squares.length > 0) break;
     out.push({ ...leg, squares: leg.squares.slice(0, left) });
     left -= leg.squares.length;
-    if (left <= 0) break;
+    if (left < 0) break;
   }
   return out;
 }

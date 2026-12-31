@@ -43,9 +43,11 @@ Unknown stays unknown until one of these gives it. The map never guesses a heigh
 - **Two creatures share a square** when their spaces don't overlap up and down. Touching is fine.
 - **Walking** goes to the surface nearest the last, so a walker passes beneath a balcony. Climbing onto
   it is chosen: with the map's "On top of" choice, or by saying so ("I climb onto the gallery"). RPG
-  Mode prices the climb by the existing rule.
+  Mode prices the climb by the existing rule. A climb goes up or down beside it, never through it: from
+  the middle of the space beneath, a walker first comes out from under it.
 - **Standing** takes the whole height of a body above the surface: a balcony overhead, a beam, and above
-  the floor the ceiling. A walk goes beneath a balcony with no room on top of it, and is refused where
+  the floor the ceiling. Everyone placed on the map is given a square, and a side of what is raised
+  there, with that space. A walk goes beneath a balcony with no room on top of it, and is refused where
   neither has it. A creature wider than a square stands on the highest surface under any of its squares.
 - **A low wall** whose top is known is walked over by someone above it on both sides (a bridge), straight
   or at its corner. A wall of unknown height stops a walk.
@@ -67,14 +69,19 @@ Unknown stays unknown until one of these gives it. The map never guesses a heigh
   ledge or a thing of known height stops of the four gives none, half, three-quarters or full, in place
   of the thing's stated cover. With no heights on the map, sight is computed exactly as before, and a wall
   told to be very high hides exactly what one of unknown height does.
-- **A height told later** never leaves someone inside what it changes. Whoever it would cut through goes
-  to the nearest place they fit; where there is none the change is refused and noted.
+- **A height told later** never leaves someone inside what it changes. Whoever a thing, a level or a pit
+  would cut through goes to the nearest place they fit; where there is none the change is refused and
+  noted. A ceiling lower than a ledge or a creature in the air already there is refused, and so is a ledge
+  above a known ceiling. What one Turn tells is taken together: a ceiling refused because of a creature
+  that lands or leaves in the same Turn is tried again after it.
+- **Landing** over someone brings a creature down on the nearest free square beside them.
 
 ## What the player is shown
 
 Heights reach the player view only for what the party sees or has explored. A hidden pit, creature or
 beam is in no preview, badge, warning, refusal or text. A creature standing over a hidden pit reads as
-standing. The view shows every seen creature over a square side by side, a height tag on each one in the
+standing, prose that lands someone there leaves them standing on what looks like floor, and a creature
+down inside one isn't shown at all. The view shows every seen creature over a square side by side, a height tag on each one in the
 air, dashed outlines for what has space beneath it, wide doors at their width, and the known heights in
 words.
 

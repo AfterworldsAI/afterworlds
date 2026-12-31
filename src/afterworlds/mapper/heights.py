@@ -144,6 +144,14 @@ def z_of(snap: Snapshot, token: Token) -> int | None:
     return _top_of(snap, token_squares(token))
 
 
+def as_told(snap: Snapshot) -> Snapshot:
+    """*snap* without the pits no one has found: the floor as the party, and
+    the story told to it, takes it to be."""
+    if not any(p.hidden for p in snap.pits):
+        return snap
+    return snap.model_copy(update={"pits": tuple(p for p in snap.pits if not p.hidden)})
+
+
 def surface_under(snap: Snapshot, token: Token) -> int | None:
     """The surface beneath *token* (what it stands on, or would land on)."""
     z = z_of(snap, token)
@@ -226,6 +234,24 @@ def room_to_stand(
         a is not None and a.ceiling_ft is not None and a.ceiling_ft < z_ft + body
         for a in areas
     )
+
+
+def through_level(
+    snap: Snapshot,
+    a: Iterable[Square],
+    a_ft: int,
+    b: Iterable[Square],
+    b_ft: int,
+) -> bool:
+    """Whether a climb on foot between squares *a*, *a_ft* up, and *b*, *b_ft*
+    up, goes through a raised level: one over the lower of the two, where the
+    climb is, with its underside between them. Up from beside a balcony, or
+    down to beside it, meets none."""
+    low, high = min(a_ft, b_ft), max(a_ft, b_ft)
+    if low == high or not snap.levels:
+        return False
+    lower = a if a_ft < b_ft else b
+    return any(low <= under <= high for s in lower for under, _, _ in slabs(snap, s))
 
 
 def cramped(snap: Snapshot, token: Token) -> bool:
@@ -550,10 +576,20 @@ def above_doorway(snap: Snapshot, edge: Edge, body: int, *z_ft: int) -> bool:
     door = snap.door_at(edge)
     if door is None or door.hidden:
         return False
-    low, sill = min(z_ft), sill_ft(snap, door)
-    if low <= sill or low + body <= sill + door_size(door)[1]:
+    # A step up or down is taken on the threshold; a climb is on the lower
+    # side, so the line itself is crossed at the height of the higher.
+    climbs = max(z_ft) - min(z_ft) > FEET_PER_SQUARE
+    at, sill = max(z_ft) if climbs else min(z_ft), sill_ft(snap, door)
+    if at <= sill or at + body <= sill + door_size(door)[1]:
         return False
-    return not passes_over(snap, edge, *z_ft)
+    return not no_lintel(snap, edge, door) and not passes_over(snap, edge, at)
+
+
+def no_lintel(snap: Snapshot, edge: Edge, door: Feature) -> bool:
+    """Whether the wall *door* stands in is known to end no higher than its
+    opening, so nothing is over it."""
+    top = wall_top(snap, edge) if snap.wall_tops else None
+    return isinstance(top, int) and top <= sill_ft(snap, door) + door_size(door)[1]
 
 
 def sill_ft(snap: Snapshot, door: Feature) -> int:
@@ -602,7 +638,9 @@ def line_fact(
             # On the threshold: whoever walks through a doorway passes,
             # and whether it is too small for them is Sojourn's.
             return LineFact(False, door=shown)
-        if low >= sill and high <= sill + door_size(shown)[1]:
+        if low >= sill and (
+            high <= sill + door_size(shown)[1] or no_lintel(snap, edge, shown)
+        ):
             return LineFact(False, door=shown)
     if top is None:
         floors = [

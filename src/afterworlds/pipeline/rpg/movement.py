@@ -47,6 +47,7 @@ from afterworlds.mapper.models import (
     SpatialUpdate,
     Square,
     Token,
+    door_lines,
     door_sides,
     token_squares,
 )
@@ -188,6 +189,8 @@ PIT_JUMP = "can't jump from the bottom of a pit"
 EFFECT_HELD = "an effect on you changes how you move"
 #: Moving through the air is not played yet: a flight begun would have no
 #: rule to end it (issue #211, flight).
+#: A climb with a balcony over it: it goes round, not through.
+THROUGH_FLOOR = "a floor in the way overhead"
 IN_THE_AIR = "moving through the air isn't on the map yet"
 REFUSALS = frozenset(
     {
@@ -200,6 +203,7 @@ REFUSALS = frozenset(
         WALL,
         CORNER,
         SOLID,
+        THROUGH_FLOOR,
         LOCKED,
         SECOND_DOOR,
         OCCUPIED_END,
@@ -557,12 +561,14 @@ def crossing_stop(
     walked_ft: int,
     *,
     dash: bool,
+    leaving: tuple[Square, int] | None = None,
 ) -> str | None:
     """Why the mover, after *walked_ft* of the gridded route, could not take
     the step through *hop*'s way as *snap* has the way: shut
-    (``way:<label>``), too narrow (``narrow:<label>``) or too little
-    movement left (:data:`OUT_OF_MOVEMENT`); ``None`` when it can (issue
-    #211)."""
+    (``way:<label>``), too narrow (``narrow:<label>``), not at the height the
+    mover is as it leaves the route's last square (*leaving*, with its feet;
+    ``above:<label>``) or too little movement left (:data:`OUT_OF_MOVEMENT`);
+    ``None`` when it can (issue #211)."""
     way = snap.feature(hop.via)
     label = way.label if way is not None and way.label else hop.via
     if way is not None and way.state not in (None, "open", "broken"):
@@ -570,9 +576,29 @@ def crossing_stop(
     fits = way.fits if way is not None else None
     if crossing_ft(profile, rules, fits) is None:
         return f"narrow:{label}"
+    mover = snap.token(profile.token_id)
+    if leaving is not None and way is not None and mover is not None:
+        square, at_ft = leaving
+        body = heights.body_ft(mover.footprint)
+        if any(
+            heights.above_doorway(snap, e, body, at_ft)
+            for e in door_lines(way)
+            if square in e.sides()
+        ):
+            return f"above:{label}"
     if not can_cross(profile, rules, walked_ft, dash=dash, fits=fits):
         return OUT_OF_MOVEMENT
     return None
+
+
+def left_from(
+    snap: Snapshot, token_id: str, w: Walk, end: Square
+) -> tuple[Square, int]:
+    """Where *w* leaves the mover and how high, for :func:`crossing_stop`."""
+    if w.steps:
+        return end, w.steps[-1].z_ft
+    mover = snap.token(token_id)
+    return end, (heights.z_of(snap, mover) if mover is not None else None) or 0
 
 
 @dataclass(frozen=True)
@@ -642,6 +668,19 @@ def _blocked(snap: Snapshot, square: Square, z_ft: int, body: int) -> bool:
     """Whether a thing at *square* is in the way of a creature *body* feet
     high standing at *z_ft*: one overhead is not."""
     return heights.thing_blocking(snap, square, (z_ft, z_ft + body)) is not None
+
+
+def _overhead(snap: Snapshot, squares: Iterable[Square], z_ft: int, body: int) -> bool:
+    """Whether a thing held up over any of *squares* is known to be in the way
+    of a creature *body* feet high standing at *z_ft*."""
+    return any(
+        f.blocks_step
+        and f.bottom_ft is not None
+        and s in f.squares
+        and heights.in_the_way(snap, f, s, (z_ft, z_ft + body))
+        for f in snap.features
+        for s in squares
+    )
 
 
 def _fits_on(snap: Snapshot, a: Square, b: Square) -> str | None:
@@ -787,6 +826,10 @@ def walk(
             return OFF_MAP, None
         if known.char(b) in "# " or _blocked(known, b, z, body):
             return SOLID, None
+        if len(cover(b)) > 1 and _overhead(known, cover(b), z, body):
+            return SOLID, None
+        if heights.through_level(known, cover(a), here_ft, cover(b), z):
+            return THROUGH_FLOOR, None
         if a[0] != b[0] and a[1] != b[1]:
             cut = _corner_cut(known, a, b, z, body, here_ft)
             return (CORNER if cut else None), None
@@ -1137,6 +1180,7 @@ def walk(
             hop,
             total - surcharge,
             dash=intent.dash if cross_dash is None else cross_dash,
+            leaving=(end, here_ft),
         )
         is None
     )
@@ -1534,10 +1578,11 @@ _BENEATH = re.compile(r"\b(?:under|underneath|beneath|below)(?:\s+the)?\s*$")
 
 
 def _onto_or_beneath(
-    lowered: str, player: Snapshot, origin: Square
+    lowered: str, player: Snapshot, mover: Token, origin: Square
 ) -> tuple[str, Square, tuple[tuple[Square, int], ...]] | None:
     """The raised level the words say to go onto or beneath, as its name, the
-    square of it nearest *origin*, and the surface chosen on its squares."""
+    square of it nearest *origin*, and the surface chosen on its squares. From
+    the other side of it, another of its squares: the mover goes round."""
     found: list[tuple[int, str, Level, bool]] = []
     for lv in player.levels:
         if lv.underside_ft is None or not lv.label or not lv.squares:
@@ -1552,14 +1597,19 @@ def _onto_or_beneath(
         return None
     _, name, level, onto = max(found, key=lambda f: f[0])
     open_ = [s for s in level.squares if player.char(s) not in "# "]
-    if not open_:
+    here = heights.z_of(player, mover)
+    if origin in open_ and (here == level.height_ft) is not onto:
+        others = [s for s in open_ if s != origin]
+    else:
+        others = open_
+    if not others:
         return None
 
     def near(s: Square) -> tuple[int, int, Square]:
         across, down = abs(s[0] - origin[0]), abs(s[1] - origin[1])
         return max(across, down), across + down, s
 
-    goal = min(open_, key=near)
+    goal = min(others, key=near)
     return (
         name,
         goal,
@@ -1639,7 +1689,7 @@ def route_from_words(
     found.sort(key=lambda f: f[0])
     goals = [f for f in found if not f[3]]
     surfaces: tuple[tuple[Square, int], ...] = ()
-    raised = _onto_or_beneath(lowered, player, mover.square)
+    raised = _onto_or_beneath(lowered, player, mover, mover.square)
     if not goals:
         if raised is None:
             return None
@@ -1847,6 +1897,8 @@ def _player_reason(stopped_by: str | None) -> str | None:
         # Issue #211: the way into a sketched area is built for a creature
         # two or more sizes smaller than the mover.
         "narrow": "the way in is too narrow",
+        # The way in is beneath the balcony the mover is on.
+        "above": "the way in is below you",
     }.get(kind, kind)
 
 

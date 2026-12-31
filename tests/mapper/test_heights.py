@@ -46,7 +46,7 @@ from afterworlds.mapper.updates import (
     footprint_free,
 )
 from afterworlds.mapper.views import player_snapshot, text_view
-from tests.mapper.test_flight_contract import SIZE, ground, thing, token
+from tests.mapper.test_flight_contract import SIZE, ground, thing, token, with_pit
 
 
 def do(snap: Snapshot, *updates: SpatialUpdate) -> Snapshot:
@@ -849,6 +849,73 @@ def test_someone_hovering_at_floor_height_does_not_give_a_hidden_pit_away() -> N
     )
     plain = explored(put(ground(), HERO, goblin.model_copy(update={"z_ft": None})))
     assert player_snapshot(truth) == player_snapshot(plain)
+
+
+@pytest.mark.parametrize("z", [-20, -15, -5])
+def test_someone_down_in_a_hidden_pit_does_not_give_it_away(z: int) -> None:
+    """On its floor or in the air inside it."""
+    base = with_pit(ground(), "F5", 20, "pit", True)
+    lurker = token("goblin", "F5", 0, "hostile").model_copy(update={"z_ft": z})
+    truth = explored(put(base, HERO, lurker))
+    assert player_snapshot(truth) == player_snapshot(explored(put(base, HERO)))
+
+
+def test_the_floor_beneath_a_balcony_is_seen_through_a_doorway() -> None:
+    """As it is with no balcony there; its top, above the door, is not."""
+    snap = put(doorway(), HERO)
+    loft = Level(
+        level_id="loft",
+        kind="balcony",
+        label="loft",
+        squares=tuple((c, r) for c in (6, 7) for r in range(SIZE)),
+        height_ft=10,
+        underside_ft=9,
+    )
+    under = visible_squares(put(snap, HERO, levels=(loft,)), (4, 4))
+    assert {(6, 4), (7, 4), (8, 4)} <= visible_squares(snap, (4, 4))
+    assert {(6, 4), (7, 4), (8, 4)} <= under
+
+
+@pytest.mark.parametrize("top", [5, 50])
+def test_rock_past_a_wall_of_known_height_is_seen_only_over_it(top: int) -> None:
+    rows = [list(r) for r in ground().terrain]
+    rows[4][10] = "#"
+    for seen, height in ((False, 0), (top == 5, 30)):
+        snap = walled(top, token("hero", "E5", height, "party"))
+        snap = snap.model_copy(update={"terrain": tuple(map("".join, rows))})
+        eyes = (height, height + 5)
+        assert ((10, 4) in visible_squares(snap, (4, 4), viewer_ft=eyes)) is seen
+
+
+def test_a_pillar_told_to_be_tall_is_seen_wherever_an_untold_one_is() -> None:
+    line = Edge(orient="h", col=1, row=1)
+    for top in (None, 500):
+        pillar = Feature(
+            feature_id="p",
+            kind="pillar",
+            squares=((0, 0),),
+            blocks_step=True,
+            blocks_sight="full",
+            top_ft=top,
+        )
+        snap = put(wall(ground(), line), features=(pillar,))
+        assert (0, 0) in visible_squares(snap, (2, 3))
+        assert (0, 0) in visible_squares(snap, (4, 1))
+
+
+def test_nothing_is_over_an_open_gate_taller_than_its_wall() -> None:
+    """A 7-ft gate in a 5-ft wall."""
+    gate = doorway()
+    [door] = gate.features
+    assert door.edge is not None
+    low = do(gate, SetWallTop(base_revision=0, edges=(door.edge,), top_ft=5))
+    through = [Point(s, 3) for s in door.edge.sides()]
+    [step] = flight_steps(low, through)
+    assert step.wall_blocks is False and step.door == door
+    a, b = (coords.label(s) for s in door.edge.sides())
+    pair = token("hero", a, 10, "party"), token("goblin", b, 0, "hostile")
+    line = sight_between(put(low, *pair), *pair)
+    assert line is not None and line.obstruction == "none"
 
 
 def test_the_scene_in_words_tells_heights() -> None:

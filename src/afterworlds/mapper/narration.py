@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from afterworlds.mapper import heights
 from afterworlds.mapper.models import (
     DOOR_KINDS,
+    FEET_PER_SQUARE,
     AddArea,
     AddFeature,
     AddLevel,
@@ -42,7 +43,6 @@ from afterworlds.mapper.models import (
     RemoveFeature,
     RemoveToken,
     SetCeiling,
-    SetElevation,
     SetExtent,
     SetFeatureState,
     SetSun,
@@ -51,6 +51,9 @@ from afterworlds.mapper.models import (
     SpatialUpdate,
     Token,
     Zone,
+    door_lines,
+    door_sides,
+    door_width_squares,
 )
 from afterworlds.mapper.refine import (
     RefinementFailed,
@@ -59,7 +62,11 @@ from afterworlds.mapper.refine import (
     clear_aloft,
     settle,
 )
-from afterworlds.mapper.updates import UpdateRefused, apply_all
+from afterworlds.mapper.updates import (
+    UpdateRefused,
+    apply_all,
+    raised_to,
+)
 from afterworlds.mapper.views import STORY_REF
 from afterworlds.models.spatial_narration import (
     CreatureReport,
@@ -166,40 +173,69 @@ def translate(
     land the party too."""
     work = _Work(Translation(snapshot=snap), revision, seed, judged)
     work.plan_rooms(reports)
+    gone = {slug(r.thing) for r in reports if isinstance(r, GoneReport)}
+    dropped: list[tuple[SpatialReport, int, str]] = []
     for report in _in_order(reports):
-        try:
-            if isinstance(report, EnterPlace):
-                work.enter(report, party, reports)
-            elif isinstance(report, RoomReport):
-                work.room(report)
-            elif isinstance(report, LedgeReport):
-                work.ledge(report)
-            elif isinstance(report, PitReport):
-                work.pit(report)
-            elif isinstance(report, DoorReport):
-                work.door(report)
-            elif isinstance(report, ThingReport):
-                work.thing(report)
-            elif isinstance(report, CreatureReport):
-                work.creature(report)
-            elif isinstance(report, StateReport):
-                work.state(report)
-            elif isinstance(report, HeightReport):
-                work.height(report)
-            elif isinstance(report, SunReport):
-                work.sun(report)
-            elif isinstance(report, GoneReport):
-                work.gone(report)
-            # A ``stop`` ends the Sojourner's drawn move (Branching Mode); it
-            # names no new fact about the place, so it has nothing to record.
-        except _Dropped as exc:
-            work.out.refused.append(exc.reason)
+        reason = _applied(work, report, reports, party)
+        if reason is None:
+            continue
+        work.out.refused.append(reason)
+        # What the same Turn says after it may make it fit: the creature that
+        # stood in the way lands or leaves.
+        if not isinstance(report, GoneReport | EnterPlace) and not (
+            isinstance(report, ThingReport | CreatureReport)
+            and slug(report.name) in gone
+        ):
+            dropped.append((report, len(work.out.updates), reason))
+    for report, done, reason in dropped:
+        if len(work.out.updates) > done and (
+            _applied(work, report, reports, party) is None
+        ):
+            work.out.refused.remove(reason)
     for plan in planned:
         try:
             work.planned(plan)
         except _Dropped as exc:
             work.out.refused.append(exc.reason)
     return work.out
+
+
+def _applied(
+    work: _Work,
+    report: SpatialReport,
+    reports: Sequence[SpatialReport],
+    party: PartyMember | None,
+) -> str | None:
+    """Record *report*, one of a Turn's *reports*; why not, when the map
+    can't take it."""
+    try:
+        if isinstance(report, EnterPlace):
+            work.enter(report, party, reports)
+        elif isinstance(report, RoomReport):
+            work.room(report)
+        elif isinstance(report, LedgeReport):
+            work.ledge(report)
+        elif isinstance(report, PitReport):
+            work.pit(report)
+        elif isinstance(report, DoorReport):
+            work.door(report)
+        elif isinstance(report, ThingReport):
+            work.thing(report)
+        elif isinstance(report, CreatureReport):
+            work.creature(report)
+        elif isinstance(report, StateReport):
+            work.state(report)
+        elif isinstance(report, HeightReport):
+            work.height(report)
+        elif isinstance(report, SunReport):
+            work.sun(report)
+        elif isinstance(report, GoneReport):
+            work.gone(report)
+        # A ``stop`` ends the Sojourner's drawn move (Branching Mode); it
+        # names no new fact about the place, so it has nothing to record.
+    except _Dropped as exc:
+        return exc.reason
+    return None
 
 
 def _in_part(area: Area, square: tuple[int, int], part: str) -> bool:
@@ -485,20 +521,42 @@ class _Work:
                     self.room(pending)
                 if self.area_of(other_name) is None:
                     continue
+                drawn, across = self.door_wall(door_name, other_name)
                 hinted = r.model_copy(
                     update={
                         "beside": other_name,
-                        "side": side or self.seeded_side(slug(door_name)),
+                        "side": drawn or side or self.seeded_side(slug(door_name)),
                     }
                 )
                 try:
-                    self._add_room(hinted)
+                    self._add_room(hinted, across=across)
                     return
                 except _Dropped:
                     continue  # no room on that side: laid out apart instead
             self._add_room(r)
         finally:
             self._placing.discard(key)
+
+    def door_wall(
+        self, door_name: str, room_name: str
+    ) -> tuple[WallSide | None, int | None]:
+        """The wall of *room_name* a door recorded before stands in, and the
+        middle of its lines along it once it is drawn."""
+        door_id, room = self.find(door_name), self.area_of(room_name)
+        door = self.snap.feature(door_id) if door_id is not None else None
+        if door is None or room is None:
+            return None, None
+        wall = next(
+            (
+                rel.side
+                for rel in self.snap.coarse.relations
+                if rel.relation == "in_wall"
+                and rel.subject == door_id
+                and rel.object == room.area_id
+            ),
+            None,
+        )
+        return wall, _across(door) if wall is not None else None
 
     def _add_room(self, r: RoomReport, *, across: int | None = None) -> None:
         width, height = ROOM_SIZES[r.size or "medium"]
@@ -579,13 +637,21 @@ class _Work:
 
     def sizes(self, thing_id: str, what: str, **told: int | None) -> None:
         """The sizes the story gives a thing it told of before, where they
-        differ from what the map holds."""
+        differ from what the map holds. One end told past where the map has
+        the other takes the other with it: the thing is as thick as it was."""
         thing = self.snap.feature(thing_id)
         level = self.snap.level(thing_id)
         if level is not None:
             held: dict[str, object] = {"bottom_ft": level.underside_ft}
         elif thing is not None:
             held = {k: getattr(thing, k) for k in told}
+            low, high = thing.bottom_ft, thing.top_ft
+            if low is not None and isinstance(high, int):
+                bottom, top = told.get("bottom_ft"), told.get("top_ft")
+                if bottom is not None and top is None and bottom >= high:
+                    told["top_ft"] = bottom + high - low
+                elif top is not None and bottom is None and 1 <= top <= low:
+                    told["bottom_ft"] = max(1, top - (high - low))
         else:
             return
         new = {k: v for k, v in told.items() if v is not None and v != held.get(k)}
@@ -616,21 +682,9 @@ class _Work:
 
     def raise_to(self, token: Token, up_ft: int, what: str) -> None:
         if token.square is not None:
-            under = heights.surface_under(self.snap, token)
-            assert under is not None  # noqa: S101 — it has a square
-            if heights.z_of(self.snap, token) == under + up_ft:
-                return
-            self._take(
-                [
-                    SetElevation(
-                        base_revision=self.revision,
-                        token_id=token.token_id,
-                        z_ft=under + up_ft,
-                        judged=True,
-                    )
-                ],
-                what,
-            )
+            update = raised_to(self.snap, token, up_ft, base_revision=self.revision)
+            if update is not None:
+                self._take([update], what)
             return
         coarse = self.snap.coarse
         placement = next(
@@ -666,7 +720,7 @@ class _Work:
             )
         z, under = (
             heights.z_of(self.snap, token),
-            heights.surface_under(self.snap, token),
+            heights.surface_under(heights.as_told(self.snap), token),
         )
         return (z or 0) - (under or 0)
 
@@ -678,7 +732,7 @@ class _Work:
             return
         area = self.snap.area(found)
         if area is not None:
-            if area.ceiling_ft is None and not area.open_above:
+            if area.indoors and area.ceiling_ft is None and not area.open_above:
                 self.ceiling(area, plan)
             return
         level, thing = self.snap.level(found), self.snap.feature(found)
@@ -752,7 +806,8 @@ class _Work:
                     self.door_leads(existing, r)
                 if r.state is not None:
                     self.state(StateReport(thing=r.name, state=r.state))
-                self.sizes(existing, r.name, width_ft=r.width_ft, height_ft=r.height_ft)
+                self.sizes(existing, r.name, height_ft=r.height_ft)
+                self.widened(existing, r)
             return
         room = self.ensure_room(r.room)
         door_id = self.fresh_id(r.name)
@@ -790,8 +845,28 @@ class _Work:
             )
         self.add_feature(feature, room, relations, r.name)
 
+    def widened(self, door_id: str, r: DoorReport) -> None:
+        """A door told of before made as wide as the story says, or as much of
+        that as its wall holds, as when it is first drawn."""
+        door = self.snap.feature(door_id)
+        if r.width_ft is None or door is None:
+            return
+        width = r.width_ft
+        while True:
+            try:
+                self.sizes(door_id, r.name, width_ft=width)
+                return
+            except _Dropped:
+                fewer = door_width_squares(width) - 1
+                if fewer < door_width_squares(door.width_ft):
+                    raise
+                width = fewer * FEET_PER_SQUARE
+
     def thing(self, r: ThingReport) -> None:
         found = self.find(r.name)
+        if found is not None and self.snap.level(found) is not None:
+            self.sizes(found, r.name, bottom_ft=r.underside_ft)
+            return
         if found is not None:
             self.thing_moved(found, r)
             if r.what not in DOOR_KINDS:
@@ -845,10 +920,8 @@ class _Work:
         edge = door.edge if door is not None else None
         other = self.area_of(r.leads_to)
         if other is None:
-            # Against the door's wall; across its line where it is drawn.
-            across = None
-            if edge is not None:
-                across = edge.col if edge.orient == "h" else edge.row
+            # Against the door's wall; across its lines where it is drawn.
+            across = _across(door) if door is not None else None
             report = RoomReport(name=r.leads_to, beside=room.label, side=wall.side)
             # Where that has no room, recorded as any room told of.
             with contextlib.suppress(_Dropped):
@@ -856,13 +929,13 @@ class _Work:
             other = self.ensure_room(r.leads_to, beside=room.label, side=wall.side)
         if other.area_id == room.area_id or _facing(room, other) != wall.side:
             return  # the far room lies elsewhere: the door keeps just its wall
-        if edge is not None:
-            a, b = edge.sides()
-            if not (
-                (room.contains(a) and other.contains(b))
-                or (room.contains(b) and other.contains(a))
-            ):
-                return  # its line doesn't open into the far room
+        opens = door is None or any(
+            (room.contains(a) and other.contains(b))
+            or (room.contains(b) and other.contains(a))
+            for a, b in door_sides(door)
+        )
+        if edge is not None and not opens:
+            return  # none of its lines opens into the far room
         self._take(
             [
                 Relate(
@@ -961,6 +1034,8 @@ class _Work:
             return  # the name is a room's or a thing's: not this creature
         if not token.ref.startswith(STORY_REF):
             if self.is_at(token, r):
+                if self.judged and token.side == "party" and r.height_ft is not None:
+                    self.raise_to(token, r.height_ft, r.name)
                 return
             raise _Dropped(f"{r.name}: moves by the rules, not by narration")
         if self.is_at(token, r):
@@ -1163,15 +1238,13 @@ class _Work:
         spot = self.settled(probe, room, token.token_id).feature(probe_id)
         if spot is None or not spot.squares:
             raise _Dropped(f"{what}: no free square in {room.label}")
-        placed = token.model_copy(update={"square": spot.squares[0]})
-        if up_ft:
-            aloft = clear_aloft(self.snap, room, placed, up_ft, near_id)
-            if aloft is None:
-                self.out.refused.append(
-                    f"{what}: no space {up_ft} ft up in {room.label}"
-                )
-            else:
-                placed = aloft
+        given = token.model_copy(update={"square": spot.squares[0]})
+        placed = clear_aloft(self.snap, room, given, up_ft, near_id)
+        if placed is None and up_ft:
+            self.out.refused.append(f"{what}: no space {up_ft} ft up in {room.label}")
+            placed = clear_aloft(self.snap, room, given, 0, near_id)
+        if placed is None:
+            raise _Dropped(f"{what}: no free square in {room.label}")
         self._take([PlaceToken(base_revision=self.revision, token=placed)], what)
 
     def settled(self, probe: Snapshot, room: Area, thing_id: str) -> Snapshot:
@@ -1206,6 +1279,15 @@ def _ids(snap: Snapshot) -> set[str]:
 def _glyph(name: str, *, upper: bool) -> str:
     letter = next((ch for ch in name if ch.isalpha()), "x")
     return letter.upper() if upper else letter.lower()
+
+
+def _across(door: Feature) -> int | None:
+    """Where along its wall the middle of a drawn *door* is."""
+    lines = door_lines(door)
+    if not lines:
+        return None
+    mid = lines[len(lines) // 2]
+    return mid.col if mid.orient == "h" else mid.row
 
 
 def _facing(room: Area, other: Area) -> WallSide | None:

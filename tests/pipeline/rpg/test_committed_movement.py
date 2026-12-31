@@ -7,6 +7,7 @@ from __future__ import annotations
 from afterworlds.mapper import coords
 from afterworlds.mapper.models import Snapshot, Token
 from afterworlds.pipeline.rpg import committed
+from tests.mapper.test_flight_contract import ground
 
 
 def _token(token_id: str, at: str, footprint: int = 1) -> Token:
@@ -21,7 +22,7 @@ def _token(token_id: str, at: str, footprint: int = 1) -> Token:
 
 
 def _snap(*tokens: Token) -> Snapshot:
-    return Snapshot.model_construct(tokens=tokens)
+    return ground().model_copy(update={"tokens": tokens})
 
 
 def _route(*labels: str) -> tuple[tuple[int, int], ...]:

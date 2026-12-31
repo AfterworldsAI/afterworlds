@@ -79,6 +79,7 @@ from afterworlds.mapper.models import (
     door_sides,
     token_squares,
 )
+from afterworlds.mapper.views import PARTY
 from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
 from afterworlds.models.rpg import (
     ResolvedAdjudicationRecord,
@@ -261,8 +262,10 @@ def along(
     surfaces: tuple[tuple[Square, int], ...] = (),
 ) -> list[Token]:
     """*mover* where it is at each square of *travelled*, as high as the move
-    has it there: on the surface it stands on, or over a pit it jumps."""
-    at = heights.crossing_heights(snap, mover, travelled, dict(surfaces))
+    has it there: on the surface it stands on, or over a pit it jumps. The
+    party steps onto a pit it hasn't found as onto floor."""
+    known = heights.as_told(snap) if mover.side == PARTY else snap
+    at = heights.crossing_heights(known, mover, travelled, dict(surfaces))
     return [
         heights.at_height(snap, mover, s, z) for s, z in zip(travelled, at, strict=True)
     ]

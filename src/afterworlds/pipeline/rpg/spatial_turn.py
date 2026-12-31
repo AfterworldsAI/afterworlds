@@ -110,6 +110,7 @@ from afterworlds.pipeline.rpg.movement import (
     crossing_ft,
     crossing_stop,
     explored_after,
+    left_from,
     load_rules,
     lookup_from_index,
     opened_doors,
@@ -1001,6 +1002,9 @@ class SpatialTurnService:
                     hop,
                     w.cost_ft,
                     dash=scene.intent.dash,
+                    leaving=left_from(
+                        scene.truth, scene.mover.profile.token_id, w, travelled[-1]
+                    ),
                 )
                 if kept_by and last > 0 and not _holds(scene, travelled):
                     # Its last square was only passed on the way through (an
@@ -1072,7 +1076,13 @@ class SpatialTurnService:
         if through:
             assert hop is not None  # noqa: S101 — checked above
             if crossing_stop(
-                here.truth, profile, mover.rules, hop, w.cost_ft, dash=intent.dash
+                here.truth,
+                profile,
+                mover.rules,
+                hop,
+                w.cost_ft,
+                dash=intent.dash,
+                leaving=left_from(here.truth, profile.token_id, w, intent.route[-1]),
             ):
                 return None
         return k
@@ -1102,8 +1112,17 @@ class SpatialTurnService:
         # The step through the way is a step like any other: it costs
         # movement (more to squeeze through a way built for a smaller
         # creature), and with too little left the mover stays beside the way.
+        token = truth.token(outcome.token_id)
+        assert token is not None  # noqa: S101 — the move just walked it
+        there = along(truth, token, outcome.travelled, scene.intent.surfaces)[-1]
         why = crossing_stop(
-            truth, profile, rules, hop, outcome.movement_spent_ft, dash=outcome.dash
+            truth,
+            profile,
+            rules,
+            hop,
+            outcome.movement_spent_ft,
+            dash=outcome.dash,
+            leaving=(outcome.final_square, heights.z_of(truth, there) or 0),
         )
         if why is not None:
             return replace(outcome, status="stopped", stopped_by=why)
@@ -1111,9 +1130,7 @@ class SpatialTurnService:
         step_ft = crossing_ft(profile, rules, fits)
         assert step_ft is not None  # noqa: S101 — crossing_stop checked it
         squeezing = squeezes_through(profile, fits)
-        token = truth.token(outcome.token_id)
         area = truth.area(hop.area)
-        assert token is not None  # noqa: S101 — the move just walked it
         bare = token.model_copy(update={"square": None})
         return replace(
             outcome,

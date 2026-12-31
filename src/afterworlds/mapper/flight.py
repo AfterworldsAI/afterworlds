@@ -291,6 +291,7 @@ BELOW = "that is below the surface"
 OBSTACLE = "something is in the way at that height"
 TOO_LOW = "there isn't the height"
 CORNER = "that cuts a corner"
+THROUGH_FLOOR = "there is a floor in the way overhead"
 UNKNOWN_THING = "how high something there reaches isn't known"
 UNKNOWN_ROOM = "how high the space goes isn't known"
 TOO_STEEP = "it rises more than one step"
@@ -345,6 +346,14 @@ def path_refusal(
             return i, SOLID
         found = step(snap, a, b, token.footprint, token.token_id)
         if (dc or dr) and stands(snap, token, a) and stands(snap, token, b):
+            if heights.through_level(
+                snap,
+                _squares(a.square, token.footprint),
+                a.z_ft,
+                _squares(b.square, token.footprint),
+                b.z_ft,
+            ):
+                return i, THROUGH_FLOOR
             ground = _on_foot(snap, a, b, heights.body_ft(token.footprint))
             if ground is not None:
                 return i, ground
@@ -387,6 +396,15 @@ def held_at(snap: Snapshot, token: Token) -> str | None:
     )
 
 
+def below_ceiling(snap: Snapshot, token: Token, z_ft: int) -> int:
+    """*z_ft*, or as high as *token* gets up against a known ceiling lower than
+    that where it is placed."""
+    body = heights.body_ft(token.footprint)
+    areas = (snap.area_at(s) for s in token_squares(token))
+    ceilings = [a.ceiling_ft for a in areas if a is not None and a.ceiling_ft]
+    return min([z_ft, *(c - body for c in ceilings)])
+
+
 def raised(snap: Snapshot, token: Token, up_ft: int) -> Token | None:
     """*token*, standing where it is placed, *up_ft* above the surface there,
     or up against a known ceiling lower than that; ``None`` where something
@@ -394,10 +412,7 @@ def raised(snap: Snapshot, token: Token, up_ft: int) -> Token | None:
     under = heights.surface_under(snap, token)
     if token.square is None or under is None:
         return token
-    body = heights.body_ft(token.footprint)
-    areas = (snap.area_at(s) for s in token_squares(token))
-    ceilings = [a.ceiling_ft for a in areas if a is not None and a.ceiling_ft]
-    z = min([under + up_ft, *(c - body for c in ceilings)])
+    z = below_ceiling(snap, token, under + up_ft)
     if z <= under:
         return token
     up = heights.at_height(snap, token, token.square, z)

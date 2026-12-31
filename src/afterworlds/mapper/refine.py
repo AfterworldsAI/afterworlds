@@ -188,9 +188,14 @@ def _refine(snap: Snapshot, u: RefineArea, seed: int) -> Snapshot:
             raise RefinementFailed(f"{coords.label(sq)} isn't in {area.label}")
         tokens.append(t.model_copy(update={"square": sq}))
     staged = staged.model_copy(update={"tokens": tuple(tokens)})
-    for t in staged.tokens:
-        if t.token_id in placed:
-            _check_room(staged, t)
+    staged = staged.model_copy(
+        update={
+            "tokens": tuple(
+                standing(staged, t) if t.token_id in placed else t
+                for t in staged.tokens
+            )
+        }
+    )
     # A creature told of in the air goes up over the square it was given.
     up = {
         p.token_id: p.height_ft
@@ -386,7 +391,7 @@ def _seeded_placements(
             )
             probe = staged.model_copy(update={"tokens": (*others, trial)})
             try:
-                _check_room(probe, trial)
+                trial = standing(probe, trial)
             except RefinementFailed:
                 continue
             if any(not _beside(probe, sq, b) for b in near):
@@ -402,7 +407,8 @@ def _seeded_placements(
 def clear_aloft(
     snap: Snapshot, area: Area, token: Token, up_ft: int, near: str | None
 ) -> Token | None:
-    """*token*, given a square of *area*, *up_ft* above it: there if that is
+    """*token*, given a square of *area*, *up_ft* above it (standing, for 0):
+    there if that is
     clear, else above the nearest square that is (beside *near*, when it is
     given); ``None`` when none is."""
     at = token.square
@@ -412,7 +418,7 @@ def clear_aloft(
         if near is not None and not _beside(snap, sq, near):
             continue
         try:
-            _check_room(snap, trial)
+            trial = standing(snap, trial)
         except RefinementFailed:
             continue
         aloft = flight.raised(snap, trial, up_ft)
@@ -467,7 +473,32 @@ def _flat(snap: Snapshot, thing: str) -> Snapshot:
     )
 
 
+def standing(snap: Snapshot, token: Token) -> Token:
+    """*token* standing at the square it was given: on top, or where there
+    isn't the space there, on the highest surface beneath that has it. Raises
+    :class:`RefinementFailed` when none does."""
+    assert token.square is not None  # noqa: S101 — the caller placed it
+    top = token.model_copy(update={"z_ft": None})
+    try:
+        _check_room(snap, top)
+        return top
+    except RefinementFailed as exc:
+        squares = [s for s in token_squares(token) if snap.on_map(s)]
+        if len(squares) < len(token_squares(token)):
+            raise
+        for z in sorted(heights.footholds(snap, squares), reverse=True)[1:]:
+            lower = heights.at_height(snap, token, token.square, z)
+            try:
+                _check_room(snap, lower)
+            except RefinementFailed:
+                continue
+            return lower
+        raise exc
+
+
 def _check_room(snap: Snapshot, token: Token) -> None:
+    z = heights.z_of(snap, token) or 0
+    span = (z, z + heights.body_ft(token.footprint))
     for s in token_squares(token):
         if not snap.on_map(s) or snap.char(s) in "# _":
             raise RefinementFailed(
@@ -480,11 +511,11 @@ def _check_room(snap: Snapshot, token: Token) -> None:
                 )
         # A thing no one can step into (a pillar, a boulder) holds its square;
         # a beam overhead leaves it free.
-        if heights.blocks_standing(snap, s, token.footprint):
+        if heights.thing_blocking(snap, s, span) is not None:
             raise RefinementFailed(
                 f"{token.label or token.token_id} has no room at {coords.label(s)}"
             )
-    # On top of a balcony only with the height above it to stand.
+    # On or beneath a balcony only with the height to stand.
     if heights.cramped(snap, token) and token.square is not None:
         raise RefinementFailed(
             f"{token.label or token.token_id} has no room at"

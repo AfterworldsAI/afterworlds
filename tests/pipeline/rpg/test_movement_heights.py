@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import pytest
 
-from afterworlds.mapper import coords, heights
+from afterworlds.mapper import coords, flight, heights
 from afterworlds.mapper.geometry import sight_between
 from afterworlds.mapper.models import (
     Edge,
@@ -25,6 +25,7 @@ from afterworlds.mapper.models import (
 )
 from afterworlds.mapper.updates import UpdateRefused, apply_all
 from afterworlds.mapper.views import player_snapshot
+from afterworlds.pipeline.rpg.committed import entered
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.movement import (
     DIFFICULT_LANDING,
@@ -34,12 +35,15 @@ from afterworlds.pipeline.rpg.movement import (
     OVER_BUDGET,
     SOLID,
     THROUGH_CREATURE,
+    THROUGH_FLOOR,
     TOO_FAR_TO_JUMP,
     WALL,
+    CoarseHop,
     MoveIntent,
     MoveOutcome,
     MoverProfile,
     allowance,
+    crossing_stop,
     preview,
     resolve,
     route_from_words,
@@ -57,7 +61,7 @@ from afterworlds.pipeline.rpg.spatial_turn import (
     SpatialTurnService,
     _surfaces,
 )
-from tests.mapper.test_flight_contract import ground, thing, token
+from tests.mapper.test_flight_contract import ground, thing, token, with_pit
 from tests.mapper.test_heights import doorway
 from tests.pipeline.rpg.movement_support import rules
 
@@ -784,7 +788,7 @@ def test_a_climb_down_onto_a_hidden_pit_falls_into_it() -> None:
     truth = base.model_copy(
         update={
             "pits": (pit.model_copy(update={"hidden": True, "disguise": "."}),),
-            "levels": (bridge,),
+            "levels": (bridge.model_copy(update={"squares": sq("C5")}),),
         }
     )
     known = player_snapshot(truth)
@@ -974,3 +978,142 @@ def test_the_record_keeps_an_ordinary_walk_as_it_was() -> None:
     [move] = go(scene(WALKER), "F5", "G5").updates
     assert isinstance(move, MoveToken)
     assert "z_ft" not in move.model_dump()
+
+
+LEDGE = Level(
+    level_id="ledge",
+    kind="ledge",
+    label="ledge",
+    squares=sq("J4", "J5", "J6"),
+    height_ft=10,
+)
+
+
+def beneath(at: str = "H5") -> Snapshot:
+    under = token("hero", at, 0, "party").model_copy(update={"z_ft": 0})
+    snap = scene(under)
+    return snap.model_copy(update={"levels": (*snap.levels, LEDGE)})
+
+
+@pytest.mark.parametrize(
+    ("snap", "route", "onto"),
+    [
+        (beneath(), ("H5", "I5", "J5"), {}),  # up from beneath, onto the ledge
+        (beneath("I5"), ("I5", "H5"), ON_TOP),
+        (beneath("I5"), ("I5", "J5"), {}),
+    ],
+)
+def test_no_one_climbs_through_a_balcony(
+    snap: Snapshot, route: tuple[str, ...], onto: dict[str, Any]
+) -> None:
+    """Only from beside it: from beneath, the balcony itself is in the way."""
+    done = go(snap, *route, **onto)
+    assert done.refused == THROUGH_FLOOR
+    [hero] = snap.tokens
+    path = [flight.Point(sq(route[-2])[0], 0), flight.Point(sq(route[-1])[0], 10)]
+    there = hero.model_copy(update={"square": path[0].square})
+    for judged in (False, True):
+        assert flight.path_refusal(snap, there, path, judged=judged) == (
+            1,
+            flight.THROUGH_FLOOR,
+        )
+    offered = allowance(snap, HERO, rules()).routes.get("J5", ())
+    assert offered[-2:] != ("I5", "J5")
+
+
+def test_no_one_climbs_down_through_the_deck_they_stand_on() -> None:
+    """The door is beneath the deck: at the deck's height it is all wall."""
+    snap = over_a_doorway()
+    deck = snap.levels[0].model_copy(update={"squares": sq("E5")})
+    assert go(snap.model_copy(update={"levels": (deck,)}), "E5", "F5").refused == WALL
+
+
+@pytest.mark.parametrize("on", ["B1", "C1", "B2", "C2"])
+def test_a_wide_creature_walks_under_a_beam_with_all_of_its_squares(on: str) -> None:
+    """Codex review of PR 267: C2 is under the body, not the anchor."""
+    big = token("hero", "A1", 0, "party", footprint=2)
+    profile = replace(HERO, size="large")
+    beam = Feature(
+        feature_id="beam",
+        kind="beam",
+        squares=sq(on),
+        blocks_step=True,
+        bottom_ft=8,
+        top_ft=10,
+    )
+    for bottom, refused in ((8, SOLID), (10, None)):
+        low = beam.model_copy(update={"bottom_ft": bottom, "top_ft": bottom + 2})
+        snap = ground().model_copy(update={"tokens": (big,), "features": (low,)})
+        done = resolve(
+            snap,
+            snap,
+            profile,
+            rules(),
+            MoveIntent(route=sq("A1", "B1")),
+            dice=SystemRandomDiceService(1),
+            roller=("character", "hero"),
+            revision=0,
+        )
+        assert done.refused == refused
+
+
+def test_climbing_down_onto_a_hidden_pit_leaves_reach_as_on_the_floor() -> None:
+    """The mover doesn't know of the pit, so it steps down, not across."""
+    base = scene(token("hero", "H5", 0, "party"), token("goblin", "H4", 0, "hostile"))
+    truth = with_pit(base, "G5", 10, "trap", True)
+    hero, goblin = truth.tokens
+    path = along(truth, hero, sq("H5", "G5"))
+    assert [heights.z_of(truth, t) for t in path] == [10, 0]
+    assert leaves_reach(truth, path, goblin, 5)
+
+
+def test_a_charge_tramples_no_one_on_the_balcony_over_it() -> None:
+    horse = token("horse", "G5", 0, "hostile")
+    way = sq("G5", "H5", "I5")
+    up = scene(token("hero", "H5", 0, "party"), horse)
+    assert entered(up, horse, way) == ()
+    under = scene(token("hero", "H5", 0, "party").model_copy(update={"z_ft": 0}), horse)
+    assert [t.token_id for t in entered(under, horse, way)] == ["hero"]
+
+
+def test_a_way_on_beneath_the_deck_is_no_way_on_from_the_deck() -> None:
+    snap = over_a_doorway()
+    [door] = snap.features
+    hop = CoarseHop(
+        via=door.feature_id, area="kitchen", zone="floor", crossing=sq("F5")[0]
+    )
+    for at_ft, why in ((10, "above:"), (0, None)):
+        said = crossing_stop(
+            snap, HERO, rules(), hop, 0, dash=False, leaving=(sq("E5")[0], at_ft)
+        )
+        assert said is None if why is None else (said or "").startswith(why)
+
+
+@pytest.mark.parametrize(
+    ("words", "at", "z_ft", "ends"),
+    [
+        ("I climb onto the gallery", "H5", 0, 10),
+        ("I duck under the gallery", "H5", 10, 0),
+    ],
+)
+def test_words_for_the_other_side_of_the_balcony_go_round(
+    words: str, at: str, z_ft: int, ends: int
+) -> None:
+    hero = token("hero", at, 0, "party").model_copy(update={"z_ft": z_ft or 0})
+    if z_ft == 10:
+        hero = hero.model_copy(update={"z_ft": None})
+    snap = scene(hero)
+    said = route_from_words(words, snap, HERO, rules())
+    assert said is not None
+    done = resolve(
+        snap,
+        snap,
+        HERO,
+        rules(),
+        MoveIntent(route=said.route, surfaces=said.surfaces),
+        dice=SystemRandomDiceService(1),
+        roller=("character", "hero"),
+        revision=0,
+    )
+    assert done.refused is None
+    assert z(after(snap, done)) == ends

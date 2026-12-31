@@ -718,8 +718,79 @@ describe("heights on the map (issue #211, flight)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send move" }));
     await waitFor(() => expect(onSendMove).toHaveBeenCalled());
     expect(onSendMove.mock.calls[0]?.[0]).toMatchObject({
-      squares: ["A1", "A2", "A3", "A4", "A4"],
-      z_ft: [0, 5, 10, 5, 0],
+      squares: ["A1", "A2", "A3", "A4", "A4", "A4"],
+      z_ft: [0, 5, 10, 10, 5, 0],
+    });
+  });
+
+  /** Sends the move drawn, and gives back what was sent. */
+  async function sent(onSendMove: ReturnType<typeof vi.fn>) {
+    fireEvent.click(screen.getByRole("button", { name: "Send move" }));
+    await waitFor(() => expect(onSendMove).toHaveBeenCalled());
+    return onSendMove.mock.calls[0]?.[0] as unknown;
+  }
+
+  it("lands at the end of a flight, and leaves the flight as drawn", async () => {
+    const { container, onSendMove } = await show(yard());
+    const fly = screen.getByRole("checkbox", { name: "Fly" });
+    fireEvent.click(fly);
+    tapSquare(container, "A4");
+    expect(fly).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Land here" }));
+    // Down on the ground they may walk on.
+    expect(fly).toBeEnabled();
+    fireEvent.click(fly);
+    tapSquare(container, "B4");
+    expect(await sent(onSendMove)).toMatchObject({
+      squares: ["A1", "A2", "A3", "A4", "A4", "A4", "B4"],
+      z_ft: [0, 5, 10, 10, 5, 0, 0],
+    });
+  });
+
+  it("walks first, then takes off where Fly is ticked", async () => {
+    const { container, onSendMove } = await show(yard());
+    for (const at of ["B1", "C1"]) tapSquare(container, at);
+    fireEvent.click(screen.getByRole("radio", { name: "On top of gallery" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Fly" }));
+    tapSquare(container, "C2");
+    expect(await sent(onSendMove)).toMatchObject({
+      squares: ["A1", "B1", "C1", "C2", "C2"],
+      z_ft: [0, 0, 10, 15, 20],
+    });
+  });
+
+  it("lets Fly be unticked again before anything is drawn", async () => {
+    const { container, onSendMove } = await show(yard());
+    const fly = screen.getByRole("checkbox", { name: "Fly" });
+    fireEvent.click(fly);
+    fireEvent.click(fly);
+    expect(fly).not.toBeChecked();
+    tapSquare(container, "B1");
+    expect(await sent(onSendMove)).not.toHaveProperty("z_ft");
+  });
+
+  it("takes off no higher than the ceiling lets anyone", async () => {
+    const { container, onSendMove } = await show(
+      yard({
+        areas: [
+          {
+            area_id: "tavern",
+            label: "tavern",
+            level: "gridded",
+            indoors: true,
+            bounds: [0, 0, 6, 6],
+            ceiling_ft: 8,
+          },
+        ],
+        levels: [],
+      }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Fly" }));
+    expect(screen.getByRole("button", { name: "Fly higher" })).toBeDisabled();
+    tapSquare(container, "A2");
+    expect(await sent(onSendMove)).toMatchObject({
+      squares: ["A1", "A2"],
+      z_ft: [0, 3],
     });
   });
 

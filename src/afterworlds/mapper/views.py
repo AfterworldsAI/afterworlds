@@ -68,8 +68,8 @@ def party_sees(truth: Snapshot, target: Token) -> bool:
     if any(
         p.hidden and set(token_squares(target)) & set(p.squares) for p in truth.pits
     ):
-        under = heights.surface_under(truth, target)
-        if under is not None and under < 0 and heights.z_of(truth, target) == under:
+        z = heights.z_of(truth, target)
+        if z is not None and z < 0:
             return False
     lit = lit_areas(truth)
     for t in truth.tokens:

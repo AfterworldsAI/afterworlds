@@ -33,6 +33,7 @@ import {
   footingsAt,
   FLIGHT_STEP_FT,
   heightNotes,
+  highestAt,
   label,
   MAX_ROUTE_SQUARES,
   moverSquare,
@@ -846,6 +847,14 @@ export default function MapView({
     });
   }
 
+  /** Go on from where the drawn move ends, at *flyAt* ft or on foot: what is
+   * drawn already stays as it is. */
+  function goOn(flyAt: number | null) {
+    const landed = flyAt === null && fromTheAir;
+    const kept = last.squares.length > 0 || landed ? legs : legs.slice(0, -1);
+    setLegs([...kept, { squares: [], flyAt }]);
+  }
+
   /** Change which side of a balcony the drawn move ends on. */
   function changeSide(onTop: boolean) {
     if (start) setLegs(chooseSide(snap, start, startZ, legs, onTop, wide));
@@ -857,6 +866,13 @@ export default function MapView({
     const here = at ?? { square: start as Square, z: startZ };
     const surface = surfaceBelow(snap, here.square, here.z, wide);
     const flying = last.flyAt !== null;
+    const highest = highestAt(snap, here.square, here.z, wide);
+    /** *feet*, or as high as they get here when that is lower. */
+    const within = (feet: number) =>
+      highest > here.z ? Math.min(feet, highest) : feet;
+    // Whoever is in the air can't walk until they have landed.
+    const mustLand =
+      flying && here.z > surface && (last.squares.length > 0 || fromTheAir);
     return (
       <>
         {allowance?.flying && (
@@ -865,14 +881,9 @@ export default function MapView({
               <input
                 type="checkbox"
                 checked={flying}
-                // Whoever is in the air can't walk until they have landed.
-                disabled={disabled || (flying && fromTheAir)}
+                disabled={disabled || mustLand}
                 onChange={(e) =>
-                  changeLeg({
-                    flyAt: e.target.checked ? here.z + TAKE_OFF_FT : null,
-                    onTop: undefined,
-                    chosenAt: undefined,
-                  })
+                  goOn(e.target.checked ? within(here.z + TAKE_OFF_FT) : null)
                 }
               />{" "}
               Fly
@@ -900,9 +911,11 @@ export default function MapView({
                 <button
                   type="button"
                   aria-label="Fly higher"
-                  disabled={disabled}
+                  disabled={disabled || last.flyAt >= highest}
                   onClick={() =>
-                    changeLeg({ flyAt: (last.flyAt ?? 0) + FLIGHT_STEP_FT })
+                    changeLeg({
+                      flyAt: within((last.flyAt ?? 0) + FLIGHT_STEP_FT),
+                    })
                   }
                 >
                   +
@@ -910,7 +923,7 @@ export default function MapView({
                 <button
                   type="button"
                   disabled={disabled || last.flyAt === surface}
-                  onClick={() => changeLeg({ flyAt: surface })}
+                  onClick={() => goOn(surface)}
                 >
                   Land here
                 </button>{" "}

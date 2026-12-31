@@ -45,8 +45,8 @@ from afterworlds.mapper.models import (
     door_sides,
     door_size,
 )
-from afterworlds.mapper.narration import slug
-from afterworlds.mapper.updates import UpdateRefused, footprint_free
+from afterworlds.mapper.narration import slug, translate
+from afterworlds.mapper.updates import UpdateRefused, footprint_free, raised_to
 from afterworlds.mapper.views import (
     MAX_ROUTE_SQUARES,
     Allowance,
@@ -208,6 +208,12 @@ def step_refusal(
         snap, [b], z_ft, heights.body_ft(1)
     ):
         return flight.TOO_LOW
+    if (
+        z_ft is not None
+        and from_ft is not None
+        and heights.through_level(snap, [a], from_ft, [b], z_ft)
+    ):
+        return flight.THROUGH_FLOOR
     if _pit_in_way(snap, a, b, from_ft, z_ft):
         return PIT_IN_WAY
     if a[0] == b[0] or a[1] == b[1]:
@@ -435,7 +441,7 @@ def move_text(
         if any(s in near for s in p.squares):
             note(
                 p.pit_id,
-                f"{how(p.squares, 0, 0)} pit {p.label or p.pit_id},"
+                f"{how(p.squares, -p.depth_ft, 0)} pit {p.label or p.pit_id},"
                 f" {p.depth_ft} ft deep",
             )
     for lv in player.levels:
@@ -590,6 +596,7 @@ def settle(
             or _solid(truth, b, span)
             or not heights.room_to_stand(truth, [b], z, heights.body_ft(1))
             or _pit_in_way(truth, a, b, was, z)
+            or heights.through_level(truth, [a], was, [b], z)
         ):
             break
         if a[0] == b[0] or a[1] == b[1]:
@@ -609,8 +616,17 @@ def settle(
     if len(kept) < 2:
         return Settled(None, "nothing let the Sojourner leave their square")
     short = "" if len(kept) == len(move.route) else " (stopped short)"
+    # Set down over a pit no one has found, they are in the air as the map has
+    # it: the walk on from there goes with its heights.
+    over = heights.is_aloft(truth, token)
     return Settled(
-        MoveToken(base_revision=revision, token_id=token.token_id, route=tuple(kept)),
+        MoveToken(
+            base_revision=revision,
+            token_id=token.token_id,
+            route=tuple(kept),
+            z_ft=at[: len(kept)] if over else None,
+            judged=over,
+        ),
         f"moved to {coords.label(kept[-1])}{short}",
     )
 
@@ -653,20 +669,14 @@ def _settle_in_the_air(
 
 def settle_heights(
     truth: Snapshot, token_id: str, reports: Sequence[HeightReport], *, revision: int
-) -> SetElevation | None:
+) -> SetElevation | MoveToken | None:
     """Where the prose leaves the Sojourner up and down once a drawn move has
     settled (it lands them, or drops them): the last it says, over the square
     the move ended on; ``None`` when that is where they are."""
     token = truth.token(token_id)
     if token is None or not reports:
         return None
-    under = heights.surface_under(truth, token)
-    if under is None:
-        return None
-    z = under + reports[-1].height_ft
-    if z == heights.z_of(truth, token):
-        return None
-    return SetElevation(base_revision=revision, token_id=token_id, z_ft=z, judged=True)
+    return raised_to(truth, token, reports[-1].height_ft, base_revision=revision)
 
 
 def explored(truth: Snapshot, revision: int) -> MarkExplored | None:
@@ -883,13 +893,36 @@ class BranchingSceneService:
                         now,
                         notes,
                     )
-        if move is not None and rises and record.map_id == move.map_id:
-            up = settle_heights(
-                revision.snapshot, move.token_id, rises, revision=revision.revision
-            )
-            if up is not None:
+        if move is not None and rises:
+            lifted: list[SpatialUpdate] = []
+            you = revision.snapshot.token_by_ref(party_ref(story_id))
+            if record.map_id == move.map_id:
+                up = settle_heights(
+                    revision.snapshot, move.token_id, rises, revision=revision.revision
+                )
+                lifted = [up] if up is not None else []
+            elif you is not None:
+                # In another place now, which may still be a sketch.
+                told = translate(
+                    revision.snapshot,
+                    [rises[-1].model_copy(update={"who": you.token_id})],
+                    revision=revision.revision,
+                    seed=record.seed,
+                    judged=True,
+                )
+                lifted = told.updates
+                notes.extend(told.refused)
+            if lifted:
                 revision = self._stage(
-                    session, record, revision, [up], path, node_id, turn_id, now, notes
+                    session,
+                    record,
+                    revision,
+                    lifted,
+                    path,
+                    node_id,
+                    turn_id,
+                    now,
+                    notes,
                 )
         laid = self._lay_out(story_id, record, revision)
         if laid:

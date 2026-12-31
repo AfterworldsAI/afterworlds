@@ -19,7 +19,8 @@ from sqlalchemy.orm import Session
 import afterworlds.persistence.orm.node  # noqa: F401
 import afterworlds.persistence.orm.spatial  # noqa: F401
 import afterworlds.persistence.orm.story  # noqa: F401
-from afterworlds.mapper import coords, store
+from afterworlds.mapper import coords, heights, store
+from afterworlds.mapper.geometry import chebyshev
 from afterworlds.mapper.models import (
     Area,
     Edge,
@@ -27,6 +28,7 @@ from afterworlds.mapper.models import (
     Level,
     MoveToken,
     Pit,
+    SetElevation,
     SetFeatureState,
     Snapshot,
     Token,
@@ -1178,3 +1180,117 @@ def test_the_sojourners_height_waits_for_their_drawn_move(
     moving = recorder.record(session, STORY, [rise], turn_id=None, moving=True)
     assert (moving.rises, moving.staged) == ([rise], [])
     assert recorder.record(session, STORY, [rise], turn_id=None).rises == []
+
+
+def _trapped(z_ft: int) -> Snapshot:
+    """The Sojourner *z_ft* up over a pit no one has found, two squares in."""
+    from tests.mapper.test_flight_contract import ground, token, with_pit
+
+    you = token("hero", "D2", z_ft, "party")
+    if z_ft == 0:
+        you = you.model_copy(update={"z_ft": 0})
+    return with_pit(ground(), "D2", 10, "trap", True).model_copy(
+        update={"tokens": (you,)}
+    )
+
+
+def test_someone_set_down_on_a_hidden_pit_stands_there_and_walks_on() -> None:
+    """The map shows them on plain floor, so it goes on as plain floor."""
+    snap = _trapped(10)
+    down = settle_heights(
+        snap, "hero", [HeightReport(who="You", height_ft=0)], revision=0
+    )
+    assert down is not None and down.z_ft == 0
+    landed = apply_all(snap, [down], current_revision=0, seed=1)
+    shown = player_snapshot(landed)
+    [you] = shown.tokens
+    assert (you.z_ft, shown.pits) == (None, ())
+    assert judged_allowance(shown, you).routes["F2"] == ("D2", "E2", "F2")
+    line = replace(_move("D2", "E2", "F2"), token_id="hero")
+    assert _ends(landed, line) == ["F2"]
+    assert _ends(landed, replace(line, z_ft=(0, 5, 0))) == ["F2"]
+
+
+def test_words_for_a_line_along_a_pits_floor_do_not_go_under_it() -> None:
+    from tests.mapper.test_flight_contract import ground, token
+
+    pit = Pit(pit_id="shaft", label="shaft", squares=_sq("D2", "E2"), depth_ft=10)
+    rows = [list(r) for r in ground().terrain]
+    rows[1][3] = rows[1][4] = "_"
+    snap = ground().model_copy(
+        update={
+            "pits": (pit,),
+            "terrain": tuple(map("".join, rows)),
+            "tokens": (token("hero", "D2", 0, "party"),),
+        }
+    )
+    said = move_text(snap, _sq("D2", "E2"), (-10, -10))
+    assert "under pit" not in said and "shaft" in said
+
+
+def test_someone_who_lands_where_another_stands_comes_down_beside_them() -> None:
+    from tests.mapper.test_flight_contract import ground, token
+
+    you = token("hero", "D4", 10, "party")
+    snap = ground().model_copy(
+        update={"tokens": (you, token("goblin", "D4", 0, "hostile"))}
+    )
+    down = settle_heights(
+        snap, "hero", [HeightReport(who="You", height_ft=0)], revision=0
+    )
+    assert down is not None
+    landed = apply_all(snap, [down], current_revision=0, seed=1).token("hero")
+    assert landed is not None and landed.square is not None
+    assert (landed.z_ft, chebyshev(landed.square, _sq("D4")[0])) == (None, 1)
+
+
+def test_a_low_ceiling_holds_whoever_the_prose_lifts() -> None:
+    from tests.mapper.test_flight_contract import ground, token
+
+    room = ground(indoors=True, ceiling_ft=12)
+    snap = room.model_copy(update={"tokens": (token("hero", "D4", 0, "party"),)})
+    up = settle_heights(
+        snap, "hero", [HeightReport(who="You", height_ft=20)], revision=0
+    )
+    assert isinstance(up, SetElevation) and up.z_ft == 7
+
+
+@pytest.mark.parametrize("ceiling_ft", [40, 12])
+def test_a_flight_into_another_place_ends_there_as_high_as_the_prose_says(
+    db: tuple[Session, BranchingSceneService], ceiling_ft: int
+) -> None:
+    session, service = db
+    _begin(session, _room(you_at=(0, 2)))
+    recorder = NarrationRecorder(
+        lambda _sid: PartyMember(ref=party_ref(STORY), label="You"),
+        clock=lambda: NOW,
+    )
+    move = _flight(("A3", "B3"), (0, 5))
+    told = recorder.record(
+        session,
+        STORY,
+        [
+            EnterPlace(place="the tower", room="belfry"),
+            RoomReport(name="belfry", ceiling_ft=ceiling_ft),
+            HeightReport(who="You", height_ft=10),
+        ],
+        turn_id=None,
+        branching=True,
+        moving=True,
+    )
+    service.after_narration(
+        session,
+        STORY,
+        path=None,
+        node_id=None,
+        turn_id=None,
+        move=move,
+        stops=[],
+        rises=told.rises,
+    )
+    found = store.active_scene(session, STORY)
+    assert found is not None and found[0].place_key == "tower"
+    snap = found[1].snapshot
+    you = snap.token_by_ref(party_ref(STORY))
+    assert you is not None and you.square is not None
+    assert heights.z_of(snap, you) == min(10, ceiling_ft - 5)

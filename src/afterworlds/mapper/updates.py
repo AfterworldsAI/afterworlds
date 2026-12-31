@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
 from afterworlds.mapper import coords, flight, heights
@@ -18,6 +18,7 @@ from afterworlds.mapper.geometry import chebyshev, edge_between, edge_fact
 from afterworlds.mapper.models import (
     DOOR_KINDS,
     DOOR_STATES,
+    FEET_PER_SQUARE,
     SUN_CHARS,
     TERRAIN_CHARS,
     TRAP_STATES,
@@ -296,6 +297,18 @@ def _add_level(snap: Snapshot, u: AddLevel) -> Snapshot:
         if not level.squares and area.level != "coarse":
             raise UpdateRefused(f"{area.label} already has squares")
     _require_on_map(snap, level.squares)
+    for area in snap.areas:
+        if (
+            area.ceiling_ft is not None
+            and level.height_ft >= area.ceiling_ft
+            and (
+                level.area_id == area.area_id
+                or any(area.contains(s) for s in level.squares)
+            )
+        ):
+            raise UpdateRefused(
+                f"{level.label or level.level_id} is higher than the ceiling there"
+            )
     after = snap.model_copy(update={"levels": (*snap.levels, level)})
     return _keep_heights(snap, after)
 
@@ -439,9 +452,106 @@ def _place_token(snap: Snapshot, u: PlaceToken) -> Snapshot:
     held = flight.held_at(snap, u.token)
     if heights.cramped(snap, u.token):
         held = flight.TOO_LOW
+    elif held is None and _in_a_beam(snap, u.token):
+        held = flight.OBSTACLE
     if held is not None:
         raise UpdateRefused(f"{coords.label(u.token.square)}: {held}")
     return snap.model_copy(update={"tokens": (*snap.tokens, u.token)})
+
+
+def _in_a_beam(snap: Snapshot, token: Token) -> bool:
+    """Whether a thing held up off the floor cuts through *token*'s space."""
+    span = heights.span_ft(snap, token)
+    return span is not None and any(
+        f.bottom_ft is not None
+        and f.blocks_step
+        and s in f.squares
+        and heights.in_the_way(snap, f, s, span)
+        for f in snap.features
+        for s in token_squares(token)
+    )
+
+
+def land_beside(
+    snap: Snapshot, token: Token, *, base_revision: int
+) -> MoveToken | None:
+    """The move that brings *token* down on the nearest free square when
+    someone holds the one beneath it: across at the height it is, then
+    straight down. ``None`` where the map has no way."""
+    z = heights.z_of(snap, token)
+    if token.square is None or z is None:
+        return None
+    at, told = token.square, heights.as_told(snap)
+    near = [
+        (at[0] + dc, at[1] + dr)
+        for dc in range(-_LANDS_WITHIN, _LANDS_WITHIN + 1)
+        for dr in range(-_LANDS_WITHIN, _LANDS_WITHIN + 1)
+        if dc or dr
+    ]
+    for square in sorted(near, key=lambda s: (chebyshev(s, at), s)):
+        there = token.model_copy(update={"square": square, "z_ft": z})
+        if any(not snap.on_map(s) or told.pit_at(s) for s in token_squares(there)):
+            continue
+        floor = heights.surface_under(told, there)
+        if floor is None or floor > z:
+            continue
+        route = list(_straight(at, square))
+        down = list(range(z - FEET_PER_SQUARE, floor, -FEET_PER_SQUARE)) + [floor] * (
+            floor < z
+        )
+        feet = [z] * len(route) + down
+        route += [square] * len(down)
+        path = [flight.Point(s, h) for s, h in zip(route, feet, strict=True)]
+        if (
+            flight.path_refusal(snap, token, path, judged=True) is None
+            and footprint_free(snap, token, square, z_ft=floor) is None
+        ):
+            return MoveToken(
+                base_revision=base_revision,
+                token_id=token.token_id,
+                route=tuple(route),
+                z_ft=tuple(feet),
+                judged=True,
+            )
+    return None
+
+
+def raised_to(
+    snap: Snapshot, token: Token, up_ft: int, *, base_revision: int
+) -> SetElevation | MoveToken | None:
+    """The update that leaves *token*, on its square, *up_ft* above the surface
+    beneath it as the story tells it; ``None`` when it is there. A pit no one
+    has found is floor to the story, a known ceiling holds it lower, and over
+    someone else's square it comes down beside them."""
+    under = heights.surface_under(heights.as_told(snap), token)
+    if under is None:
+        return None
+    z = under
+    if up_ft:
+        z = max(under, flight.below_ceiling(snap, token, under + up_ft))
+    if z == heights.z_of(snap, token):
+        return None
+    assert token.square is not None  # noqa: S101 — a surface is under it
+    if z == under and footprint_free(snap, token, token.square, z_ft=z) is not None:
+        beside = land_beside(snap, token, base_revision=base_revision)
+        if beside is not None:
+            return beside
+    return SetElevation(
+        base_revision=base_revision, token_id=token.token_id, z_ft=z, judged=True
+    )
+
+
+#: How far from the square beneath someone looks for a free one to land on.
+_LANDS_WITHIN = 2
+
+
+def _straight(a: Square, b: Square) -> Iterator[Square]:
+    c, r = a
+    yield a
+    while (c, r) != b:
+        c += (b[0] > c) - (b[0] < c)
+        r += (b[1] > r) - (b[1] < r)
+        yield c, r
 
 
 def _remove_token(snap: Snapshot, u: RemoveToken) -> Snapshot:
@@ -491,6 +601,8 @@ def _walked(snap: Snapshot, token: Token, route: tuple[Square, ...]) -> Token:
         if chebyshev(a, b) != 1:
             raise UpdateRefused(f"{coords.label(a)} to {coords.label(b)} is not a step")
         _check_ground(snap, a, b, at[i : i + 2], heights.body_ft(token.footprint))
+        if heights.through_level(snap, [a], at[i], [b], at[i + 1]):
+            raise UpdateRefused(f"{coords.label(b)}: {flight.THROUGH_FLOOR}")
     return heights.walked_to(snap, token, route)
 
 

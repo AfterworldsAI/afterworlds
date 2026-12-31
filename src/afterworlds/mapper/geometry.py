@@ -322,8 +322,9 @@ class _Relief:
                         continue
                     wall = heights.wall_top(snap, e)
                     high = float(wall) if isinstance(wall, int) else _HIGH
-                    over = _Part(sill + door_size(f)[1], high, "wall")
-                    self._stand(e, over)
+                    top = sill + door_size(f)[1]
+                    if high > top:
+                        self._stand(e, _Part(top, high, "wall"))
                     if sill:
                         self._stand(e, _Part(_LOW, sill, "wall"))
         for w in snap.wall_tops:
@@ -506,10 +507,10 @@ class _Sight:
         there. Where a flat map shows the square, walls and things don't hide
         it; where one doesn't, the line has to pass over or beneath them."""
         x, y = _square_cell(square)
-        if not self.open[y, x]:
+        shown = bool(self.whole[y, x])
+        if not shown and not self.open[y, x]:
             return False
         relief, cells = self.relief, _cells(self.viewer, square)
-        shown = bool(self.whole[y, x])
         placed = [p for c in cells for p in relief._placed(c)]
         if shown and not relief.uneven and all(p.flat for p in placed):
             return True
@@ -542,7 +543,8 @@ def visible_squares(
     not given). A square counts as seen when someone standing on it would be
     at least partly in view; a raised square by its top and a pit by its
     mouth, so a ledge or a pit in view is seen to be there. Whether a
-    creature on it is seen is :func:`seen_squares`."""
+    creature on it is seen is :func:`seen_squares`. The floor beneath a balcony
+    counts for its square as the top does."""
     snap = _capped(snap)
     relief = _Relief(snap)
     sight = _Sight(relief, viewer)
@@ -554,7 +556,7 @@ def visible_squares(
             for c in range(snap.width)
             if seen[2 * r + 1, 2 * c + 1]
         )
-    seen = sight.open
+    seen = sight.open | sight.whole
     eye = _eye(viewer_ft or _standing_span(snap, viewer))
     out = set()
     for r in range(snap.height):
@@ -562,14 +564,22 @@ def visible_squares(
             if not seen[2 * r + 1, 2 * c + 1]:
                 continue
             square = (c, r)
-            if snap.terrain[r][c] in _SOLID or square == viewer:
+            rock = snap.terrain[r][c] in _SOLID
+            if square == viewer or (rock and sight.whole[2 * r + 1, 2 * c + 1]):
                 out.add(square)
                 continue
-            own = {lv.level_id for lv in heights.levels_at(snap, square)}
-            floor = max(0, _standing_span(snap, square)[0])
-            aims = [floor + part * FEET_PER_SQUARE for part in _AIM]
-            if sight.reaches(square, eye, aims, frozenset(own)):
-                out.add(square)
+            # By its top, or by the floor beneath what is raised over it.
+            *lower, top = heights.surfaces(snap, square)
+            levels = heights.levels_at(snap, square)
+            for surface, own in (
+                (top, frozenset(lv.level_id for lv in levels)),
+                *((low, frozenset[str]()) for low in lower),
+            ):
+                floor = max(0, surface)
+                aims = [floor + part * FEET_PER_SQUARE for part in _AIM]
+                if sight.reaches(square, eye, aims, own):
+                    out.add(square)
+                    break
     return frozenset(out)
 
 
