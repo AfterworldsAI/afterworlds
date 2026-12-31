@@ -863,6 +863,29 @@ describe("heights on the map (issue #211, flight)", () => {
     await sends([0, 0, 10, 10, 10]);
   });
 
+  it("takes off on the spot, then flies on over a low wall", async () => {
+    // Codex review of PR 267: a 3 ft wall between A1 and B1.
+    const walls = {
+      vwalls: [" |     "],
+      wall_tops: [{ edge: { orient: "v", col: 1, row: 0 }, top_ft: 3 }],
+    };
+    const { container, onSendMove } = await show(yard(walls));
+    const split = () =>
+      screen.getByRole("button", { name: "Change height from here" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Fly" }));
+    fireEvent.click(split());
+    // Nothing drawn at the new height yet, and no one walks on from the air.
+    expect(split()).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Fly" })).toBeDisabled();
+    tapSquare(container, "B1");
+    fireEvent.click(screen.getByRole("button", { name: "Send move" }));
+    await waitFor(() => expect(onSendMove).toHaveBeenCalled());
+    expect(onSendMove.mock.calls[0]?.[0]).toMatchObject({
+      squares: ["A1", "A1", "A1", "B1"],
+      z_ft: [0, 5, 10, 10],
+    });
+  });
+
   it("offers no flight where no rule plays it (RPG Mode)", async () => {
     await show(yard({}, { judged: false, flying: false }));
     expect(screen.queryByRole("checkbox", { name: "Fly" })).toBeNull();

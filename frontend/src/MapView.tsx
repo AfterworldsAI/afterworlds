@@ -759,6 +759,16 @@ export default function MapView({
   const path =
     start && legs.length > 0 ? pathOf(snap, start, startZ, legs, wide) : [];
   const route = path.map((p) => p.square);
+  // Where the part being drawn starts, and whether it goes anywhere yet,
+  // straight up or down included.
+  const before = start
+    ? pathOf(snap, start, startZ, legs.slice(0, -1), wide)
+    : [];
+  const lastMoves = path.length > before.length;
+  const from = before[before.length - 1];
+  const fromTheAir =
+    from !== undefined &&
+    from.z > surfaceBelow(snap, from.square, from.z, wide);
   const tooLong = path.length > MAX_ROUTE_SQUARES;
   const at = path[path.length - 1] ?? null;
   const end = path.length > 1 && at ? at.square : null;
@@ -856,7 +866,7 @@ export default function MapView({
                 type="checkbox"
                 checked={flying}
                 // Whoever is in the air can't walk until they have landed.
-                disabled={disabled || (flying && legs.length < 2 && aloft)}
+                disabled={disabled || (flying && fromTheAir)}
                 onChange={(e) =>
                   changeLeg({
                     flyAt: e.target.checked ? here.z + TAKE_OFF_FT : null,
@@ -906,7 +916,7 @@ export default function MapView({
                 </button>{" "}
                 <button
                   type="button"
-                  disabled={disabled || last.squares.length === 0}
+                  disabled={disabled || !lastMoves}
                   onClick={() =>
                     setLegs([...legs, { squares: [], flyAt: last.flyAt }])
                   }
