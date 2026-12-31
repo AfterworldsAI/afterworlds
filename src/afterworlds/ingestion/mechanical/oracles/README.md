@@ -13,7 +13,30 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c27.json`** (SHA-256 `919da727…392b`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c28.json`** (SHA-256 `344bb8a8…aca6`)
+— the CRD Issue 15d C28 successor for the same official-order release at
+representation schema 40 (`c983d73c…fdbd`, registered lift
+`5d-lift-schema-39-to-40`), oracle identity `2b0287d3…1688`,
+projection `23788f18-67cd-53aa-97e4-139bf47a3a4d`. On 30 December 2026 (Pacific) Codex
+approved the C28 preview (SHA-256 `e5bc63b3…0582`, packet committed at
+`b9850449`, native run on `f13b049b`) for recording, under the Owner's
+standing delegation to approve recordings of verified SRD data; the Owner
+did not approve it personally. The approval covers the verified 270 facts
+and 14 fact-qualifier entries only; the candidate's note that creature
+senses stay C27 facts is excluded (corrected in C29).
+`review-15d-m2/recording-c28/record_successor.py` recorded it natively on
+the C27 successor (2026-12-31 UTC). Twelve batches were excised, and each
+exact approved C28 proposal accepted in its place: 270 facts on 180
+components (martial class features, species traits, gear, grappling, hit
+points and flight) and 14 fact-qualifier entries on 13 components. Only
+the touched batches' reviewer, time and rule differ from the reviewed
+preview (`e5bc63b3…`, a simulation, preserved). The other twelve
+batches' rows equal C27's. The native evidence is the raw report, its
+SUPPLEMENT and the delta report, used together.
+Record: `review-15d-m2/recording-c28/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c27.json`** (SHA-256 `919da727…392b`).
+What follows describes it as it was accepted
 — the CRD Issue 15d C27 successor for the same official-order release at
 representation schema 39 (`439ea111…0171`, registered lift
 `5d-lift-schema-38-to-39`), oracle identity `aff0d9f9…ab7f`,

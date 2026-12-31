@@ -1,10 +1,17 @@
 # CRD Issue 15d — native C28 / schema 40 simulated preview (#231 M2), increment 13
 
-REVIEW MATERIAL ONLY. Nothing here is recorded, selected, published or wired into the runtime. No git, store or baseline writes were made. One preview.
+**Status (30 December 2026): approved for recording by Codex under Owner standing delegation.** Preview `e5bc63b3…`, oracle identity `2b0287d3…`, schema 40, at `b9850449`. The approval covers the verified 270 facts and 14 qualifier groups only. It excludes the statement in `candidate/c28.json`/`reviewed.json` that creature senses were already typed in C27 (corrected in C29). It is not personal Owner approval, publication, activation, gameplay acceptance or merge authority. Recording, receipt and status: `review-15d-m2/recording-c28/`.
+
+**Native evidence is three reports, used together** (the builder's own asserted report `reports/c28-preview.json` was never written and is not claimed):
+* raw `preview/c28-preview.unasserted.json` `a7a86bb8…`, run on `f13b049b` (label SIMULATION);
+* SUPPLEMENT `reports/c28-supplement-a7a86bb84366.json` `3104ae40…` from `verify_c28_report.py` `cdff8fcb…`, all assertions passed;
+* delta `reports/c28-delta.json` `75f88453…`, all checks passed. Committed `delta_check.py` is LF `255f71ab…`; BUILD.md's `f30a35f6…` is the same file's CRLF form, and per Codex both give the identical report.
+
+The rest of this file is the packet as built (review material when written).
 
 **Ownership.** This packet owns the schema patch, the candidate, its tests and membership. The native builder (`build_c28_preview.py`) and the C27 delta are assigned separately and are not changed here; coordination is in `.claude-pr/m2-native/progress.md`.
 
-**Status: NOT final, NOT resolved. Do not record.** Every obligation has exactly one status. 0 of 418 rows are **open**; 1 is **partial** (Fast Hands' magic item, M4). Codex review of the readings is still pending.
+**Packet status at increment 13 (before approval):** every obligation has exactly one status. 0 of 418 rows are **open**; 1 is **partial** (Fast Hands' magic item, M4).
 
 ## Current: increment 13, frozen at `.claude-pr/m2-native/frozen-inc13/` (supersedes inc12; `frozen-inc9` is a superseded intermediate, do not pin)
 

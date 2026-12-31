@@ -1341,7 +1341,7 @@ _ACCEPTED_SOURCES = (
     # Schema 39's (C27): Burst of Ingenuity fills ``rolls``.
     ("monsters.sphinxes.sphinx_of_wonder", "reactions"),
 )
-_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c27.json"
+_ACCEPTED_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c28.json"
 
 
 @cache

@@ -155,6 +155,8 @@ __all__ = [
     "SCHEMA_38_VERSION",
     "SCHEMA_39_HASH",
     "SCHEMA_39_VERSION",
+    "SCHEMA_40_HASH",
+    "SCHEMA_40_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -246,6 +248,8 @@ SCHEMA_38_VERSION = "5d-representation-schema-38"
 SCHEMA_38_HASH = "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_39_VERSION = "5d-representation-schema-39"
 SCHEMA_39_HASH = "439ea11180c3d63339a87cb67236e763e1d623749315a20883a1aa5854e70171"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_40_VERSION = "5d-representation-schema-40"
+SCHEMA_40_HASH = "c983d73c93968b987cd21553eb4e258d147e1f56745619f23f9fee658667fdbd"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1341,6 +1345,28 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "schema-38 declaration carrying a new family is refused by the "
             "introduction manifest, never flattened. The policy contract does "
             "not move with it."
+        ),
+    ),
+    (SCHEMA_39_VERSION, SCHEMA_39_HASH): SchemaLift(
+        lift_id="5d-lift-schema-39-to-40",
+        from_version=SCHEMA_39_VERSION,
+        from_hash=SCHEMA_39_HASH,
+        to_version=SCHEMA_40_VERSION,
+        to_hash=SCHEMA_40_HASH,
+        rationale=(
+            "Schema 40 (CRD Issue 15d C28, #231 M2) admits new fact families, the "
+            "whole vocabularies minted with them, new members on accepted "
+            "vocabularies (AllowanceScope, ApplicabilityKind, Sense) and new "
+            "fields on accepted families and on Applicability; the introduction "
+            "manifest and the post-schema-3 field registry enumerate each. "
+            "Each field is omitted when unset and no "
+            "accepted component states a new family, member or field, so every "
+            "accepted payload -- and its fact key and provenance coordinate -- "
+            "is byte-identical under both contracts, which verify_lift proves "
+            "element by element rather than asserting. A schema-39 declaration "
+            "carrying any of them is refused by the introduction manifest or "
+            "the post-schema-3 field registry, never flattened. The policy "
+            "contract does not move with it."
         ),
     ),
 }

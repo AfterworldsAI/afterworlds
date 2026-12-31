@@ -37,7 +37,7 @@ Increment 8's shapes, still handled:
 * **A third membership origin** (`added_obligations.json`, pinned in the worker's `SHA256SUMS`). Its 9 typed rows are each a candidate clause; its 3 Hide rows are C27-existing.
 * **Refreshed sources.** Draconic Ancestry's `more_sources` clause is narrowed and its fact is unchanged; the clause gate holds it.
 
-**Ready for the Owner/Codex `--dry` on a verified private copy. NOT run against the store.**
+**Superseded status (30 December 2026):** the full run below was made at `f13b049b`, and Codex approved this C28 for recording on its three reports (raw, supplement, delta). See `README.md` and `review-15d-m2/recording-c28/`.
 
 ## Full inc13 run and its companion verifier (`verify_c28_report.py`)
 
@@ -236,7 +236,7 @@ All 12 renders load at their pin and C27 anchor identity. For example, rules-glo
 
 ### Increment 13 (current)
 
-Final script SHAs: builder `1dfa893ecb8547c87ecdc10687de7cf69d64256d4419619c6a2aac8951767b0e`, delta `f30a35f6777710a1b083da1c968556692c4af86adef00ffb444694e0ffcf55a3`. Verification was focused. Diffed against inc12, inc13 adds only flight, the two closure batches and a new representation/lift/validation. Each was checked here, and inc12's evidence below covers the rest. No full `--offline` mutation run was repeated.
+Final script SHAs: builder `1dfa893ecb8547c87ecdc10687de7cf69d64256d4419619c6a2aac8951767b0e`, delta `f30a35f6777710a1b083da1c968556692c4af86adef00ffb444694e0ffcf55a3` (the CRLF working copy; the committed LF file is `255f71ab…`, same text, and per Codex gives the identical report). Verification was focused. Diffed against inc12, inc13 adds only flight, the two closure batches and a new representation/lift/validation. Each was checked here, and inc12's evidence below covers the rest. No full `--offline` mutation run was repeated.
 * **Freeze.** All nine `SHA256SUMS` recomputed independently and matched. Both closure renders hash to the worker's pins, and the frozen `regen_closure.py` equals the tracked one.
 * **Sandbox.** `make_snapshot.py` on the frozen patch reproduced the worker's six pins (`dd4b92bb…`, `37c6f593…`, `ba7aa88c…`; the other three unchanged).
 * **Probe** (`probe_inc8.py` on inc13 → `probe-inc13.json`, `4e126dc5…`; store-free):

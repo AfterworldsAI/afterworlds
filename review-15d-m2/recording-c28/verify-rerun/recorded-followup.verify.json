@@ -1,0 +1,133 @@
+{
+ "mode": "verify",
+ "recorded_at": "2026-12-31T06:50:07Z",
+ "successor": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c28.json",
+ "successor_sha256": "344bb8a83546b4188e4e5997194f46b738f96b30251927c3125a8213ae15aca6",
+ "successor_bytes": 46546246,
+ "prior_successor_sha256_after": "919da727a285b704fd216b4f9b7795d7364a26fb6f370e1c7ab3ca89628f392b",
+ "reviewed_preview_sha256": "e5bc63b33351ddecbce218e8370f0e270ea6cb8ea8cf8c03d1208d38293c0582",
+ "approver": "Codex (under Owner delegation)",
+ "approval_copy": "review-15d-m2/recording-c28/codex-approval.json",
+ "approval_copy_sha256": "1371985ca3ace6c94b720b205837dd77a638ff57abc31daef8fc3599956a9e3d",
+ "approved_commit": "b9850449a01771832dcb7f6d463fd16a7355d1e0",
+ "native_commit": "f13b049bfe93f9b49f1e8ca37bf1190d6bd9cb03",
+ "packet_changes_between_the_commits": 29,
+ "approved_branch": "crd-15d/m2-martial-party",
+ "recording_branch": "crd-15d/m2-martial-party",
+ "receipt_sha256": "38ad7fa0eb438a5885a5abf4863005e9afcb3a2f80ea2d46d9ccc8f0a8af3fb9",
+ "native_evidence": {
+  "raw_report_sha256": "a7a86bb84366918b313b0aa57f272eff92d1be0c27bd56a2782d65375b7ac5c4",
+  "raw_report_label": "SIMULATION - review-only native preview; not an Owner acceptance",
+  "supplement_sha256": "3104ae406ba5f2f3b6806b35180ee86ee5f6a86fdf5b457713f18159202621fb",
+  "supplement_label": "SUPPLEMENT - companion verification of the C28 SIMULATION raw report; not the builder's asserted report, not an Owner acceptance",
+  "delta_report_sha256": "75f88453df4b1eacd6eea84ce6af70f6d24b6ea6b7f60e3bca9261dc011b4e98",
+  "delta_result": "all checks passed",
+  "builders_asserted_report": "never written; not claimed"
+ },
+ "approved_builder_sha256": "1dfa893ecb8547c87ecdc10687de7cf69d64256d4419619c6a2aac8951767b0e",
+ "approved_verifier_sha256": "cdff8fcbaa87f245c8c6d2d43cd0988aa5405a5e05ea614a91128ebc5a67123c",
+ "approved_delta_check_sha256": "255f71ab22f57b1f1ee820340e0f4cff0841f038deb07056cc08534e6cdba087",
+ "proposal_identities": {
+  "conditions-pilot": "f9ce59b73e68d2f4071f46cb48b407eb8346dfab969c95bf8997c06c5fc972f4",
+  "reference-closure": "e0190c9f05f0fc328c5012e5c2c0a2612a5a9664caf87a5662413f370bc1c25d",
+  "movement-closure": "974adb36bb634f531b8163a6a2ceb56a0e5635fb55ce2d504470f65baccb1626",
+  "core-play-dependencies": "e357ba12f7bb96e547fd6f1c6f7455c318535b1005121ec84fa722b78c00d152",
+  "rules-glossary-completion": "b8ca1cea97bed2ae7cdda4c772465259a4b8c173a6d78edd82f55c90ec8e2e98",
+  "core-play-completion": "e749e5e42ab7374ac614f422f37dddfd13cea2ff7bfafd4080043f3d5a9456f4",
+  "equipment": "5c9283b2e2bdcbd93fcf8ed5db78edd07342725bb817b881ab482726351ec6b0",
+  "combat-damage-breaking": "b818256ddd762ea4f2ec22a8c0d82ee127e53a91d14ef607e3fed76c78cc55f4",
+  "actions-pilot": "e4a78372def0b07054c874d9924572221ff0cbd5da7ddce36a967ddfe9e9bee2",
+  "checks-actions-rests": "2c1ad9ceb99be72348d802b0c91226cb160c976482e20f7d3353b7b6fd9dedb4",
+  "character-origins-feats": "f9558f1c30540ff122b343ebbad6135a23c6772791d1fb0fd15265941f43483f",
+  "classes": "a8040dc53e91a1c4fef960f5243c80d5f1711e39a03e5d6d4b5f90499ba69e33"
+ },
+ "schema": [
+  "5d-representation-schema-40",
+  "c983d73c93968b987cd21553eb4e258d147e1f56745619f23f9fee658667fdbd"
+ ],
+ "lifts": [
+  "5d-lift-schema-15-to-16",
+  "5d-lift-schema-16-to-17",
+  "5d-lift-schema-17-to-18",
+  "5d-lift-schema-18-to-19",
+  "5d-lift-schema-19-to-20",
+  "5d-lift-schema-20-to-21",
+  "5d-lift-schema-21-to-22",
+  "5d-lift-schema-22-to-23",
+  "5d-lift-schema-23-to-24",
+  "5d-lift-schema-24-to-25",
+  "5d-lift-schema-25-to-26",
+  "5d-lift-schema-26-to-27",
+  "5d-lift-schema-27-to-28",
+  "5d-lift-schema-28-to-29",
+  "5d-lift-schema-29-to-30",
+  "5d-lift-schema-30-to-31",
+  "5d-lift-schema-31-to-32",
+  "5d-lift-schema-32-to-33",
+  "5d-lift-schema-33-to-34",
+  "5d-lift-schema-34-to-35",
+  "5d-lift-schema-35-to-36",
+  "5d-lift-schema-36-to-37",
+  "5d-lift-schema-37-to-38",
+  "5d-lift-schema-38-to-39",
+  "5d-lift-schema-39-to-40"
+ ],
+ "oracle_identity": "2b0287d389f3ca24d15be53ac7437c41678ba94fcbd6bab3e173ae8f3a001688",
+ "projection": "23788f18-67cd-53aa-97e4-139bf47a3a4d",
+ "payload_hash": "094c28af3f4daec5f42bcad67f2a5af7c01be69e63eb6025bb8bffdee9e3c117",
+ "g1_sha256_after": "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258",
+ "predecessor_sha256_after": "def7caa1625458a40c1f635db153268082cf52d5e25c28f57fd29518e44de58c",
+ "comparison_with_reviewed_preview": {
+  "outside_acceptance_differences": [],
+  "acceptance_equal_after_blanking_evidence": true,
+  "other_acceptance_collections_equal": [
+   "lifts",
+   "reference_resolution_records",
+   "schema_anchors"
+  ],
+  "non_evidence_differences": [],
+  "untouched_rows_in_same_order": {
+   "batches": true,
+   "records": true,
+   "review_unit_records": true
+  },
+  "evidence_changed": {
+   "batches.rule": 12,
+   "records.accepted_at": 2448,
+   "records.reviewer": 2448,
+   "review_unit_records.accepted_at": 222,
+   "review_unit_records.reviewer": 222
+  },
+  "evidence_rows_changed": {
+   "batches": 12,
+   "records": 2448,
+   "review_unit_records": 222
+  },
+  "evidence_changed_outside_touched": []
+ },
+ "untouched_rows_equal_c27_successor": {
+  "untouched_batches": 12,
+  "batches": true,
+  "records": true,
+  "review_unit_records": true,
+  "schema_anchors": true
+ },
+ "native": {
+  "validate_candidate_findings": [],
+  "validate_candidate_finding_count": 0,
+  "verify_reconstruction": [],
+  "reconstructed_payload_identical": true,
+  "reidentified_projection": "23788f18-67cd-53aa-97e4-139bf47a3a4d",
+  "projection": "23788f18-67cd-53aa-97e4-139bf47a3a4d",
+  "payload_hash": "094c28af3f4daec5f42bcad67f2a5af7c01be69e63eb6025bb8bffdee9e3c117",
+  "gate_passed": true,
+  "gate_failures": []
+ },
+ "carried_from_native_evidence": [
+  "raw: batch_derivation, sweep, preservation, older_schemas, replay_control",
+  "raw: native validation of the 408 other malformed variants",
+  "raw: sandbox proof; committed oracles, selector files and pins unchanged",
+  "supplement: every original builder assertion (control, preserved, older, native, selection), with two proven substitutions: the six one-fact drops recomputed natively, and the selection sets as exact sets",
+  "delta: c28-delta.json, independent re-parse of the 270 facts and 14 qualifier entries from the SRD ('all checks passed')"
+ ]
+}

@@ -44,6 +44,7 @@ from afterworlds.ingestion.mechanical.representation import (
     PROVENANCE_REQUIRED_KINDS,
     RECORD_OWNED_REFERENCE,
     AbilityCheckBonusFact,
+    AbilitySubstitutionFact,
     ActionAllowanceFact,
     ActionCost,
     ActionEconomyFact,
@@ -51,6 +52,10 @@ from afterworlds.ingestion.mechanical.representation import (
     AllowanceScope,
     AmmunitionKind,
     AmmunitionSupplyFact,
+    AncestryBenefitFact,
+    AreaHazardFact,
+    AreaSaveAttackFact,
+    ArmorDonDoffFact,
     ArmoredArmorClassBonusFact,
     AttackDamageBonusFact,
     AttackReachFact,
@@ -58,14 +63,27 @@ from afterworlds.ingestion.mechanical.representation import (
     AuraConditionImmunityFact,
     AuraSaveBonusFact,
     AuraSizeReplacementFact,
+    BindingFact,
+    BonusActionGrantFact,
+    BonusActionPackageFact,
+    BonusDiceDamageFact,
+    BurningAreaFact,
+    CarryingCapacityFact,
+    CarryingSizeBonusFact,
     CharacterAdvancementRowFact,
+    CharacterSizeFact,
     CheckAbilityOptionFact,
     ClassHitPointsFact,
     ClassPrimaryAbilityFact,
+    CoinValuesFact,
+    CoinWeightFact,
     ComponentDraft,
+    ConditionEffectFact,
     ConditionImmunityWhileActiveFact,
+    ConditionKind,
     ConditionSaveAdvantageFact,
     CreatedCreatureTurnFact,
+    CreatureDetectionFact,
     CreatureEntryUsageFact,
     CreatureExperiencePointsFact,
     CreatureHitArmorClassReactionFact,
@@ -79,12 +97,17 @@ from afterworlds.ingestion.mechanical.representation import (
     CreatureSpeedFact,
     CreatureTypeFact,
     DamageDieFloorFact,
+    DamageDieOptionFact,
+    DamageFact,
     DamageResponseGrantFact,
     DamageTriggeredAttackFact,
+    DieCostFact,
+    DieCostRuleFact,
     DieRerollFact,
     EffectDurationReplacementFact,
     EffectEndsEarlyFact,
     EffectEndsEarlyReplacementFact,
+    EffectEndsOnFact,
     EffectEntryRestrictionFact,
     EffectExtensionFact,
     EffectLastsFact,
@@ -93,28 +116,67 @@ from afterworlds.ingestion.mechanical.representation import (
     EffectProhibitionFact,
     ExpendableResource,
     ExtraAttackAbilityDamageFact,
+    ExtraDamageDiceFact,
     FactFamily,
+    FailedCheckBonusFact,
     FallDamageReductionFact,
+    FeatRuleFact,
     FeatureAuraFact,
+    FeatureOptionSelectionFact,
+    FeatureSaveDcFact,
+    FeatureTriggerFact,
+    FeatureUseCostFact,
     FeatureUseRestorationFact,
     FeatureUsesFact,
     FightingStyleCantripOptionFact,
     FightingStyleFeatChoiceFact,
     FightingStyleFeatFact,
+    FlightRuleFact,
+    FollowUpAttackFact,
     FormulaAttackFact,
+    FuelDurationFact,
+    GearCatalogueFact,
+    GearRuleFact,
     GrantedActivity,
+    GrappleEscapeFact,
+    GrappleRuleFact,
+    HalfSpeedUnprovokedMoveFact,
+    HealingFact,
+    HealingPoolFact,
     HeroicInspirationAwardFact,
     HeroicInspirationGainFact,
     HeroicInspirationLimitFact,
     HeroicInspirationTurnGainFact,
+    HitDamageReductionReactionFact,
     HitPointCeilingFact,
+    HitPointDiceSpendFact,
     HitPointDieFact,
     HitPointMaximumIncreaseFact,
+    HitPointRuleFact,
+    ImbuedWeaponFact,
+    ImprovisedWeaponFact,
+    ItemAdministerFact,
+    ItemCheckBonusFact,
+    ItemCheckFact,
+    ItemPossessionRequirementFact,
+    ItemStabilizationFact,
+    ItemUsesFact,
+    ItemWeaponUseFact,
     KillTemporaryHitPointsFact,
+    KindlingFact,
+    LanguageGrantFact,
     LevelHitPointGainFact,
+    LightEmissionFact,
     LightExtraAttackFact,
+    LightLevelFact,
+    LightModeFact,
+    MagicalEffectFact,
     MulticlassHitPointsFact,
     MulticlassPrerequisiteFact,
+    OptionUseCostFact,
+    OverCarrySpeedLimitFact,
+    PackContentsFact,
+    PerceptionRuleFact,
     ProgressionEntryFact,
     ProseBindingDraft,
     ProvenanceRole,
@@ -127,23 +189,40 @@ from afterworlds.ingestion.mechanical.representation import (
     ResourceExpenditureFact,
     RestActivityFact,
     RestAlternativeFact,
+    RestBenefitFact,
     RestDurationFact,
     RestInterruptionFact,
     RestKind,
     RestMinimumDurationFact,
     RestResumptionFact,
     RestStartRequirementFact,
+    SaveRiderFact,
+    SizeAllowanceFact,
+    SkillCheckUseFact,
     SlowedDescentFact,
+    SoundFact,
+    SpeciesActivationFact,
     SpeedGrantFact,
     SpeedIncreaseFact,
+    StartingEquipmentFact,
     SummonedCreatureTypeFact,
+    ThrownItemSaveFact,
+    ThrownRestraintFact,
+    ToolEntryFact,
+    TraitChoiceFact,
+    TurnRiderFact,
     TurnStartHitPointRegainFact,
+    UnarmedStrikeOptionFact,
     UnarmoredArmorClassFact,
     UnknownFactFamilyError,
+    UnmovedThisTurnRequirementFact,
+    UsesByProficiencyBonusFact,
     UsesUntilRestFact,
     WeaponAttackRollBonusFact,
+    WeaponHitExtraDamageFact,
     WeaponProperty,
     WeaponPropertyFact,
+    WeaponSetBenefitGateFact,
     ZeroHitPointAlternativeFact,
     ZeroHitPointSaveOptionFact,
     applicability_violations,
@@ -1394,6 +1473,22 @@ _REST_RULE_TYPES: tuple[type, ...] = (
 #: alternative such as Elf Trance, a gain on finishing one such as Human
 #: Resourceful) the species trait that grants it; and the Heroic Inspiration
 #: limit, the general rule that states it.
+#: Schema 40 (C28): a placed family a second record kind also prints. A
+#: species' Bonus Action grant is Adrenaline Rush's Dash.
+_ALSO_PLACED: dict[type, tuple[RecordKind, str]] = {
+    BonusActionGrantFact: (RecordKind.SPECIES, "a class feature or species"),
+    # Schema 40 (C28): a class feature's per-use options (Cunning Strike).
+    EffectOptionChoiceFact: (
+        RecordKind.CLASS_FEATURE,
+        "a glossary rule or class feature",
+    ),
+    # Schema 40 (C28): Sacred Weapon's light, beside the items'.
+    LightEmissionFact: (RecordKind.CLASS_FEATURE, "equipment or a class feature"),
+    # Schema 40 (C28): a background's Equipment line, beside a class's kit.
+    StartingEquipmentFact: (RecordKind.BACKGROUND, "a class or background"),
+    # Schema 40 (C28): Sacred Weapon's endings, beside Dodge's and Hide's.
+    EffectEndsOnFact: (RecordKind.CLASS_FEATURE, "a glossary rule or class feature"),
+}
 _REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
     **{cls: (RecordKind.GLOSSARY_RULE, "a glossary rule") for cls in _REST_RULE_TYPES},
     RestAlternativeFact: (RecordKind.SPECIES, "a species"),
@@ -1429,7 +1524,85 @@ _REST_PLACEMENT: dict[type, tuple[RecordKind, str]] = {
     CreatureHitArmorClassReactionFact: (RecordKind.CREATURE, "a creature"),
     CreatureRollBonusReactionFact: (RecordKind.CREATURE, "a creature"),
     CreatureReactionAllowanceFact: (RecordKind.CREATURE, "a creature"),
+    # Schema 40 (C28): each on the class feature or glossary rule printing it.
+    **{
+        cls: (RecordKind.CLASS_FEATURE, "a class feature")
+        for cls in (
+            ExtraDamageDiceFact,
+            WeaponSetBenefitGateFact,
+            BonusActionGrantFact,
+            DamageDieOptionFact,
+            AbilitySubstitutionFact,
+            FailedCheckBonusFact,
+            FeatureUseCostFact,
+            OptionUseCostFact,
+            UnmovedThisTurnRequirementFact,
+            HitDamageReductionReactionFact,
+            FeatureSaveDcFact,
+            CreatureDetectionFact,
+            HealingPoolFact,
+            HalfSpeedUnprovokedMoveFact,
+            SaveRiderFact,
+            TurnRiderFact,
+            FeatureTriggerFact,
+            DieCostFact,
+            ImbuedWeaponFact,
+            BonusActionPackageFact,
+            BonusDiceDamageFact,
+            LanguageGrantFact,
+            FeatureOptionSelectionFact,
+            WeaponHitExtraDamageFact,
+            FollowUpAttackFact,
+            DieCostRuleFact,
+            ItemPossessionRequirementFact,
+            SkillCheckUseFact,
+        )
+    },
+    ItemAdministerFact: (RecordKind.EQUIPMENT, "equipment"),
+    MagicalEffectFact: (RecordKind.SPECIES, "a species"),
+    CarryingCapacityFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
+    CarryingSizeBonusFact: (RecordKind.SPECIES, "a species"),
+    OverCarrySpeedLimitFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
+    EffectEndsOnFact: (RecordKind.GLOSSARY_RULE, "a glossary rule or class feature"),
+    SpeciesActivationFact: (RecordKind.SPECIES, "a species"),
+    SizeAllowanceFact: (RecordKind.SPECIES, "a species"),
+    CharacterSizeFact: (RecordKind.SPECIES, "a species"),
+    TraitChoiceFact: (RecordKind.SPECIES, "a species"),
+    AreaSaveAttackFact: (RecordKind.SPECIES, "a species"),
+    ItemUsesFact: (RecordKind.EQUIPMENT, "equipment"),
+    ItemStabilizationFact: (RecordKind.EQUIPMENT, "equipment"),
+    LightEmissionFact: (RecordKind.EQUIPMENT, "equipment"),
+    AreaHazardFact: (RecordKind.EQUIPMENT, "equipment"),
+    **{
+        cls: (RecordKind.EQUIPMENT, "equipment")
+        for cls in (
+            ThrownItemSaveFact,
+            BurningAreaFact,
+            FuelDurationFact,
+            BindingFact,
+            ItemWeaponUseFact,
+            KindlingFact,
+            LightModeFact,
+            SoundFact,
+            ItemCheckBonusFact,
+            CoinValuesFact,
+            CoinWeightFact,
+            GearCatalogueFact,
+            ThrownRestraintFact,
+            PackContentsFact,
+        )
+    },
+    ArmorDonDoffFact: (RecordKind.GENERAL_RULE, "a general rule"),
+    StartingEquipmentFact: (RecordKind.CLASS, "a class or background"),
+    UnarmedStrikeOptionFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
+    GrappleEscapeFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
+    HitPointDiceSpendFact: (RecordKind.GLOSSARY_RULE, "a glossary rule"),
 }
+#: Schema 40 (C28): a rest benefit sits on the glossary rule of its rest or the
+#: general rule printing it (Temporary Hit Points), each kind once.
+_REST_BENEFIT_KINDS: frozenset[RecordKind] = frozenset(
+    {RecordKind.GLOSSARY_RULE, RecordKind.GENERAL_RULE}
+)
 #: Schema 34 (CRD Issue 15d C22): a character's sheet grants, each only on the
 #: species trait, class feature or feat granting it; any number per component
 #: (Dragonborn Damage Resistance states one per ancestry).
@@ -1443,6 +1616,9 @@ _SHEET_GRANT_TYPES: tuple[type, ...] = (
     # Schema 36 (C24): a trait's zero-HP alternative and its rest-bound uses.
     ZeroHitPointAlternativeFact,
     UsesUntilRestFact,
+    UsesByProficiencyBonusFact,
+    # Schema 40 (C28): Giant Ancestry's six option-scoped benefits.
+    AncestryBenefitFact,
 )
 _SHEET_GRANT_KINDS: frozenset[RecordKind] = frozenset(
     {RecordKind.SPECIES, RecordKind.CLASS_FEATURE, RecordKind.FEAT}
@@ -1482,6 +1658,12 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
         (c.record_key, c.semantic_key, type(f))
         for c in draft.components
         for f in c.all_facts()
+    }
+    choices = {
+        (c.record_key, c.semantic_key): {o.option: o.damage_type for o in f.options}
+        for c in draft.components
+        for f in c.all_facts()
+        if isinstance(f, TraitChoiceFact)
     }
     columns = {
         (c.record_key, c.semantic_key, f.entitlement_key)
@@ -1595,6 +1777,9 @@ def _validate_feature_effects(draft: RepresentationDraft) -> list[str]:
                     )
             findings += _schema_38_references(fact, component, kinds, holds, where)
             findings += _schema_39_references(fact, component, where)
+            findings += _schema_40_references(
+                fact, component, kinds, present, holds, where, choices
+            )
     for record_key, named in sorted(rests.items()):
         if len(named) > 1:
             findings.append(
@@ -1667,6 +1852,277 @@ def _schema_38_references(
                 f"{where}: creature_limb_severance sits beside the "
                 f"creature_entry_usage of its entry {fact.entry!r}"
             )
+    return findings
+
+
+def _schema_40_references(
+    fact: object,
+    component: ComponentDraft,
+    kinds: dict[str, RecordKind],
+    present: set[tuple[str, str]],
+    holds: set[tuple[str, str, type]],
+    where: str,
+    choices: dict[tuple[str, str], dict[str, Any]] | None = None,
+) -> list[str]:
+    """Schema 40 (CRD Issue 15d C28), relational. Every component a C28 fact
+    names exists and holds the family its meaning needs; every record and class
+    it names is one of this release; and each fact sits beside the accepted
+    facts it relies on (a grapple's Grappled, a Reaction's ``action_economy``,
+    a failed-check bonus's cost). Only structurally admitted facts reach here.
+
+    Typed choices are coherent: any fact's ``chosen`` naming a component that
+    holds a ``trait_choice`` names one of its options (accepted facts too: C27's
+    Damage Resistance grants), and a ``damage_type_from`` choice gives a type
+    on every option."""
+    findings: list[str] = []
+    family = getattr(fact, "FAMILY", None)
+    name = family.value if family is not None else type(fact).__name__
+    beside = {type(f) for f in component.all_facts()}
+    choices = choices or {}
+    chosen = getattr(fact, "chosen", None)
+    if chosen is not None and hasattr(chosen, "choice"):
+        options = choices.get((chosen.choice.record_key, chosen.choice.component_key))
+        if options is not None and chosen.option not in options:
+            findings.append(
+                f"{where}: {name}.chosen names option {chosen.option!r}, not one "
+                f"of {chosen.choice.record_key}/{chosen.choice.component_key}'s "
+                "trait_choice options"
+            )
+
+    def holding(ref: Any, field: str, required: type) -> None:
+        if (ref.record_key, ref.component_key, required) not in holds:
+            findings.append(
+                f"{where}: {name}.{field} names {ref.record_key}/"
+                f"{ref.component_key}, which is no component of this release "
+                f"holding {cast(Any, required).FAMILY.value}"
+            )
+
+    def a_class(key: str | None, field: str) -> None:
+        if key is not None and kinds.get(key) is not RecordKind.CLASS:
+            findings.append(f"{where}: {name}.{field} names {key}, no class")
+
+    def records(keys: tuple[str, ...], field: str) -> None:
+        for key in keys:
+            if key not in kinds:
+                findings.append(f"{where}: {name}.{field} names {key}, no record")
+
+    if isinstance(fact, ActionAllowanceFact):
+        if fact.instead_of is not None:
+            holding(fact.instead_of, "instead_of", ActionAllowanceFact)
+        records(fact.excluding, "excluding")
+    if isinstance(fact, HealingFact):
+        a_class(fact.plus_class_level, "plus_class_level")
+    if isinstance(fact, BonusActionGrantFact):
+        records(fact.grants, "grants")
+    if (
+        isinstance(
+            fact, (BonusActionGrantFact, DamageDieOptionFact, AbilitySubstitutionFact)
+        )
+        and fact.while_gate is not None
+    ):
+        holding(fact.while_gate, "while_gate", WeaponSetBenefitGateFact)
+    if isinstance(fact, GrappleEscapeFact):
+        holding(fact.escape_dc_of, "escape_dc_of", UnarmedStrikeOptionFact)
+    if isinstance(fact, FeatureUseCostFact):
+        holding(fact.uses_of, "uses_of", FeatureUsesFact)
+    if isinstance(fact, OptionUseCostFact):
+        ref = fact.option
+        if (ref.record_key, ref.component_key) not in present or kinds.get(
+            ref.record_key
+        ) is not RecordKind.CLASS_FEATURE:
+            findings.append(
+                f"{where}: {name}.option names {ref.record_key}/"
+                f"{ref.component_key}, no class feature component of this release"
+            )
+        if FeatureUsesFact not in beside:
+            findings.append(f"{where}: {name} sits beside the feature_uses it spends")
+    if isinstance(fact, SaveRiderFact):
+        holding(fact.dc_of, "dc_of", FeatureSaveDcFact)
+    if isinstance(fact, TurnRiderFact) and fact.dc_of is not None:
+        holding(fact.dc_of, "dc_of", FeatureSaveDcFact)
+    if isinstance(fact, DieCostFact):
+        holding(fact.forgone_from, "forgone_from", ExtraDamageDiceFact)
+    if isinstance(fact, BonusDiceDamageFact):
+        holding(fact.count_of, "count_of", AttackDamageBonusFact)
+        records((fact.while_active,), "while_active")
+        records((fact.after_using,), "after_using")
+    if isinstance(fact, FeatureOptionSelectionFact):
+        for option in fact.options:
+            if (component.record_key, option) not in present or option == (
+                component.semantic_key
+            ):
+                findings.append(
+                    f"{where}: {name}.options names {option!r}, no sibling "
+                    "component of this record"
+                )
+    if isinstance(fact, DieCostRuleFact):
+        holding(fact.forgone_from, "forgone_from", ExtraDamageDiceFact)
+    if isinstance(fact, SkillCheckUseFact) and fact.tool is not None:
+        holding(fact.tool, "tool", ToolEntryFact)
+    if isinstance(fact, ItemPossessionRequirementFact):
+        ref = fact.item
+        if (ref.record_key, ref.component_key) not in present or kinds.get(
+            ref.record_key
+        ) is not RecordKind.EQUIPMENT:
+            findings.append(
+                f"{where}: {name}.item names {ref.record_key}/{ref.component_key}, "
+                "no equipment component of this release"
+            )
+    if isinstance(fact, FuelDurationFact) and fact.extinguish_action is not None:
+        records((fact.extinguish_action,), "extinguish_action")
+    if isinstance(fact, LanguageGrantFact):
+        for ref in fact.from_tables:
+            if (ref.record_key, ref.component_key) not in present:
+                findings.append(
+                    f"{where}: {name}.from_tables names {ref.record_key}/"
+                    f"{ref.component_key}, no component of this release"
+                )
+    if isinstance(fact, AreaHazardFact):
+        records((fact.action,), "action")
+    if isinstance(fact, AncestryBenefitFact):
+        options = choices.get(
+            (fact.chosen.choice.record_key, fact.chosen.choice.component_key)
+        )
+        if options is None:
+            findings.append(f"{where}: {name}.chosen names no trait_choice")
+        elif (
+            fact.chosen.option in options
+            and options[fact.chosen.option] != fact.damage_type
+        ):
+            # Both ways: a typed option's benefit names that type; an untyped
+            # option's names none.
+            findings.append(
+                f"{where}: {name}.damage_type is not option "
+                f"{fact.chosen.option}'s damage type"
+            )
+    if isinstance(fact, SpeciesActivationFact) and fact.takes is not None:
+        records((fact.takes,), "takes")
+    if isinstance(fact, BonusActionPackageFact):
+        records(fact.takes, "takes")
+        if fact.uses_of is not None:
+            holding(fact.uses_of, "uses_of", FeatureUsesFact)
+        if (fact.uses_of is None) == (FeatureUseCostFact not in beside):
+            findings.append(
+                f"{where}: {name} is charged by its own cost or by the "
+                "feature_use_cost beside, exactly one"
+            )
+    if isinstance(fact, (BurningAreaFact, SoundFact)):
+        records((fact.action,), "action")
+    if isinstance(fact, ItemCheckFact) and fact.action is not None:
+        records((fact.action,), "action")
+    if isinstance(fact, LightModeFact) and LightEmissionFact not in beside:
+        findings.append(f"{where}: {name} sits beside the light_emission it dims")
+    equipment = [
+        *(fact.in_any_of if isinstance(fact, FuelDurationFact) else ()),
+        *(
+            r.component
+            for r in (fact.rows if isinstance(fact, GearCatalogueFact) else ())
+            if r.component is not None
+        ),
+        *(
+            c.component
+            for c in (fact.contents if isinstance(fact, PackContentsFact) else ())
+        ),
+        *(
+            r
+            for r in (
+                (fact.holds_item, fact.requires_item)
+                if isinstance(fact, GearRuleFact)
+                else ()
+            )
+            if r is not None
+        ),
+    ]
+    if isinstance(fact, ThrownItemSaveFact) and fact.starts_burning is not None:
+        holding(fact.starts_burning, "starts_burning", DamageFact)
+    if isinstance(fact, GearRuleFact):
+        records((*((fact.action,) if fact.action else ()), *fact.for_rules), "action")
+    if isinstance(fact, FlightRuleFact) and fact.hover_holds_against is not None:
+        holding(fact.hover_holds_against, "hover_holds_against", FlightRuleFact)
+    if isinstance(fact, ArmorDonDoffFact):
+        records((fact.shield_action,), "shield_action")
+    if isinstance(fact, MagicalEffectFact) and not any(
+        getattr(b, "FAMILY", None) == fact.of_family for b in beside
+    ):
+        findings.append(
+            f"{where}: {name} labels {fact.of_family.value} magical, which this "
+            "component does not hold"
+        )
+    for ref in equipment:
+        if (ref.record_key, ref.component_key) not in present or kinds.get(
+            ref.record_key
+        ) is not RecordKind.EQUIPMENT:
+            findings.append(
+                f"{where}: {name} names {ref.record_key}/{ref.component_key}, no "
+                "equipment component of this release"
+            )
+    if isinstance(fact, HealingFact) and fact.die_from is not None:
+        holding(fact.die_from, "die_from", DamageDieOptionFact)
+    if isinstance(fact, AreaSaveAttackFact):
+        holding(fact.damage_type_from, "damage_type_from", TraitChoiceFact)
+        ref = fact.damage_type_from
+        typed = choices.get((ref.record_key, ref.component_key), {})
+        if any(t is None for t in typed.values()):
+            findings.append(
+                f"{where}: {name}.damage_type_from names {ref.record_key}/"
+                f"{ref.component_key}, whose options do not each give a damage type"
+            )
+    if isinstance(fact, StartingEquipmentFact):
+        for kit in fact.options:
+            for item in kit.items:
+                for ref in item.any_of:
+                    if (
+                        ref.record_key,
+                        ref.component_key,
+                    ) not in present or not ref.record_key.startswith("equipment."):
+                        findings.append(
+                            f"{where}: {name} option {kit.label} names "
+                            f"{ref.record_key}/{ref.component_key}, no equipment "
+                            "component of this release"
+                        )
+    if isinstance(fact, LightEmissionFact) and fact.fuel is not None:
+        ref = fact.fuel
+        if (ref.record_key, ref.component_key) not in present or kinds.get(
+            ref.record_key
+        ) is not RecordKind.EQUIPMENT:
+            findings.append(
+                f"{where}: {name}.fuel names {ref.record_key}/{ref.component_key}, "
+                "no equipment component of this release"
+            )
+    if isinstance(fact, ItemStabilizationFact):
+        records((fact.action,), "action")
+        if ItemUsesFact not in beside:
+            findings.append(f"{where}: {name} sits beside the item_uses it spends")
+    if isinstance(fact, FailedCheckBonusFact) and FeatureUseCostFact not in beside:
+        findings.append(f"{where}: {name} sits beside the feature_use_cost it spends")
+    if isinstance(fact, HitDamageReductionReactionFact):
+        a_class(fact.reduction_plus_class_level, "reduction_plus_class_level")
+        if not any(
+            type(f) is ActionEconomyFact and f.cost is ActionCost.REACTION
+            for f in component.all_facts()
+        ):
+            findings.append(f"{where}: {name} sits beside its Reaction action_economy")
+        if fact.redirect is not None:
+            holding(
+                fact.redirect.cost_uses_of, "redirect.cost_uses_of", FeatureUsesFact
+            )
+            holding(fact.redirect.save_dc_of, "redirect.save_dc_of", FeatureSaveDcFact)
+            holding(
+                fact.redirect.damage_die_of,
+                "redirect.damage_die_of",
+                DamageDieOptionFact,
+            )
+    if isinstance(fact, HealingPoolFact):
+        a_class(fact.pool.class_record_key, "pool")
+    if (
+        isinstance(fact, UnarmedStrikeOptionFact)
+        and fact.requires_free_hand
+        and not any(
+            type(f) is ConditionEffectFact and f.condition is ConditionKind.GRAPPLED
+            for f in component.all_facts()
+        )
+    ):
+        findings.append(f"{where}: a grapple option sits beside its Grappled")
     return findings
 
 
@@ -1766,11 +2222,51 @@ def feature_effect_placement_violations(
             )
         ]
     findings += _reaction_attack_and_reroll_cost_violations(facts, where)
+    benefits = [
+        f
+        for f in facts
+        if type(f) is RestBenefitFact and not fact_invariant_violations(f)
+    ]
+    if benefits and record_kind not in _REST_BENEFIT_KINDS:
+        findings.append(
+            f"{where}: rest_benefit sits only on a glossary or general rule"
+        )
+    if len({cast(Any, f).kind for f in benefits}) != len(benefits):
+        findings.append(f"{where}: states one rest_benefit kind twice")
+    # Schema 40 (C28): perception, grapple, Hit Point and light rules, on the
+    # rule printing them, each rule (or light level) once.
+    for rule_cls, kinds, label, attr in (
+        # Hide and the senses are glossary rules; Invisible, a condition.
+        (
+            PerceptionRuleFact,
+            {RecordKind.GLOSSARY_RULE, RecordKind.CONDITION},
+            "a glossary rule or condition",
+            "rule",
+        ),
+        (GrappleRuleFact, {RecordKind.GLOSSARY_RULE}, "a glossary rule", "rule"),
+        (HitPointRuleFact, _REST_BENEFIT_KINDS, "a glossary or general rule", "rule"),
+        (LightLevelFact, _REST_BENEFIT_KINDS, "a glossary or general rule", "level"),
+        (FeatRuleFact, {RecordKind.FEAT}, "a feat", "rule"),
+        (ItemCheckFact, {RecordKind.EQUIPMENT}, "equipment", "use"),
+        (ImprovisedWeaponFact, {RecordKind.GLOSSARY_RULE}, "a glossary rule", "rule"),
+        (FlightRuleFact, {RecordKind.GLOSSARY_RULE}, "a glossary rule", "rule"),
+        (GearRuleFact, {RecordKind.EQUIPMENT}, "equipment", "rule"),
+    ):
+        family = rule_cls.FAMILY.value
+        # Not ``admitted``: that holds only the feature-effect and placed types.
+        rules = [
+            f for f in facts if type(f) is rule_cls and not fact_invariant_violations(f)
+        ]
+        if rules and record_kind not in kinds:
+            findings.append(f"{where}: {family} sits only on {label}")
+        if len({getattr(f, attr) for f in rules}) != len(rules):
+            findings.append(f"{where}: states one {family} twice")
     for cls, (kind, label) in _REST_PLACEMENT.items():
         family = cls.FAMILY.value  # type: ignore[attr-defined]
         stated = [f for f in admitted if type(f) is cls]
-        if stated and record_kind is not kind:
-            findings.append(f"{where}: {family} sits only on {label}")
+        also, also_label = _ALSO_PLACED.get(cls, (kind, label))
+        if stated and record_kind is not kind and record_kind is not also:
+            findings.append(f"{where}: {family} sits only on {also_label}")
         if len(stated) > 1:
             findings.append(
                 f"{where}: states {len(stated)} {family} facts; a component "

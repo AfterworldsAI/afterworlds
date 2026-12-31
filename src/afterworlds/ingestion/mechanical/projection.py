@@ -129,6 +129,7 @@ __all__ = [
     "SCHEMA_37_VERSION",
     "SCHEMA_38_VERSION",
     "SCHEMA_39_VERSION",
+    "SCHEMA_40_VERSION",
     "UnsupportedSchemaVersionError",
     "validate_schema_binding",
 ]
@@ -680,6 +681,7 @@ SCHEMA_36_VERSION = "5d-representation-schema-36"
 SCHEMA_37_VERSION = "5d-representation-schema-37"
 SCHEMA_38_VERSION = "5d-representation-schema-38"
 SCHEMA_39_VERSION = "5d-representation-schema-39"
+SCHEMA_40_VERSION = "5d-representation-schema-40"
 
 
 class LegacySchemaPayloadError(ValueError):
@@ -1182,6 +1184,16 @@ _MERGED_COMPONENT_FIELDS: dict[str, frozenset[str]] = {
             "prose_retention_reason_code",
         }
     ),
+    # Schema 40 adds sixteen fact families and no component key, likewise.
+    SCHEMA_40_VERSION: frozenset(
+        {
+            "applies_when",
+            "options",
+            "fact_qualifiers",
+            "recurs",
+            "prose_retention_reason_code",
+        }
+    ),
 }
 
 # Minting a new schema without giving it a row here would leave the current
@@ -1253,6 +1265,7 @@ _RECORD_OWNED_REFERENCE_VERSIONS: frozenset[str] = frozenset(
         SCHEMA_37_VERSION,
         SCHEMA_38_VERSION,
         SCHEMA_39_VERSION,
+        SCHEMA_40_VERSION,
     }
 )
 
@@ -1295,6 +1308,7 @@ _OPTION_SCOPED_PROSE_VERSIONS: frozenset[str] = frozenset(
         SCHEMA_37_VERSION,
         SCHEMA_38_VERSION,
         SCHEMA_39_VERSION,
+        SCHEMA_40_VERSION,
     }
 )
 
@@ -1333,6 +1347,7 @@ _RETENTION_REASON_PROSE_VERSIONS: frozenset[str] = frozenset(
         SCHEMA_37_VERSION,
         SCHEMA_38_VERSION,
         SCHEMA_39_VERSION,
+        SCHEMA_40_VERSION,
     }
 )
 
@@ -1364,6 +1379,7 @@ _REFERENCE_ALTERNATIVE_VERSIONS: frozenset[str] = frozenset(
         SCHEMA_37_VERSION,
         SCHEMA_38_VERSION,
         SCHEMA_39_VERSION,
+        SCHEMA_40_VERSION,
     }
 )
 
@@ -1820,6 +1836,9 @@ _APPLICABILITY_OPTIONAL_KEYS = frozenset(
         "cover",
         "any_of_terms",
         "casting_time",
+        # Schema 40 (CRD Issue 15d C28).
+        "perception",
+        "target_role",
     }
 )
 _SIZE_COMPARISON_PAYLOAD_KEYS = frozenset(
