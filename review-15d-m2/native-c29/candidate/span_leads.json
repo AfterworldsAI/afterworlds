@@ -1,0 +1,4958 @@
+{
+ "bindings_read": true,
+ "candidate_sha256": "434f172d25fb272d07a6a0f52fb34cf7b12af1e29a90fc076fbef9541a16b2cf",
+ "leads": [
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 30 ft.",
+     "line": 422,
+     "span_id": "ee2413a6-7948-58ba-802a-eca1a5f6659e"
+    }
+   ],
+   "component": "animals.badger/badger",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "ee2413a6-7948-58ba-802a-eca1a5f6659e"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 489,
+     "span_id": "c1c65bdc-e2e6-5864-89a7-cf5245be57b8"
+    }
+   ],
+   "component": "animals.bat/bat",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "c1c65bdc-e2e6-5864-89a7-cf5245be57b8"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 557,
+     "span_id": "882476e9-013c-5c55-8675-2754a227b08c"
+    }
+   ],
+   "component": "animals.black_bear/black_bear",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "882476e9-013c-5c55-8675-2754a227b08c"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 774,
+     "span_id": "6a327564-9b00-5d08-8fce-392d93233b75"
+    }
+   ],
+   "component": "animals.brown_bear/brown_bear",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "6a327564-9b00-5d08-8fce-392d93233b75"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 845,
+     "span_id": "7c2a1149-b81e-5d09-8f9d-8cb0b01f8657"
+    }
+   ],
+   "component": "animals.camel/camel",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "7c2a1149-b81e-5d09-8f9d-8cb0b01f8657"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 913,
+     "span_id": "4fb244fe-5b65-53da-8aa2-d8ef6b9dfb10"
+    }
+   ],
+   "component": "animals.cat/cat",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4fb244fe-5b65-53da-8aa2-d8ef6b9dfb10"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 987,
+     "span_id": "caa8bddf-4868-58fd-a24d-1b5eac284dca"
+    }
+   ],
+   "component": "animals.constrictor_snake/constrictor_snake",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "caa8bddf-4868-58fd-a24d-1b5eac284dca"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 1057,
+     "span_id": "35a595cf-597d-52b6-b921-fa8f7e5da3d8"
+    }
+   ],
+   "component": "animals.crab/crab",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "35a595cf-597d-52b6-b921-fa8f7e5da3d8"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 1205,
+     "span_id": "25d7fd8f-4692-51c3-9651-b55a9eda45ac"
+    }
+   ],
+   "component": "animals.deer/deer",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "25d7fd8f-4692-51c3-9651-b55a9eda45ac"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 1279,
+     "span_id": "8107deb0-09fc-5dbc-b8a7-88c115c51fe9"
+    }
+   ],
+   "component": "animals.dire_wolf/dire_wolf",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8107deb0-09fc-5dbc-b8a7-88c115c51fe9"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 1563,
+     "span_id": "00e549f6-1808-5351-918d-1f369e22b14b"
+    }
+   ],
+   "component": "animals.elk/elk",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "00e549f6-1808-5351-918d-1f369e22b14b"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 1630,
+     "span_id": "ef4f8c62-2740-5276-80ff-aa47dbddda73"
+    }
+   ],
+   "component": "animals.flying_snake/flying_snake",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "ef4f8c62-2740-5276-80ff-aa47dbddda73"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 30 ft.",
+     "line": 1704,
+     "span_id": "b73f2077-9654-5d66-9347-23bd134ee22c"
+    }
+   ],
+   "component": "animals.frog/frog",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b73f2077-9654-5d66-9347-23bd134ee22c"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 1859,
+     "span_id": "56ef7876-3002-5589-90f3-c85c116538cc"
+    }
+   ],
+   "component": "animals.giant_badger/giant_badger",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "56ef7876-3002-5589-90f3-c85c116538cc"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 120 ft.",
+     "line": 1926,
+     "span_id": "45048684-82ae-5924-b632-aaa5279d9bea"
+    }
+   ],
+   "component": "animals.giant_bat/giant_bat",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "45048684-82ae-5924-b632-aaa5279d9bea"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 2066,
+     "span_id": "b78bb336-da30-5d25-8b9a-86923d6f36a6"
+    }
+   ],
+   "component": "animals.giant_centipede/giant_centipede",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b78bb336-da30-5d25-8b9a-86923d6f36a6"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 2134,
+     "span_id": "53a27977-51df-5b7f-9f4c-2c1e8d4127b8"
+    }
+   ],
+   "component": "animals.giant_constrictor_snake/giant_constrictor_snake",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "53a27977-51df-5b7f-9f4c-2c1e8d4127b8"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 2206,
+     "span_id": "a5e61f30-2837-5276-b391-9e66a4c06075"
+    }
+   ],
+   "component": "animals.giant_crab/giant_crab",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a5e61f30-2837-5276-b391-9e66a4c06075"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 90 ft.",
+     "line": 2430,
+     "span_id": "9952bb93-dbed-5e4b-8df5-514cf3170368"
+    }
+   ],
+   "component": "animals.giant_elk/giant_elk",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "9952bb93-dbed-5e4b-8df5-514cf3170368"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 2498,
+     "span_id": "3e0658ff-6afe-50a0-babe-88a54a8fbce2"
+    }
+   ],
+   "component": "animals.giant_fire_beetle/giant_fire_beetle",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3e0658ff-6afe-50a0-babe-88a54a8fbce2"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 30 ft.",
+     "line": 2572,
+     "span_id": "219a4ee3-67e2-5634-926d-5a1dc5924863"
+    }
+   ],
+   "component": "animals.giant_frog/giant_frog",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "219a4ee3-67e2-5634-926d-5a1dc5924863"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 2651,
+     "span_id": "8c3bf4a2-96ea-5c7d-9c80-927a33b03829"
+    }
+   ],
+   "component": "animals.giant_goat/giant_goat",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8c3bf4a2-96ea-5c7d-9c80-927a33b03829"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 2719,
+     "span_id": "f84c9c48-db11-5907-b160-9199de9f2e61"
+    }
+   ],
+   "component": "animals.giant_hyena/giant_hyena",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "f84c9c48-db11-5907-b160-9199de9f2e61"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 2792,
+     "span_id": "97bd696e-b81b-507f-acf8-8be0ee915f27"
+    }
+   ],
+   "component": "animals.giant_lizard/giant_lizard",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "97bd696e-b81b-507f-acf8-8be0ee915f27"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 2866,
+     "span_id": "713ddcb6-752e-5764-80b5-18c4338555f5"
+    }
+   ],
+   "component": "animals.giant_octopus/giant_octopus",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "713ddcb6-752e-5764-80b5-18c4338555f5"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 2947,
+     "span_id": "162a33de-91cf-5769-9642-dd3b1ffa08fc"
+    }
+   ],
+   "component": "animals.giant_owl/giant_owl",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "162a33de-91cf-5769-9642-dd3b1ffa08fc"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3025,
+     "span_id": "19643e3a-c26b-5aaf-b46a-9310267bcfba"
+    }
+   ],
+   "component": "animals.giant_rat/giant_rat",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "19643e3a-c26b-5aaf-b46a-9310267bcfba"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 3098,
+     "span_id": "a86b1015-2c86-56a8-8990-6b1b438dec34"
+    }
+   ],
+   "component": "animals.giant_scorpion/giant_scorpion",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a86b1015-2c86-56a8-8990-6b1b438dec34"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 3249,
+     "span_id": "2a815824-4a67-5030-a104-ddec8c7a7b2b"
+    }
+   ],
+   "component": "animals.giant_shark/giant_shark",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "2a815824-4a67-5030-a104-ddec8c7a7b2b"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3325,
+     "span_id": "f8cf3a11-db7d-582e-aebe-3877d5bedf1c"
+    }
+   ],
+   "component": "animals.giant_spider/giant_spider",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "f8cf3a11-db7d-582e-aebe-3877d5bedf1c"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3402,
+     "span_id": "3fb2134a-9a49-5745-aa12-ec68f480279a"
+    }
+   ],
+   "component": "animals.giant_toad/giant_toad",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3fb2134a-9a49-5745-aa12-ec68f480279a"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 3481,
+     "span_id": "f7fc3612-3f74-5595-acf6-e9911640f7a8"
+    }
+   ],
+   "component": "animals.giant_venomous_snake/giant_venomous_snake",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "f7fc3612-3f74-5595-acf6-e9911640f7a8"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3550,
+     "span_id": "3b3150c6-41a6-513e-8b80-4f6d58b11698"
+    }
+   ],
+   "component": "animals.giant_vulture/giant_vulture",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3b3150c6-41a6-513e-8b80-4f6d58b11698"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3697,
+     "span_id": "a1ec0e2a-b068-5585-8a02-4128f3b5b9b8"
+    }
+   ],
+   "component": "animals.giant_weasel/giant_weasel",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a1ec0e2a-b068-5585-8a02-4128f3b5b9b8"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 3765,
+     "span_id": "46017a8a-772b-5966-a473-349fb6147360"
+    }
+   ],
+   "component": "animals.giant_wolf_spider/giant_wolf_spider",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "46017a8a-772b-5966-a473-349fb6147360"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3765,
+     "span_id": "46017a8a-772b-5966-a473-349fb6147360"
+    }
+   ],
+   "component": "animals.giant_wolf_spider/giant_wolf_spider",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "46017a8a-772b-5966-a473-349fb6147360"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3839,
+     "span_id": "1c259247-80c9-5b69-b533-9f5d1508c30d"
+    }
+   ],
+   "component": "animals.goat/goat",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1c259247-80c9-5b69-b533-9f5d1508c30d"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 4051,
+     "span_id": "63a11c95-7ea6-5cb9-b7d9-580cc2748613"
+    }
+   ],
+   "component": "animals.hunter_shark/hunter_shark",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "63a11c95-7ea6-5cb9-b7d9-580cc2748613"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 4125,
+     "span_id": "3be7926a-c3f9-5a06-99cb-3b3b8ef632ce"
+    }
+   ],
+   "component": "animals.hyena/hyena",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3be7926a-c3f9-5a06-99cb-3b3b8ef632ce"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 90 ft.",
+     "line": 4199,
+     "span_id": "df8e3216-6c0f-511a-aa26-3292395e8450"
+    }
+   ],
+   "component": "animals.jackal/jackal",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "df8e3216-6c0f-511a-aa26-3292395e8450"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 120 ft.",
+     "line": 4267,
+     "span_id": "d6b97a80-7d36-5225-93cf-a53fb2d7f0a0"
+    }
+   ],
+   "component": "animals.killer_whale/killer_whale",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "d6b97a80-7d36-5225-93cf-a53fb2d7f0a0"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 4341,
+     "span_id": "0e831b93-bd14-54f2-8036-4fe152410e8b"
+    }
+   ],
+   "component": "animals.lion/lion",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "0e831b93-bd14-54f2-8036-4fe152410e8b"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 30 ft.",
+     "line": 4420,
+     "span_id": "f6c647ee-b170-5233-85a3-cbbdacf4b640"
+    }
+   ],
+   "component": "animals.lizard/lizard",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "f6c647ee-b170-5233-85a3-cbbdacf4b640"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 4569,
+     "span_id": "b2f5134e-3477-5e5e-8914-2677bd13671e"
+    }
+   ],
+   "component": "animals.mastiff/mastiff",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b2f5134e-3477-5e5e-8914-2677bd13671e"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 30 ft.",
+     "line": 4710,
+     "span_id": "0d56b61d-fc74-5099-a32d-bfd155409bf1"
+    }
+   ],
+   "component": "animals.octopus/octopus",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "0d56b61d-fc74-5099-a32d-bfd155409bf1"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 4792,
+     "span_id": "1900d236-5f00-5d4b-acd9-f15217897145"
+    }
+   ],
+   "component": "animals.owl/owl",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1900d236-5f00-5d4b-acd9-f15217897145"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 4866,
+     "span_id": "5fc30c44-0bab-5c00-841d-3d9528801b53"
+    }
+   ],
+   "component": "animals.panther/panther",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "5fc30c44-0bab-5c00-841d-3d9528801b53"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 4939,
+     "span_id": "0b67ef47-c7a3-58e7-a28f-c387a6db39de"
+    }
+   ],
+   "component": "animals.piranha/piranha",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "0b67ef47-c7a3-58e7-a28f-c387a6db39de"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 5088,
+     "span_id": "f304fc52-c43d-5795-a635-3ea362e77766"
+    }
+   ],
+   "component": "animals.polar_bear/polar_bear",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "f304fc52-c43d-5795-a635-3ea362e77766"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 30 ft.",
+     "line": 5299,
+     "span_id": "cd104091-c4d0-5bf9-a208-14353a100740"
+    }
+   ],
+   "component": "animals.rat/rat",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "cd104091-c4d0-5bf9-a208-14353a100740"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 5447,
+     "span_id": "3cfcbdc5-0546-5c01-b3c9-031b124669b5"
+    }
+   ],
+   "component": "animals.reef_shark/reef_shark",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3cfcbdc5-0546-5c01-b3c9-031b124669b5"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 5657,
+     "span_id": "509e2039-5044-5bdf-b645-b9a14dc1d804"
+    }
+   ],
+   "component": "animals.saber_toothed_tiger/saber_toothed_tiger",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "509e2039-5044-5bdf-b645-b9a14dc1d804"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 5738,
+     "span_id": "b4aca582-ce61-53af-ba53-5c751cdafee4"
+    }
+   ],
+   "component": "animals.scorpion/scorpion",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b4aca582-ce61-53af-ba53-5c751cdafee4"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 30 ft.",
+     "line": 5880,
+     "span_id": "c1206784-2877-58b9-9a17-f7a2f94859d5"
+    }
+   ],
+   "component": "animals.spider/spider",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "c1206784-2877-58b9-9a17-f7a2f94859d5"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 5957,
+     "span_id": "855fb54f-4d86-5b8a-b878-d2a5f193faa9"
+    }
+   ],
+   "component": "animals.swarm_of_bats/swarm_of_bats",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "855fb54f-4d86-5b8a-b878-d2a5f193faa9"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 6032,
+     "span_id": "bc1178bc-4b24-57e1-9b67-c007fdbcbcae"
+    }
+   ],
+   "component": "animals.swarm_of_insects/swarm_of_insects",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "bc1178bc-4b24-57e1-9b67-c007fdbcbcae"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 6109,
+     "span_id": "1375070e-34cf-5755-bba7-23a80b4680b8"
+    }
+   ],
+   "component": "animals.swarm_of_piranhas/swarm_of_piranhas",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1375070e-34cf-5755-bba7-23a80b4680b8"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 30 ft.",
+     "line": 6186,
+     "span_id": "72cfd4d2-2989-592b-9d1a-c7aad1b80120"
+    }
+   ],
+   "component": "animals.swarm_of_rats/swarm_of_rats",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "72cfd4d2-2989-592b-9d1a-c7aad1b80120"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 6339,
+     "span_id": "22898d68-a7f7-5878-a69d-44deb520fe1e"
+    }
+   ],
+   "component": "animals.swarm_of_venomous_snakes/swarm_of_venomous_snakes",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "22898d68-a7f7-5878-a69d-44deb520fe1e"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 6413,
+     "span_id": "ba90a850-e878-5211-8e73-5b457588fbc2"
+    }
+   ],
+   "component": "animals.tiger/tiger",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "ba90a850-e878-5211-8e73-5b457588fbc2"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 6627,
+     "span_id": "8c96bba1-69f0-5871-ab2a-cf3bb5fe37e3"
+    }
+   ],
+   "component": "animals.venomous_snake/venomous_snake",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8c96bba1-69f0-5871-ab2a-cf3bb5fe37e3"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 6836,
+     "span_id": "e9835287-4666-5cb8-96a0-70ef2ab3ea47"
+    }
+   ],
+   "component": "animals.weasel/weasel",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "e9835287-4666-5cb8-96a0-70ef2ab3ea47"
+   ]
+  },
+  {
+   "batch": "animals",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 6904,
+     "span_id": "d1e28c69-3a5c-5319-a64a-564b5ef98a22"
+    }
+   ],
+   "component": "animals.wolf/wolf",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "d1e28c69-3a5c-5319-a64a-564b5ef98a22"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 63,
+     "span_id": "18d1ec5e-2e7f-59bf-a522-f77042f237af"
+    }
+   ],
+   "component": "monsters.aboleth.aboleth/aboleth",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "18d1ec5e-2e7f-59bf-a522-f77042f237af"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 167,
+     "span_id": "a2b5197e-858e-501f-b5ee-faa0dea4d980"
+    }
+   ],
+   "component": "monsters.air_elemental.air_elemental/air_elemental",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a2b5197e-858e-501f-b5ee-faa0dea4d980"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 247,
+     "span_id": "f87c5623-2be9-5063-81a2-0401b0df22b4"
+    }
+   ],
+   "component": "monsters.animated_objects.animated_armor/animated_armor",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "f87c5623-2be9-5063-81a2-0401b0df22b4"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 317,
+     "span_id": "608ee93b-070d-5100-aef9-7ebd2dacf2f3"
+    }
+   ],
+   "component": "monsters.animated_objects.animated_flying_sword/animated_flying_sword",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "608ee93b-070d-5100-aef9-7ebd2dacf2f3"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 385,
+     "span_id": "28bb1a06-f0a9-5859-a934-43a03e3a5386"
+    }
+   ],
+   "component": "monsters.animated_objects.animated_rug_of_smothering/animated_rug_of_smothering",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "28bb1a06-f0a9-5859-a934-43a03e3a5386"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 455,
+     "span_id": "c5a03177-17d1-5f42-8cfc-59f4392a8bf9"
+    }
+   ],
+   "component": "monsters.ankheg.ankheg/ankheg",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "c5a03177-17d1-5f42-8cfc-59f4392a8bf9"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Tremorsense 60 ft.",
+     "line": 455,
+     "span_id": "c5a03177-17d1-5f42-8cfc-59f4392a8bf9"
+    }
+   ],
+   "component": "monsters.ankheg.ankheg/ankheg",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "c5a03177-17d1-5f42-8cfc-59f4392a8bf9"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 910,
+     "span_id": "fcec2ada-1e8b-5189-ba06-cd87855d3fe8"
+    }
+   ],
+   "component": "monsters.balor.balor/balor",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "fcec2ada-1e8b-5189-ba06-cd87855d3fe8"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft. (unimpeded by magical Darkness)",
+     "line": 1155,
+     "span_id": "8933474a-2eec-55ea-bb35-a6321f4c486a"
+    }
+   ],
+   "component": "monsters.barbed_devil.barbed_devil/barbed_devil",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8933474a-2eec-55ea-bb35-a6321f4c486a"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 1240,
+     "span_id": "3b0d311a-3bed-56ff-87f1-b6551c258db7"
+    }
+   ],
+   "component": "monsters.basilisk.basilisk/basilisk",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3b0d311a-3bed-56ff-87f1-b6551c258db7"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft. (unimpeded by magical Darkness)",
+     "line": 1317,
+     "span_id": "2c43abc8-02b8-55b2-81de-a2c6f2cfe09c"
+    }
+   ],
+   "component": "monsters.bearded_devil.bearded_devil/bearded_devil",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "2c43abc8-02b8-55b2-81de-a2c6f2cfe09c"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 90 ft.",
+     "line": 1398,
+     "span_id": "759b9c3f-b886-554b-aef6-4c7c2adc0c69"
+    }
+   ],
+   "component": "monsters.behir.behir/behir",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "759b9c3f-b886-554b-aef6-4c7c2adc0c69"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 1558,
+     "span_id": "b7d24174-271a-5c88-9cce-1dfdb66e1923"
+    }
+   ],
+   "component": "monsters.black_dragons.black_dragon_wyrmling/black_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b7d24174-271a-5c88-9cce-1dfdb66e1923"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 1558,
+     "span_id": "b7d24174-271a-5c88-9cce-1dfdb66e1923"
+    }
+   ],
+   "component": "monsters.black_dragons.black_dragon_wyrmling/black_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b7d24174-271a-5c88-9cce-1dfdb66e1923"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 1637,
+     "span_id": "a45bff59-a5f3-50cd-8a6b-565a511f2d53"
+    }
+   ],
+   "component": "monsters.black_dragons.young_black_dragon/young_black_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a45bff59-a5f3-50cd-8a6b-565a511f2d53"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 1637,
+     "span_id": "a45bff59-a5f3-50cd-8a6b-565a511f2d53"
+    }
+   ],
+   "component": "monsters.black_dragons.young_black_dragon/young_black_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a45bff59-a5f3-50cd-8a6b-565a511f2d53"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 1716,
+     "span_id": "6bb34441-ff25-5e72-bde1-5822602206c5"
+    }
+   ],
+   "component": "monsters.black_dragons.adult_black_dragon/adult_black_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "6bb34441-ff25-5e72-bde1-5822602206c5"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 1716,
+     "span_id": "6bb34441-ff25-5e72-bde1-5822602206c5"
+    }
+   ],
+   "component": "monsters.black_dragons.adult_black_dragon/adult_black_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "6bb34441-ff25-5e72-bde1-5822602206c5"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 1813,
+     "span_id": "8c3feed7-caec-54e9-ad0c-6bb71c5c447b"
+    }
+   ],
+   "component": "monsters.black_dragons.ancient_black_dragon/ancient_black_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8c3feed7-caec-54e9-ad0c-6bb71c5c447b"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 1813,
+     "span_id": "8c3feed7-caec-54e9-ad0c-6bb71c5c447b"
+    }
+   ],
+   "component": "monsters.black_dragons.ancient_black_dragon/ancient_black_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8c3feed7-caec-54e9-ad0c-6bb71c5c447b"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 1911,
+     "span_id": "61db09b2-d9cd-52b4-b1cd-2bb262d83f82"
+    }
+   ],
+   "component": "monsters.black_pudding.black_pudding/black_pudding",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "61db09b2-d9cd-52b4-b1cd-2bb262d83f82"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 1998,
+     "span_id": "64e7b2ce-2021-5940-87c8-a92ffcb96745"
+    }
+   ],
+   "component": "monsters.blink_dog.blink_dog/blink_dog",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "64e7b2ce-2021-5940-87c8-a92ffcb96745"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 2075,
+     "span_id": "cf4fd8fd-c948-5ba8-96c6-688066a1fb35"
+    }
+   ],
+   "component": "monsters.blue_dragons.blue_dragon_wyrmling/blue_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "cf4fd8fd-c948-5ba8-96c6-688066a1fb35"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 2075,
+     "span_id": "cf4fd8fd-c948-5ba8-96c6-688066a1fb35"
+    }
+   ],
+   "component": "monsters.blue_dragons.blue_dragon_wyrmling/blue_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "cf4fd8fd-c948-5ba8-96c6-688066a1fb35"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 2148,
+     "span_id": "61913f1b-3ca7-5694-9dd9-8b14b31ef20d"
+    }
+   ],
+   "component": "monsters.blue_dragons.young_blue_dragon/young_blue_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "61913f1b-3ca7-5694-9dd9-8b14b31ef20d"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 2148,
+     "span_id": "61913f1b-3ca7-5694-9dd9-8b14b31ef20d"
+    }
+   ],
+   "component": "monsters.blue_dragons.young_blue_dragon/young_blue_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "61913f1b-3ca7-5694-9dd9-8b14b31ef20d"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 2221,
+     "span_id": "4dae29fc-fc56-586c-83ca-902d9496ec1a"
+    }
+   ],
+   "component": "monsters.blue_dragons.adult_blue_dragon/adult_blue_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4dae29fc-fc56-586c-83ca-902d9496ec1a"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 2221,
+     "span_id": "4dae29fc-fc56-586c-83ca-902d9496ec1a"
+    }
+   ],
+   "component": "monsters.blue_dragons.adult_blue_dragon/adult_blue_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4dae29fc-fc56-586c-83ca-902d9496ec1a"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 2316,
+     "span_id": "d9c17552-f926-5a52-9ab4-6495f010ab8a"
+    }
+   ],
+   "component": "monsters.blue_dragons.ancient_blue_dragon/ancient_blue_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "d9c17552-f926-5a52-9ab4-6495f010ab8a"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 2316,
+     "span_id": "d9c17552-f926-5a52-9ab4-6495f010ab8a"
+    }
+   ],
+   "component": "monsters.blue_dragons.ancient_blue_dragon/ancient_blue_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "d9c17552-f926-5a52-9ab4-6495f010ab8a"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft. (unimpeded by magical Darkness)",
+     "line": 2414,
+     "span_id": "6b93e744-ec15-50bc-8092-2ef1322d3346"
+    }
+   ],
+   "component": "monsters.bone_devil.bone_devil/bone_devil",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "6b93e744-ec15-50bc-8092-2ef1322d3346"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 2497,
+     "span_id": "5dd34723-6c93-5d97-a06d-96d013b63fd6"
+    }
+   ],
+   "component": "monsters.brass_dragons.brass_dragon_wyrmling/brass_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "5dd34723-6c93-5d97-a06d-96d013b63fd6"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 2497,
+     "span_id": "5dd34723-6c93-5d97-a06d-96d013b63fd6"
+    }
+   ],
+   "component": "monsters.brass_dragons.brass_dragon_wyrmling/brass_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "5dd34723-6c93-5d97-a06d-96d013b63fd6"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 2570,
+     "span_id": "392973db-dd3b-5e80-aaad-e77f6285dfca"
+    }
+   ],
+   "component": "monsters.brass_dragons.young_brass_dragon/young_brass_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "392973db-dd3b-5e80-aaad-e77f6285dfca"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 2570,
+     "span_id": "392973db-dd3b-5e80-aaad-e77f6285dfca"
+    }
+   ],
+   "component": "monsters.brass_dragons.young_brass_dragon/young_brass_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "392973db-dd3b-5e80-aaad-e77f6285dfca"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 2645,
+     "span_id": "54c53ad8-2d32-5c17-ae44-749b282eff84"
+    }
+   ],
+   "component": "monsters.brass_dragons.adult_brass_dragon/adult_brass_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "54c53ad8-2d32-5c17-ae44-749b282eff84"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 2645,
+     "span_id": "54c53ad8-2d32-5c17-ae44-749b282eff84"
+    }
+   ],
+   "component": "monsters.brass_dragons.adult_brass_dragon/adult_brass_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "54c53ad8-2d32-5c17-ae44-749b282eff84"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 2742,
+     "span_id": "78c57090-70b9-5c74-8a3a-b8bf88399606"
+    }
+   ],
+   "component": "monsters.brass_dragons.ancient_brass_dragon/ancient_brass_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "78c57090-70b9-5c74-8a3a-b8bf88399606"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 2742,
+     "span_id": "78c57090-70b9-5c74-8a3a-b8bf88399606"
+    }
+   ],
+   "component": "monsters.brass_dragons.ancient_brass_dragon/ancient_brass_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "78c57090-70b9-5c74-8a3a-b8bf88399606"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 2841,
+     "span_id": "38807553-8d88-5162-b747-30af1b7750d6"
+    }
+   ],
+   "component": "monsters.bronze_dragons.bronze_dragon_wyrmling/bronze_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "38807553-8d88-5162-b747-30af1b7750d6"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 2841,
+     "span_id": "38807553-8d88-5162-b747-30af1b7750d6"
+    }
+   ],
+   "component": "monsters.bronze_dragons.bronze_dragon_wyrmling/bronze_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "38807553-8d88-5162-b747-30af1b7750d6"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 2922,
+     "span_id": "4618cc44-965e-5aae-9d2e-f19ac5590b71"
+    }
+   ],
+   "component": "monsters.bronze_dragons.young_bronze_dragon/young_bronze_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4618cc44-965e-5aae-9d2e-f19ac5590b71"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 2922,
+     "span_id": "4618cc44-965e-5aae-9d2e-f19ac5590b71"
+    }
+   ],
+   "component": "monsters.bronze_dragons.young_bronze_dragon/young_bronze_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4618cc44-965e-5aae-9d2e-f19ac5590b71"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 3003,
+     "span_id": "31d85c29-2cdf-5cf7-8927-6b399d720ba8"
+    }
+   ],
+   "component": "monsters.bronze_dragons.adult_bronze_dragon/adult_bronze_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "31d85c29-2cdf-5cf7-8927-6b399d720ba8"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 3003,
+     "span_id": "31d85c29-2cdf-5cf7-8927-6b399d720ba8"
+    }
+   ],
+   "component": "monsters.bronze_dragons.adult_bronze_dragon/adult_bronze_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "31d85c29-2cdf-5cf7-8927-6b399d720ba8"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 3103,
+     "span_id": "1650293a-47bf-5a9f-9866-5bad08857b13"
+    }
+   ],
+   "component": "monsters.bronze_dragons.ancient_bronze_dragon/ancient_bronze_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1650293a-47bf-5a9f-9866-5bad08857b13"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 3103,
+     "span_id": "1650293a-47bf-5a9f-9866-5bad08857b13"
+    }
+   ],
+   "component": "monsters.bronze_dragons.ancient_bronze_dragon/ancient_bronze_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1650293a-47bf-5a9f-9866-5bad08857b13"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3204,
+     "span_id": "aa1dbba3-59ba-5516-866e-a2981e74bd0e"
+    }
+   ],
+   "component": "monsters.bugbears.bugbear_stalker/bugbear_stalker",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "aa1dbba3-59ba-5516-866e-a2981e74bd0e"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3289,
+     "span_id": "3441c857-20db-5d77-bdd8-445e2edcbb4d"
+    }
+   ],
+   "component": "monsters.bugbears.bugbear_warrior/bugbear_warrior",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3441c857-20db-5d77-bdd8-445e2edcbb4d"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3367,
+     "span_id": "86bdbc2f-6cac-5cfb-8191-c979e98e3e3e"
+    }
+   ],
+   "component": "monsters.bulette.bulette/bulette",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "86bdbc2f-6cac-5cfb-8191-c979e98e3e3e"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Tremorsense 120 ft.",
+     "line": 3367,
+     "span_id": "86bdbc2f-6cac-5cfb-8191-c979e98e3e3e"
+    }
+   ],
+   "component": "monsters.bulette.bulette/bulette",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "86bdbc2f-6cac-5cfb-8191-c979e98e3e3e"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft. (unimpeded by magical Darkness)",
+     "line": 3529,
+     "span_id": "260b0400-76fa-5235-901e-74f53a3a1013"
+    }
+   ],
+   "component": "monsters.chain_devil.chain_devil/chain_devil",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "260b0400-76fa-5235-901e-74f53a3a1013"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3617,
+     "span_id": "e0ab2426-8f49-54cb-aebb-b030c57c6578"
+    }
+   ],
+   "component": "monsters.chimera.chimera/chimera",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "e0ab2426-8f49-54cb-aebb-b030c57c6578"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3696,
+     "span_id": "78041289-ccfa-512c-85de-b933912d33c3"
+    }
+   ],
+   "component": "monsters.chuul.chuul/chuul",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "78041289-ccfa-512c-85de-b933912d33c3"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 3779,
+     "span_id": "89367780-b38f-5a4e-a6e3-d479bda7ec66"
+    }
+   ],
+   "component": "monsters.clay_golem.clay_golem/clay_golem",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "89367780-b38f-5a4e-a6e3-d479bda7ec66"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 3870,
+     "span_id": "6252f7e2-3ce5-5b40-be17-50c66ad4487f"
+    }
+   ],
+   "component": "monsters.cloaker.cloaker/cloaker",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "6252f7e2-3ce5-5b40-be17-50c66ad4487f"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 4043,
+     "span_id": "1aa052e7-ed7a-5709-a30e-87bc2782b0c4"
+    }
+   ],
+   "component": "monsters.cockatrice.cockatrice/cockatrice",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1aa052e7-ed7a-5709-a30e-87bc2782b0c4"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 4190,
+     "span_id": "1fd9415b-496a-5edf-a665-e5e71d2ce600"
+    }
+   ],
+   "component": "monsters.copper_dragons.copper_dragon_wyrmling/copper_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1fd9415b-496a-5edf-a665-e5e71d2ce600"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 4190,
+     "span_id": "1fd9415b-496a-5edf-a665-e5e71d2ce600"
+    }
+   ],
+   "component": "monsters.copper_dragons.copper_dragon_wyrmling/copper_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1fd9415b-496a-5edf-a665-e5e71d2ce600"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 4263,
+     "span_id": "a6acdf41-08df-5773-87b9-0b769ee86684"
+    }
+   ],
+   "component": "monsters.copper_dragons.young_copper_dragon/young_copper_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a6acdf41-08df-5773-87b9-0b769ee86684"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 4263,
+     "span_id": "a6acdf41-08df-5773-87b9-0b769ee86684"
+    }
+   ],
+   "component": "monsters.copper_dragons.young_copper_dragon/young_copper_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a6acdf41-08df-5773-87b9-0b769ee86684"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 4338,
+     "span_id": "f74024d7-9e6b-5844-b1f4-1bf333fdcf1b"
+    }
+   ],
+   "component": "monsters.copper_dragons.adult_copper_dragon/adult_copper_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "f74024d7-9e6b-5844-b1f4-1bf333fdcf1b"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 4338,
+     "span_id": "f74024d7-9e6b-5844-b1f4-1bf333fdcf1b"
+    }
+   ],
+   "component": "monsters.copper_dragons.adult_copper_dragon/adult_copper_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "f74024d7-9e6b-5844-b1f4-1bf333fdcf1b"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 4435,
+     "span_id": "c034eaf8-fc35-5ef2-add7-817977e225fd"
+    }
+   ],
+   "component": "monsters.copper_dragons.ancient_copper_dragon/ancient_copper_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "c034eaf8-fc35-5ef2-add7-817977e225fd"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 4435,
+     "span_id": "c034eaf8-fc35-5ef2-add7-817977e225fd"
+    }
+   ],
+   "component": "monsters.copper_dragons.ancient_copper_dragon/ancient_copper_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "c034eaf8-fc35-5ef2-add7-817977e225fd"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 4534,
+     "span_id": "eba9f087-a14c-583b-9b2a-066ac3d6be09"
+    }
+   ],
+   "component": "monsters.couatl.couatl/couatl",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "eba9f087-a14c-583b-9b2a-066ac3d6be09"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 4623,
+     "span_id": "01fa5a26-4523-5306-a731-0e70701b4eb8"
+    }
+   ],
+   "component": "monsters.crawling_claw.swarm_of_crawling_claws/swarm_of_crawling_claws",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "01fa5a26-4523-5306-a731-0e70701b4eb8"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 4850,
+     "span_id": "12fcd352-9667-596e-aa86-1a07ed6dc59e"
+    }
+   ],
+   "component": "monsters.darkmantle.darkmantle/darkmantle",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "12fcd352-9667-596e-aa86-1a07ed6dc59e"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 4925,
+     "span_id": "1ceaf080-e850-5831-8c64-c17a5e2995ee"
+    }
+   ],
+   "component": "monsters.death_dog.death_dog/death_dog",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1ceaf080-e850-5831-8c64-c17a5e2995ee"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 4999,
+     "span_id": "a7106fa9-96f5-51f4-90da-3eb2f2ca2c15"
+    }
+   ],
+   "component": "monsters.deva.deva/deva",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a7106fa9-96f5-51f4-90da-3eb2f2ca2c15"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 5089,
+     "span_id": "0411f84d-c4ba-5454-aa7f-1f4fc674dbf5"
+    }
+   ],
+   "component": "monsters.djinni.djinni/djinni",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "0411f84d-c4ba-5454-aa7f-1f4fc674dbf5"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 5182,
+     "span_id": "1106cf50-3234-5bb0-86c1-442c99b16648"
+    }
+   ],
+   "component": "monsters.doppelganger.doppelganger/doppelganger",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1106cf50-3234-5bb0-86c1-442c99b16648"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 5264,
+     "span_id": "3b630b3a-4643-507f-b8b2-50ca86125c87"
+    }
+   ],
+   "component": "monsters.dragon_turtle.dragon_turtle/dragon_turtle",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3b630b3a-4643-507f-b8b2-50ca86125c87"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 5347,
+     "span_id": "6ec63b13-2f61-53c9-bc3e-74e480c35d66"
+    }
+   ],
+   "component": "monsters.dretch.dretch/dretch",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "6ec63b13-2f61-53c9-bc3e-74e480c35d66"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 5419,
+     "span_id": "6c1ccced-004f-5a01-86d9-9a1855fb46c2"
+    }
+   ],
+   "component": "monsters.drider.drider/drider",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "6c1ccced-004f-5a01-86d9-9a1855fb46c2"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 5589,
+     "span_id": "8fbc0739-511d-5030-ac24-cb448a065e75"
+    }
+   ],
+   "component": "monsters.dryad.dryad/dryad",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8fbc0739-511d-5030-ac24-cb448a065e75"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 5682,
+     "span_id": "38507e09-d3d6-5181-91a3-5fe26c40dae2"
+    }
+   ],
+   "component": "monsters.earth_elemental.earth_elemental/earth_elemental",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "38507e09-d3d6-5181-91a3-5fe26c40dae2"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Tremorsense 60 ft.",
+     "line": 5682,
+     "span_id": "38507e09-d3d6-5181-91a3-5fe26c40dae2"
+    }
+   ],
+   "component": "monsters.earth_elemental.earth_elemental/earth_elemental",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "38507e09-d3d6-5181-91a3-5fe26c40dae2"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 5764,
+     "span_id": "7a1a888a-93d0-5400-975a-a78a3531eb77"
+    }
+   ],
+   "component": "monsters.efreeti.efreeti/efreeti",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "7a1a888a-93d0-5400-975a-a78a3531eb77"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 5854,
+     "span_id": "c564b83d-6b1d-53ec-94f6-f257dd7f42e8"
+    }
+   ],
+   "component": "monsters.erinyes.erinyes/erinyes",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "c564b83d-6b1d-53ec-94f6-f257dd7f42e8"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 5944,
+     "span_id": "3e4ea1fa-de7c-55ce-8e04-18907bd2889e"
+    }
+   ],
+   "component": "monsters.ettercap.ettercap/ettercap",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3e4ea1fa-de7c-55ce-8e04-18907bd2889e"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 6036,
+     "span_id": "7b35e8d1-3c84-5953-82bd-a14813cc6975"
+    }
+   ],
+   "component": "monsters.ettin.ettin/ettin",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "7b35e8d1-3c84-5953-82bd-a14813cc6975"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 6111,
+     "span_id": "ef8c3fd4-ebc0-5623-aa7d-edbb431223ac"
+    }
+   ],
+   "component": "monsters.fire_elemental.fire_elemental/fire_elemental",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "ef8c3fd4-ebc0-5623-aa7d-edbb431223ac"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 6270,
+     "span_id": "1722e41b-08e8-5326-95f0-041348a18149"
+    }
+   ],
+   "component": "monsters.flesh_golem.flesh_golem/flesh_golem",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1722e41b-08e8-5326-95f0-041348a18149"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 6438,
+     "span_id": "0114b6d6-56ec-5e91-a405-cb9b98a02d46"
+    }
+   ],
+   "component": "monsters.fungi.shrieker_fungus/shrieker_fungus",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "0114b6d6-56ec-5e91-a405-cb9b98a02d46"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 6506,
+     "span_id": "b808d947-929a-5468-ad24-1ae5d6270830"
+    }
+   ],
+   "component": "monsters.fungi.violet_fungus/violet_fungus",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b808d947-929a-5468-ad24-1ae5d6270830"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 6579,
+     "span_id": "4cdc9f2a-43d2-564f-bb66-12f831ef893d"
+    }
+   ],
+   "component": "monsters.gargoyle.gargoyle/gargoyle",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4cdc9f2a-43d2-564f-bb66-12f831ef893d"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 6657,
+     "span_id": "803c9695-d253-5ebe-bdaa-dbe6f2ec4adb"
+    }
+   ],
+   "component": "monsters.gelatinous_cube.gelatinous_cube/gelatinous_cube",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "803c9695-d253-5ebe-bdaa-dbe6f2ec4adb"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 6740,
+     "span_id": "410867ff-9c19-5154-ae82-51fff48d4046"
+    }
+   ],
+   "component": "monsters.ghast.ghast/ghast",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "410867ff-9c19-5154-ae82-51fff48d4046"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 6819,
+     "span_id": "a7ddbdca-9505-51de-9f0b-d666299cdfda"
+    }
+   ],
+   "component": "monsters.ghost.ghost/ghost",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a7ddbdca-9505-51de-9f0b-d666299cdfda"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 6907,
+     "span_id": "606557d8-a14b-5af0-91a6-5764094dcdcd"
+    }
+   ],
+   "component": "monsters.ghoul.ghoul/ghoul",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "606557d8-a14b-5af0-91a6-5764094dcdcd"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 6981,
+     "span_id": "97bcfad3-9f13-5cb7-a248-714bba357962"
+    }
+   ],
+   "component": "monsters.gibbering_mouther.gibbering_mouther/gibbering_mouther",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "97bcfad3-9f13-5cb7-a248-714bba357962"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 7066,
+     "span_id": "25a0d027-4456-5feb-aabe-de04c395d434"
+    }
+   ],
+   "component": "monsters.glabrezu.glabrezu/glabrezu",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "25a0d027-4456-5feb-aabe-de04c395d434"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 7232,
+     "span_id": "956863fb-c08c-5e3b-9366-25b45691b108"
+    }
+   ],
+   "component": "monsters.gnoll.gnoll_warrior/gnoll_warrior",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "956863fb-c08c-5e3b-9366-25b45691b108"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 7311,
+     "span_id": "67e03107-252a-5b1a-ae3c-dd4a9299f873"
+    }
+   ],
+   "component": "monsters.goblins.goblin_minion/goblin_minion",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "67e03107-252a-5b1a-ae3c-dd4a9299f873"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 7386,
+     "span_id": "21a32302-5062-5414-9e49-aece9aa8aab3"
+    }
+   ],
+   "component": "monsters.goblins.goblin_warrior/goblin_warrior",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "21a32302-5062-5414-9e49-aece9aa8aab3"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 7463,
+     "span_id": "21c2ea83-a7eb-585c-b42d-7f9fe7122dbe"
+    }
+   ],
+   "component": "monsters.goblins.goblin_boss/goblin_boss",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "21c2ea83-a7eb-585c-b42d-7f9fe7122dbe"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 7550,
+     "span_id": "39fc0e4f-f8ff-56ba-bffb-f3ba5e495a72"
+    }
+   ],
+   "component": "monsters.gold_dragons.gold_dragon_wyrmling/gold_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "39fc0e4f-f8ff-56ba-bffb-f3ba5e495a72"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 7550,
+     "span_id": "39fc0e4f-f8ff-56ba-bffb-f3ba5e495a72"
+    }
+   ],
+   "component": "monsters.gold_dragons.gold_dragon_wyrmling/gold_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "39fc0e4f-f8ff-56ba-bffb-f3ba5e495a72"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 7631,
+     "span_id": "11bcf680-7e5d-5bab-8a97-c57369887d49"
+    }
+   ],
+   "component": "monsters.gold_dragons.young_gold_dragon/young_gold_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "11bcf680-7e5d-5bab-8a97-c57369887d49"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 7631,
+     "span_id": "11bcf680-7e5d-5bab-8a97-c57369887d49"
+    }
+   ],
+   "component": "monsters.gold_dragons.young_gold_dragon/young_gold_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "11bcf680-7e5d-5bab-8a97-c57369887d49"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 7712,
+     "span_id": "a59ff8c2-abc0-5fac-8d96-9b97d3cde764"
+    }
+   ],
+   "component": "monsters.gold_dragons.adult_gold_dragon/adult_gold_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a59ff8c2-abc0-5fac-8d96-9b97d3cde764"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 7712,
+     "span_id": "a59ff8c2-abc0-5fac-8d96-9b97d3cde764"
+    }
+   ],
+   "component": "monsters.gold_dragons.adult_gold_dragon/adult_gold_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a59ff8c2-abc0-5fac-8d96-9b97d3cde764"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 7811,
+     "span_id": "3eb2d4ba-4001-5833-8700-0c9e61c240ae"
+    }
+   ],
+   "component": "monsters.gold_dragons.ancient_gold_dragon/ancient_gold_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3eb2d4ba-4001-5833-8700-0c9e61c240ae"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 7811,
+     "span_id": "3eb2d4ba-4001-5833-8700-0c9e61c240ae"
+    }
+   ],
+   "component": "monsters.gold_dragons.ancient_gold_dragon/ancient_gold_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3eb2d4ba-4001-5833-8700-0c9e61c240ae"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 7912,
+     "span_id": "50f22677-a221-55c3-88cc-2669e33d3049"
+    }
+   ],
+   "component": "monsters.gorgon.gorgon/gorgon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "50f22677-a221-55c3-88cc-2669e33d3049"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 7992,
+     "span_id": "d97ff13f-1542-5550-b296-f6fb4377be48"
+    }
+   ],
+   "component": "monsters.gray_ooze.gray_ooze/gray_ooze",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "d97ff13f-1542-5550-b296-f6fb4377be48"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 8072,
+     "span_id": "95b726f0-a816-5148-b597-d6c5c9162de0"
+    }
+   ],
+   "component": "monsters.green_dragons.green_dragon_wyrmling/green_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "95b726f0-a816-5148-b597-d6c5c9162de0"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 8072,
+     "span_id": "95b726f0-a816-5148-b597-d6c5c9162de0"
+    }
+   ],
+   "component": "monsters.green_dragons.green_dragon_wyrmling/green_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "95b726f0-a816-5148-b597-d6c5c9162de0"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 8151,
+     "span_id": "fe6c4b5e-e0db-58e9-bb63-a496ccd7ce7b"
+    }
+   ],
+   "component": "monsters.green_dragons.young_green_dragon/young_green_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "fe6c4b5e-e0db-58e9-bb63-a496ccd7ce7b"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 8151,
+     "span_id": "fe6c4b5e-e0db-58e9-bb63-a496ccd7ce7b"
+    }
+   ],
+   "component": "monsters.green_dragons.young_green_dragon/young_green_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "fe6c4b5e-e0db-58e9-bb63-a496ccd7ce7b"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 8230,
+     "span_id": "b7e98853-ce44-5711-a29b-a39828b82de1"
+    }
+   ],
+   "component": "monsters.green_dragons.adult_green_dragon/adult_green_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b7e98853-ce44-5711-a29b-a39828b82de1"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 8230,
+     "span_id": "b7e98853-ce44-5711-a29b-a39828b82de1"
+    }
+   ],
+   "component": "monsters.green_dragons.adult_green_dragon/adult_green_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b7e98853-ce44-5711-a29b-a39828b82de1"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 8327,
+     "span_id": "bb26a93c-1922-58c7-9a38-5c7eeae9719a"
+    }
+   ],
+   "component": "monsters.green_dragons.ancient_green_dragon/ancient_green_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "bb26a93c-1922-58c7-9a38-5c7eeae9719a"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 8327,
+     "span_id": "bb26a93c-1922-58c7-9a38-5c7eeae9719a"
+    }
+   ],
+   "component": "monsters.green_dragons.ancient_green_dragon/ancient_green_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "bb26a93c-1922-58c7-9a38-5c7eeae9719a"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 8425,
+     "span_id": "ca6fc829-e770-58fd-9089-858bf975b4c1"
+    }
+   ],
+   "component": "monsters.green_hag.green_hag/green_hag",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "ca6fc829-e770-58fd-9089-858bf975b4c1"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 8510,
+     "span_id": "e8ae0e46-f156-50ca-aaaf-5cd57a8dd4e5"
+    }
+   ],
+   "component": "monsters.grick.grick/grick",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "e8ae0e46-f156-50ca-aaaf-5cd57a8dd4e5"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 8584,
+     "span_id": "ea46d8c2-dbf4-5d0b-a6e9-ee48452fceac"
+    }
+   ],
+   "component": "monsters.griffon.griffon/griffon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "ea46d8c2-dbf4-5d0b-a6e9-ee48452fceac"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 8656,
+     "span_id": "c3e91091-0e18-5b3f-8401-73408df1d783"
+    }
+   ],
+   "component": "monsters.grimlock.grimlock/grimlock",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "c3e91091-0e18-5b3f-8401-73408df1d783"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 8727,
+     "span_id": "39ace2ec-c0b5-524c-a811-402d4d45a69c"
+    }
+   ],
+   "component": "monsters.guardian_naga.guardian_naga/guardian_naga",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "39ace2ec-c0b5-524c-a811-402d4d45a69c"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 8956,
+     "span_id": "b9de03e1-96a4-5b91-9a7a-97796ea56f0d"
+    }
+   ],
+   "component": "monsters.half_dragon.half_dragon/half_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b9de03e1-96a4-5b91-9a7a-97796ea56f0d"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 8956,
+     "span_id": "b9de03e1-96a4-5b91-9a7a-97796ea56f0d"
+    }
+   ],
+   "component": "monsters.half_dragon.half_dragon/half_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b9de03e1-96a4-5b91-9a7a-97796ea56f0d"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 9114,
+     "span_id": "e790b060-ac98-5601-bb51-d5762ab59d25"
+    }
+   ],
+   "component": "monsters.hell_hound.hell_hound/hell_hound",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "e790b060-ac98-5601-bb51-d5762ab59d25"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 9195,
+     "span_id": "8407c00d-c903-5dcc-8510-506827700a04"
+    }
+   ],
+   "component": "monsters.hezrou.hezrou/hezrou",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8407c00d-c903-5dcc-8510-506827700a04"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 9435,
+     "span_id": "0333372b-6f2a-5c0e-a949-710a805a1096"
+    }
+   ],
+   "component": "monsters.hobgoblins.hobgoblin_warrior/hobgoblin_warrior",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "0333372b-6f2a-5c0e-a949-710a805a1096"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 9511,
+     "span_id": "6b0a0520-29c5-5b36-bf0f-c9e63c6023fb"
+    }
+   ],
+   "component": "monsters.hobgoblins.hobgoblin_captain/hobgoblin_captain",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "6b0a0520-29c5-5b36-bf0f-c9e63c6023fb"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 9591,
+     "span_id": "b8d78e2c-6e8e-5fe0-84cc-3b68bd478b08"
+    }
+   ],
+   "component": "monsters.homunculus.homunculus/homunculus",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b8d78e2c-6e8e-5fe0-84cc-3b68bd478b08"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 150 ft. (unimpeded by magical Darkness)",
+     "line": 9668,
+     "span_id": "f06d11d0-79a2-5a5b-a368-53284de7124c"
+    }
+   ],
+   "component": "monsters.horned_devil.horned_devil/horned_devil",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "f06d11d0-79a2-5a5b-a368-53284de7124c"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 9753,
+     "span_id": "c79c0d47-bca6-59e8-b75a-878b710b2453"
+    }
+   ],
+   "component": "monsters.hydra.hydra/hydra",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "c79c0d47-bca6-59e8-b75a-878b710b2453"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 120 ft.",
+     "line": 9836,
+     "span_id": "11f6dbd6-942c-507b-bb7d-90a6aff640f9"
+    }
+   ],
+   "component": "monsters.ice_devil.ice_devil/ice_devil",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "11f6dbd6-942c-507b-bb7d-90a6aff640f9"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft. (unimpeded by magical Darkness)",
+     "line": 9922,
+     "span_id": "d1202d08-3fd0-55ba-8b9f-7f735990093d"
+    }
+   ],
+   "component": "monsters.imp.imp/imp",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "d1202d08-3fd0-55ba-8b9f-7f735990093d"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 10003,
+     "span_id": "0211be02-2058-547e-b652-2e93ee930a05"
+    }
+   ],
+   "component": "monsters.incubus.incubus/incubus",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "0211be02-2058-547e-b652-2e93ee930a05"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 10093,
+     "span_id": "3d081853-4621-500e-9df3-91a45eaa254d"
+    }
+   ],
+   "component": "monsters.invisible_stalker.invisible_stalker/invisible_stalker",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3d081853-4621-500e-9df3-91a45eaa254d"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 10175,
+     "span_id": "5a74d538-0e14-5eae-b7c7-e23fcff68798"
+    }
+   ],
+   "component": "monsters.iron_golem.iron_golem/iron_golem",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "5a74d538-0e14-5eae-b7c7-e23fcff68798"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 10342,
+     "span_id": "9a91475b-e8fd-5d61-9dcf-b79ec8d58575"
+    }
+   ],
+   "component": "monsters.kobold.kobold_warrior/kobold_warrior",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "9a91475b-e8fd-5d61-9dcf-b79ec8d58575"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 10421,
+     "span_id": "91bd7854-3d6d-5bc1-bfd5-7b57cf304277"
+    }
+   ],
+   "component": "monsters.kraken.kraken/kraken",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "91bd7854-3d6d-5bc1-bfd5-7b57cf304277"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 10520,
+     "span_id": "e41f9455-be95-51b8-8aba-72855f96e4e9"
+    }
+   ],
+   "component": "monsters.lamia.lamia/lamia",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "e41f9455-be95-51b8-8aba-72855f96e4e9"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft. (unimpeded by magical Darkness)",
+     "line": 10605,
+     "span_id": "6d69134c-123f-5322-b298-aa2f3e13a935"
+    }
+   ],
+   "component": "monsters.lemure.lemure/lemure",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "6d69134c-123f-5322-b298-aa2f3e13a935"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 10684,
+     "span_id": "1205ce9a-488c-55fa-b2dc-1d290615b48e"
+    }
+   ],
+   "component": "monsters.lich.lich/lich",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1205ce9a-488c-55fa-b2dc-1d290615b48e"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 10974,
+     "span_id": "561eea2b-8884-5992-9ca3-32d0743c8702"
+    }
+   ],
+   "component": "monsters.magmin.magmin/magmin",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "561eea2b-8884-5992-9ca3-32d0743c8702"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 11055,
+     "span_id": "f0563dc3-747f-5eec-aafd-69867ad19560"
+    }
+   ],
+   "component": "monsters.manticore.manticore/manticore",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "f0563dc3-747f-5eec-aafd-69867ad19560"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 11131,
+     "span_id": "ec5f7164-efed-58e6-b7b1-ae22bb40bf7e"
+    }
+   ],
+   "component": "monsters.marilith.marilith/marilith",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "ec5f7164-efed-58e6-b7b1-ae22bb40bf7e"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 150 ft.",
+     "line": 11227,
+     "span_id": "7a685a1e-818a-511b-962c-b6f2b598bd88"
+    }
+   ],
+   "component": "monsters.medusa.medusa/medusa",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "7a685a1e-818a-511b-962c-b6f2b598bd88"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 11307,
+     "span_id": "b8370a86-9af7-5504-80ff-e9e00da944fb"
+    }
+   ],
+   "component": "monsters.mephits.dust_mephit/dust_mephit",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b8370a86-9af7-5504-80ff-e9e00da944fb"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 11387,
+     "span_id": "9832c2e0-6f9e-5155-8804-182aa0aeb507"
+    }
+   ],
+   "component": "monsters.mephits.ice_mephit/ice_mephit",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "9832c2e0-6f9e-5155-8804-182aa0aeb507"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 11467,
+     "span_id": "ee1d661b-c072-5619-9fe8-047b19fb19aa"
+    }
+   ],
+   "component": "monsters.mephits.magma_mephit/magma_mephit",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "ee1d661b-c072-5619-9fe8-047b19fb19aa"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 11544,
+     "span_id": "72912811-d933-55bf-b334-e14c4a44a672"
+    }
+   ],
+   "component": "monsters.mephits.steam_mephit/steam_mephit",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "72912811-d933-55bf-b334-e14c4a44a672"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 11698,
+     "span_id": "1d6f4fbd-b456-5f81-aa51-37f88a83838d"
+    }
+   ],
+   "component": "monsters.merrow.merrow/merrow",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1d6f4fbd-b456-5f81-aa51-37f88a83838d"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 11781,
+     "span_id": "7c413eac-65cc-5a9f-b6be-7b8cbcfabdd0"
+    }
+   ],
+   "component": "monsters.mimic.mimic/mimic",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "7c413eac-65cc-5a9f-b6be-7b8cbcfabdd0"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 11865,
+     "span_id": "a9dac387-4473-598e-9da4-bea3d39b7a42"
+    }
+   ],
+   "component": "monsters.minotaur_of_baphomet.minotaur_of_baphomet/minotaur_of_baphomet",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a9dac387-4473-598e-9da4-bea3d39b7a42"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 11938,
+     "span_id": "2d20c7ff-3b78-5095-9ebb-7e63350d0b41"
+    }
+   ],
+   "component": "monsters.mummies.mummy/mummy",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "2d20c7ff-3b78-5095-9ebb-7e63350d0b41"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 60 ft.",
+     "line": 12012,
+     "span_id": "1ab47950-81ca-551a-b6f5-de4a33859bc1"
+    }
+   ],
+   "component": "monsters.mummies.mummy_lord/mummy_lord",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1ab47950-81ca-551a-b6f5-de4a33859bc1"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 12121,
+     "span_id": "bf3866ac-1f1b-573c-bf2c-4e06f2cc6ad5"
+    }
+   ],
+   "component": "monsters.nalfeshnee.nalfeshnee/nalfeshnee",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "bf3866ac-1f1b-573c-bf2c-4e06f2cc6ad5"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 12218,
+     "span_id": "2def1e61-70fe-52e0-9df6-af1df1392d08"
+    }
+   ],
+   "component": "monsters.night_hag.night_hag/night_hag",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "2def1e61-70fe-52e0-9df6-af1df1392d08"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 12472,
+     "span_id": "aec4cfed-ea73-558e-bde4-7abc00ac3b7b"
+    }
+   ],
+   "component": "monsters.ochre_jelly.ochre_jelly/ochre_jelly",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "aec4cfed-ea73-558e-bde4-7abc00ac3b7b"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 12556,
+     "span_id": "edbf60d6-2891-56ce-a850-5c48d71e564f"
+    }
+   ],
+   "component": "monsters.ogre.ogre/ogre",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "edbf60d6-2891-56ce-a850-5c48d71e564f"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 12629,
+     "span_id": "06b5d9ce-d43e-58c1-8969-a469ebb58735"
+    }
+   ],
+   "component": "monsters.oni.oni/oni",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "06b5d9ce-d43e-58c1-8969-a469ebb58735"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 12719,
+     "span_id": "8ede9121-7ffe-5cad-83e3-53b505a30a5e"
+    }
+   ],
+   "component": "monsters.otyugh.otyugh/otyugh",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8ede9121-7ffe-5cad-83e3-53b505a30a5e"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 12795,
+     "span_id": "b0654c8f-a2b2-5499-9f2f-8f33e4260e20"
+    }
+   ],
+   "component": "monsters.owlbear.owlbear/owlbear",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b0654c8f-a2b2-5499-9f2f-8f33e4260e20"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 12937,
+     "span_id": "fb2f3cc0-9c84-5d34-b87d-93730d484ee1"
+    }
+   ],
+   "component": "monsters.phase_spider.phase_spider/phase_spider",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "fb2f3cc0-9c84-5d34-b87d-93730d484ee1"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 13186,
+     "span_id": "2e73c533-a7a4-5701-8544-b601e7c45a75"
+    }
+   ],
+   "component": "monsters.pit_fiend.pit_fiend/pit_fiend",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "2e73c533-a7a4-5701-8544-b601e7c45a75"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 13278,
+     "span_id": "8c1eb6bc-c012-5d0a-891b-9f1a5869247d"
+    }
+   ],
+   "component": "monsters.planetar.planetar/planetar",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8c1eb6bc-c012-5d0a-891b-9f1a5869247d"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 13537,
+     "span_id": "56805c2f-7d1a-5da5-aaf6-a771f40413bd"
+    }
+   ],
+   "component": "monsters.pseudodragon.pseudodragon/pseudodragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "56805c2f-7d1a-5da5-aaf6-a771f40413bd"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 13537,
+     "span_id": "56805c2f-7d1a-5da5-aaf6-a771f40413bd"
+    }
+   ],
+   "component": "monsters.pseudodragon.pseudodragon/pseudodragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "56805c2f-7d1a-5da5-aaf6-a771f40413bd"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 13616,
+     "span_id": "90fad71d-dc78-560a-8202-eedb6db8f339"
+    }
+   ],
+   "component": "monsters.purple_worm.purple_worm/purple_worm",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "90fad71d-dc78-560a-8202-eedb6db8f339"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Tremorsense 60 ft.",
+     "line": 13616,
+     "span_id": "90fad71d-dc78-560a-8202-eedb6db8f339"
+    }
+   ],
+   "component": "monsters.purple_worm.purple_worm/purple_worm",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "90fad71d-dc78-560a-8202-eedb6db8f339"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 13705,
+     "span_id": "63d01bfb-19c8-566f-89d3-3c321f6dfc4c"
+    }
+   ],
+   "component": "monsters.quasit.quasit/quasit",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "63d01bfb-19c8-566f-89d3-3c321f6dfc4c"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 60 ft.",
+     "line": 13789,
+     "span_id": "538de909-97b1-5b03-a723-2fc604c199ce"
+    }
+   ],
+   "component": "monsters.rakshasa.rakshasa/rakshasa",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "538de909-97b1-5b03-a723-2fc604c199ce"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 13876,
+     "span_id": "8d2cb311-fa7c-5c3a-abb7-90610a5249da"
+    }
+   ],
+   "component": "monsters.red_dragons.red_dragon_wyrmling/red_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8d2cb311-fa7c-5c3a-abb7-90610a5249da"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 13876,
+     "span_id": "8d2cb311-fa7c-5c3a-abb7-90610a5249da"
+    }
+   ],
+   "component": "monsters.red_dragons.red_dragon_wyrmling/red_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8d2cb311-fa7c-5c3a-abb7-90610a5249da"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 13949,
+     "span_id": "3b7d5135-615e-5c50-809c-e7150f04e5cb"
+    }
+   ],
+   "component": "monsters.red_dragons.young_red_dragon/young_red_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3b7d5135-615e-5c50-809c-e7150f04e5cb"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 13949,
+     "span_id": "3b7d5135-615e-5c50-809c-e7150f04e5cb"
+    }
+   ],
+   "component": "monsters.red_dragons.young_red_dragon/young_red_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3b7d5135-615e-5c50-809c-e7150f04e5cb"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 14022,
+     "span_id": "9e812583-db4e-56d2-a8e1-e3aefab8ad2b"
+    }
+   ],
+   "component": "monsters.red_dragons.adult_red_dragon/adult_red_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "9e812583-db4e-56d2-a8e1-e3aefab8ad2b"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 14022,
+     "span_id": "9e812583-db4e-56d2-a8e1-e3aefab8ad2b"
+    }
+   ],
+   "component": "monsters.red_dragons.adult_red_dragon/adult_red_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "9e812583-db4e-56d2-a8e1-e3aefab8ad2b"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 14117,
+     "span_id": "4e683564-dfea-5189-b5ef-8344ab2e003c"
+    }
+   ],
+   "component": "monsters.red_dragons.ancient_red_dragon/ancient_red_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4e683564-dfea-5189-b5ef-8344ab2e003c"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 14117,
+     "span_id": "4e683564-dfea-5189-b5ef-8344ab2e003c"
+    }
+   ],
+   "component": "monsters.red_dragons.ancient_red_dragon/ancient_red_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4e683564-dfea-5189-b5ef-8344ab2e003c"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 14213,
+     "span_id": "d744e2af-0430-5c76-9f21-201bd3198dbc"
+    }
+   ],
+   "component": "monsters.remorhaz.remorhaz/remorhaz",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "d744e2af-0430-5c76-9f21-201bd3198dbc"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Tremorsense 60 ft.",
+     "line": 14213,
+     "span_id": "d744e2af-0430-5c76-9f21-201bd3198dbc"
+    }
+   ],
+   "component": "monsters.remorhaz.remorhaz/remorhaz",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "d744e2af-0430-5c76-9f21-201bd3198dbc"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 14376,
+     "span_id": "4631c205-3f24-5c20-a6fc-c88fe0d4428d"
+    }
+   ],
+   "component": "monsters.roper.roper/roper",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4631c205-3f24-5c20-a6fc-c88fe0d4428d"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 14458,
+     "span_id": "c9d27a47-acf0-58d3-b53f-26ea52db51bd"
+    }
+   ],
+   "component": "monsters.rust_monster.rust_monster/rust_monster",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "c9d27a47-acf0-58d3-b53f-26ea52db51bd"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 14547,
+     "span_id": "ee9c233a-ba29-5537-9413-46efe2c4e5e3"
+    }
+   ],
+   "component": "monsters.sahuagin.sahuagin_warrior/sahuagin_warrior",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "ee9c233a-ba29-5537-9413-46efe2c4e5e3"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 14636,
+     "span_id": "93a8b318-80af-5edc-9b94-2a36e5bd8e72"
+    }
+   ],
+   "component": "monsters.salamander.salamander/salamander",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "93a8b318-80af-5edc-9b94-2a36e5bd8e72"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 14868,
+     "span_id": "4dbca40e-df62-5d4f-b3f6-59b95f4789c9"
+    }
+   ],
+   "component": "monsters.sea_hag.sea_hag/sea_hag",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4dbca40e-df62-5d4f-b3f6-59b95f4789c9"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 14955,
+     "span_id": "de95f8c6-e105-5b05-90b3-acbe83e29555"
+    }
+   ],
+   "component": "monsters.shadow.shadow/shadow",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "de95f8c6-e105-5b05-90b3-acbe83e29555"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 15041,
+     "span_id": "555fa6b2-ee72-515e-87db-0b01870f4743"
+    }
+   ],
+   "component": "monsters.shambling_mound.shambling_mound/shambling_mound",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "555fa6b2-ee72-515e-87db-0b01870f4743"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 15121,
+     "span_id": "5423e287-d8d1-55ba-8a2d-1ea8515f986b"
+    }
+   ],
+   "component": "monsters.shield_guardian.shield_guardian/shield_guardian",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "5423e287-d8d1-55ba-8a2d-1ea8515f986b"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 15121,
+     "span_id": "5423e287-d8d1-55ba-8a2d-1ea8515f986b"
+    }
+   ],
+   "component": "monsters.shield_guardian.shield_guardian/shield_guardian",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "5423e287-d8d1-55ba-8a2d-1ea8515f986b"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 15210,
+     "span_id": "412ceca9-55f7-57a9-b603-f9e2144661c0"
+    }
+   ],
+   "component": "monsters.silver_dragons.silver_dragon_wyrmling/silver_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "412ceca9-55f7-57a9-b603-f9e2144661c0"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 15210,
+     "span_id": "412ceca9-55f7-57a9-b603-f9e2144661c0"
+    }
+   ],
+   "component": "monsters.silver_dragons.silver_dragon_wyrmling/silver_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "412ceca9-55f7-57a9-b603-f9e2144661c0"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 15285,
+     "span_id": "71a909b3-7955-5a88-a8a8-26f77768a847"
+    }
+   ],
+   "component": "monsters.silver_dragons.young_silver_dragon/young_silver_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "71a909b3-7955-5a88-a8a8-26f77768a847"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 15285,
+     "span_id": "71a909b3-7955-5a88-a8a8-26f77768a847"
+    }
+   ],
+   "component": "monsters.silver_dragons.young_silver_dragon/young_silver_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "71a909b3-7955-5a88-a8a8-26f77768a847"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 15360,
+     "span_id": "85c2515f-b041-5dc5-8029-9379b16fff25"
+    }
+   ],
+   "component": "monsters.silver_dragons.adult_silver_dragon/adult_silver_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "85c2515f-b041-5dc5-8029-9379b16fff25"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 15360,
+     "span_id": "85c2515f-b041-5dc5-8029-9379b16fff25"
+    }
+   ],
+   "component": "monsters.silver_dragons.adult_silver_dragon/adult_silver_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "85c2515f-b041-5dc5-8029-9379b16fff25"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 15457,
+     "span_id": "fba340e5-fa2d-586d-a019-d9eb9015b547"
+    }
+   ],
+   "component": "monsters.silver_dragons.ancient_silver_dragon/ancient_silver_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "fba340e5-fa2d-586d-a019-d9eb9015b547"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 15457,
+     "span_id": "fba340e5-fa2d-586d-a019-d9eb9015b547"
+    }
+   ],
+   "component": "monsters.silver_dragons.ancient_silver_dragon/ancient_silver_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "fba340e5-fa2d-586d-a019-d9eb9015b547"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 15557,
+     "span_id": "1d210ff4-bf74-5706-8ec2-0c4f3c63f626"
+    }
+   ],
+   "component": "monsters.skeletons.skeleton/skeleton",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1d210ff4-bf74-5706-8ec2-0c4f3c63f626"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 15628,
+     "span_id": "1dc86260-f42e-5aa3-943d-8e41d5dea943"
+    }
+   ],
+   "component": "monsters.skeletons.warhorse_skeleton/warhorse_skeleton",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1dc86260-f42e-5aa3-943d-8e41d5dea943"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 15697,
+     "span_id": "a364d49a-d8f2-5a63-adde-2e92c4985925"
+    }
+   ],
+   "component": "monsters.skeletons.minotaur_skeleton/minotaur_skeleton",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a364d49a-d8f2-5a63-adde-2e92c4985925"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 15770,
+     "span_id": "fd288598-510d-5541-8048-6772779692bf"
+    }
+   ],
+   "component": "monsters.solar.solar/solar",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "fd288598-510d-5541-8048-6772779692bf"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 15877,
+     "span_id": "a837124b-f94b-5536-8cc5-432343ce4d89"
+    }
+   ],
+   "component": "monsters.specter.specter/specter",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a837124b-f94b-5536-8cc5-432343ce4d89"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 15956,
+     "span_id": "6cb2465a-7090-5076-b02f-7287911e7684"
+    }
+   ],
+   "component": "monsters.sphinxes.sphinx_of_wonder/sphinx_of_wonder",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "6cb2465a-7090-5076-b02f-7287911e7684"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 16038,
+     "span_id": "38a0b9e9-cffb-596f-8ef7-73314c2230d2"
+    }
+   ],
+   "component": "monsters.sphinxes.sphinx_of_lore/sphinx_of_lore",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "38a0b9e9-cffb-596f-8ef7-73314c2230d2"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 120 ft.",
+     "line": 16134,
+     "span_id": "0337564f-8c9e-5971-a607-53ad3bfc6e21"
+    }
+   ],
+   "component": "monsters.sphinxes.sphinx_of_valor/sphinx_of_valor",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "0337564f-8c9e-5971-a607-53ad3bfc6e21"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 16236,
+     "span_id": "4da18398-cdbd-5bd4-bfff-71d453f5bff0"
+    }
+   ],
+   "component": "monsters.spirit_naga.spirit_naga/spirit_naga",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4da18398-cdbd-5bd4-bfff-71d453f5bff0"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 16474,
+     "span_id": "a97d98ad-3193-59a6-8dba-95473c4f30ce"
+    }
+   ],
+   "component": "monsters.stirge.stirge/stirge",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a97d98ad-3193-59a6-8dba-95473c4f30ce"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 16545,
+     "span_id": "492624df-6e55-5842-ba60-dfef05165b4c"
+    }
+   ],
+   "component": "monsters.stone_giant.stone_giant/stone_giant",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "492624df-6e55-5842-ba60-dfef05165b4c"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 16625,
+     "span_id": "04925d9c-5d06-5ebd-84e4-0e4a1b971d1b"
+    }
+   ],
+   "component": "monsters.stone_golem.stone_golem/stone_golem",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "04925d9c-5d06-5ebd-84e4-0e4a1b971d1b"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 16715,
+     "span_id": "42842eee-6305-592a-8037-8856966eb06a"
+    }
+   ],
+   "component": "monsters.storm_giant.storm_giant/storm_giant",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "42842eee-6305-592a-8037-8856966eb06a"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Truesight 30 ft.",
+     "line": 16715,
+     "span_id": "42842eee-6305-592a-8037-8856966eb06a"
+    }
+   ],
+   "component": "monsters.storm_giant.storm_giant/storm_giant",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "42842eee-6305-592a-8037-8856966eb06a"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 16802,
+     "span_id": "492c6cc2-d0b4-5f02-8df7-4654844486c3"
+    }
+   ],
+   "component": "monsters.succubus.succubus/succubus",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "492c6cc2-d0b4-5f02-8df7-4654844486c3"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 120 ft.",
+     "line": 16892,
+     "span_id": "a0e725f2-3a6d-5c8c-9819-16556c1d8999"
+    }
+   ],
+   "component": "monsters.tarrasque.tarrasque/tarrasque",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "a0e725f2-3a6d-5c8c-9819-16556c1d8999"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 17238,
+     "span_id": "f2713e3e-06bd-5736-9790-3e2204322d6e"
+    }
+   ],
+   "component": "monsters.troll.troll/troll",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "f2713e3e-06bd-5736-9790-3e2204322d6e"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 17321,
+     "span_id": "12344e9a-55a2-59ca-99fd-99a5bee96a4d"
+    }
+   ],
+   "component": "monsters.troll.troll_limb/troll_limb",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "12344e9a-55a2-59ca-99fd-99a5bee96a4d"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 17399,
+     "span_id": "eb2fee50-a1aa-5183-b55e-b050b7431789"
+    }
+   ],
+   "component": "monsters.unicorn.unicorn/unicorn",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "eb2fee50-a1aa-5183-b55e-b050b7431789"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 17505,
+     "span_id": "8b1898f1-3a03-56f3-a40f-899d9336c2e3"
+    }
+   ],
+   "component": "monsters.vampires.vampire_familiar/vampire_familiar",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "8b1898f1-3a03-56f3-a40f-899d9336c2e3"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 17588,
+     "span_id": "0ca744c1-f47c-5876-9010-ab2e413a7662"
+    }
+   ],
+   "component": "monsters.vampires.vampire_spawn/vampire_spawn",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "0ca744c1-f47c-5876-9010-ab2e413a7662"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 17683,
+     "span_id": "e994ba0d-4df8-5bdd-907c-cef723cfcea6"
+    }
+   ],
+   "component": "monsters.vampires.vampire/vampire",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "e994ba0d-4df8-5bdd-907c-cef723cfcea6"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 17799,
+     "span_id": "9c4b4050-8724-5de9-b7ba-70ab42b78bb6"
+    }
+   ],
+   "component": "monsters.vrock.vrock/vrock",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "9c4b4050-8724-5de9-b7ba-70ab42b78bb6"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 18039,
+     "span_id": "bbb7fb93-93b4-507a-a8ce-d40a31a59b58"
+    }
+   ],
+   "component": "monsters.water_elemental.water_elemental/water_elemental",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "bbb7fb93-93b4-507a-a8ce-d40a31a59b58"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 18122,
+     "span_id": "89186f42-32dc-5eac-9003-5effad26266a"
+    }
+   ],
+   "component": "monsters.werebear.werebear/werebear",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "89186f42-32dc-5eac-9003-5effad26266a"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 18288,
+     "span_id": "0a9487bf-7af5-5288-afed-af0bc84cb099"
+    }
+   ],
+   "component": "monsters.wererat.wererat/wererat",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "0a9487bf-7af5-5288-afed-af0bc84cb099"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 18371,
+     "span_id": "d52de4c3-27d1-576f-839b-99f758c258d3"
+    }
+   ],
+   "component": "monsters.weretiger.weretiger/weretiger",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "d52de4c3-27d1-576f-839b-99f758c258d3"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 18456,
+     "span_id": "809d4174-9f1d-5c3a-a278-859cc9639fcc"
+    }
+   ],
+   "component": "monsters.werewolf.werewolf/werewolf",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "809d4174-9f1d-5c3a-a278-859cc9639fcc"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 10 ft.",
+     "line": 18545,
+     "span_id": "220fd4eb-b2b9-5436-952c-45834b347908"
+    }
+   ],
+   "component": "monsters.white_dragons.white_dragon_wyrmling/white_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "220fd4eb-b2b9-5436-952c-45834b347908"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 18545,
+     "span_id": "220fd4eb-b2b9-5436-952c-45834b347908"
+    }
+   ],
+   "component": "monsters.white_dragons.white_dragon_wyrmling/white_dragon_wyrmling",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "220fd4eb-b2b9-5436-952c-45834b347908"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 18624,
+     "span_id": "16dbf220-d0d9-53fc-935c-8f4f3a7e63b7"
+    }
+   ],
+   "component": "monsters.white_dragons.young_white_dragon/young_white_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "16dbf220-d0d9-53fc-935c-8f4f3a7e63b7"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 18624,
+     "span_id": "16dbf220-d0d9-53fc-935c-8f4f3a7e63b7"
+    }
+   ],
+   "component": "monsters.white_dragons.young_white_dragon/young_white_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "16dbf220-d0d9-53fc-935c-8f4f3a7e63b7"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 18703,
+     "span_id": "090980af-9874-515c-863f-721bdfff0d4a"
+    }
+   ],
+   "component": "monsters.white_dragons.adult_white_dragon/adult_white_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "090980af-9874-515c-863f-721bdfff0d4a"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 18703,
+     "span_id": "090980af-9874-515c-863f-721bdfff0d4a"
+    }
+   ],
+   "component": "monsters.white_dragons.adult_white_dragon/adult_white_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "090980af-9874-515c-863f-721bdfff0d4a"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Blindsight 60 ft.",
+     "line": 18796,
+     "span_id": "ff22bb8b-3475-5f21-aed8-9658cfb14837"
+    }
+   ],
+   "component": "monsters.white_dragons.ancient_white_dragon/ancient_white_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "ff22bb8b-3475-5f21-aed8-9658cfb14837"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 18796,
+     "span_id": "ff22bb8b-3475-5f21-aed8-9658cfb14837"
+    }
+   ],
+   "component": "monsters.white_dragons.ancient_white_dragon/ancient_white_dragon",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "ff22bb8b-3475-5f21-aed8-9658cfb14837"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 18893,
+     "span_id": "86436269-69eb-5e32-90e6-84bf87d93d9c"
+    }
+   ],
+   "component": "monsters.wight.wight/wight",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "86436269-69eb-5e32-90e6-84bf87d93d9c"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 18979,
+     "span_id": "52b7ffd9-dece-5ab1-b1a6-be9f7f3312a6"
+    }
+   ],
+   "component": "monsters.will_o_wisp.will_o_wisp/will_o_wisp",
+   "family": "sensory_capability",
+   "how": "the one span bound to this component alone, length-equal to the Senses paragraph (the CR line is a separate paragraph)",
+   "spans": [
+    "52b7ffd9-dece-5ab1-b1a6-be9f7f3312a6"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 19153,
+     "span_id": "c221041e-8799-5d5c-a7e0-316f81aef182"
+    }
+   ],
+   "component": "monsters.worg.worg/worg",
+   "family": "sensory_capability",
+   "how": "the one span bound to this component alone, length-equal to the Senses paragraph (the CR line is a separate paragraph)",
+   "spans": [
+    "c221041e-8799-5d5c-a7e0-316f81aef182"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 19228,
+     "span_id": "bea4a541-b200-51d5-998c-b6d39a1e1116"
+    }
+   ],
+   "component": "monsters.wraith.wraith/wraith",
+   "family": "sensory_capability",
+   "how": "the one span bound to this component alone, length-equal to the Senses paragraph (the CR line is a separate paragraph)",
+   "spans": [
+    "bea4a541-b200-51d5-998c-b6d39a1e1116"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 120 ft.",
+     "line": 19310,
+     "span_id": "1b23928e-1e71-5928-911f-f45a5c6d6139"
+    }
+   ],
+   "component": "monsters.wyvern.wyvern/wyvern",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "1b23928e-1e71-5928-911f-f45a5c6d6139"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 19385,
+     "span_id": "bea81c4c-2dd1-5c41-a273-67ab7db62215"
+    }
+   ],
+   "component": "monsters.xorn.xorn/xorn",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "bea81c4c-2dd1-5c41-a273-67ab7db62215"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Tremorsense 60 ft.",
+     "line": 19385,
+     "span_id": "bea81c4c-2dd1-5c41-a273-67ab7db62215"
+    }
+   ],
+   "component": "monsters.xorn.xorn/xorn",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "bea81c4c-2dd1-5c41-a273-67ab7db62215"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 19473,
+     "span_id": "2de5b01c-151d-5b2d-8e4e-436ad1bff142"
+    }
+   ],
+   "component": "monsters.zombies.zombie/zombie",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "2de5b01c-151d-5b2d-8e4e-436ad1bff142"
+   ]
+  },
+  {
+   "batch": "monsters",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 19547,
+     "span_id": "eefcc52e-849b-5d87-ac6c-bc023a810478"
+    }
+   ],
+   "component": "monsters.zombies.ogre_zombie/ogre_zombie",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "eefcc52e-849b-5d87-ac6c-bc023a810478"
+   ]
+  },
+  {
+   "batch": "spell-descriptions",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 468,
+     "span_id": "3747e99a-74ba-55fe-b241-dcfbcfc16d2e"
+    }
+   ],
+   "component": "spells.animate_objects.animated_object/animated_object",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "3747e99a-74ba-55fe-b241-dcfbcfc16d2e"
+   ]
+  },
+  {
+   "batch": "spell-descriptions",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 2810,
+     "span_id": "b40a8d4f-79eb-58ef-b444-7431f4daf607"
+    }
+   ],
+   "component": "spells.giant_insect.giant_insect/giant_insect",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "b40a8d4f-79eb-58ef-b444-7431f4daf607"
+   ]
+  },
+  {
+   "batch": "spell-descriptions",
+   "clauses": [
+    {
+     "clause": "Blindsight 30 ft.",
+     "line": 5336,
+     "span_id": "4ab35f85-ba7b-538d-8e30-b5dcd8ff9acc"
+    }
+   ],
+   "component": "spells.summon_dragon.draconic_spirit/draconic_spirit",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4ab35f85-ba7b-538d-8e30-b5dcd8ff9acc"
+   ]
+  },
+  {
+   "batch": "spell-descriptions",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 5336,
+     "span_id": "4ab35f85-ba7b-538d-8e30-b5dcd8ff9acc"
+    }
+   ],
+   "component": "spells.summon_dragon.draconic_spirit/draconic_spirit",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "4ab35f85-ba7b-538d-8e30-b5dcd8ff9acc"
+   ]
+  },
+  {
+   "batch": "magic-items",
+   "clauses": [
+    {
+     "clause": "Darkvision 60 ft.",
+     "line": 2181,
+     "span_id": "f36e4121-c037-5812-a9af-5989cf8045c6"
+    }
+   ],
+   "component": "magic_items.figurine_of_wondrous_power.giant_fly/giant_fly",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "f36e4121-c037-5812-a9af-5989cf8045c6"
+   ]
+  },
+  {
+   "batch": "magic-items",
+   "clauses": [
+    {
+     "clause": "Truesight 60 ft.",
+     "line": 3007,
+     "span_id": "c9bfc7b6-14cc-5d0c-9a51-7b665ab29a94"
+    }
+   ],
+   "component": "magic_items.mysterious_deck.avatar_of_death/avatar_of_death",
+   "family": "sensory_capability",
+   "how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "spans": [
+    "c9bfc7b6-14cc-5d0c-9a51-7b665ab29a94"
+   ]
+  }
+ ],
+ "missing": [],
+ "rule": "each lead is the component's creature_experience_points source span; its length equals the Senses paragraph's text",
+ "srd_sha256": {
+  "animals.md": "c42082103eb868c5b8b2f6c0cbdcc8146545c149cfc7af32524f9938eed658f9",
+  "magic-items.md": "3b5ca6f44a15f9cfda7be876c94de7c63cfcbe633c3680db8c076843d6c5283e",
+  "monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2",
+  "spells.md": "767d50542d8f26a9fff4a0c101ab48df4845a055d70734fee6e9e37d2e821aeb"
+ }
+}

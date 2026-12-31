@@ -1,0 +1,432 @@
+{
+ "candidate_sha256": "434f172d25fb272d07a6a0f52fb34cf7b12af1e29a90fc076fbef9541a16b2cf",
+ "exceptions": [
+  "monsters-A-Z.md:10605",
+  "monsters-A-Z.md:1155",
+  "monsters-A-Z.md:1317",
+  "monsters-A-Z.md:2414",
+  "monsters-A-Z.md:3529",
+  "monsters-A-Z.md:9668",
+  "monsters-A-Z.md:9922"
+ ],
+ "facts_matched": 309,
+ "lane_not_unique": [
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "455a0fae-d009-52a7-a60b-0a0456e054e7",
+   "candidate_span_among_lane_ties": true,
+   "component": "animals.boar/boar",
+   "grants": 0,
+   "lane": {
+    "ambiguous": [
+     "455a0fae-d009-52a7-a60b-0a0456e054e7",
+     "e13bcabd-edd1-52ae-a02e-d45e8309c1ce"
+    ],
+    "matched": "paragraph_raw",
+    "span_id": null,
+    "tried": null
+   },
+   "lane_span_bound_to_components": null,
+   "lane_span_claimed_by_facts": 0,
+   "line": "animals.md:700"
+  },
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "cc811f1a-56c4-51c6-9b2a-0f87a6871287",
+   "candidate_span_among_lane_ties": true,
+   "component": "animals.draft_horse/draft_horse",
+   "grants": 0,
+   "lane": {
+    "ambiguous": [
+     "b28eb0bb-6cea-5302-a46f-73bc125801b4",
+     "cc811f1a-56c4-51c6-9b2a-0f87a6871287"
+    ],
+    "matched": "paragraph_raw",
+    "span_id": null,
+    "tried": null
+   },
+   "lane_span_bound_to_components": null,
+   "lane_span_claimed_by_facts": 0,
+   "line": "animals.md:1352"
+  },
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "ef4f8c62-2740-5276-80ff-aa47dbddda73",
+   "candidate_span_among_lane_ties": true,
+   "component": "animals.flying_snake/flying_snake",
+   "grants": 1,
+   "lane": {
+    "ambiguous": [
+     "e4829153-9960-5267-ab4f-bac159b49f1d",
+     "ef4f8c62-2740-5276-80ff-aa47dbddda73"
+    ],
+    "matched": "paragraph_raw",
+    "span_id": null,
+    "tried": null
+   },
+   "lane_span_bound_to_components": null,
+   "lane_span_claimed_by_facts": 0,
+   "line": "animals.md:1630"
+  },
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "ff24fe04-c555-5f33-a7f3-9c4566b82c30",
+   "candidate_span_among_lane_ties": null,
+   "component": "animals.pteranodon/pteranodon",
+   "grants": 0,
+   "lane": {
+    "ambiguous": null,
+    "matched": "line_raw",
+    "span_id": "d09763af-0647-5aef-9612-e4f7378f49be",
+    "tried": null
+   },
+   "lane_span_bound_to_components": 1,
+   "lane_span_claimed_by_facts": 9,
+   "line": "animals.md:5225"
+  },
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "2ae47a4a-933f-562b-bf81-02e0574d0fac",
+   "candidate_span_among_lane_ties": true,
+   "component": "animals.riding_horse/riding_horse",
+   "grants": 0,
+   "lane": {
+    "ambiguous": [
+     "1838b443-05a8-53c7-abc8-691c20157a5d",
+     "2ae47a4a-933f-562b-bf81-02e0574d0fac"
+    ],
+    "matched": "paragraph_raw",
+    "span_id": null,
+    "tried": null
+   },
+   "lane_span_bound_to_components": null,
+   "lane_span_claimed_by_facts": 0,
+   "line": "animals.md:5589"
+  },
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "d31b72eb-0f6f-506c-b896-952a938038dd",
+   "candidate_span_among_lane_ties": true,
+   "component": "monsters.awakened_plants.awakened_shrub/awakened_shrub",
+   "grants": 0,
+   "lane": {
+    "ambiguous": [
+     "61d6b34c-6c65-5e3d-ad1b-cec76c92f70f",
+     "d31b72eb-0f6f-506c-b896-952a938038dd"
+    ],
+    "matched": "paragraph_raw",
+    "span_id": null,
+    "tried": null
+   },
+   "lane_span_bound_to_components": null,
+   "lane_span_claimed_by_facts": 0,
+   "line": "monsters-A-Z.md:622"
+  },
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "fcb597e1-885b-573f-a635-9833fbe85c8f",
+   "candidate_span_among_lane_ties": true,
+   "component": "monsters.axe_beak.axe_beak/axe_beak",
+   "grants": 0,
+   "lane": {
+    "ambiguous": [
+     "ade0d1b2-ee2e-5be6-92f1-28ffb9f427e5",
+     "fcb597e1-885b-573f-a635-9833fbe85c8f"
+    ],
+    "matched": "paragraph_raw",
+    "span_id": null,
+    "tried": null
+   },
+   "lane_span_bound_to_components": null,
+   "lane_span_claimed_by_facts": 0,
+   "line": "monsters-A-Z.md:760"
+  },
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "3441c857-20db-5d77-bdd8-445e2edcbb4d",
+   "candidate_span_among_lane_ties": true,
+   "component": "monsters.bugbears.bugbear_warrior/bugbear_warrior",
+   "grants": 1,
+   "lane": {
+    "ambiguous": [
+     "3441c857-20db-5d77-bdd8-445e2edcbb4d",
+     "87bd3a1f-bffd-5b28-8910-ef995ee5d23e"
+    ],
+    "matched": "paragraph_raw",
+    "span_id": null,
+    "tried": null
+   },
+   "lane_span_bound_to_components": null,
+   "lane_span_claimed_by_facts": 0,
+   "line": "monsters-A-Z.md:3289"
+  },
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "5ba40a04-4619-5d9d-b670-0f316d84e4fe",
+   "candidate_span_among_lane_ties": true,
+   "component": "monsters.druid.druid/druid",
+   "grants": 0,
+   "lane": {
+    "ambiguous": [
+     "5ba40a04-4619-5d9d-b670-0f316d84e4fe",
+     "b2efca0e-2072-5bf1-9a76-dc903d5b4e25",
+     "c502d6b6-133d-5a70-b8d8-816b4cdc8e0f"
+    ],
+    "matched": "paragraph_raw",
+    "span_id": null,
+    "tried": null
+   },
+   "lane_span_bound_to_components": null,
+   "lane_span_claimed_by_facts": 0,
+   "line": "monsters-A-Z.md:5510"
+  },
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "21c2ea83-a7eb-585c-b42d-7f9fe7122dbe",
+   "candidate_span_among_lane_ties": true,
+   "component": "monsters.goblins.goblin_boss/goblin_boss",
+   "grants": 1,
+   "lane": {
+    "ambiguous": [
+     "21c2ea83-a7eb-585c-b42d-7f9fe7122dbe",
+     "b2efca0e-2072-5bf1-9a76-dc903d5b4e25"
+    ],
+    "matched": "paragraph_raw",
+    "span_id": null,
+    "tried": null
+   },
+   "lane_span_bound_to_components": null,
+   "lane_span_claimed_by_facts": 0,
+   "line": "monsters-A-Z.md:7463"
+  },
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "412ceca9-55f7-57a9-b603-f9e2144661c0",
+   "candidate_span_among_lane_ties": null,
+   "component": "monsters.silver_dragons.silver_dragon_wyrmling/silver_dragon_wyrmling",
+   "grants": 2,
+   "lane": {
+    "ambiguous": null,
+    "matched": "sentences_plain:2",
+    "span_id": "61d6b34c-6c65-5e3d-ad1b-cec76c92f70f",
+    "tried": null
+   },
+   "lane_span_bound_to_components": 331,
+   "lane_span_claimed_by_facts": 0,
+   "line": "monsters-A-Z.md:15210"
+  },
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "71a909b3-7955-5a88-a8a8-26f77768a847",
+   "candidate_span_among_lane_ties": null,
+   "component": "monsters.silver_dragons.young_silver_dragon/young_silver_dragon",
+   "grants": 2,
+   "lane": {
+    "ambiguous": null,
+    "matched": null,
+    "span_id": null,
+    "tried": {
+     "line_plain": 71,
+     "line_raw": 75,
+     "paragraph_plain": 197,
+     "paragraph_raw": 217,
+     "sentences_plain:2": 190,
+     "sentences_raw:2": 210
+    }
+   },
+   "lane_span_bound_to_components": null,
+   "lane_span_claimed_by_facts": 0,
+   "line": "monsters-A-Z.md:15285"
+  },
+  {
+   "agrees": false,
+   "candidate_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph",
+   "candidate_span": "85c2515f-b041-5dc5-8029-9379b16fff25",
+   "candidate_span_among_lane_ties": null,
+   "component": "monsters.silver_dragons.adult_silver_dragon/adult_silver_dragon",
+   "grants": 2,
+   "lane": {
+    "ambiguous": null,
+    "matched": null,
+    "span_id": null,
+    "tried": {
+     "line_plain": 71,
+     "line_raw": 75,
+     "paragraph_plain": 219,
+     "paragraph_raw": 239,
+     "sentences_plain:2": 212,
+     "sentences_raw:2": 232
+    }
+   },
+   "lane_span_bound_to_components": null,
+   "lane_span_claimed_by_facts": 0,
+   "line": "monsters-A-Z.md:15360"
+  },
+  {
+   "agrees": true,
+   "candidate_how": "the one span bound to this component alone, length-equal to the Senses paragraph (the CR line is a separate paragraph)",
+   "candidate_span": "52b7ffd9-dece-5ab1-b1a6-be9f7f3312a6",
+   "candidate_span_among_lane_ties": null,
+   "component": "monsters.will_o_wisp.will_o_wisp/will_o_wisp",
+   "grants": 1,
+   "lane": {
+    "ambiguous": null,
+    "matched": "line_raw",
+    "span_id": "52b7ffd9-dece-5ab1-b1a6-be9f7f3312a6",
+    "tried": null
+   },
+   "lane_span_bound_to_components": 1,
+   "lane_span_claimed_by_facts": 26,
+   "line": "monsters-A-Z.md:18979"
+  },
+  {
+   "agrees": true,
+   "candidate_how": "the one span bound to this component alone, length-equal to the Senses paragraph (the CR line is a separate paragraph)",
+   "candidate_span": "8127ea59-9d9e-5f05-a6c3-77dbb00f8a56",
+   "candidate_span_among_lane_ties": null,
+   "component": "monsters.winter_wolf.winter_wolf/winter_wolf",
+   "grants": 0,
+   "lane": {
+    "ambiguous": null,
+    "matched": "line_raw",
+    "span_id": "8127ea59-9d9e-5f05-a6c3-77dbb00f8a56",
+    "tried": null
+   },
+   "lane_span_bound_to_components": 1,
+   "lane_span_claimed_by_facts": 9,
+   "line": "monsters-A-Z.md:19072"
+  },
+  {
+   "agrees": true,
+   "candidate_how": "the one span bound to this component alone, length-equal to the Senses paragraph (the CR line is a separate paragraph)",
+   "candidate_span": "c221041e-8799-5d5c-a7e0-316f81aef182",
+   "candidate_span_among_lane_ties": null,
+   "component": "monsters.worg.worg/worg",
+   "grants": 1,
+   "lane": {
+    "ambiguous": null,
+    "matched": "line_raw",
+    "span_id": "c221041e-8799-5d5c-a7e0-316f81aef182",
+    "tried": null
+   },
+   "lane_span_bound_to_components": 1,
+   "lane_span_claimed_by_facts": 8,
+   "line": "monsters-A-Z.md:19153"
+  },
+  {
+   "agrees": true,
+   "candidate_how": "the one span bound to this component alone, length-equal to the Senses paragraph (the CR line is a separate paragraph)",
+   "candidate_span": "bea4a541-b200-51d5-998c-b6d39a1e1116",
+   "candidate_span_among_lane_ties": null,
+   "component": "monsters.wraith.wraith/wraith",
+   "grants": 1,
+   "lane": {
+    "ambiguous": null,
+    "matched": "line_raw",
+    "span_id": "bea4a541-b200-51d5-998c-b6d39a1e1116",
+    "tried": null
+   },
+   "lane_span_bound_to_components": 1,
+   "lane_span_claimed_by_facts": 26,
+   "line": "monsters-A-Z.md:19228"
+  }
+ ],
+ "lane_sha256": "5b5fcf1332f645b386bd332408c1aa077b82ac9a03a18b1c6b2498048df1a503",
+ "lane_unique_and_equal": 319,
+ "passive_perception_recomputed_equal": 336,
+ "route_roster": {
+  "animals.dire_wolf": [
+   [
+    "darkvision",
+    60,
+    false
+   ]
+  ],
+  "animals.giant_frog": [
+   [
+    "darkvision",
+    30,
+    false
+   ]
+  ],
+  "animals.wolf": [
+   [
+    "darkvision",
+    60,
+    false
+   ]
+  ],
+  "monsters.bugbears.bugbear_warrior": [
+   [
+    "darkvision",
+    60,
+    false
+   ]
+  ],
+  "monsters.ettin.ettin": [
+   [
+    "darkvision",
+    60,
+    false
+   ]
+  ],
+  "monsters.goblins.goblin_boss": [
+   [
+    "darkvision",
+    60,
+    false
+   ]
+  ],
+  "monsters.goblins.goblin_warrior": [
+   [
+    "darkvision",
+    60,
+    false
+   ]
+  ],
+  "monsters.hill_giant.hill_giant": [],
+  "monsters.hobgoblins.hobgoblin_captain": [
+   [
+    "darkvision",
+    60,
+    false
+   ]
+  ],
+  "monsters.hobgoblins.hobgoblin_warrior": [
+   [
+    "darkvision",
+    60,
+    false
+   ]
+  ],
+  "monsters.ogre.ogre": [
+   [
+    "darkvision",
+    60,
+    false
+   ]
+  ],
+  "monsters.owlbear.owlbear": [
+   [
+    "darkvision",
+    60,
+    false
+   ]
+  ]
+ },
+ "route_roster_with_darkvision": 11,
+ "senses_lines": 336,
+ "span_leads_sha256": "bf6e820ec9b7982540fb349d55c8a08bda4b47ad6b3196baf1608a420b5780f3"
+}

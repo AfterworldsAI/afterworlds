@@ -1,0 +1,47 @@
+{
+ "accepted_proposals": [
+  {
+   "batch": "animals",
+   "bound_by": "recorded C27's schema anchor for animals",
+   "identity": "5cd4afd2db45c3265db83b73e9b635a6d9efd82429bbb76ac4eef23d08af807b",
+   "path": ".claude-pr/m2-builder29/animals-C16-PROPOSAL.json",
+   "render_pinned_in": "review-15d-m1/native-c16/reports/c16-preview.json (rendered_proposal_sha256); recovered render on disk, Codex-verified",
+   "rendered_sha256": "c717d2ef6b1839a723330bc63aa639a53ed2ebac1a08a6bb2dcd7a83fb97dae6",
+   "schema": "5d-representation-schema-28"
+  },
+  {
+   "batch": "magic-items",
+   "bound_by": "recorded C27's schema anchor for magic-items",
+   "identity": "73da17054257643daba3ecc76579a001ccc41d165f3a5802da0bfbe921deaee8",
+   "path": "review-15d-m1/native-c24/preview/magic-items-C24-PROPOSAL.json",
+   "render_pinned_in": "review-15d-m1/native-c24/reports/c24-preview.json (rendered_proposal_sha256)",
+   "rendered_sha256": "2fb0d9cc42b8f70ddcc97a64df83c991e05cf8ebf018c4079043419968832580",
+   "schema": "5d-representation-schema-36"
+  },
+  {
+   "batch": "monsters",
+   "bound_by": "recorded C27's schema anchor for monsters",
+   "identity": "e06a5cc7b069ba3b2ec904d773ceb927540419b1a2f7403cd801ccc45d1cfb11",
+   "path": "review-15d-m1/native-c27/preview/monsters-C27-PROPOSAL.json",
+   "render_pinned_in": "review-15d-m1/native-c27/reports/c27-preview.json (rendered_proposal_sha256)",
+   "rendered_sha256": "d26257da94534fbe1a628dde78dcc8c115e2829d84b0b466819cf11568f5a0fb",
+   "schema": "5d-representation-schema-39"
+  },
+  {
+   "batch": "spell-descriptions",
+   "bound_by": "recorded C27's schema anchor for spell-descriptions",
+   "identity": "421092fa93310355f95d459385d6840fe64fde5613d4a6d7dc19e237cbb08a3a",
+   "path": ".claude-pr/m2-builder29/spell-descriptions-C16-PROPOSAL.json",
+   "render_pinned_in": "review-15d-m1/native-c16/reports/c16-preview.json (rendered_proposal_sha256); recovered render on disk, Codex-verified",
+   "rendered_sha256": "3f1876b71e57751e3584a2edcd4ccd92c18ab309635b532f4384f9b09bac1a0d",
+   "schema": "5d-representation-schema-28"
+  }
+ ],
+ "readings_to_check": {
+  "c27_reading_stat_block_senses_corrected": "CORRECTS C28 reading stat_block_senses_format_only (frozen inc13 reviewed.json, 'Each stat block's own senses and Passive Perception stay its C27 facts'). That holds for Passive Perception only. C27 types no creature sense at all (0 sensory_capability facts on 336 stat-block components); the named senses were bound prose. C29 types them here. The format rows glossary.stat_block/senses and monsters.parts_of_a_stat_block/senses stay out (format only), unchanged.",
+  "passive_perception_derived": "Passive Perception is derived, never typed: 10 + the stat block's Perception bonus (creature_skills), else its Wisdom modifier (creature_ability_score). Equal to the printed number on all 336 Senses lines (passive_perception.json).",
+  "printed_sense_is_the_stat_blocks": "Each printed sense and range is the stat block's fact (effective SRD). Whether a target is within range, behind Total Cover, airborne, on the same surface, in which light, or Invisible is the scene's or the GameMaster's judgment; the glossary rules C28 typed state what each sense then perceives.",
+  "tremorsense_is_not_sight": "A Tremorsense grant perceives through the ground only: glossary.tremorsense not_a_form_of_sight and cant_detect_in_air (rules-glossary.md:1475, typed in C28). It never makes its holder see, never pierces darkness, Invisibility or obscurement as sight, and never answers whether the creature can see a target.",
+  "unimpeded_is_darkvision_only": "'(unimpeded by magical Darkness)' is printed on seven Darkvision grants only (monsters-A-Z.md :1155, :1317, :2414, :3529, :9668, :9922, :10605); sensory_capability.unimpeded_by_magical_darkness is true on exactly those and refused on any other sense or a removal."
+ }
+}

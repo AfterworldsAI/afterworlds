@@ -1,0 +1,282 @@
+diff --git a/src/afterworlds/ingestion/mechanical/projection.py b/src/afterworlds/ingestion/mechanical/projection.py
+--- a/src/afterworlds/ingestion/mechanical/projection.py
++++ b/src/afterworlds/ingestion/mechanical/projection.py
+@@ -130,6 +130,7 @@
+     "SCHEMA_38_VERSION",
+     "SCHEMA_39_VERSION",
+     "SCHEMA_40_VERSION",
++    "SCHEMA_41_VERSION",
+     "UnsupportedSchemaVersionError",
+     "validate_schema_binding",
+ ]
+@@ -682,6 +683,7 @@
+ SCHEMA_38_VERSION = "5d-representation-schema-38"
+ SCHEMA_39_VERSION = "5d-representation-schema-39"
+ SCHEMA_40_VERSION = "5d-representation-schema-40"
++SCHEMA_41_VERSION = "5d-representation-schema-41"
+ 
+ 
+ class LegacySchemaPayloadError(ValueError):
+@@ -1186,6 +1188,16 @@
+     ),
+     # Schema 40 adds sixteen fact families and no component key, likewise.
+     SCHEMA_40_VERSION: frozenset(
++        {
++            "applies_when",
++            "options",
++            "fact_qualifiers",
++            "recurs",
++            "prose_retention_reason_code",
++        }
++    ),
++    # Schema 41 adds two Sense members, one fact field and no component key.
++    SCHEMA_41_VERSION: frozenset(
+         {
+             "applies_when",
+             "options",
+@@ -1266,6 +1278,7 @@
+         SCHEMA_38_VERSION,
+         SCHEMA_39_VERSION,
+         SCHEMA_40_VERSION,
++        SCHEMA_41_VERSION,
+     }
+ )
+ 
+@@ -1309,6 +1322,7 @@
+         SCHEMA_38_VERSION,
+         SCHEMA_39_VERSION,
+         SCHEMA_40_VERSION,
++        SCHEMA_41_VERSION,
+     }
+ )
+ 
+@@ -1348,6 +1362,7 @@
+         SCHEMA_38_VERSION,
+         SCHEMA_39_VERSION,
+         SCHEMA_40_VERSION,
++        SCHEMA_41_VERSION,
+     }
+ )
+ 
+@@ -1380,6 +1395,7 @@
+         SCHEMA_38_VERSION,
+         SCHEMA_39_VERSION,
+         SCHEMA_40_VERSION,
++        SCHEMA_41_VERSION,
+     }
+ )
+ 
+diff --git a/src/afterworlds/ingestion/mechanical/representation.py b/src/afterworlds/ingestion/mechanical/representation.py
+--- a/src/afterworlds/ingestion/mechanical/representation.py
++++ b/src/afterworlds/ingestion/mechanical/representation.py
+@@ -1034,6 +1034,11 @@
+     #: with a range of 60 feet"*. The sense's rules stay with
+     #: ``glossary.tremorsense``.
+     TREMORSENSE = "tremorsense"
++    #: Schema 41 (CRD Issue 15d C29): stat blocks print *"Blindsight 60
++    #: ft."* and *"Truesight 120 ft."* on their Senses line. The senses'
++    #: rules stay with ``glossary.blindsight`` and ``glossary.truesight``.
++    BLINDSIGHT = "blindsight"
++    TRUESIGHT = "truesight"
+ 
+ 
+ class LevelDirection(StrEnum):
+@@ -5028,6 +5033,10 @@
+     contextual is a fact about narration, not about the rule, so these are
+     typed rather than prose-bound. ``range_feet`` is set only for a grant that
+     states one; a removal has no range.
++
++    ``unimpeded_by_magical_darkness`` (schema 41, CRD Issue 15d C29) is a
++    Darkvision grant's printed *"(unimpeded by magical Darkness)"*. False
++    states nothing and is omitted, so every accepted grant keeps its key.
+     """
+ 
+     FAMILY: ClassVar[FactFamily] = FactFamily.SENSORY_CAPABILITY
+@@ -5035,6 +5044,7 @@
+     sense: Sense
+     can_perceive: bool
+     range_feet: int | None = None
++    unimpeded_by_magical_darkness: bool = False
+ 
+ 
+ @dataclass(frozen=True)
+@@ -14306,6 +14316,9 @@
+         *_enum_field(fact.sense, Sense, "sense"),
+         *_bool_field(fact.can_perceive, "can_perceive"),
+         *_optional_int_field(fact.range_feet, "range_feet"),
++        *_bool_field(
++            fact.unimpeded_by_magical_darkness, "unimpeded_by_magical_darkness"
++        ),
+     ]
+     if findings:
+         return findings
+@@ -14313,6 +14326,13 @@
+         findings.append("a removed capability carries a range; the source states none")
+     elif fact.range_feet is not None and fact.range_feet <= 0:
+         findings.append(f"sense range {fact.range_feet} is not a distance")
++    elif fact.unimpeded_by_magical_darkness and (
++        fact.sense is not Sense.DARKVISION or not fact.can_perceive
++    ):
++        findings.append(
++            "only a Darkvision grant is unimpeded by magical Darkness; "
++            f"{fact.sense.value} states no such exception"
++        )
+     return findings
+ 
+ 
+@@ -16093,18 +16113,22 @@
+ 
+ 
+ def _build_sensory_capability(p: Mapping[str, Any]) -> SensoryCapabilityFact:
++    # Schema 41's field is omitted when false, so an accepted grant has no key.
++    raw_unimpeded = p.get("unimpeded_by_magical_darkness", False)
+     _reject(
+         FactFamily.SENSORY_CAPABILITY,
+         [
+             *_json_enum(p["sense"], Sense, "sense"),
+             *_bool_field(p["can_perceive"], "can_perceive"),
+             *_optional_int_field(p["range_feet"], "range_feet"),
++            *_bool_field(raw_unimpeded, "unimpeded_by_magical_darkness"),
+         ],
+     )
+     return SensoryCapabilityFact(
+         sense=Sense(p["sense"]),
+         can_perceive=p["can_perceive"],
+         range_feet=p["range_feet"],
++        unimpeded_by_magical_darkness=raw_unimpeded,
+     )
+ 
+ 
+@@ -19827,7 +19851,7 @@
+ #: ``excluding``, ``HealingFact.plus_class_level``). Each field is omitted
+ #: when unset, so every accepted fact key and provenance coordinate has the
+ #: same canonical form under 39 and 40.
+-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-40"
++REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-41"
+ 
+ 
+ class UnsupportedRepresentationShapeError(TypeError):
+@@ -20585,6 +20609,13 @@
+             _Introduction("vocabulary_member", vocabulary, member, SCHEMA_40)
+             for member in members
+         )
++    # Schema 41 adds two Sense members; its one field on an accepted family
++    # is omit-when-false and registered in :data:`_POST_SCHEMA_3_FIELDS`.
++    for vocabulary, members in _SCHEMA_41_VOCABULARY_MEMBERS.items():
++        rows.extend(
++            _Introduction("vocabulary_member", vocabulary, member, SCHEMA_41)
++            for member in members
++        )
+     rows.extend(
+         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
+         for owner, keys in _OPTIONAL_SINCE.items()
+@@ -20768,6 +20799,7 @@
+             (_SCHEMA_34_MEMBER_INDEX, SCHEMA_34),
+             (_SCHEMA_35_MEMBER_INDEX, SCHEMA_35),
+             (_SCHEMA_40_MEMBER_INDEX, SCHEMA_40),
++            (_SCHEMA_41_MEMBER_INDEX, SCHEMA_41),
+         ):
+             if (
+                 type(value).__name__,
+@@ -21785,6 +21817,21 @@
+ _SCHEMA_40_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
+     (vocabulary, member)
+     for vocabulary, members in _SCHEMA_40_VOCABULARY_MEMBERS.items()
++    for member in members
++)
++
++SCHEMA_41 = "5d-representation-schema-41"
++
++#: Schema 41 (CRD Issue 15d C29, printed creature senses) adds two members
++#: to an accepted vocabulary and one field on an accepted family
++#: (``SensoryCapabilityFact.unimpeded_by_magical_darkness``); no family.
++_SCHEMA_41_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
++    "Sense": (Sense.BLINDSIGHT.value, Sense.TRUESIGHT.value),
++}
++
++_SCHEMA_41_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
++    (vocabulary, member)
++    for vocabulary, members in _SCHEMA_41_VOCABULARY_MEMBERS.items()
+     for member in members
+ )
+ 
+@@ -22789,6 +22836,12 @@
+             SCHEMA_40,
+         }
+     ),
++    SCHEMA_41: frozenset(
++        {
++            "5d-representation-schema-4",
++            *(f"5d-representation-schema-{n}" for n in range(5, 42)),
++        }
++    ),
+ }
+ 
+ _register_post_schema_3(
+@@ -22814,6 +22867,17 @@
+             ("Applicability", "perception", _empty_none),
+             ("Applicability", "target_role", _empty_none),
+         )
++    )
++)
++
++_register_post_schema_3(
++    # Schema 41 (CRD Issue 15d C29). The Darkvision exception, omitted when
++    # false, so every accepted sense grant keeps its payload and fact key.
++    _PostSchema3Field(
++        owner="SensoryCapabilityFact",
++        key="unimpeded_by_magical_darkness",
++        introduced_in=SCHEMA_41,
++        is_empty=_empty_false,
+     )
+ )
+ 
+diff --git a/src/afterworlds/ingestion/mechanical/schema_lift.py b/src/afterworlds/ingestion/mechanical/schema_lift.py
+--- a/src/afterworlds/ingestion/mechanical/schema_lift.py
++++ b/src/afterworlds/ingestion/mechanical/schema_lift.py
+@@ -157,6 +157,8 @@
+     "SCHEMA_39_VERSION",
+     "SCHEMA_40_HASH",
+     "SCHEMA_40_VERSION",
++    "SCHEMA_41_HASH",
++    "SCHEMA_41_VERSION",
+     "SchemaLiftRecord",
+     "UnknownSchemaLiftError",
+     "lift_for",
+@@ -250,6 +252,8 @@
+ SCHEMA_39_HASH = "439ea11180c3d63339a87cb67236e763e1d623749315a20883a1aa5854e70171"  # noqa: E501  # pragma: allowlist secret
+ SCHEMA_40_VERSION = "5d-representation-schema-40"
+ SCHEMA_40_HASH = "c983d73c93968b987cd21553eb4e258d147e1f56745619f23f9fee658667fdbd"  # noqa: E501  # pragma: allowlist secret
++SCHEMA_41_VERSION = "5d-representation-schema-41"
++SCHEMA_41_HASH = "6dd5c8e09ee746ad28869393c2671a42b2c93db4108d6c8a60d579a94448f7b7"  # noqa: E501  # pragma: allowlist secret
+ 
+ 
+ class SchemaLiftError(ValueError):
+@@ -1369,6 +1373,27 @@
+             "contract does not move with it."
+         ),
+     ),
++    (SCHEMA_40_VERSION, SCHEMA_40_HASH): SchemaLift(
++        lift_id="5d-lift-schema-40-to-41",
++        from_version=SCHEMA_40_VERSION,
++        from_hash=SCHEMA_40_HASH,
++        to_version=SCHEMA_41_VERSION,
++        to_hash=SCHEMA_41_HASH,
++        rationale=(
++            "Schema 41 (CRD Issue 15d C29, #231 M2 printed creature senses) "
++            "admits two members on the accepted Sense vocabulary (blindsight, "
++            "truesight) and one field on the accepted sensory_capability "
++            "family (unimpeded_by_magical_darkness); the introduction manifest "
++            "and the post-schema-3 field registry enumerate each. The field is "
++            "omitted when false and no accepted component states a new member "
++            "or the field, so every accepted payload -- and its fact key and "
++            "provenance coordinate -- is byte-identical under both contracts, "
++            "which verify_lift proves element by element rather than "
++            "asserting. A schema-40 declaration carrying either is refused, "
++            "never flattened. It adds no family, value object or component "
++            "key, and the policy contract does not move with it."
++        ),
++    ),
+ }
+ 
+ 
