@@ -24,7 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from afterworlds.mapper.geometry import screens_by_height, sight_between
+from afterworlds.mapper.geometry import sight_between
 from afterworlds.mapper.heights import distance_between_ft
 from afterworlds.mapper.models import Snapshot
 
@@ -82,15 +82,8 @@ def check_claim(truth: Snapshot, claim: SpatialClaim) -> None:
         if rank > 0:
             raise ClaimContradictsGeometry("nothing stands between them")
         return
-    # What a wall, a ledge or a thing of known height screens of the target.
-    objects: CoverClaim = _FROM_GEOMETRY[line.screened]
-    for item in line.passes_through:
-        if item.startswith("feature:"):
-            feature = truth.feature(item.split(":", 1)[1])
-            if feature is not None and not screens_by_height(feature):
-                degree = _FROM_GEOMETRY[feature.cover_geometry]
-                if _ORDER.index(degree) > _ORDER.index(objects):
-                    objects = degree
+    # What walls, ledges and things screen of the target, as sight has it.
+    objects: CoverClaim = _FROM_GEOMETRY[line.objects]
     if rank < _ORDER.index(objects):
         raise ClaimContradictsGeometry(
             f"an object in the line screens {objects.replace('_', '-')}"

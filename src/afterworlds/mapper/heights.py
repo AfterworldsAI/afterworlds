@@ -419,8 +419,7 @@ def in_the_way(
     if feature.top_ft is None:
         if any(base < under <= low for under, _, _ in slabs(snap, square)):
             return False  # it stands beneath the level they are on
-        # Whoever stands on the floor walks into it, however high it is.
-        return True if low <= surfaces(snap, square)[-1] else None
+        return None
     return low < feature.top_ft
 
 
@@ -602,7 +601,7 @@ def line_fact(
             return LineFact(False, door=shown)
     if top is None:
         floors = [
-            surfaces(snap, s)[-1]
+            floor_ft(snap, s)
             for s in edge.sides()
             if snap.on_map(s) and snap.char(s) not in _SOLID
         ]
@@ -661,7 +660,7 @@ def corner_fact(
         if isinstance(top, int) and span[0] >= top:
             continue
         if top is None and span[0] > max(
-            [0, *(surfaces(snap, s)[-1] for s in (x, y) if snap.on_map(s))]
+            [0, *(floor_ft(snap, s) for s in (x, y) if snap.on_map(s))]
         ):
             unknown.append(Missing("wall_top", edge_key(edge)))
             continue

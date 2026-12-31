@@ -239,17 +239,24 @@ def transparency(snap: Snapshot, *, limited: bool = True) -> npt.NDArray[np.bool
 def _capped(snap: Snapshot) -> Snapshot:
     """*snap* for sight: a thing of unknown height that stands beneath a
     raised level reaches no higher than that level, so it hides no one on
-    top."""
+    top. One beneath levels of two heights is a piece under each."""
     if not any(lv.underside_ft is not None for lv in snap.levels):
         return snap
-    out = []
+    out: list[Feature] = []
     for f in snap.features:
-        open_top = f.top_ft is None and not heights.hangs_unknown(f)
-        tops = [_cap(snap, f, s) for s in f.squares] if open_top else []
-        known = [t for t in tops if t is not None]
-        if known and len(known) == len(tops):
-            f = f.model_copy(update={"top_ft": max(known)})
-        out.append(f)
+        if f.top_ft is not None or heights.hangs_unknown(f):
+            out.append(f)
+            continue
+        pieces: dict[int | None, list[Square]] = {}
+        for s in f.squares:
+            pieces.setdefault(_cap(snap, f, s), []).append(s)
+        if not any(top is not None for top in pieces):
+            out.append(f)
+            continue
+        out += [
+            f.model_copy(update={"squares": tuple(squares), "top_ft": top})
+            for top, squares in pieces.items()
+        ]
     return snap.model_copy(update={"features": tuple(out)})
 
 
@@ -622,6 +629,9 @@ class SightLine:
     #: How much of the target walls, ground and solid things screen by
     #: themselves, where their height leaves some of it showing.
     screened: Literal["none", "half", "three_quarters", "full"] = "none"
+    #: As :attr:`screened`, with the stated cover of everything the line
+    #: meets whose height doesn't settle it; creatures aside.
+    objects: Literal["none", "half", "three_quarters", "full"] = "none"
     #: Things the line meets whose height isn't known and would settle it;
     #: each counts as it would on a flat map until someone says.
     unknown: tuple[str, ...] = ()
@@ -655,7 +665,7 @@ def sight_line(
     through: list[str] = []
     creatures: list[str] = []
     unknown: list[str] = []
-    worst = "none"
+    worst = objects = "none"
     clear = True
     corners = 0
 
@@ -691,12 +701,12 @@ def sight_line(
                     top = f.top_ft if isinstance(f.top_ft, int) else _HIGH
                     if low >= top or high <= bottom:
                         continue
-                elif low > heights.surfaces(snap, sq)[-1] + _STANDING_FT:
+                elif low > heights.floor_ft(snap, sq) + _STANDING_FT:
                     unknown.append(f"top:{f.feature_id}")
                 through.append(f"feature:{f.feature_id}")
                 if screens_by_height(f):
                     continue  # how much it screens is worked out below
-                worst = _worse(worst, f.cover_geometry)
+                objects = _worse(objects, f.cover_geometry)
             for t in snap.tokens:
                 if t.token_id in ignore or sq not in token_squares(t):
                     continue
@@ -719,10 +729,11 @@ def sight_line(
         blocked = [s for s in stops if s is not None]
         through += blocked
         screened = _SCREENS[len(blocked)]
-        worst = _worse(worst, screened)
+        objects = _worse(objects, screened)
         clear = len(blocked) < len(_AIM)
+    worst = _worse(worst, objects)
     if not clear:
-        worst = screened = "full"
+        worst = screened = objects = "full"
     return SightLine(
         clear=clear,
         passes_through=tuple(dict.fromkeys(through)),
@@ -733,6 +744,7 @@ def sight_line(
         corners=corners,
         creatures=tuple(dict.fromkeys(creatures)),
         screened=screened,  # type: ignore[arg-type]
+        objects=objects,  # type: ignore[arg-type]
         unknown=tuple(dict.fromkeys(unknown)),
     )
 
@@ -745,7 +757,7 @@ def _unknown_at(snap: Snapshot, cell: tuple[int, int], high: float) -> list[str]
         square = ((x - 1) // 2, (y - 1) // 2)
         if snap.char(square) in _SOLID:
             return []
-        if high <= heights.surfaces(snap, square)[-1] + _STANDING_FT:
+        if high <= heights.floor_ft(snap, square) + _STANDING_FT:
             return []
         return [
             f"top:{f.feature_id}"
@@ -756,7 +768,7 @@ def _unknown_at(snap: Snapshot, cell: tuple[int, int], high: float) -> list[str]
         edge = Edge(orient="v", col=x // 2, row=(y - 1) // 2)
     else:
         edge = Edge(orient="h", col=(x - 1) // 2, row=y // 2)
-    floors = [heights.surfaces(snap, s)[-1] for s in edge.sides() if snap.on_map(s)]
+    floors = [heights.floor_ft(snap, s) for s in edge.sides() if snap.on_map(s)]
     if high <= max([0, *floors]) + _STANDING_FT:
         return []
     if edge_fact(snap, edge).blocks and heights.wall_top(snap, edge) is None:

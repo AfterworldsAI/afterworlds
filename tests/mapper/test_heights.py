@@ -453,6 +453,45 @@ def test_a_pillar_beneath_a_balcony_hides_no_one_on_top_of_it() -> None:
     assert seen_squares(under, *below) == frozenset()
 
 
+def test_a_thing_beneath_two_balconies_ends_at_each() -> None:
+    """Codex review of PR 267: beneath the low one it isn't as high as the
+    other."""
+    hedge = thing("hedge", "B1", None).model_copy(
+        update={"squares": ((1, 0), (1, 1)), "blocks_sight": "full"}
+    )
+    low = BALCONY.model_copy(update={"squares": ((0, 0), (1, 0), (2, 0))})
+    high = Level(
+        level_id="high",
+        kind="balcony",
+        label="high",
+        squares=((1, 1),),
+        height_ft=20,
+        underside_ft=19,
+    )
+    pair = (token("hero", "A1", 0, "party"), token("g", "C1", 0, "hostile"))
+    snap = put(ground(), *pair, features=(hedge,), levels=(low, high))
+    assert seen_squares(snap, *pair) == {(2, 0)}
+    line = sight_between(snap, *pair)
+    assert line is not None
+    assert (line.clear, line.obstruction) == (True, "none")
+
+
+def test_a_wall_beside_a_balcony_keeps_its_unknown_top() -> None:
+    """How high the balcony is says nothing of the wall: a flight off it asks,
+    a walk from the floor doesn't."""
+    line = Edge(orient="v", col=5, row=4)
+    deck = BALCONY.model_copy(update={"squares": ((4, 4),)})
+    snap = wall(put(ground(), levels=(deck,)), line)
+    for z_ft, blocks, asked in ((0, True, []), (10, None, ["v:5:4"])):
+        [step] = flight_steps(snap, [Point((4, 4), z_ft), Point((5, 4), z_ft)])
+        assert step.wall_blocks is blocks
+        assert [m.thing for m in step.missing] == asked
+    viewer, other = token("hero", "E5", 0, "party"), token("g", "F5", 10, "hostile")
+    seen = sight_between(put(snap, viewer, other, levels=(deck,)), viewer, other)
+    assert seen is not None
+    assert "wall_top:v:5:4" in seen.unknown
+
+
 def test_a_beam_above_a_balcony_keeps_its_unknown_top() -> None:
     """Codex review of PR 267: only what stands beneath the balcony ends
     there."""

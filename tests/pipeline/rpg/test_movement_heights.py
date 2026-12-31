@@ -11,6 +11,7 @@ from uuid import uuid4
 import pytest
 
 from afterworlds.mapper import coords, heights
+from afterworlds.mapper.geometry import sight_between
 from afterworlds.mapper.models import (
     Edge,
     Feature,
@@ -899,6 +900,47 @@ def test_a_claim_of_cover_is_held_to_what_a_thing_screens() -> None:
     for wrong in ("none", "total"):
         with pytest.raises(ClaimContradictsGeometry):
             check_claim(snap, SpatialClaim("hero", "g", cover=wrong))
+
+
+def test_a_claim_of_cover_reads_a_pillar_beneath_a_balcony_as_sight_does() -> None:
+    """Codex review of PR 267: between a 5 ft and an 8 ft dais, the one cover
+    the map shows is accepted."""
+    pillar = thing("pillar", "B1", None).model_copy(
+        update={"cover_geometry": "full", "blocks_sight": "full"}
+    )
+
+    def raised(name: str, at: str, height: int, under: int | None) -> Level:
+        return Level(
+            level_id=name,
+            kind="dais" if under is None else "balcony",
+            label=name,
+            squares=sq(at),
+            height_ft=height,
+            underside_ft=under,
+        )
+
+    a, b = token("hero", "A1", 0, "party"), token("g", "C1", 0, "hostile")
+    snap = ground().model_copy(
+        update={
+            "tokens": (a, b),
+            "features": (pillar,),
+            "levels": (
+                raised("near", "A1", 5, None),
+                raised("over", "B1", 10, 9),
+                raised("far", "C1", 8, None),
+            ),
+        }
+    )
+    line = sight_between(snap, a, b)
+    assert line is not None and line.clear
+    held = []
+    for cover in ("none", "half", "three_quarters", "total"):
+        try:
+            check_claim(snap, SpatialClaim("hero", "g", cover=cover))
+        except ClaimContradictsGeometry:
+            continue
+        held.append(cover)
+    assert held == [line.screened]
 
 
 def test_a_jumped_pit_is_crossed_at_the_height_of_its_edge() -> None:
