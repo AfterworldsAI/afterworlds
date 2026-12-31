@@ -56,7 +56,7 @@ from afterworlds.mapper.views import (
     text_view,
 )
 from afterworlds.models.session import BranchNode
-from afterworlds.models.spatial_narration import HeightReport, StopReport
+from afterworlds.models.spatial_narration import HeightReport, SpatialReport, StopReport
 from afterworlds.persistence.crud.session_state import (
     get_branching_session_state_by_story,
 )
@@ -642,9 +642,11 @@ def _settle_in_the_air(
     step that can't be taken at its height, in the air if that is where it
     was. The prose says so when the Sojourner falls."""
     assert move.z_ft is not None  # noqa: S101 — the caller checked
-    z_ft = move.z_ft[: len(route)]
-    if heights.z_of(truth, token) != z_ft[0]:
-        return Settled(None, "the Sojourner isn't where the drawn move started")
+    # From as high as the narration left the square it starts on, where the
+    # story raised a ledge there; the first step is checked like any other.
+    here = heights.z_of(truth, token)
+    assert here is not None  # noqa: S101 — it is on the route's first square
+    z_ft = (here, *move.z_ft[1 : len(route)])
     stopped = _air_refusal(truth, token, route, z_ft)
     end = len(route) if stopped is None else stopped[0]
     while (
@@ -859,12 +861,15 @@ class BranchingSceneService:
         move: BranchingMove | None,
         stops: Sequence[StopReport],
         rises: Sequence[HeightReport] = (),
+        again: Sequence[SpatialReport] = (),
     ) -> list[str]:
         """Stage, in the Turn's *session*, the drawn move as far as the prose
         let it go, leave the Sojourner as high as the prose left them
-        (*rises*), then lay out the room the Sojourner stands in if it is
-        still a sketch, so the next move can be drawn. Returns notes on what
-        it did or dropped; raises only for a store failure."""
+        (*rises*), tell the map what it couldn't take while they were still
+        where they started (*again*), then lay out the room the Sojourner
+        stands in if it is still a sketch, so the next move can be drawn.
+        Returns notes on what it did or dropped; raises only for a store
+        failure."""
         notes: list[str] = []
         if move is None and stops:
             notes.append("a stop was reported with no drawn move; nothing moved")
@@ -918,6 +923,26 @@ class BranchingSceneService:
                     record,
                     revision,
                     lifted,
+                    path,
+                    node_id,
+                    turn_id,
+                    now,
+                    notes,
+                )
+        if move is not None and again:
+            after = translate(
+                revision.snapshot,
+                again,
+                revision=revision.revision,
+                seed=record.seed,
+                judged=True,
+            )
+            if after.updates:
+                revision = self._stage(
+                    session,
+                    record,
+                    revision,
+                    after.updates,
                     path,
                     node_id,
                     turn_id,

@@ -1117,3 +1117,28 @@ def test_words_for_the_other_side_of_the_balcony_go_round(
     )
     assert done.refused is None
     assert z(after(snap, done)) == ends
+
+
+@pytest.mark.parametrize("depth", [5, 20])
+def test_a_step_down_through_a_door_onto_a_hidden_pit_is_recorded(depth: int) -> None:
+    """The door is crossed at the step's height; the fall comes after it."""
+    snap = over_a_doorway()
+    [deck] = snap.levels
+    low = deck.model_copy(
+        update={"squares": sq("E5"), "height_ft": 5, "underside_ft": 4}
+    )
+    truth = with_pit(
+        snap.model_copy(update={"levels": (low,)}), "F5", depth, "trap", True
+    )
+    done = resolve(
+        truth,
+        player_snapshot(truth),
+        HERO,
+        rules(),
+        MoveIntent(route=sq("E5", "F5")),
+        dice=SystemRandomDiceService(1),
+        roller=("character", "hero"),
+        revision=0,
+    )
+    assert done.stopped_by == "pit:trap"
+    assert z(after(truth, done)) == -depth

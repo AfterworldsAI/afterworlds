@@ -153,6 +153,8 @@ class Translation:
     snapshot: Snapshot
     updates: list[SpatialUpdate] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
+    #: The reports of ``refused`` that may hold once something moves.
+    again: list[SpatialReport] = field(default_factory=list)
 
 
 def translate(
@@ -192,6 +194,8 @@ def translate(
             _applied(work, report, reports, party) is None
         ):
             work.out.refused.remove(reason)
+        else:
+            work.out.again.append(report)
     for plan in planned:
         try:
             work.planned(plan)

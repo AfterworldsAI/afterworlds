@@ -2063,7 +2063,7 @@ def resolve(
             )
         )
         if chosen and chosen["z_ft"][-1] != ends:
-            # The jump ends over the pit; the fall takes the mover down.
+            # The step or jump ends over the pit; the fall takes them down.
             updates.append(
                 SetElevation(
                     base_revision=revision,
@@ -2131,8 +2131,8 @@ def _record_heights(
 ) -> dict[str, Any]:
     """The heights the record needs with a move on foot: none where walking
     the route takes the same surfaces anyway, else the surface at each square,
-    as the mover chose them. A step into a pit ends on its floor, a jump into
-    one over it."""
+    as the mover chose them. A step or a jump onto a pit ends over it, before
+    the fall."""
     mover = truth.token(profile.token_id)
     if mover is None or not w.steps or not truth.levels:
         return {}
@@ -2141,8 +2141,6 @@ def _record_heights(
         z += [z[-1]] * len(s.through) + [s.z_ft]
     if heights.crossing_heights(truth, mover, travelled) == tuple(z):
         return {}
-    if w.pit_id is not None and not w.steps[-1].through:
-        z[-1] = _fallen_ft(truth, mover, travelled[-1], z[-1])
     return {"z_ft": tuple(z), "judged": True}
 
 

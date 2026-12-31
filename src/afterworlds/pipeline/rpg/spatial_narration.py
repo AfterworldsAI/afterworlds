@@ -28,6 +28,7 @@ from afterworlds.mapper.models import Revision, blank_snapshot
 from afterworlds.mapper.narration import PartyMember, place_seed, slug, translate
 from afterworlds.mapper.views import player_snapshot, text_view
 from afterworlds.models.spatial_narration import (
+    CreatureReport,
     EnterPlace,
     HeightReport,
     PlannedHeights,
@@ -53,6 +54,9 @@ class NarrationRecord:
     #: How high the prose left the Sojourner whose drawn move is still to be
     #: settled, handed back for the same reason.
     rises: list[HeightReport] = field(default_factory=list)
+    #: Reports the map couldn't take of the place the party is in while the
+    #: drawn move is unsettled: told again after it.
+    again: list[SpatialReport] = field(default_factory=list)
 
 
 class NarrationRecorder:
@@ -101,7 +105,8 @@ class NarrationRecorder:
         *planned* heights fill in what the story leaves out of the place the
         party ends the Turn in (issue #211, flight). While a drawn move is
         *moving* the Sojourner, the heights the prose gives them are handed
-        back too, for after it settles. ``stop`` reports
+        back too, for after it settles, with what of the place the map couldn't
+        take before then. ``stop`` reports
         are handed back in :attr:`NarrationRecord.stops`. Raises only for a
         store failure."""
         out = NarrationRecord()
@@ -116,6 +121,15 @@ class NarrationRecorder:
                 if isinstance(r, HeightReport) and slug(r.who) == name
             ]
             reports = [r for r in reports if r not in out.rises]
+            for i, r in enumerate(reports):
+                # A creature report can give the Sojourner's height as well.
+                if (
+                    isinstance(r, CreatureReport)
+                    and slug(r.name) == name
+                    and r.height_ft is not None
+                ):
+                    out.rises.append(HeightReport(who=r.name, height_ft=r.height_ft))
+                    reports[i] = r.model_copy(update={"height_ft": None})
         if not reports and not planned:
             return out
         active = store.active_scene(session, story_id, path)
@@ -188,6 +202,8 @@ class NarrationRecorder:
                 judged=branching,
             )
             out.refused.extend(translation.refused)
+            if moving and key == here:
+                out.again = translation.again
             if translation.updates:
                 out.staged.append(
                     store.stage_revision(

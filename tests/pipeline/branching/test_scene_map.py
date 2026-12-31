@@ -22,6 +22,7 @@ import afterworlds.persistence.orm.story  # noqa: F401
 from afterworlds.mapper import coords, heights, store
 from afterworlds.mapper.geometry import chebyshev
 from afterworlds.mapper.models import (
+    AddLevel,
     Area,
     Edge,
     Feature,
@@ -47,9 +48,11 @@ from afterworlds.models.node import (
 )
 from afterworlds.models.session import BranchingSessionState, BranchNode, BranchTree
 from afterworlds.models.spatial_narration import (
+    CreatureReport,
     EnterPlace,
     HeightReport,
     RoomReport,
+    SpatialReport,
     StopReport,
 )
 from afterworlds.models.story import Arc, Chapter, Story
@@ -1308,3 +1311,61 @@ def test_a_climb_from_a_pit_no_one_found_goes_as_from_the_floor(
     assert judged_allowance(shown, shown.tokens[0]).routes["E2"] == ("D2", "E2")
     line = replace(_move("D2", "E2"), token_id="hero", z_ft=z_ft)
     assert _ends(snap, line) == ["E2"]
+
+
+@pytest.mark.parametrize("as_creature", [False, True])
+def test_a_ceiling_told_as_the_sojourner_lands_under_it_is_kept(
+    db: tuple[Session, BranchingSceneService], as_creature: bool
+) -> None:
+    """Codex review of PR 267: it waits for the drawn move and the landing."""
+    session, service = db
+    map_id = _begin(session, _up(_room(you_at=(0, 2)), 20))
+    recorder = NarrationRecorder(
+        lambda _sid: PartyMember(ref=party_ref(STORY), label="You"),
+        clock=lambda: NOW,
+    )
+    [room, *_] = _room().areas
+    lands: SpatialReport = HeightReport(who="You", height_ft=0)
+    if as_creature:
+        lands = CreatureReport(name="You", room=room.label, height_ft=0)
+    told = recorder.record(
+        session,
+        STORY,
+        [RoomReport(name=room.label, ceiling_ft=8), lands],
+        turn_id=None,
+        branching=True,
+        moving=True,
+    )
+    notes = service.after_narration(
+        session,
+        STORY,
+        path=None,
+        node_id=None,
+        turn_id=None,
+        move=replace(_flight(("A3", "B3"), (20, 20)), map_id=map_id),
+        stops=[],
+        rises=told.rises,
+        again=told.again,
+    )
+    found = store.active_scene(session, STORY)
+    assert found is not None
+    snap = found[1].snapshot
+    you = snap.token_by_ref(party_ref(STORY))
+    assert you is not None and you.square == (1, 2), notes
+    assert heights.z_of(snap, you) == 0
+    kept = snap.area(room.area_id)
+    assert kept is not None and kept.ceiling_ft == 8
+
+
+def test_a_ledge_told_under_the_start_of_a_flight_does_not_stop_it() -> None:
+    from tests.mapper.test_flight_contract import ground, token
+
+    snap = ground().model_copy(update={"tokens": (token("hero", "B2", 0, "party"),)})
+    ledge = Level(
+        level_id="ledge", kind="ledge", label="ledge", squares=_sq("B2"), height_ft=5
+    )
+    told = apply_all(
+        snap, [AddLevel(base_revision=0, level=ledge)], current_revision=0, seed=1
+    )
+    line = replace(_flight(("B2", "C2", "D2"), (0, 5, 10)), token_id="hero")
+    assert _ends(told, line) == ["D2"]

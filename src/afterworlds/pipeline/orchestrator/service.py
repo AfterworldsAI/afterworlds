@@ -6478,6 +6478,7 @@ class OrchestratorService:
                         ),
                         stops=recorded.stops,
                         rises=recorded.rises,
+                        again=recorded.again,
                     )
                 )
             elif recorded.stops:
