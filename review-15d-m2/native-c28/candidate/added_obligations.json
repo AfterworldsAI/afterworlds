@@ -1,0 +1,833 @@
+{
+  "why": "Governing instruction (30 Dec, C28 after inc7): 'Include Dodge and Hide endings.' Neither c28-source input lists these clauses; C27 holds only a trigger-less effect_termination on each component. Added on resume (30 Dec): Hide's precondition and recorded DC, which the codex-source-check crosscheck (item 4: 'Hide recorded DC and four ends') names and neither input lists; C27 already types both, so they are carried as existing. Added by the paragraph sweep (30 Dec, tools/paragraph_sweep.py, every paragraph a C28 fact cites): Stonecunning's uses (:178), Powerful Build's carrying size (:277) with the Carrying Capacity rule it depends on (rules-glossary.md:383, :385), Oil's cumulative burn (equipment.md:1568) and Help's chosen-skill-or-tool limit (:861) -- mechanical clauses neither input lists. Added at the inc8 close (30 Dec): Acid (equipment.md:770), Alchemist's Fire (:774) and Net (:1556, :1558). Neither input lists them, but the Adventuring Gear gear_catalogue makes each purchasable, so each clause takes a ledger status rather than sitting outside it. Added for H10 (30 Dec; codex-source-check items 5-7 and gear-missing-facts.md rows 1-5): the Weapons, Armor and Tools price statements (equipment.md:44, :449, :606), the don/doff category rule (:451), the seven pack contents, the Burning hazard Alchemist's Fire starts (rules-glossary.md:367, C27-typed) and the GameMaster's higher-level extras (character-creation.md:847-849). Added at the inc11 sweep (30 Dec, tools/reachable_sweep.py): every Adventuring Gear entry the gear and ammunition catalogues or the pack contents make reachable, one row per sentence, and the Flying, Fly Speed and Hover rules Draconic Flight depends on. Weapons, Armor, Tools and the ammunition kinds are C27 table or tool entries with no prose clause of their own.",
+  "rows": [
+    {
+      "record_key": "character_origins.dwarf",
+      "component_key": "stonecunning",
+      "source": {
+        "file": "character-origins.md",
+        "line": 178,
+        "clause": "You can use this Bonus Action a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest."
+      }
+    },
+    {
+      "record_key": "character_origins.goliath",
+      "component_key": "powerful_build",
+      "source": {
+        "file": "character-origins.md",
+        "line": 277,
+        "clause": "You also count as one size larger when determining your carrying capacity."
+      }
+    },
+    {
+      "record_key": "glossary.carrying_capacity",
+      "component_key": "carrying_capacity",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 383,
+        "clause": "Your size and Strength score determine the maximum weight in pounds that you can carry, as shown in the Carrying Capacity table."
+      }
+    },
+    {
+      "record_key": "glossary.carrying_capacity",
+      "component_key": "carrying_capacity",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 383,
+        "clause": "The table also shows the maximum weight you can drag, lift, or push."
+      }
+    },
+    {
+      "record_key": "glossary.carrying_capacity",
+      "component_key": "dragging_lifting_pushing",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 385,
+        "clause": "While dragging, lifting, or pushing weight in excess of the maximum weight you can carry, your Speed can be no more than 5 feet."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear",
+      "component_key": "oil",
+      "source": {
+        "file": "equipment.md",
+        "line": 1568,
+        "clause": "That duration doesn't need to be consecutive; you can extinguish the burning Oil (as a Utilize action) and rekindle it again until it has burned for a total of 6 hours."
+      }
+    },
+    {
+      "record_key": "glossary.help",
+      "component_key": "assistance",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 861,
+        "clause": "That ally has Advantage on the next ability check they make with the chosen skill or tool."
+      }
+    },
+    {
+      "record_key": "glossary.dodge",
+      "component_key": "benefits_lost",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 756,
+        "clause": "You lose these benefits if you have the Incapacitated condition or if your Speed is 0."
+      }
+    },
+    {
+      "record_key": "glossary.hide",
+      "component_key": "stop_hiding",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 877,
+        "clause": "You stop being hidden immediately after any of the following occurs: you make a sound louder than a whisper, an enemy finds you, you make an attack roll, or you cast a spell with a Verbal component."
+      }
+    },
+    {
+      "record_key": "glossary.hide",
+      "component_key": "hide_check",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 873,
+        "clause": "To do so, you must succeed on a DC 15 Dexterity (Stealth) check while you're Heavily Obscured or behind Three-Quarters Cover or Total Cover"
+      }
+    },
+    {
+      "record_key": "glossary.hide",
+      "component_key": "hidden",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 875,
+        "clause": "On a successful check, you have the Invisible condition while hidden."
+      }
+    },
+    {
+      "record_key": "glossary.hide",
+      "component_key": "hidden",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 875,
+        "clause": "Make note of your check's total, which is the DC for a creature to find you with a Wisdom (Perception) check."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.acid",
+      "component_key": "acid",
+      "source": {
+        "file": "equipment.md",
+        "line": 770,
+        "clause": "When you take the Attack action, you can replace one of your attacks with throwing a vial of Acid."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.acid",
+      "component_key": "acid",
+      "source": {
+        "file": "equipment.md",
+        "line": 770,
+        "clause": "Target one creature or object you can see within 20 feet of yourself."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.acid",
+      "component_key": "acid",
+      "source": {
+        "file": "equipment.md",
+        "line": 770,
+        "clause": "The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 2d6 Acid damage."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.alchemists_fire",
+      "component_key": "alchemists_fire",
+      "source": {
+        "file": "equipment.md",
+        "line": 774,
+        "clause": "When you take the Attack action, you can replace one of your attacks with throwing a flask of Alchemist's Fire."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.alchemists_fire",
+      "component_key": "alchemists_fire",
+      "source": {
+        "file": "equipment.md",
+        "line": 774,
+        "clause": "Target one creature or object you can see within 20 feet of yourself."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.alchemists_fire",
+      "component_key": "alchemists_fire",
+      "source": {
+        "file": "equipment.md",
+        "line": 774,
+        "clause": "The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 1d4 Fire damage and start burning (see \"Rules Glossary\")."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.net",
+      "component_key": "net",
+      "source": {
+        "file": "equipment.md",
+        "line": 1556,
+        "clause": "When you take the Attack action, you can replace one of your attacks with throwing a Net."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.net",
+      "component_key": "net",
+      "source": {
+        "file": "equipment.md",
+        "line": 1556,
+        "clause": "Target a creature you can see within 15 feet of yourself."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.net",
+      "component_key": "net",
+      "source": {
+        "file": "equipment.md",
+        "line": 1556,
+        "clause": "The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or have the Restrained condition until it escapes."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.net",
+      "component_key": "net",
+      "source": {
+        "file": "equipment.md",
+        "line": 1556,
+        "clause": "The target succeeds automatically if it is Huge or larger."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.net",
+      "component_key": "net",
+      "source": {
+        "file": "equipment.md",
+        "line": 1558,
+        "clause": "To escape, the target or a creature within 5 feet of it must take an action to make a DC 10 Strength (Athletics) check, freeing the Restrained creature on a success."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.net",
+      "component_key": "net",
+      "source": {
+        "file": "equipment.md",
+        "line": 1558,
+        "clause": "Destroying the Net (AC 10; 5 HP; Immunity to Bludgeoning, Poison, and Psychic damage) also frees the target, ending the effect."
+      }
+    },
+    {
+      "record_key": "equipment.weapons",
+      "component_key": "weapons_table",
+      "source": {
+        "file": "equipment.md",
+        "line": 44,
+        "clause": "The table lists the cost and weight of each weapon, as well as the following details:"
+      }
+    },
+    {
+      "record_key": "equipment.armor",
+      "component_key": "armor_table",
+      "source": {
+        "file": "equipment.md",
+        "line": 449,
+        "clause": "The table includes the cost and weight of armor, as well as the following details:"
+      }
+    },
+    {
+      "record_key": "equipment.armor.category",
+      "component_key": "category",
+      "source": {
+        "file": "equipment.md",
+        "line": 451,
+        "clause": "The category determines how long it takes to don or doff the armor (as shown in the table)."
+      }
+    },
+    {
+      "record_key": "equipment.tools",
+      "component_key": "tools",
+      "source": {
+        "file": "equipment.md",
+        "line": 606,
+        "clause": "A tool's description includes the tool's cost and weight, as well as the following entries:"
+      }
+    },
+    {
+      "record_key": "glossary.burning",
+      "component_key": "burning_damage",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 367,
+        "clause": "A burning creature or object takes 1d4 Fire damage at the start of each of its turns."
+      }
+    },
+    {
+      "record_key": "glossary.burning",
+      "component_key": "self_extinguish",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 367,
+        "clause": "As an action, you can extinguish fire on yourself by giving yourself the Prone condition and rolling on the ground."
+      }
+    },
+    {
+      "record_key": "glossary.burning",
+      "component_key": "ambient_extinguish",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 367,
+        "clause": "The fire also goes out if it is doused, submerged, or suffocated."
+      }
+    },
+    {
+      "record_key": "character_creation.starting_at_higher_levels",
+      "component_key": "starting_equipment",
+      "source": {
+        "file": "character-creation.md",
+        "line": 847,
+        "clause": "The GM decides whether your character starts with more than the standard equipment for a level 1 character, possibly even one or more magic items."
+      }
+    },
+    {
+      "record_key": "character_creation.starting_at_higher_levels",
+      "component_key": "starting_equipment",
+      "source": {
+        "file": "character-creation.md",
+        "line": 847,
+        "clause": "The Starting Equipment at Higher Levels table is a guide for the GM."
+      }
+    },
+    {
+      "record_key": "character_creation.starting_at_higher_levels",
+      "component_key": "starting_equipment",
+      "source": {
+        "file": "character-creation.md",
+        "line": 849,
+        "clause": "Also, check with your GM about what equipment is available for you to buy with your starting money."
+      }
+    },
+    {
+      "record_key": "character_creation.starting_at_higher_levels",
+      "component_key": "starting_equipment",
+      "source": {
+        "file": "character-creation.md",
+        "line": 849,
+        "clause": "For example, the firearms described in \"Equipment\" are too expensive for level 1 characters, but they might be available for purchase if your GM allows them."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.burglars_pack",
+      "component_key": "burglars_pack",
+      "source": {
+        "file": "equipment.md",
+        "line": 1348,
+        "clause": "A Burglar's Pack contains the following items: Backpack, Ball Bearings, Bell, 10 Candles, Crowbar, Hooded Lantern, 7 flasks of Oil, 5 days of Rations, Rope, Tinderbox, and Waterskin."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear",
+      "component_key": "diplomats_pack",
+      "source": {
+        "file": "equipment.md",
+        "line": 1400,
+        "clause": "A Diplomat's Pack contains the following items: Chest, Fine Clothes, Ink, 5 Ink Pens, Lamp, 2 Map or Scroll Cases, 4 flasks of Oil, 5 sheets of Paper, 5 sheets of Parchment, Perfume, and Tinderbox."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.dungeoneers_pack",
+      "component_key": "dungeoneers_pack",
+      "source": {
+        "file": "equipment.md",
+        "line": 1437,
+        "clause": "A Dungeoneer's Pack contains the following items: Backpack, Caltrops, Crowbar, 2 flasks of Oil, 10 days of Rations, Rope, Tinderbox, 10 Torches, and Waterskin."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.entertainers_pack",
+      "component_key": "entertainers_pack",
+      "source": {
+        "file": "equipment.md",
+        "line": 1441,
+        "clause": "An Entertainer's Pack contains the following items: Backpack, Bedroll, Bell, Bullseye Lantern, 3 Costumes, Mirror, 8 flasks of Oil, 9 days of Rations, Tinderbox, and Waterskin."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.explorers_pack",
+      "component_key": "explorers_pack",
+      "source": {
+        "file": "equipment.md",
+        "line": 1445,
+        "clause": "An Explorer's Pack contains the following items: Backpack, Bedroll, 2 flasks of Oil, 10 days of Rations, Rope, Tinderbox, 10 Torches, and Waterskin."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.priests_pack",
+      "component_key": "priests_pack",
+      "source": {
+        "file": "equipment.md",
+        "line": 1604,
+        "clause": "A Priest's Pack contains the following items: Backpack, Blanket, Holy Water, Lamp, 7 days of Rations, Robe, and Tinderbox."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.scholars_pack",
+      "component_key": "scholars_pack",
+      "source": {
+        "file": "equipment.md",
+        "line": 1634,
+        "clause": "A Scholar's Pack contains the following items: Backpack, Book, Ink, Ink Pen, Lamp, 10 flasks of Oil, 10 sheets of Parchment, and Tinderbox."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear",
+      "component_key": "ammunition",
+      "source": {
+        "file": "equipment.md",
+        "line": 778,
+        "clause": "Ammunition is required by a weapon that has the Ammunition property."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear",
+      "component_key": "ammunition",
+      "source": {
+        "file": "equipment.md",
+        "line": 778,
+        "clause": "A weapon's description specifies the type of ammunition used by the weapon."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear",
+      "component_key": "ammunition",
+      "source": {
+        "file": "equipment.md",
+        "line": 778,
+        "clause": "The Ammunition table lists the different types and the amount you get when you buy them."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear",
+      "component_key": "ammunition",
+      "source": {
+        "file": "equipment.md",
+        "line": 778,
+        "clause": "The table also lists the item that is typically used to store each type; storage must be bought separately."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.antitoxin",
+      "component_key": "antitoxin",
+      "source": {
+        "file": "equipment.md",
+        "line": 1257,
+        "clause": "As a Bonus Action, you can drink a vial of Antitoxin to gain Advantage on saving throws to avoid or end the Poisoned condition for 1 hour."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.arcane_focus",
+      "component_key": "arcane_focus",
+      "source": {
+        "file": "equipment.md",
+        "line": 1261,
+        "clause": "An Arcane Focus takes one of the forms in the Arcane Focuses table and is bejeweled or carved to channel arcane magic."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.arcane_focus",
+      "component_key": "arcane_focus",
+      "source": {
+        "file": "equipment.md",
+        "line": 1261,
+        "clause": "A Sorcerer, Warlock, or Wizard can use such an item as a Spellcasting Focus."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.backpack",
+      "component_key": "backpack",
+      "source": {
+        "file": "equipment.md",
+        "line": 1304,
+        "clause": "A Backpack holds up to 30 pounds within 1 cubic foot."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.backpack",
+      "component_key": "backpack",
+      "source": {
+        "file": "equipment.md",
+        "line": 1304,
+        "clause": "It can also serve as a saddlebag."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.barrel",
+      "component_key": "barrel",
+      "source": {
+        "file": "equipment.md",
+        "line": 1312,
+        "clause": "A Barrel holds up to 40 gallons of liquid or up to 4 cubic feet of dry goods."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.basket",
+      "component_key": "basket",
+      "source": {
+        "file": "equipment.md",
+        "line": 1316,
+        "clause": "A Basket holds up to 40 pounds within 2 cubic feet."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.block_and_tackle",
+      "component_key": "block_and_tackle",
+      "source": {
+        "file": "equipment.md",
+        "line": 1332,
+        "clause": "A Block and Tackle allows you to hoist up to four times the weight you can normally lift."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.bottle_glass",
+      "component_key": "bottle_glass",
+      "source": {
+        "file": "equipment.md",
+        "line": 1340,
+        "clause": "A Glass Bottle holds up to 1½ pints."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.climbers_kit",
+      "component_key": "climbers_kit",
+      "source": {
+        "file": "equipment.md",
+        "line": 1376,
+        "clause": "A Climber's Kit includes boot tips, gloves, pitons, and a harness."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.climbers_kit",
+      "component_key": "climbers_kit",
+      "source": {
+        "file": "equipment.md",
+        "line": 1376,
+        "clause": "As a Utilize action, you can use the Climber's Kit to anchor yourself; when you do, you can't fall more than 25 feet from the anchor point, and you can't move more than 25 feet from there without undoing the anchor as a Bonus Action."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.component_pouch",
+      "component_key": "component_pouch",
+      "source": {
+        "file": "equipment.md",
+        "line": 1388,
+        "clause": "A Component Pouch is watertight and filled with compartments that hold all the free Material components of your spells."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.costume",
+      "component_key": "costume",
+      "source": {
+        "file": "equipment.md",
+        "line": 1392,
+        "clause": "While wearing a Costume, you have Advantage on any ability check you make to impersonate the person or type of person it represents."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.druidic_focus",
+      "component_key": "druidic_focus",
+      "source": {
+        "file": "equipment.md",
+        "line": 1404,
+        "clause": "A Druidic Focus takes one of the forms in the Druidic Focuses table and is carved, tied with ribbon, or painted to channel primal magic."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.druidic_focus",
+      "component_key": "druidic_focus",
+      "source": {
+        "file": "equipment.md",
+        "line": 1404,
+        "clause": "A Druid or Ranger can use such an object as a Spellcasting Focus."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.grappling_hook",
+      "component_key": "grappling_hook",
+      "source": {
+        "file": "equipment.md",
+        "line": 1453,
+        "clause": "As a Utilize action, you can throw the Grappling Hook at a railing, a ledge, or another catch within 50 feet of yourself, and the hook catches on if you succeed on a DC 13 Dexterity (Acrobatics) check."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.grappling_hook",
+      "component_key": "grappling_hook",
+      "source": {
+        "file": "equipment.md",
+        "line": 1453,
+        "clause": "If you tied a Rope to the hook, you can then climb it."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.holy_symbol",
+      "component_key": "holy_symbol",
+      "source": {
+        "file": "equipment.md",
+        "line": 1461,
+        "clause": "A Holy Symbol takes one of the forms in the Holy Symbol table and is bejeweled or painted to channel divine magic."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.holy_symbol",
+      "component_key": "holy_symbol",
+      "source": {
+        "file": "equipment.md",
+        "line": 1461,
+        "clause": "A Cleric or Paladin can use a Holy Symbol as a Spellcasting Focus."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.holy_symbol",
+      "component_key": "holy_symbol",
+      "source": {
+        "file": "equipment.md",
+        "line": 1463,
+        "clause": "The table indicates whether a Holy Symbol needs to be held, worn, or borne on fabric (such as a tabard or banner) or a Shield."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.ink",
+      "component_key": "ink",
+      "source": {
+        "file": "equipment.md",
+        "line": 1506,
+        "clause": "Ink comes in a 1-ounce bottle, which provides enough ink to write about 500 pages."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.jug",
+      "component_key": "jug",
+      "source": {
+        "file": "equipment.md",
+        "line": 1514,
+        "clause": "A Jug holds up to 1 gallon."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.lantern_bullseye",
+      "component_key": "lantern_bullseye",
+      "source": {
+        "file": "equipment.md",
+        "line": 1526,
+        "clause": "A Bullseye Lantern burns Oil as fuel to cast Bright Light in a 60-foot Cone and Dim Light for an additional 60 feet."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.map",
+      "component_key": "map",
+      "source": {
+        "file": "equipment.md",
+        "line": 1548,
+        "clause": "If you consult an accurate Map, you gain a +5 bonus to Wisdom (Survival) checks you make to find your way in the place represented on it."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.mirror",
+      "component_key": "mirror",
+      "source": {
+        "file": "equipment.md",
+        "line": 1552,
+        "clause": "A handheld steel Mirror is useful for personal cosmetics but also for peeking around corners and reflecting light as a signal."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.poison_basic",
+      "component_key": "poison_basic",
+      "source": {
+        "file": "equipment.md",
+        "line": 1584,
+        "clause": "As a Bonus Action, you can use a vial of Basic Poison to coat one weapon or up to three pieces of ammunition."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.poison_basic",
+      "component_key": "poison_basic",
+      "source": {
+        "file": "equipment.md",
+        "line": 1584,
+        "clause": "A creature that takes Piercing or Slashing damage from the poisoned weapon or ammunition takes an extra 1d4 Poison damage."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.poison_basic",
+      "component_key": "poison_basic",
+      "source": {
+        "file": "equipment.md",
+        "line": 1584,
+        "clause": "Once applied, the poison retains potency for 1 minute or until its damage is dealt, whichever comes first."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.pole",
+      "component_key": "pole",
+      "source": {
+        "file": "equipment.md",
+        "line": 1588,
+        "clause": "A Pole is 10 feet long."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.pole",
+      "component_key": "pole",
+      "source": {
+        "file": "equipment.md",
+        "line": 1588,
+        "clause": "You can use it to touch something up to 10 feet away."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.pole",
+      "component_key": "pole",
+      "source": {
+        "file": "equipment.md",
+        "line": 1588,
+        "clause": "If you must make a Strength (Athletics) check as part of a High or Long Jump, you can use the Pole to vault, giving yourself Advantage on the check."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.pouch",
+      "component_key": "pouch",
+      "source": {
+        "file": "equipment.md",
+        "line": 1600,
+        "clause": "A Pouch holds up to 6 pounds within one-fifth of a cubic foot."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.quiver",
+      "component_key": "quiver",
+      "source": {
+        "file": "equipment.md",
+        "line": 1608,
+        "clause": "A Quiver holds up to 20 Arrows."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.rations",
+      "component_key": "rations",
+      "source": {
+        "file": "equipment.md",
+        "line": 1616,
+        "clause": "Rations consist of travel-ready food, including jerky, dried fruit, hardtack, and nuts."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.rations",
+      "component_key": "rations",
+      "source": {
+        "file": "equipment.md",
+        "line": 1616,
+        "clause": "See \"Malnutrition\" in \"Rules Glossary\" for the risks of not eating."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.sack",
+      "component_key": "sack",
+      "source": {
+        "file": "equipment.md",
+        "line": 1630,
+        "clause": "A Sack holds up to 30 pounds within 1 cubic foot."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.spikes_iron",
+      "component_key": "spikes_iron",
+      "source": {
+        "file": "equipment.md",
+        "line": 1652,
+        "clause": "Iron Spikes come in bundles of ten."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.spikes_iron",
+      "component_key": "spikes_iron",
+      "source": {
+        "file": "equipment.md",
+        "line": 1652,
+        "clause": "As a Utilize action, you can use a blunt object, such as a Light Hammer, to hammer a spike into wood, earth, or a similar material."
+      }
+    },
+    {
+      "record_key": "equipment.adventuring_gear.spikes_iron",
+      "component_key": "spikes_iron",
+      "source": {
+        "file": "equipment.md",
+        "line": 1652,
+        "clause": "You can do so to jam a door shut or to then tie a Rope or Chain to the Spike."
+      }
+    },
+    {
+      "record_key": "glossary.flying",
+      "component_key": "falling",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 806,
+        "clause": "A variety of effects allow a creature to fly."
+      }
+    },
+    {
+      "record_key": "glossary.flying",
+      "component_key": "falling",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 806,
+        "clause": "While flying, you fall if you have the Incapacitated or Prone condition or your Fly Speed is reduced to 0."
+      }
+    },
+    {
+      "record_key": "glossary.flying",
+      "component_key": "falling",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 806,
+        "clause": "You can stay aloft in those circumstances if you can hover."
+      }
+    },
+    {
+      "record_key": "glossary.fly_speed",
+      "component_key": "fly_speed_use",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 810,
+        "clause": "A Fly Speed can be used to travel through the air."
+      }
+    },
+    {
+      "record_key": "glossary.fly_speed",
+      "component_key": "fly_speed_use",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 810,
+        "clause": "While you have a Fly Speed, you can stay aloft until you land, fall, or die."
+      }
+    },
+    {
+      "record_key": "glossary.hover",
+      "component_key": "hovering",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 899,
+        "clause": "Some creatures can hover, as noted in their stat blocks, and some spells and other effects grant the ability to hover."
+      }
+    },
+    {
+      "record_key": "glossary.hover",
+      "component_key": "hovering",
+      "source": {
+        "file": "rules-glossary.md",
+        "line": 899,
+        "clause": "Hovering while flying prevents you from falling in certain circumstances."
+      }
+    }
+  ]
+}

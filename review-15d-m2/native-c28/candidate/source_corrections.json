@@ -1,0 +1,19 @@
+{
+ "note": "Candidate-side corrections to read-only lane rows. Each re-homes one lane obligation clause to the component whose recorded C27 span holds it. membership.py and span_leads.py check every entry against the pinned C27 oracle; the lane, the proposal and recorded C27 are not edited.",
+ "corrections": [
+  {
+   "record_key": "classes.paladin.channel_divinity",
+   "lane_component": "breaking_your_oath",
+   "component": "channel_divinity",
+   "file": "classes.md",
+   "line": 5599,
+   "clause": "If a Channel Divinity effect requires a saving throw, the DC equals the spell save DC from this class's Spellcasting feature.",
+   "span_id": "1fa2affa-50b8-532c-b4fa-feb5ac383033",
+   "leaf_id": "849d76fd-f47d-5f94-891b-ad11309fb8a6",
+   "char_start": 554,
+   "char_end": 679,
+   "refused_span_id": "43805246-bea2-57f5-8967-4970dfc42fee",
+   "why": "Codex inc8 --dry (codex-source-check.md, last entry): the sentence is at [554,679) of leaf 849d76fd, span 1fa2affa, which C27 binds to channel_divinity. The lane's lead 43805246 is breaking_your_oath's only span, [0,551), the GameMaster-discretion text, matched only as a sole bound span."
+  }
+ ]
+}

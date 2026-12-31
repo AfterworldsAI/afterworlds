@@ -1,0 +1,134 @@
+{
+ "about": "Per-clause dispositions for candidate/membership.py. Component entries cover every untyped clause of the component; clause entries override (partial). Typed is derived from c28.json citations, never declared here.",
+ "components": {
+  "character_creation.starting_at_higher_levels/starting_equipment": {
+   "status": "runtime_only",
+   "why": "GameMaster discretion (character-creation.md:847-849; Codex 30 Dec, codex-source-check item 7): extra equipment or magic items at a higher start, and what is available to buy, are the GameMaster's call. The Starting Equipment at Higher Levels table is a guide, never a fixed entitlement; the standard package is judged and GM grants are recorded separately with source and recipient (gear lane)"
+  },
+  "classes.paladin.spellcasting/prepared_spells_of_level_1": {
+   "status": "out",
+   "why": "Paladin prepared spells: preparation entitlement is separated to M3 (governing instruction, 30 Dec). Prepared-spell counts, replacement and always-prepared exclusions belong to a spellcasting shape outside the martial-party core."
+  },
+  "classes.ranger.spellcasting/prepared_spells_of_level_1": {
+   "status": "out",
+   "why": "Ranger prepared spells: preparation entitlement is separated to M3 (governing instruction, 30 Dec). Prepared-spell counts, replacement and always-prepared exclusions belong to a spellcasting shape outside the martial-party core."
+  },
+  "equipment.adventuring_gear.arcane_focus/arcane_focus": {
+   "status": "out",
+   "why": "Arcane Focus: Spellcasting Focus use belongs to spellcasting, separated to M3 (governing instruction, 30 Dec). Its price is typed in the Adventuring Gear catalogue"
+  },
+  "equipment.adventuring_gear.component_pouch/component_pouch": {
+   "status": "out",
+   "why": "Component Pouch: Spellcasting Focus use belongs to spellcasting, separated to M3 (governing instruction, 30 Dec). Its price is typed in the Adventuring Gear catalogue"
+  },
+  "equipment.adventuring_gear.druidic_focus/druidic_focus": {
+   "status": "out",
+   "why": "Druidic Focus: Spellcasting Focus use belongs to spellcasting, separated to M3 (governing instruction, 30 Dec). Its price is typed in the Adventuring Gear catalogue"
+  },
+  "equipment.adventuring_gear.holy_symbol/holy_symbol": {
+   "status": "out",
+   "why": "Holy Symbol: Spellcasting Focus use belongs to spellcasting, separated to M3 (governing instruction, 30 Dec). Its price is typed in the Adventuring Gear catalogue"
+  },
+  "equipment.adventuring_gear.ink/ink": {
+   "status": "out",
+   "why": "A description (a 1-ounce bottle, about 500 pages); no rule a consumer branches on"
+  },
+  "equipment.adventuring_gear.mirror/mirror": {
+   "status": "runtime_only",
+   "why": "What a Mirror is useful for (peeking around corners, signalling) is the GameMaster's adjudication; no roll or number is printed"
+  },
+  "equipment.adventuring_gear.rations/rations": {
+   "status": "out",
+   "why": "A description; its pointer to Malnutrition names the glossary hazard's own record, which is not restated here"
+  },
+  "equipment.adventuring_gear/ammunition": {
+   "status": "runtime_only",
+   "why": "The Ammunition property is typed on equipment.weapons.ammunition (C27) and each kind's ammunition_supply; a purchase grants only the bundle's amount (gear_catalogue.amount), and storage is its own catalogue row bought separately"
+  },
+  "glossary.burning/ambient_extinguish": {
+   "status": "existing",
+   "families": [
+    "effect_termination"
+   ],
+   "why": "C27 types the ending; whether the fire is doused, submerged or suffocated is the scene's or the GameMaster's answer"
+  },
+  "glossary.burning/burning_damage": {
+   "status": "existing",
+   "families": [
+    "damage"
+   ],
+   "why": "C27 types 1d4 Fire damage recurring at the start of each of the burning creature's turns (recurs start_of_turn, subject); C28's Alchemist's Fire names this component in starts_burning"
+  },
+  "glossary.burning/self_extinguish": {
+   "status": "existing",
+   "families": [
+    "action_economy",
+    "condition_effect",
+    "effect_termination"
+   ],
+   "why": "C27 types the action, the Prone condition and the ending of the burning"
+  },
+  "glossary.darkvision/darkvision": {
+   "status": "runtime_only",
+   "why": "GameMaster narration constraint (Codex 30 Dec, codex-source-check item 6): within Darkvision range in Darkness the subject sees colors only as shades of gray, so it cannot identify anything by color alone there (e.g. tell a red lever from a green one). No numeric mechanic is invented and no roll changes; Dim-as-Bright and Darkness-as-Dim are typed (perception_rule). The component stays mixed"
+  },
+  "glossary.help/assistance": {
+   "status": "existing",
+   "families": [
+    "advantage",
+    "effect_duration"
+   ],
+   "why": "C27 types Help's two options (assist_ability_check, assist_attack_roll): Advantage on the ally's next roll until the start of your next turn. Who is 'near' and 'within 5 feet' is the scene's (#211)"
+  },
+  "glossary.hide/hidden": {
+   "status": "existing",
+   "families": [
+    "ability_check",
+    "condition_effect"
+   ],
+   "why": "C27 types Invisible while hidden on a successful check and the finder's Wisdom (Perception) check against the recorded check total (dc_kind recorded_check_total, against_subject) (crosscheck requested 30 Dec, codex-source-check item 4)"
+  },
+  "glossary.hide/hide_check": {
+   "status": "existing",
+   "families": [
+    "ability_check"
+   ],
+   "why": "C27 types the DC 15 Dexterity (Stealth) check and its precondition as the component's applies_when (any of three-quarters cover, total cover, heavily obscured); C28 adds only the line-of-sight half (crosscheck requested 30 Dec, codex-source-check item 4)"
+  },
+  "glossary.stat_block/senses": {
+   "status": "out",
+   "why": "Format only (Codex 30 Dec, codex-source-check item 6). it says what a stat block's Senses entry lists; each creature's senses and Passive Perception are its own C27 stat block facts, and a format sentence has no rule of its own to type"
+  },
+  "monsters.parts_of_a_stat_block/senses": {
+   "status": "out",
+   "why": "Format only (Codex 30 Dec, codex-source-check item 6). it says what a stat block's Senses entry lists; each creature's senses and Passive Perception are its own C27 stat block facts, and a format sentence has no rule of its own to type"
+  }
+ },
+ "clauses": {
+  "classes.rogue.thief.fast_hands/use_an_object classes.md:7066 Take the Utilize action, or take the Magic action to use a magic item that requires that action.": {
+   "status": "partial",
+   "why": "typed: Utilize as a Bonus Action (bonus_action_grant). Untyped, tracked for M4 (magic items; Codex 30 Dec, codex-source-check item 6): the Magic action only to use a magic item that requires it. It must not become a generic Bonus Action Magic action: granting glossary.magic would also grant casting a spell. Until M4 a consumer refuses it by name",
+   "blocker": "typed: Utilize as a Bonus Action (bonus_action_grant). Untyped, tracked for M4 (magic items; Codex 30 Dec, codex-source-check item 6): the Magic action only to use a magic item that requires it. It must not become a generic Bonus Action Magic action: granting glossary.magic would also grant casting a spell. Until M4 a consumer refuses it by name"
+  },
+  "equipment.adventuring_gear.backpack/backpack equipment.md:1304 It can also serve as a saddlebag.": {
+   "status": "out",
+   "why": "An alternative use on a mount: no capacity or rule of its own (its capacity is typed, gear_rule container_capacity)"
+  },
+  "equipment.adventuring_gear.climbers_kit/climbers_kit equipment.md:1376 A Climber's Kit includes boot tips, gloves, pitons, and a harness.": {
+   "status": "out",
+   "why": "A description of the kit's parts; its rule is the anchor (gear_rule anchor)"
+  },
+  "equipment.adventuring_gear.pole/pole equipment.md:1588 A Pole is 10 feet long.": {
+   "status": "out",
+   "why": "A description; the reach it gives is typed (gear_rule touch_at_reach, 10 ft)"
+  },
+  "equipment.adventuring_gear.spikes_iron/spikes_iron equipment.md:1652 You can do so to jam a door shut or to then tie a Rope or Chain to the Spike.": {
+   "status": "runtime_only",
+   "why": "What a hammered spike does (a door jammed shut, a Rope or Chain anchored) is scene state the GameMaster adjudicates (#211); hammering it in is typed (gear_rule hammer_spike)"
+  },
+  "glossary.flying/falling rules-glossary.md:806 A variety of effects allow a creature to fly.": {
+   "status": "out",
+   "why": "C27 supporting_authority (span 7ed58b4b, [0,45) of Flying's leaf), bound to no component: no rule of its own. Each source of flight is that effect's own Fly Speed"
+  }
+ }
+}
