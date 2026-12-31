@@ -797,6 +797,26 @@ def test_what_the_story_adds_where_someone_flies_is_flown_round(
     assert do(untold, size).tokens[0].z_ft == ends
 
 
+def test_a_change_that_leaves_someone_no_height_is_refused() -> None:
+    """A balcony told to be 4 ft over the floor, with 2 ft above it and
+    someone beneath (Codex review of PR 267)."""
+    deck = Level(
+        level_id="deck",
+        kind="balcony",
+        squares=(coords.parse("C3"),),
+        height_ft=10,
+        underside_ft=9,
+    )
+    under = token("hero", "C3", 0, "party").model_copy(update={"z_ft": 0})
+    yard = put(ground(indoors=True), under, levels=(deck,))
+    lower = SetExtent(base_revision=0, thing_id="deck", bottom_ft=4)
+    tight = do(yard, SetCeiling(base_revision=0, area_id="yard", ceiling_ft=12))
+    assert "no height to stand" in refused(tight, lower)
+    roomy = do(yard, SetCeiling(base_revision=0, area_id="yard", ceiling_ft=15))
+    done = do(roomy, lower)
+    assert heights.z_of(done, done.tokens[0]) == 10
+
+
 def test_a_balcony_told_of_where_someone_flies_is_flown_round() -> None:
     snap = put(ground(), token("bat", "C3", 7, "neutral"))
     deck = Level(

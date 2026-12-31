@@ -584,36 +584,48 @@ def _keep_heights(before: Snapshot, after: Snapshot) -> Snapshot:
     """*after*, whose levels, pits or things changed from *before*, with every
     creature as high as it was where there is still space there: one on the
     floor stays on it when a balcony is raised overhead. One the change would
-    leave inside something goes to the nearest height that is clear."""
+    leave inside something goes to the nearest height that is clear; where
+    there is none the change is refused, since the story put them there."""
     for t in after.tokens:
         z = heights.z_of(before, t)
-        if t.square is not None and z is not None:
-            after = _replace_token(after, _clear_of(after, t, z))
+        if t.square is None or z is None:
+            continue
+        stood = not heights.is_aloft(before, t)
+        clear = _clear_height(after, t, z, stood)
+        if clear is None:
+            if _fits(before, t, z, z, stood):
+                name = t.label or t.token_id
+                raise UpdateRefused(f"that leaves {name} no height to stand")
+            # It was no better before: it stays, on top of what is solid now.
+            clear = max(z, *(heights.floor_ft(after, s) for s in token_squares(t)))
+        after = _replace_token(after, heights.at_height(after, t, t.square, clear))
     return after
 
 
-def _clear_of(snap: Snapshot, token: Token, z_ft: int) -> Token:
-    """*token* at *z_ft* or the nearest height to it with the space for it:
-    on a surface, or in the air above or beneath what is in the way."""
+def _fits(snap: Snapshot, token: Token, z_ft: int, was_ft: int, stood: bool) -> bool:
+    """Whether *token*, *was_ft* up before, has the space at *z_ft*: in the
+    air only if it was there already."""
     assert token.square is not None  # noqa: S101 — the caller checked
-    here = token.square
     squares = token_squares(token)
     body = heights.body_ft(token.footprint)
-    stood = token.z_ft is None
+    placed = heights.at_height(snap, token, token.square, z_ft)
+    if z_ft != was_ft and (
+        heights.sharing_space(snap, placed)
+        or any(heights.thing_blocking(snap, s, (z_ft, z_ft + body)) for s in squares)
+    ):
+        return False
+    if heights.is_aloft(snap, placed):
+        return not stood and flight.held_at(snap, placed) is None
+    return z_ft in heights.footholds(snap, squares) and heights.room_to_stand(
+        snap, squares, z_ft, body
+    )
 
-    def fits(z: int) -> bool:
-        placed = heights.at_height(snap, token, here, z)
-        if z != z_ft and (
-            heights.sharing_space(snap, placed)
-            or any(heights.thing_blocking(snap, s, (z, z + body)) for s in squares)
-        ):
-            return False
-        if heights.is_aloft(snap, placed):
-            return not stood and flight.held_at(snap, placed) is None
-        return z >= max(
-            heights.floor_ft(snap, s) for s in squares
-        ) and heights.clear_of_levels(snap, squares, z, body)
 
+def _clear_height(snap: Snapshot, token: Token, z_ft: int, stood: bool) -> int | None:
+    """The nearest height to *z_ft* with the space for *token*: on a surface,
+    or in the air above or beneath what is in the way."""
+    squares = token_squares(token)
+    body = heights.body_ft(token.footprint)
     options = {z_ft, *heights.footholds(snap, squares)}
     for s in squares:
         for f in snap.features:
@@ -624,11 +636,11 @@ def _clear_of(snap: Snapshot, token: Token, z_ft: int) -> Token:
                     options.add(f.bottom_ft - body)
         for low, high, _ in heights.slabs(snap, s):
             options.update((high, low - body))
-    clear = [z for z in options if fits(z)]
-    if not clear:
-        return token.model_copy(update={"z_ft": None})
-    nearest = min(clear, key=lambda z: (abs(z - z_ft), z))
-    return heights.at_height(snap, token, here, nearest)
+    return min(
+        (z for z in options if _fits(snap, token, z, z_ft, stood)),
+        key=lambda z: (abs(z - z_ft), z),
+        default=None,
+    )
 
 
 def _set_ceiling(snap: Snapshot, u: SetCeiling) -> Snapshot:

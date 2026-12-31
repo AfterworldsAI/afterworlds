@@ -794,6 +794,26 @@ describe("heights on the map (issue #211, flight)", () => {
     });
   });
 
+  it("draws on along a bridge over a low wall", async () => {
+    // Codex review of PR 267: a 3 ft wall between C1 and D1, under the gallery.
+    const walls = {
+      vwalls: ["   |   "],
+      wall_tops: [{ edge: { orient: "v", col: 3, row: 0 }, top_ft: 3 }],
+    };
+    const { container, onSendMove } = await show(yard(walls));
+    for (const at of ["B1", "C1", "D1"]) tapSquare(container, at);
+    // Beneath the gallery the wall stops the line.
+    expect(screen.getByText(/Route to C1, beneath/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "On top of gallery" }));
+    tapSquare(container, "D1");
+    fireEvent.click(screen.getByRole("button", { name: "Send move" }));
+    await waitFor(() => expect(onSendMove).toHaveBeenCalled());
+    expect(onSendMove.mock.calls[0]?.[0]).toMatchObject({
+      squares: ["A1", "B1", "C1", "D1"],
+      z_ft: [0, 0, 10, 10],
+    });
+  });
+
   it("asks which side of a balcony a walk goes, and sends no heights beneath", async () => {
     const { container, onSendMove } = await show(yard());
     tapSquare(container, "B1");

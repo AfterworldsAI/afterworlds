@@ -819,6 +819,8 @@ export default function MapView({
       start,
       legs.length === 0 ? [fresh] : legs,
       sq,
+      startZ,
+      wide,
     );
     const drawn = squaresOf(start, next).length > 1;
     setLegs(legs.length === 0 && !drawn ? [] : next);
