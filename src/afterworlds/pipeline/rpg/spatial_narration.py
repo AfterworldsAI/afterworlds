@@ -121,15 +121,18 @@ class NarrationRecorder:
                 if isinstance(r, HeightReport) and slug(r.who) == name
             ]
             reports = [r for r in reports if r not in out.rises]
+            seen: list[HeightReport] = []
             for i, r in enumerate(reports):
-                # A creature report can give the Sojourner's height as well.
+                # A creature report can give the Sojourner's height as well;
+                # a height report has the last word, as on the map.
                 if (
                     isinstance(r, CreatureReport)
                     and slug(r.name) == name
                     and r.height_ft is not None
                 ):
-                    out.rises.append(HeightReport(who=r.name, height_ft=r.height_ft))
+                    seen.append(HeightReport(who=r.name, height_ft=r.height_ft))
                     reports[i] = r.model_copy(update={"height_ft": None})
+            out.rises = [*seen, *out.rises]
         if not reports and not planned:
             return out
         active = store.active_scene(session, story_id, path)

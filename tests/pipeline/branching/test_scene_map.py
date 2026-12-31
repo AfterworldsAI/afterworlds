@@ -1182,6 +1182,12 @@ def test_the_sojourners_height_waits_for_their_drawn_move(
     rise = HeightReport(who="you", height_ft=10)
     moving = recorder.record(session, STORY, [rise], turn_id=None, moving=True)
     assert (moving.rises, moving.staged) == ([rise], [])
+    # The height report has the last word, as when no move is drawn (Codex
+    # review of PR 267).
+    seen = CreatureReport(name="You", room="cellar", height_ft=20)
+    for told in ([seen, rise], [rise, seen]):
+        both = recorder.record(session, STORY, told, turn_id=None, moving=True)
+        assert [r.height_ft for r in both.rises] == [20, 10]
     assert recorder.record(session, STORY, [rise], turn_id=None).rises == []
 
 
