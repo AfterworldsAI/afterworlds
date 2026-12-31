@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from afterworlds.mapper import coords, heights
-from afterworlds.mapper.geometry import edge_between
+from afterworlds.mapper.geometry import edge_between, edge_fact
 from afterworlds.mapper.heights import Headroom, Missing
 from afterworlds.mapper.models import (
     FEET_PER_SQUARE,
@@ -258,7 +258,9 @@ def step(
     missing.extend(room.missing)
     obstacle = None if solid else _obstacle(snap, here, (b.z_ft, b.z_ft + body))
     if obstacle is not None and obstacle.blocks is None:
-        missing.append(Missing("top", obstacle.feature_id))
+        thing = snap.feature(obstacle.feature_id)
+        assert thing is not None  # noqa: S101 — found among the features
+        missing.append(heights.unknown_height(thing))
     pit = snap.pit_at(b.square)
     return Step(
         start=a,
@@ -277,6 +279,115 @@ def step(
         missing=tuple(dict.fromkeys(missing)),
         wall_blocks=blocks,
     )
+
+
+#: How far one step through the air may rise or sink (the contract).
+STEP_FT = 5
+#: Why a point can't be reached, in words the player may read: each from the
+#: snapshot it was asked of, so on the player's own it reveals nothing.
+SOLID = "that is solid"
+WALL = "a wall is in the way"
+BELOW = "that is below the surface"
+OBSTACLE = "something is in the way at that height"
+TOO_LOW = "there isn't the height"
+CORNER = "that cuts a corner"
+UNKNOWN_THING = "how high something there reaches isn't known"
+UNKNOWN_ROOM = "how high the space goes isn't known"
+TOO_STEEP = "it rises more than one step"
+NOT_A_STEP = "that is not a step"
+
+
+def refusal(step: Step, footprint: int = 1, *, judged: bool = False) -> str | None:
+    """Why nothing of that size can take *step*, or ``None``. A height the
+    map doesn't hold refuses too, unless *judged*: the story has already
+    said the creature goes there, so only what is known can stop it."""
+    if not step.on_map or step.end_char in "# ":
+        return SOLID
+    if step.wall_blocks:
+        return WALL
+    if step.corner_blocked:
+        return CORNER
+    if step.surface_ft is not None and step.end.z_ft < step.surface_ft:
+        return BELOW
+    if step.obstacle is not None and step.obstacle.blocks:
+        return OBSTACLE
+    room, top = step.headroom, step.end.z_ft + footprint * FEET_PER_SQUARE
+    if room.ceiling_ft is not None and room.ceiling_ft < top:
+        return TOO_LOW
+    if judged:
+        return None
+    if step.wall_blocks is None or (
+        step.obstacle is not None and step.obstacle.blocks is None
+    ):
+        return UNKNOWN_THING
+    if room.kind == "unknown" and step.end.z_ft != step.surface_ft:
+        return UNKNOWN_ROOM
+    return None
+
+
+def stands(snap: Snapshot, token: Token, point: Point) -> bool:
+    """Whether *token* at *point* would be standing on something."""
+    placed = heights.at_height(snap, token, point.square, point.z_ft)
+    return not heights.is_aloft(snap, placed)
+
+
+def path_refusal(
+    snap: Snapshot, token: Token, path: Sequence[Point], *, judged: bool = False
+) -> tuple[int, str] | None:
+    """The first step of *path* that *token* can't take, as its end's index
+    and why. A step from one surface to another beside it is on foot, however
+    far it climbs; what that costs is the rules layer's."""
+    for i, (a, b) in enumerate(zip(path, path[1:], strict=False), start=1):
+        dc, dr = b.square[0] - a.square[0], b.square[1] - a.square[1]
+        if max(abs(dc), abs(dr)) > 1 or a == b:
+            return i, NOT_A_STEP
+        if not all(snap.on_map(s) for s in _squares(b.square, token.footprint)):
+            return i, SOLID
+        found = step(snap, a, b, token.footprint, token.token_id)
+        if (dc or dr) and stands(snap, token, a) and stands(snap, token, b):
+            ground = _on_foot(snap, a.square, b.square)
+            if ground is not None:
+                return i, ground
+            continue
+        if abs(a.z_ft - b.z_ft) > STEP_FT:
+            return i, TOO_STEEP
+        reason = refusal(found, token.footprint, judged=judged)
+        if reason is not None:
+            return i, reason
+    return None
+
+
+def held_at(snap: Snapshot, token: Token) -> str | None:
+    """Why *token* can't be where it is placed, in the air, or ``None``; what
+    the map doesn't hold is no reason."""
+    z = heights.z_of(snap, token)
+    if token.square is None or z is None or not heights.is_aloft(snap, token):
+        return None
+    spot = Point(token.square, z)
+    return refusal(
+        step(snap, spot, spot, token.footprint, token.token_id),
+        token.footprint,
+        judged=True,
+    )
+
+
+def raised(snap: Snapshot, token: Token, up_ft: int) -> Token:
+    """*token*, standing where it is placed, *up_ft* above the surface there;
+    left standing where there isn't the space."""
+    under = heights.surface_under(snap, token)
+    if token.square is None or under is None:
+        return token
+    up = heights.at_height(snap, token, token.square, under + up_ft)
+    return token if held_at(snap, up) is not None else up
+
+
+def _on_foot(snap: Snapshot, a: Square, b: Square) -> str | None:
+    """What stops a step on foot, across only, as the record checks one."""
+    if snap.char(b) in "# ":
+        return SOLID
+    if (a[0] == b[0] or a[1] == b[1]) and edge_fact(snap, edge_between(a, b)).blocks:
+        return WALL
+    return None
 
 
 def _worse(a: bool | None, b: bool | None) -> bool | None:
@@ -316,7 +427,7 @@ def _obstacle(
         ):
             continue
         top: Top | Literal["unknown"] = f.top_ft if f.top_ft is not None else "full"
-        if f.top_ft is None and blocks is None:
+        if blocks is None:
             top = "unknown"
         found.append(Obstacle(f.feature_id, top, f.bottom_ft, blocks))
     if not found:

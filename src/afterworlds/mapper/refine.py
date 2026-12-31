@@ -22,7 +22,7 @@ import tcod.bsp
 import tcod.noise
 import tcod.random
 
-from afterworlds.mapper import coords, heights
+from afterworlds.mapper import coords, flight, heights
 from afterworlds.mapper.geometry import edge_between, edge_fact, sight_line
 from afterworlds.mapper.models import (
     DOOR_KINDS,
@@ -191,6 +191,20 @@ def _refine(snap: Snapshot, u: RefineArea, seed: int) -> Snapshot:
     for t in staged.tokens:
         if t.token_id in placed:
             _check_room(staged, t)
+    # A creature told of in the air goes up over the square it was given.
+    up = {
+        p.token_id: p.height_ft
+        for p in snap.coarse.placements
+        if p.token_id in placed and p.height_ft is not None
+    }
+    staged = staged.model_copy(
+        update={
+            "tokens": tuple(
+                flight.raised(staged, t, up[t.token_id]) if t.token_id in up else t
+                for t in staged.tokens
+            )
+        }
+    )
     for p in snap.coarse.placements:
         in_area = zone_area.get(p.zone_id) == area.area_id
         if in_area and p.token_id not in placed:

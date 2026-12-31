@@ -505,5 +505,6 @@ def _rectangles(squares: set[Square]) -> list[str]:
 def _coarse_at(player: Snapshot, token: Token) -> str:
     for p in player.coarse.placements:
         if p.token_id == token.token_id:
-            return p.text or p.zone_id
+            up = f", in the air, {p.height_ft} ft up" if p.height_ft else ""
+            return f"{p.text or p.zone_id}{up}"
     return "somewhere unplaced"

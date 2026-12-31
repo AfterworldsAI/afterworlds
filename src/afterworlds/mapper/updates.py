@@ -420,6 +420,7 @@ def _place_coarse(snap: Snapshot, u: PlaceCoarse) -> Snapshot:
         zone_id=u.placement.zone_id,
         at=u.placement.at,
         text=u.placement.text,
+        height_ft=u.placement.height_ft,
     )
     coarse = snap.coarse.model_copy(
         update={"placements": (*snap.coarse.placements, placement)}
@@ -435,6 +436,9 @@ def _place_token(snap: Snapshot, u: PlaceToken) -> Snapshot:
     reason = footprint_free(snap, u.token, u.token.square)
     if reason is not None:
         raise UpdateRefused(reason)
+    held = flight.held_at(snap, u.token)
+    if held is not None:
+        raise UpdateRefused(f"{coords.label(u.token.square)}: {held}")
     return snap.model_copy(update={"tokens": (*snap.tokens, u.token)})
 
 
@@ -459,7 +463,7 @@ def _move_token(snap: Snapshot, u: MoveToken) -> Snapshot:
     if u.z_ft is None:
         end = _walked(snap, token, u.route)
     else:
-        end = _flown(snap, token, u.route, u.z_ft)
+        end = _flown(snap, token, u.route, u.z_ft, u.judged)
     assert end.square is not None  # noqa: S101 — both give it one
     z = heights.z_of(snap, end)
     reason = footprint_free(snap, token, end.square, sharing=u.sharing, z_ft=z)
@@ -497,68 +501,24 @@ def _check_ground(snap: Snapshot, a: Square, b: Square) -> None:
 
 
 def _flown(
-    snap: Snapshot, token: Token, route: tuple[Square, ...], z_ft: tuple[int, ...]
+    snap: Snapshot,
+    token: Token,
+    route: tuple[Square, ...],
+    z_ft: tuple[int, ...],
+    judged: bool,
 ) -> Token:
     """*token* at the end of a route with heights, each step checked against
-    what it meets at that height. A height nothing on the map gives refuses:
-    the rules layer asks for it first, and the answer is saved."""
+    what it meets at that height. A height nothing on the map gives refuses,
+    since the rules layer asks for it first and the answer is saved; not so
+    for a move the story *judged*."""
     name = token.label or token.token_id
     if heights.z_of(snap, token) != z_ft[0]:
         raise UpdateRefused(f"{name} is not {z_ft[0]} ft up")
     path = [flight.Point(s, z) for s, z in zip(route, z_ft, strict=True)]
-    for a, b in zip(path, path[1:], strict=False):
-        at = coords.label(b.square)
-        across = chebyshev(a.square, b.square)
-        if across > 1 or a == b:
-            raise UpdateRefused(f"{coords.label(a.square)} to {at} is not a step")
-        afoot = _stands(snap, token, a) and _stands(snap, token, b)
-        if afoot and across:
-            # From one surface to another, on foot: what it costs to climb is
-            # Sojourn's, as for any move on foot.
-            _check_ground(snap, a.square, b.square)
-            continue
-        if abs(a.z_ft - b.z_ft) > FLIGHT_STEP_FT:
-            raise UpdateRefused(
-                f"{coords.label(a.square)} to {at} rises more than one step"
-            )
-        step = flight.step(snap, a, b, token.footprint, token.token_id)
-        reason = _step_refusal(step, token)
-        if reason is not None:
-            raise UpdateRefused(f"{at}: {reason}")
+    stopped = flight.path_refusal(snap, token, path, judged=judged)
+    if stopped is not None:
+        raise UpdateRefused(f"{coords.label(route[stopped[0]])}: {stopped[1]}")
     return heights.at_height(snap, token, route[-1], z_ft[-1])
-
-
-#: A flying step changes height by at most one grid step (the contract).
-FLIGHT_STEP_FT = 5
-
-
-def _stands(snap: Snapshot, token: Token, point: flight.Point) -> bool:
-    placed = heights.at_height(snap, token, point.square, point.z_ft)
-    return not heights.is_aloft(snap, placed)
-
-
-def _step_refusal(step: flight.Step, token: Token) -> str | None:
-    """Why the record can't take a step through the air, in plain words."""
-    if not step.on_map or step.end_char in "# ":
-        return "solid"
-    if step.wall_blocks:
-        return "a wall is in the way"
-    if step.surface_ft is not None and step.end.z_ft < step.surface_ft:
-        return "that is below the surface"
-    if step.obstacle is not None and step.obstacle.blocks:
-        return "something is in the way at that height"
-    room = step.headroom
-    top = step.end.z_ft + heights.body_ft(token.footprint)
-    if room.ceiling_ft is not None and room.ceiling_ft < top:
-        return "there isn't the height"
-    landed = step.end.z_ft == step.surface_ft
-    if step.wall_blocks is None or (
-        step.obstacle is not None and step.obstacle.blocks is None
-    ):
-        return "how high something there reaches isn't known"
-    if room.kind == "unknown" and not landed:
-        return "how high the space goes isn't known"
-    return None
 
 
 def _set_elevation(snap: Snapshot, u: SetElevation) -> Snapshot:
@@ -571,7 +531,7 @@ def _set_elevation(snap: Snapshot, u: SetElevation) -> Snapshot:
     assert here is not None and under is not None  # noqa: S101 — it has a square
     z = under if u.z_ft is None else u.z_ft
     if z < under:
-        raise UpdateRefused(f"{coords.label(token.square)}: that is below the surface")
+        raise UpdateRefused(f"{coords.label(token.square)}: {flight.BELOW}")
     if z > here:
         # Up: everything between has to be clear. Down, it already was.
         way = flight.step(
@@ -581,22 +541,33 @@ def _set_elevation(snap: Snapshot, u: SetElevation) -> Snapshot:
             token.footprint,
             token.token_id,
         )
-        reason = _step_refusal(way, token)
+        reason = flight.refusal(way, token.footprint, judged=u.judged)
         if reason is not None:
             raise UpdateRefused(f"{coords.label(token.square)}: {reason}")
         rising = (here, z + heights.body_ft(token.footprint))
         for s in token_squares(token):
-            if heights.thing_blocking(snap, s, rising) is not None or any(
+            if _in_column(snap, s, rising, u.judged) or any(
                 low < rising[1] and high > here
                 for low, high, _ in heights.slabs(snap, s)
             ):
-                raise UpdateRefused(
-                    f"{coords.label(s)}: something is in the way at that height"
-                )
+                raise UpdateRefused(f"{coords.label(s)}: {flight.OBSTACLE}")
     reason = footprint_free(snap, token, token.square, sharing=u.sharing, z_ft=z)
     if reason is not None:
         raise UpdateRefused(reason)
     return _replace_token(snap, heights.at_height(snap, token, token.square, z))
+
+
+def _in_column(
+    snap: Snapshot, square: Square, rising: tuple[int, int], judged: bool
+) -> bool:
+    """Whether a thing at *square* stops a creature rising through *rising*;
+    one of unknown height does, unless the story *judged* the move."""
+    met = [
+        heights.in_the_way(snap, f, square, rising)
+        for f in snap.features
+        if f.blocks_step and square in f.squares
+    ]
+    return True in met or (None in met and not judged)
 
 
 def _keep_heights(before: Snapshot, after: Snapshot) -> Snapshot:

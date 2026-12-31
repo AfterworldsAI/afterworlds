@@ -6429,7 +6429,12 @@ class OrchestratorService:
         if self._narration is None:
             return persisted
         reports = extracted.proposal_set.spatial if extracted is not None else []
-        if not branching and not reports:
+        planned = (
+            persisted.planner_result.plan.heights
+            if persisted.planner_result is not None
+            else []
+        )
+        if not branching and not reports and not planned:
             return persisted
         try:
             path = branch_path(session, story_id, node_id) if branching else None
@@ -6442,6 +6447,7 @@ class OrchestratorService:
                 hold_place=paused,
                 path=path,
                 branching=branching,
+                planned=planned,
             )
             notes = list(recorded.refused)
             if branching and self._branching_scene is not None:

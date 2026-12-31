@@ -1,0 +1,309 @@
+"""Heights the story and the Planner give a map (issue #211, flight)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import TypeAdapter
+
+from afterworlds.mapper import heights
+from afterworlds.mapper.models import (
+    PlaceToken,
+    RefineArea,
+    Snapshot,
+    Token,
+    blank_snapshot,
+)
+from afterworlds.mapper.narration import PartyMember, Translation, translate
+from afterworlds.mapper.refine import refine_attempts
+from afterworlds.mapper.updates import apply_all
+from afterworlds.mapper.views import player_snapshot, text_view
+from afterworlds.models.spatial_narration import PlannedHeights, SpatialReport
+
+SEED = 42
+KAEL = PartyMember(ref="character:kael-sheet", label="Kael")
+_REPORTS = TypeAdapter(list[SpatialReport])
+HALL: dict[str, Any] = {"kind": "room", "name": "hall", "ceiling_ft": 30}
+
+
+def _tell(
+    *raw: dict[str, Any],
+    on: Snapshot | None = None,
+    planned: tuple[PlannedHeights, ...] = (),
+    judged: bool = False,
+) -> Translation:
+    return translate(
+        on or blank_snapshot(1, 1),
+        _REPORTS.validate_python(list(raw)),
+        revision=0,
+        seed=SEED,
+        party=KAEL,
+        planned=planned,
+        judged=judged,
+    )
+
+
+def _squares(snap: Snapshot, area: str = "hall") -> Snapshot:
+    refined, _, reasons = refine_attempts(
+        snap, RefineArea(base_revision=0, area=area, seed_placements=True), seed=SEED
+    )
+    assert refined is not None, reasons
+    return refined
+
+
+def _tok(snap: Snapshot, label: str) -> Token:
+    return next(t for t in snap.tokens if t.label == label)
+
+
+def _up(snap: Snapshot, label: str) -> int:
+    token = _tok(snap, label)
+    z, under = heights.z_of(snap, token), heights.surface_under(snap, token)
+    assert z is not None
+    assert under is not None
+    return z - under
+
+
+# -- what the story says -------------------------------------------------------
+
+
+def test_a_room_keeps_the_ceiling_the_story_gave_it() -> None:
+    snap = _tell(HALL, {"kind": "room", "name": "yard", "open_above": True}).snapshot
+    hall, yard = snap.area("hall"), snap.area("yard")
+    assert hall is not None
+    assert yard is not None
+    assert (hall.ceiling_ft, hall.open_above) == (30, False)
+    assert (yard.ceiling_ft, yard.open_above) == (None, True)
+
+
+def test_a_room_without_a_stated_ceiling_stays_unknown() -> None:
+    area = _tell({"kind": "room", "name": "hall"}).snapshot.area("hall")
+    assert area is not None
+    assert area.ceiling_ft is None
+    assert not area.open_above
+
+
+def test_a_ceiling_told_later_settles_or_changes_the_room() -> None:
+    first = _tell({"kind": "room", "name": "hall"}).snapshot
+    second = _tell(HALL, on=first).snapshot
+    third = _tell({**HALL, "ceiling_ft": 20}, on=second).snapshot
+    opened = _tell({"kind": "room", "name": "hall", "open_above": True}, on=third)
+    found = [s.area("hall") for s in (second, third, opened.snapshot)]
+    assert [a.ceiling_ft for a in found if a] == [30, 20, None]
+    assert found[-1] is not None
+    assert found[-1].open_above
+    # Told the same thing again, nothing changes.
+    assert _tell(HALL, on=second).updates == []
+
+
+def test_a_door_takes_the_size_the_story_gives() -> None:
+    gate = {
+        "kind": "door",
+        "name": "gate",
+        "room": "hall",
+        "wall": "north",
+        "width_ft": 10,
+        "height_ft": 12,
+    }
+    coarse = _tell(HALL, gate).snapshot
+    door = coarse.feature("gate")
+    assert door is not None
+    assert (door.width_ft, door.height_ft) == (10, 12)
+    laid = _squares(coarse).feature("gate")
+    assert laid is not None
+    assert (laid.width_ft, laid.height_ft) == (10, 12)
+    # Told again with another size.
+    again = _tell({**gate, "width_ft": 15}, on=_squares(coarse)).snapshot
+    door = again.feature("gate")
+    assert door is not None
+    assert (door.width_ft, door.height_ft) == (15, 12)
+
+
+def test_a_balcony_and_a_beam_keep_their_undersides() -> None:
+    snap = _tell(
+        HALL,
+        {
+            "kind": "ledge",
+            "name": "gallery",
+            "room": "hall",
+            "height_ft": 12,
+            "shape": "balcony",
+            "underside_ft": 10,
+        },
+        {
+            "kind": "thing",
+            "name": "crossbeam",
+            "room": "hall",
+            "what": "beam",
+            "underside_ft": 15,
+            "top_ft": 16,
+        },
+    ).snapshot
+    level, beam = snap.level("gallery"), snap.feature("crossbeam")
+    assert level is not None
+    assert level.underside_ft == 10
+    assert beam is not None
+    assert (beam.kind, beam.bottom_ft, beam.top_ft) == ("beam", 15, 16)
+    assert beam.blocks_step
+
+
+def test_an_impossible_size_is_left_out_and_the_thing_kept() -> None:
+    snap = _tell(
+        HALL,
+        {
+            "kind": "ledge",
+            "name": "gallery",
+            "room": "hall",
+            "height_ft": 10,
+            "underside_ft": 12,
+        },
+        {
+            "kind": "thing",
+            "name": "crate",
+            "room": "hall",
+            "underside_ft": 5,
+            "top_ft": 3,
+        },
+    ).snapshot
+    level, crate = snap.level("gallery"), snap.feature("crate")
+    assert level is not None
+    assert level.underside_ft is None
+    assert crate is not None
+    assert (crate.bottom_ft, crate.top_ft) == (None, None)
+
+
+# -- creatures in the air ------------------------------------------------------
+
+
+def test_a_creature_told_of_in_the_air_is_there_once_the_room_has_squares() -> None:
+    bat = {"kind": "creature", "name": "bat", "room": "hall", "height_ft": 15}
+    coarse = _tell(HALL, bat).snapshot
+    assert "in the air, 15 ft up" in text_view(player_snapshot(coarse), label="Hall")
+    assert _up(_squares(coarse), "bat") == 15
+    assert _up(_tell(bat, on=_squares(_tell(HALL).snapshot)).snapshot, "bat") == 15
+
+
+def test_a_creature_rises_and_lands_as_the_story_says() -> None:
+    bat = {"kind": "creature", "name": "bat", "room": "hall"}
+    for start in (_tell(HALL, bat).snapshot, _squares(_tell(HALL, bat).snapshot)):
+        up = _tell({"kind": "height", "who": "bat", "height_ft": 20}, on=start)
+        assert up.refused == []
+        down = _tell({"kind": "height", "who": "bat", "height_ft": 0}, on=up.snapshot)
+        assert down.refused == []
+        if _tok(start, "bat").square is not None:
+            assert _up(up.snapshot, "bat") == 20
+            assert _up(down.snapshot, "bat") == 0
+        else:
+            assert _up(_squares(up.snapshot), "bat") == 20
+            assert _up(_squares(down.snapshot), "bat") == 0
+
+
+def test_told_of_again_a_flying_creature_stays_as_high_as_it_was() -> None:
+    bat = {"kind": "creature", "name": "bat", "room": "hall", "height_ft": 15}
+    snap = _squares(_tell(HALL, bat).snapshot)
+    again = _tell({"kind": "creature", "name": "bat", "room": "hall"}, on=snap)
+    assert again.updates == []
+
+
+def test_a_creature_can_only_be_as_high_as_the_ceiling_lets_it() -> None:
+    bat = {"kind": "creature", "name": "bat", "room": "hall"}
+    snap = _squares(_tell(HALL, bat).snapshot)
+    out = _tell({"kind": "height", "who": "bat", "height_ft": 28}, on=snap)
+    assert out.updates == []
+    assert out.refused == ["bat: " + out.refused[0].removeprefix("bat: ")]
+    assert "there isn't the height" in out.refused[0]
+
+
+def test_an_unknown_ceiling_does_not_stop_what_the_story_tells() -> None:
+    plain = {"kind": "room", "name": "hall"}
+    bat = {"kind": "creature", "name": "bat", "room": "hall"}
+    snap = _squares(_tell(plain, bat).snapshot)
+    out = _tell({"kind": "height", "who": "bat", "height_ft": 25}, on=snap)
+    assert _up(out.snapshot, "bat") == 25
+
+
+def test_the_party_rises_by_narration_only_where_the_story_judges() -> None:
+    enter = {"kind": "enter", "place": "keep", "room": "hall"}
+    snap = _squares(_tell(HALL, enter).snapshot)
+    rise = {"kind": "height", "who": "Kael", "height_ft": 10}
+    ruled = _tell(rise, on=snap)
+    assert ruled.updates == []
+    assert ruled.refused == ["Kael: moves by the rules, not by narration"]
+    assert _up(_tell(rise, on=snap, judged=True).snapshot, "Kael") == 10
+
+
+def test_the_games_own_creatures_rise_by_the_rules() -> None:
+    snap = _squares(_tell(HALL).snapshot)
+    spot = next(iter(snap.area("hall").squares()))  # type: ignore[union-attr]
+    drake = Token(
+        token_id="drake",
+        glyph="D",
+        ref="creature:drake",
+        side="hostile",
+        label="drake",
+        square=(spot[0] + 1, spot[1] + 1),
+    )
+    snap = apply_all(
+        snap,
+        [PlaceToken(base_revision=0, token=drake)],
+        current_revision=0,
+        seed=SEED,
+    )
+    rise = {"kind": "height", "who": "drake", "height_ft": 10}
+    assert _tell(rise, on=snap).refused == [
+        "drake: moves by the rules, not by narration"
+    ]
+
+
+# -- what the Planner supplies -------------------------------------------------
+
+
+def test_the_planner_gives_what_the_story_left_out() -> None:
+    planned = (
+        PlannedHeights(name="the hall", ceiling_ft=25),
+        PlannedHeights(name="gallery", underside_ft=9),
+        PlannedHeights(name="oak door", width_ft=10, height_ft=9),
+        PlannedHeights(name="no such place", ceiling_ft=10),
+    )
+    snap = _tell(
+        {"kind": "room", "name": "hall"},
+        {
+            "kind": "ledge",
+            "name": "gallery",
+            "room": "hall",
+            "height_ft": 10,
+            "shape": "balcony",
+        },
+        {"kind": "door", "name": "oak door", "room": "hall", "wall": "south"},
+        planned=planned,
+    )
+    hall = snap.snapshot.area("hall")
+    level, door = snap.snapshot.level("gallery"), snap.snapshot.feature("oak-door")
+    assert hall is not None
+    assert hall.ceiling_ft == 25
+    assert level is not None
+    assert level.underside_ft == 9
+    assert door is not None
+    assert (door.width_ft, door.height_ft) == (10, 9)
+    assert snap.refused == []
+
+
+def test_the_story_wins_over_the_planner() -> None:
+    planned = (PlannedHeights(name="hall", ceiling_ft=25),)
+    now = _tell(HALL, planned=planned).snapshot.area("hall")
+    assert now is not None
+    assert now.ceiling_ft == 30
+    before = _tell(HALL).snapshot
+    assert _tell(on=before, planned=planned).updates == []
+
+
+def test_a_planned_height_that_cannot_be_is_dropped_quietly() -> None:
+    planned = (PlannedHeights(name="hall", ceiling_ft=8),)
+    out = _tell(
+        {"kind": "room", "name": "hall"},
+        {"kind": "ledge", "name": "shelf", "room": "hall", "height_ft": 10},
+        planned=planned,
+    )
+    hall = out.snapshot.area("hall")
+    assert hall is not None
+    assert hall.ceiling_ft is None
+    assert out.refused == ["hall: shelf is higher than that ceiling"]

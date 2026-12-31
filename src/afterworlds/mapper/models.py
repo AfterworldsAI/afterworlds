@@ -333,6 +333,8 @@ class CoarsePlacement(_Frozen):
     zone_id: str
     at: str | None = None
     text: str = ""
+    #: How far above the surface it is, for a creature told of in the air.
+    height_ft: int | None = Field(default=None, ge=1, exclude_if=_unset)
 
 
 class CoarseLayer(_Frozen):
@@ -604,6 +606,9 @@ class MoveToken(_Update):
     #: body holds no space (issue #211). The mapper only checks the rest.
     sharing: tuple[str, ...] = ()
     z_ft: tuple[int, ...] | None = Field(default=None, exclude_if=_unset)
+    #: The story already said the creature goes this way, so a height the map
+    #: doesn't hold doesn't refuse it; what the map does hold still does.
+    judged: bool = Field(default=False, exclude_if=lambda v: not v)
 
     @model_validator(mode="after")
     def _a_height_a_square(self) -> MoveToken:
@@ -621,6 +626,8 @@ class SetElevation(_Update):
     z_ft: int | None = None
     #: As :attr:`MoveToken.sharing`.
     sharing: tuple[str, ...] = ()
+    #: As :attr:`MoveToken.judged`.
+    judged: bool = Field(default=False, exclude_if=lambda v: not v)
 
 
 class SetCeiling(_Update):

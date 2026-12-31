@@ -274,12 +274,28 @@ def base_ft(snap: Snapshot, feature: Feature, square: Square) -> int:
     return floor_ft(snap, square)
 
 
+def hangs_unknown(feature: Feature) -> bool:
+    """A beam overhead whose underside the story never gave."""
+    return feature.kind == "beam" and feature.bottom_ft is None
+
+
+def unknown_height(feature: Feature) -> Missing:
+    """The height of *feature* that :func:`in_the_way` turned on."""
+    if hangs_unknown(feature):
+        return Missing("underside", feature.feature_id)
+    return Missing("top", feature.feature_id)
+
+
 def in_the_way(
     snap: Snapshot, feature: Feature, square: Square, span: tuple[int, int]
 ) -> bool | None:
     """Whether *feature*, which can't be stepped through, takes up space at
     *square* within *span*; ``None`` when that turns on its unknown top."""
     low, high = span
+    if hangs_unknown(feature):
+        # Overhead, the story said, but not how far: anyone on the floor
+        # walks beneath it.
+        return False if low <= surfaces(snap, square)[-1] else None
     if high <= base_ft(snap, feature, square):
         return False
     if feature.top_ft == "full":
@@ -480,7 +496,7 @@ def _cell_blocks(
             return True, ()
         if meets is None:
             found = None
-            missing.append(Missing("top", f.feature_id))
+            missing.append(unknown_height(f))
     return found, tuple(missing)
 
 
