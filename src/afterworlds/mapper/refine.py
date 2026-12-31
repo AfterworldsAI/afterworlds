@@ -22,10 +22,11 @@ import tcod.bsp
 import tcod.noise
 import tcod.random
 
-from afterworlds.mapper import coords
-from afterworlds.mapper.geometry import edge_between, edge_fact, sight_line
+from afterworlds.mapper import coords, flight, heights
+from afterworlds.mapper.geometry import chebyshev, edge_between, edge_fact, sight_line
 from afterworlds.mapper.models import (
     DOOR_KINDS,
+    FEET_PER_SQUARE,
     TERRAIN_CHARS,
     Area,
     CoarsePlacement,
@@ -35,6 +36,9 @@ from afterworlds.mapper.models import (
     Snapshot,
     Square,
     Token,
+    door_lines,
+    door_sides,
+    door_width_squares,
     token_squares,
 )
 
@@ -139,13 +143,15 @@ def _refine(snap: Snapshot, u: RefineArea, seed: int) -> Snapshot:
             if not area.contains(s):
                 raise RefinementFailed(f"{f.label or f.feature_id} doesn't fit")
         if f.edge is not None:
-            _check_door_joins(snap, area, f.edge)
-            _set_wall(snap, hwalls, vwalls, f.edge)
+            for e in door_lines(f):
+                _check_door_joins(snap, area, e)
+                _set_wall(snap, hwalls, vwalls, e)
         features.append(f)
     # Doors the coarse layer already named in this area's walls keep a line.
     for f in snap.features:
-        if f.edge is not None and _touches(area, f.edge):
-            _set_wall(snap, hwalls, vwalls, f.edge)
+        for e in door_lines(f):
+            if _touches(area, e):
+                _set_wall(snap, hwalls, vwalls, e)
 
     gridded = area.model_copy(update={"level": "gridded", "setting": setting})
     staged = snap.model_copy(
@@ -182,9 +188,24 @@ def _refine(snap: Snapshot, u: RefineArea, seed: int) -> Snapshot:
             raise RefinementFailed(f"{coords.label(sq)} isn't in {area.label}")
         tokens.append(t.model_copy(update={"square": sq}))
     staged = staged.model_copy(update={"tokens": tuple(tokens)})
-    for t in staged.tokens:
-        if t.token_id in placed:
-            _check_room(staged, t)
+    # A creature told of in the air goes up over the square it was given, before
+    # those on the ground find their feet beneath it.
+    up = {
+        p.token_id: p.height_ft or 0
+        for p in snap.coarse.placements
+        if p.token_id in placed
+    }
+    for token_id in sorted(placed, key=lambda t: (not up.get(t, 0), t)):
+        token = staged.token(token_id)
+        assert token is not None  # noqa: S101 — checked above
+        put = at_height_told(staged, token, up.get(token_id, 0))
+        staged = staged.model_copy(
+            update={
+                "tokens": tuple(
+                    put if t.token_id == token_id else t for t in staged.tokens
+                )
+            }
+        )
     for p in snap.coarse.placements:
         in_area = zone_area.get(p.zone_id) == area.area_id
         if in_area and p.token_id not in placed:
@@ -305,6 +326,8 @@ def _seeded_placements(
     rng = tcod.random.Random(tcod.random.MERSENNE_TWISTER, seed ^ 0x5EED)
     out = dict(placed)
     taken = set(out.values())
+    #: Those given a square here so far, as high as they are.
+    given: dict[str, Token] = {}
     pending = [
         p
         for p in before.coarse.placements
@@ -343,12 +366,16 @@ def _seeded_placements(
         ]
         squares = area.squares()
         order = sorted(squares, key=lambda s: (rng.randint(0, 1 << 30), s))
+        # On what is raised there, or above a pit or someone else's square,
+        # when no other is left.
+        order.sort(key=lambda s: s in taken or staged.pit_at(s) is not None)
         for sq in order:
-            if sq in taken:
+            if sq in taken and not p.height_ft and not heights.levels_at(staged, sq):
                 continue
             trial = token.model_copy(update={"square": sq})
             others = tuple(
-                (
+                given.get(t.token_id)
+                or (
                     t.model_copy(update={"square": out[t.token_id]})
                     if t.token_id in out
                     else t
@@ -358,15 +385,39 @@ def _seeded_placements(
             )
             probe = staged.model_copy(update={"tokens": (*others, trial)})
             try:
-                _check_room(probe, trial)
+                trial = at_height_told(probe, trial, p.height_ft or 0)
             except RefinementFailed:
                 continue
             if any(not _beside(probe, sq, b) for b in near):
                 continue
             out[p.token_id] = sq
+            given[p.token_id] = trial
             taken.add(sq)
             break
     return out
+
+
+def clear_aloft(
+    snap: Snapshot, area: Area, token: Token, up_ft: int, near: str | None
+) -> Token | None:
+    """*token*, given a square of *area*, *up_ft* above it (standing, for 0):
+    there if that is
+    clear, else above the nearest square that is (beside *near*, when it is
+    given); ``None`` when none is."""
+    at = token.square
+    assert at is not None  # noqa: S101 — the caller placed it
+    for sq in sorted(
+        area.squares(),
+        key=lambda s: (snap.pit_at(s) is not None, chebyshev(s, at), s),
+    ):
+        trial = token.model_copy(update={"square": sq})
+        if near is not None and _placed(snap, near) and not _beside(snap, sq, near):
+            continue
+        try:
+            return at_height_told(snap, trial, up_ft)
+        except RefinementFailed:
+            continue
+    return None
 
 
 def _beside_order(
@@ -396,22 +447,112 @@ def _beside_order(
     return out
 
 
-def _check_room(snap: Snapshot, token: Token) -> None:
+def _flat(snap: Snapshot, thing: str) -> Snapshot:
+    """*snap* with no raised levels and *thing* of no stated height, so what
+    lies across the floor between two creatures counts however low or high it
+    is."""
+    return snap.model_copy(
+        update={
+            "levels": (),
+            "features": tuple(
+                (
+                    f.model_copy(update={"top_ft": None, "bottom_ft": None})
+                    if f.feature_id == thing
+                    else f
+                )
+                for f in snap.features
+            ),
+        }
+    )
+
+
+def at_height_told(snap: Snapshot, token: Token, up_ft: int) -> Token:
+    """*token* at the square it was given, *up_ft* above what is there, or
+    standing for 0. In the air it needs the space there and none on the ground
+    below. Raises :class:`RefinementFailed` where there isn't any."""
+    if not up_ft:
+        return standing(snap, token)
+    _check_ground(snap, token)
+    aloft = flight.raised(snap, token.model_copy(update={"z_ft": None}), up_ft)
+    if aloft is None or not heights.is_aloft(snap, aloft):
+        # Too low over the top of what is raised there: up from beneath it.
+        aloft = flight.raised(snap, standing(snap, token), up_ft)
+    if aloft is None or heights.sharing_space(snap, aloft):
+        raise RefinementFailed(
+            f"{token.label or token.token_id} has no room {up_ft} ft up at"
+            f" {coords.label(token.square or (0, 0))}"
+        )
+    return aloft
+
+
+def standing(snap: Snapshot, token: Token) -> Token:
+    """*token* standing at the square it was given: on top, or where there
+    isn't the space there, on the highest surface beneath that has it. Raises
+    :class:`RefinementFailed` when none does."""
+    assert token.square is not None  # noqa: S101 — the caller placed it
+    top = token.model_copy(update={"z_ft": None})
+    try:
+        _check_room(snap, top)
+        return top
+    except RefinementFailed as exc:
+        squares = [s for s in token_squares(token) if snap.on_map(s)]
+        if len(squares) < len(token_squares(token)):
+            raise
+        for z in sorted(heights.footholds(snap, squares), reverse=True)[1:]:
+            lower = heights.at_height(snap, token, token.square, z)
+            try:
+                _check_room(snap, lower)
+            except RefinementFailed:
+                continue
+            return lower
+        raise exc
+
+
+def _check_ground(snap: Snapshot, token: Token, stands_ft: int | None = None) -> None:
+    """Refuses rock or the map's edge under *token*, and for one that stands,
+    at *stands_ft*, a pit with nothing over it to stand on."""
     for s in token_squares(token):
-        if not snap.on_map(s) or snap.char(s) in "# _":
+        if (
+            not snap.on_map(s)
+            or snap.char(s) == "#"
+            or (
+                stands_ft is not None
+                and snap.char(s) == "_"
+                and not heights.held_over(snap, s, stands_ft)
+            )
+        ):
             raise RefinementFailed(
                 f"{token.label or token.token_id} has no room at {coords.label(s)}"
             )
+
+
+def _check_room(snap: Snapshot, token: Token) -> None:
+    z = heights.z_of(snap, token) or 0
+    _check_ground(snap, token, z)
+    span = (z, z + heights.body_ft(token.footprint))
+    for s in token_squares(token):
         for other in snap.tokens:
-            if other.token_id != token.token_id and s in token_squares(other):
+            theirs = heights.span_ft(snap, other)
+            if (
+                other.token_id != token.token_id
+                and s in token_squares(other)
+                and (theirs is None or heights.overlaps(span, theirs))
+            ):
                 raise RefinementFailed(
                     f"{token.label or token.token_id} has no room at {coords.label(s)}"
                 )
-        # A thing no one can step into (a pillar, a boulder) holds its square.
-        if any(f.blocks_step and s in f.squares for f in snap.features):
+        # A thing no one can step into (a pillar, a boulder) holds its square;
+        # a beam overhead leaves it free.
+        if heights.thing_blocking(snap, s, span) is not None:
             raise RefinementFailed(
                 f"{token.label or token.token_id} has no room at {coords.label(s)}"
             )
+    # On or beneath a balcony only with the height to stand.
+    if heights.cramped(snap, token) and token.square is not None:
+        raise RefinementFailed(
+            f"{token.label or token.token_id} has no room at"
+            f" {coords.label(token.square)}"
+        )
 
 
 def _check_coarse(
@@ -432,7 +573,7 @@ def _check_coarse(
             a, b = after.token(rel.subject), after.token(rel.object)
             if a is None or b is None or a.square is None or b.square is None:
                 continue
-            line = sight_line(after, a.square, b.square)
+            line = sight_line(_flat(after, rel.via), a.square, b.square)
             if f"feature:{rel.via}" not in line.passes_through:
                 raise RefinementFailed(
                     f"{rel.via} would no longer lie between {rel.subject} and"
@@ -512,7 +653,7 @@ def settle(snap: Snapshot, area_id: str, seed: int) -> Snapshot:
         solid.update(token_squares(t))
     for f in snap.features:
         if f.blocks_step:
-            solid.update(f.squares)
+            solid.update(sq for sq in f.squares if heights.blocks_standing(snap, sq))
     coarse = {lv.level_id for lv in snap.levels if not lv.squares}
     settled = _seeded_features(snap, area, solid, seed)
     for lv in settled.levels:
@@ -576,14 +717,22 @@ def _seeded_features(
             and (area.area_id not in joined_areas)
         ):
             continue
-        edges = _door_lines(snap, area, wall, joined_areas - {area.area_id})
+        # As wide as the story made it, or as much of that as the wall holds.
+        edges: list[Edge] = []
+        fitted = f
+        for n in range(door_width_squares(f.width_ft), 0, -1):
+            if n != door_width_squares(f.width_ft):
+                fitted = f.model_copy(update={"width_ft": n * FEET_PER_SQUARE})
+            edges = _door_lines(snap, area, wall, joined_areas - {area.area_id}, n)
+            if edges:
+                break
         if not edges:
             # Left coarse it would never be drawn: this attempt fails.
             raise RefinementFailed(
                 f"{f.label or f.feature_id} has no place in a wall of {area.label}"
             )
         pick = edges[rng.randint(0, len(edges) - 1)]
-        features[i] = f.model_copy(update={"edge": pick})
+        features[i] = fitted.model_copy(update={"edge": pick})
         # The next door in this wall sees this one's line as taken.
         snap = snap.model_copy(update={"features": tuple(features)})
     snap = snap.model_copy(update={"features": tuple(features)})
@@ -602,11 +751,15 @@ def _seeded_features(
     }
     features = list(snap.features)
     for f in features:
-        taken |= set(f.squares)
+        if f.bottom_ft is None:
+            taken |= set(f.squares)
     for i, f in enumerate(features):
         if f.squares or f.edge is not None or f.feature_id not in inside:
             continue
         near = [b for a, b in besides if a == f.feature_id]
+        if f.kind == "beam":
+            features[i] = f.model_copy(update={"squares": _span(snap, area, near, rng)})
+            continue
         order = sorted(area.squares(), key=lambda q: (rng.randint(0, 1 << 30), q))
         probe = snap.model_copy(update={"features": tuple(features)})
         for sq in order:
@@ -625,6 +778,31 @@ def _seeded_features(
                 f"{f.label or f.feature_id} has no room in {area.label}"
             )
     return snap.model_copy(update={"features": tuple(features)})
+
+
+def _span(
+    snap: Snapshot, area: Area, near: list[str], rng: tcod.random.Random
+) -> tuple[Square, ...]:
+    """The squares a beam crosses: from wall to wall the shorter way, beside
+    what the story put it beside where it can be, and clear of the room's
+    raised levels where there is a line that is. It hangs over the floor, so
+    what stands there doesn't matter."""
+    c0, r0, w, h = area.bounds
+    if w <= h:
+        lines = [[(c, r) for c in range(c0, c0 + w)] for r in range(r0, r0 + h)]
+    else:
+        lines = [[(c, r) for r in range(r0, r0 + h)] for c in range(c0, c0 + w)]
+    raised = {s for lv in snap.levels for s in lv.squares}
+
+    def worse(line: list[Square]) -> tuple[int, int, int]:
+        away = sum(
+            1
+            for b in near
+            if _placed(snap, b) and not any(_beside(snap, s, b) for s in line)
+        )
+        return away, sum(1 for s in line if s in raised), rng.randint(0, 1 << 30)
+
+    return tuple(min(lines, key=worse))
 
 
 def _pit_shape(width_ft: int, *, indoors: bool) -> list[Square]:
@@ -715,11 +893,12 @@ def _strip(area: Area, side: str, depth: int) -> list[Square]:
 
 
 def _door_lines(
-    snap: Snapshot, area: Area, wall: object, others: set[str]
+    snap: Snapshot, area: Area, wall: object, others: set[str], width: int = 1
 ) -> list[Edge]:
     """The lines a coarse door may take: on *wall*'s side of its area, with
     one of *others* (the areas it joins) on the far side when it names any,
-    and never at a corner."""
+    and never at a corner. For a door *width* squares wide, the first of its
+    lines, where all of them fit."""
     from afterworlds.mapper.models import Relation
 
     candidates = [e for e in _boundary(area)]
@@ -746,7 +925,11 @@ def _door_lines(
         out.append(e)
     # Keep clear of corners where there is room.
     inner = [e for e in out if not _at_corner(area, e)]
-    return inner or out
+
+    def runs(lines: list[Edge]) -> list[Edge]:
+        return [e for e in lines if all(e.along(i) in lines for i in range(width))]
+
+    return runs(inner) or runs(out)
 
 
 def _at_corner(area: Area, e: Edge) -> bool:
@@ -765,8 +948,8 @@ def _beside(snap: Snapshot, square: Square, thing: str) -> bool:
     f = snap.feature(thing)
     if f is not None:
         near = set(f.squares)
-        if f.edge is not None:
-            near |= set(f.edge.sides())
+        for sides in door_sides(f):
+            near |= set(sides)
         return any(max(abs(square[0] - s[0]), abs(square[1] - s[1])) <= 1 for s in near)
     t = snap.token(thing)
     if t is not None and t.square is not None:

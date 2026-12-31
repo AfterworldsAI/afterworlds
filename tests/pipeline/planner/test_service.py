@@ -41,6 +41,7 @@ from afterworlds.models.enums import (
     IntentType,
 )
 from afterworlds.models.intent_classification import IntentClassificationResult
+from afterworlds.models.spatial_narration import PlannedHeights
 from afterworlds.models.story_bible import (
     CastEntry,
     StoryBibleContext,
@@ -230,6 +231,44 @@ class TestHappyPath:
         assert result.plan.next_beat == "Aldric slips through the service exit."
         assert result.plan.facts_needed == ["Aldric has the Obsidian Key."]
         assert result.plan.notes == "Keep tension high."
+
+    def test_heights_for_new_places_are_kept(self) -> None:
+        tool_input = {
+            "scene_goal": "Reach the hall.",
+            "next_beat": "The great hall opens before Aldric.",
+            "facts_needed": [],
+            "heights": [
+                {"name": "great hall", "ceiling_ft": 30},
+                {"name": "gallery", "underside_ft": 0},
+                "nonsense",
+                {"name": "gate", "width_ft": 10, "height_ft": 12, "hue": "red"},
+                {"name": "gate", "width_ft": 10, "height_ft": 12},
+            ],
+        }
+        adapter = _make_fake_adapter(_fake_tool_result(tool_input))
+        svc = PlannerService(config=_make_config())
+        plan = svc.plan(_make_assembled(), provider=adapter).plan  # type: ignore[arg-type]
+
+        # One that can't be read is left out, and never fails the Turn.
+        assert plan.heights == [
+            PlannedHeights(name="great hall", ceiling_ft=30),
+            PlannedHeights(name="gate", width_ft=10, height_ft=12),
+        ]
+        assert '"ceiling_ft":30' in plan.model_dump_json()
+
+    @pytest.mark.parametrize("heights", [None, "high", [], [{}]])
+    def test_a_plan_without_heights_reads_as_it_always_did(self, heights: Any) -> None:
+        tool_input = {
+            "scene_goal": "Escape the hotel.",
+            "next_beat": "Aldric runs.",
+            "facts_needed": [],
+            "heights": heights,
+        }
+        adapter = _make_fake_adapter(_fake_tool_result(tool_input))
+        svc = PlannerService(config=_make_config())
+        plan = svc.plan(_make_assembled(), provider=adapter).plan  # type: ignore[arg-type]
+        assert plan.heights == []
+        assert "heights" not in plan.model_dump_json()
 
     def test_notes_none_when_absent(self) -> None:
         tool_input = {

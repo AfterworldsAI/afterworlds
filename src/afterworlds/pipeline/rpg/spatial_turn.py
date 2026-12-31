@@ -36,7 +36,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from afterworlds.mapper import coords, store
+from afterworlds.mapper import coords, heights, store
 from afterworlds.mapper.models import (
     MapRecord,
     RefineArea,
@@ -91,6 +91,7 @@ from afterworlds.pipeline.rpg.movement import (
     DOOR_SHUT_PREFIX,
     EFFECT_HELD,
     HOUSE_RULE_SQUEEZING,
+    IN_THE_AIR,
     NOT_AT_START,
     NOT_YOURS,
     OUT_OF_MOVEMENT,
@@ -109,6 +110,7 @@ from afterworlds.pipeline.rpg.movement import (
     crossing_ft,
     crossing_stop,
     explored_after,
+    left_from,
     load_rules,
     lookup_from_index,
     opened_doors,
@@ -128,11 +130,11 @@ from afterworlds.pipeline.rpg.reactions import (
     READY_PREFIX,
     OpportunityTrigger,
     ReactorRefusal,
+    along,
     can_shut,
     creature_tokens,
     eligible_reaches,
     entries_into,
-    gap_ft,
     in_order,
     opportunity_triggers,
     ready_trigger_id,
@@ -165,6 +167,11 @@ _MOVE_VERBS = re.compile(
     r"jog|stride|edge|retreat|back away|charge)(?:s|es|ed|ing)?\b",
     re.IGNORECASE,
 )
+_CLIMB_VERBS = re.compile(
+    r"\b(?:climb|clamber|duck|crawl)(?:s|ed|ing)?\b.*"
+    r"\b(?:onto|on to|up to|atop|on top of|under|underneath|beneath|below)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -174,6 +181,9 @@ class DrawnRoute:
     squares: tuple[str, ...]
     dash: bool = False
     disengage: bool = False
+    #: How high the character is at each square, in feet, where the view gave
+    #: a choice: on top of a balcony or beneath it, or through the air.
+    z_ft: tuple[int, ...] | None = None
     #: The ``view_hash`` of the view the route was drawn on.
     view_hash: str | None = None
 
@@ -444,11 +454,7 @@ class SpatialTurnService:
             if not _MOVE_VERBS.search(user_input):
                 return SceneTurn(record, revision, player, text, mover, None)
             return self._from_sketch(record, revision, user_input, mover, spent)
-        words = (
-            route_from_words(user_input, player, mover.profile, mover.rules)
-            if _MOVE_VERBS.search(user_input)
-            else None
-        )
+        words = _route_named(user_input, player, mover)
         if drawn is None and words is not None and words.area is not None:
             return self._into_area(record, revision, player, text, mover, spent, words)
         warnings: list[str] = []
@@ -467,6 +473,7 @@ class SpatialTurnService:
                 dash=words.dash,
                 disengage=words.disengage,
                 source="words",
+                surfaces=words.surfaces,
             )
         return SceneTurn(
             record, revision, player, text, mover, intent, tuple(warnings), spent
@@ -528,6 +535,7 @@ class SpatialTurnService:
                 dash=words.dash,
                 disengage=words.disengage,
                 source="words",
+                surfaces=words.surfaces,
             )
         return SceneTurn(
             record,
@@ -726,7 +734,11 @@ class SpatialTurnService:
         if token is None or token.square != route[0]:
             raise RouteRefused(NOT_AT_START, coords.label(route[0]))
         return MoveIntent(
-            route=route, dash=drawn.dash, disengage=drawn.disengage, source="drawn"
+            route=route,
+            dash=drawn.dash,
+            disengage=drawn.disengage,
+            source="drawn",
+            surfaces=_surfaces(player, token, route, drawn.z_ft),
         )
 
     # -- adjudication and staging ----------------------------------------------
@@ -858,6 +870,7 @@ class SpatialTurnService:
                 document=document,
                 creatures=creatures,
                 opened=opened,
+                surfaces=scene.intent.surfaces,
             )
             # Issue #211 M2c: a creature's Ready the move sets off as it
             # enters the squares readied for, which Disengage doesn't stop.
@@ -870,6 +883,7 @@ class SpatialTurnService:
                 document=document,
                 creatures=creatures,
                 opened=opened,
+                surfaces=scene.intent.surfaces,
             )
         except ReactorRefusal as exc:
             # #231 M1 (AC6): the refusal reaches the player, so a reactor the
@@ -988,8 +1002,11 @@ class SpatialTurnService:
                     hop,
                     w.cost_ft,
                     dash=scene.intent.dash,
+                    leaving=left_from(
+                        scene.truth, scene.mover.profile.token_id, w, travelled[-1]
+                    ),
                 )
-                if kept_by and last > 0 and not _holds(scene, travelled[-1]):
+                if kept_by and last > 0 and not _holds(scene, travelled):
                     # Its last square was only passed on the way through (an
                     # ally's): kept from the way, the mover stops on the last
                     # square before it where it fits, as on the grid.
@@ -1035,7 +1052,7 @@ class SpatialTurnService:
         if k >= stop or route[k] != outcome.final_square:
             return None
         here = self.scene_after(leg, outcome)
-        if _holds(here, route[stop]):
+        if _holds(here, route[k : stop + 1]):
             return None  # it could have waited there: something else kept it
         mover = leg.mover
         profile = replace(
@@ -1059,7 +1076,13 @@ class SpatialTurnService:
         if through:
             assert hop is not None  # noqa: S101 — checked above
             if crossing_stop(
-                here.truth, profile, mover.rules, hop, w.cost_ft, dash=intent.dash
+                here.truth,
+                profile,
+                mover.rules,
+                hop,
+                w.cost_ft,
+                dash=intent.dash,
+                leaving=left_from(here.truth, profile.token_id, w, intent.route[-1]),
             ):
                 return None
         return k
@@ -1089,8 +1112,17 @@ class SpatialTurnService:
         # The step through the way is a step like any other: it costs
         # movement (more to squeeze through a way built for a smaller
         # creature), and with too little left the mover stays beside the way.
+        token = truth.token(outcome.token_id)
+        assert token is not None  # noqa: S101 — the move just walked it
+        there = along(truth, token, outcome.travelled, scene.intent.surfaces)[-1]
         why = crossing_stop(
-            truth, profile, rules, hop, outcome.movement_spent_ft, dash=outcome.dash
+            truth,
+            profile,
+            rules,
+            hop,
+            outcome.movement_spent_ft,
+            dash=outcome.dash,
+            leaving=(outcome.final_square, heights.z_of(truth, there) or 0),
         )
         if why is not None:
             return replace(outcome, status="stopped", stopped_by=why)
@@ -1098,9 +1130,7 @@ class SpatialTurnService:
         step_ft = crossing_ft(profile, rules, fits)
         assert step_ft is not None  # noqa: S101 — crossing_stop checked it
         squeezing = squeezes_through(profile, fits)
-        token = truth.token(outcome.token_id)
         area = truth.area(hop.area)
-        assert token is not None  # noqa: S101 — the move just walked it
         bare = token.model_copy(update={"square": None})
         return replace(
             outcome,
@@ -1181,6 +1211,7 @@ class SpatialTurnService:
             paused_by=paused.trigger_id,
             carried=_pair(carried),
             hop=hop_data(scene.intent.coarse_hop),
+            surfaces=tuple((coords.label(s), z) for s, z in scene.intent.surfaces),
         )
 
     def walk_on(
@@ -1246,7 +1277,7 @@ class SpatialTurnService:
                 not hop_last
                 and outcome is not None
                 and outcome.status == "completed"
-                and not _holds(leg, outcome.final_square)
+                and not _holds(leg, outcome.travelled)
             ):
                 # A leg to the route's last square, passed only on the way
                 # through the way (an ally's), ends on the last square before
@@ -1340,7 +1371,7 @@ class SpatialTurnService:
                 last = legs[-1][0]
                 out[-1] = (leg, self._through(at_the_way(last), outcome))
                 kept = out[-1][1]
-                if kept.status != "completed" and not _holds(leg, kept.final_square):
+                if kept.status != "completed" and not _holds(leg, kept.travelled):
                     # Kept from the way on a square it only passed (an
                     # ally's): it ends on the last square before it where it
                     # fits. It entered that square, so what came there came.
@@ -1950,8 +1981,7 @@ class SpatialTurnService:
         sees = sees_at(
             truth,
             reactor=reactor,
-            mover_token=mover.token_id,
-            square=square,
+            mover=along(truth, mover, outcome.travelled, intent.surfaces)[step],
             doors=doors,
         )
         if sees is False:
@@ -2032,12 +2062,13 @@ class SpatialTurnService:
             return None
         walked, _ = planned(truth, known, profile, rules, intent)
         opened = opened_doors(walked)
+        path = along(truth, mover, outcome.travelled, intent.surfaces)
         hits: list[tuple[CharacterPause, int]] = []
         for reactor, ref, subject, held, entries in candidates:
             for step in entries:
                 pause = cls._ready_lands(
                     truth,
-                    mover,
+                    path[step],
                     outcome.travelled[step],
                     step,
                     # A Ready comes as the creature enters the square,
@@ -2075,7 +2106,8 @@ class SpatialTurnService:
         subject: TurnSubject,
         held: ReadiedAction,
     ) -> CharacterPause | None:
-        """The Ready's pause where the mover enters its squares on *square*,
+        """The Ready's pause where *mover*, placed there, enters its squares
+        on *square*,
         or ``None`` when the character can't make the response there: they
         don't see the creature, the readied weapon has no ammunition left to
         fire, the creature is beyond the readied melee weapon's reach or the
@@ -2098,7 +2130,7 @@ class SpatialTurnService:
             except LookupError:
                 return None
             if farthest is not None:
-                gap = gap_ft(mover, square, reactor)
+                gap = heights.distance_between_ft(truth, mover, reactor)
                 if gap is None or gap > farthest:
                     return None
             reach = weapon_reach or 0
@@ -2111,8 +2143,7 @@ class SpatialTurnService:
         sees = sees_at(
             truth,
             reactor=reactor,
-            mover_token=mover.token_id,
-            square=square,
+            mover=mover,
             doors=doors,
         )
         if sees is False:
@@ -2253,7 +2284,8 @@ class SpatialTurnService:
                 f"where {mover.token_id} stops at the edge of "
                 f"{pause.token_id}'s reach can't be placed on its route",
             )
-        distance = gap_ft(mover, end, reactor)
+        there = along(truth, mover, leg.travelled)[-1]
+        distance = heights.distance_between_ft(truth, there, reactor)
         if distance is None:
             raise AdjudicationRefusal(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -2353,6 +2385,53 @@ class _FallAhead(Exception):  # noqa: N818 — a signal, not an error
     """The rest of a paused move reached a fall (issue #211 M2b2)."""
 
 
+def _route_named(text: str, player: Snapshot, mover: Mover) -> WordsRoute | None:
+    """The route *text* names, when it tells of a move. Climbing onto or
+    ducking under something is one only for what has a top and an underside:
+    climbing onto a table moves no one on the map."""
+    if _MOVE_VERBS.search(text):
+        return route_from_words(text, player, mover.profile, mover.rules)
+    if _CLIMB_VERBS.search(text):
+        found = route_from_words(text, player, mover.profile, mover.rules)
+        return found if found is not None and found.surfaces else None
+    return None
+
+
+def _surfaces(
+    player: Snapshot,
+    token: Token,
+    route: tuple[Square, ...],
+    z_ft: tuple[int, ...] | None,
+) -> tuple[tuple[Square, int], ...]:
+    """The surfaces a drawn route with heights walks on. One that leaves them
+    is a flight, which no rule plays yet, so it is refused, never begun."""
+    if z_ft is None:
+        return ()
+    if len(z_ft) != len(route):
+        raise RouteRefused("a route gives a height for each of its squares")
+    if z_ft[0] != heights.z_of(player, token):
+        raise RouteRefused(NOT_AT_START, coords.label(route[0]))
+    chosen: dict[Square, int] = {}
+    for i, (s, z) in enumerate(zip(route, z_ft, strict=True)):
+        if not i:
+            continue
+        # From where the choices so far have it: the surface nearest a
+        # balcony just left isn't the one nearest the floor.
+        level = heights.crossing_heights(player, token, route[: i + 1], chosen)[-1]
+        placed = heights.at_height(player, token, s, z)
+        if z == level and not heights.is_aloft(player, placed):
+            continue
+        if player.pit_at(s) is not None and z == level:
+            continue  # over a pit it jumps
+        on = heights.footholds(player, token_squares(placed))
+        if heights.is_aloft(player, placed) or z not in on:
+            raise RouteRefused(IN_THE_AIR, coords.label(s))
+        chosen[s] = z
+    if heights.crossing_heights(player, token, route, chosen) != z_ft:
+        raise RouteRefused("a move crosses each square at one height")
+    return tuple(chosen.items())
+
+
 class _NoFallDice:
     """The dice the rest of a paused move walks with: its only roll would be
     a fall's, which stops it short instead (the die is not yet on the
@@ -2362,14 +2441,24 @@ class _NoFallDice:
         raise _FallAhead(expression)
 
 
-def _holds(scene: SceneTurn, square: Square) -> bool:
-    """Whether the mover's whole footprint can end at *square* in the true
-    scene, with no other creature there (an ally's space is only passed)."""
+def _holds(scene: SceneTurn, way: tuple[Square, ...]) -> bool:
+    """Whether the mover's whole footprint can end where walking *way* leaves
+    it in the true scene, on the surfaces the move takes, with no other
+    creature there (an ally's space is only passed)."""
     assert scene.mover is not None  # noqa: S101 — a move's scene
     token = scene.truth.token(scene.mover.profile.token_id)
+    if token is None:
+        return True
+    chosen = dict(scene.intent.surfaces) if scene.intent is not None else {}
+    z_ft = heights.crossing_heights(scene.player, token, way, chosen)[-1]
     return (
-        token is None
-        or footprint_free(scene.truth, token, square, sharing=scene.mover.profile.dead)
+        footprint_free(
+            scene.truth,
+            token,
+            way[-1],
+            sharing=scene.mover.profile.dead,
+            z_ft=z_ft,
+        )
         is None
     )
 

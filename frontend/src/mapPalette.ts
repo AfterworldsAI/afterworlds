@@ -17,6 +17,8 @@ export interface MapPalette {
   water: string;
   rough: string;
   closedDoor: string;
+  /** What is raised or overhead: its outline and its height. */
+  raised: string;
   reach: string;
   reachDash: string;
   route: string;
@@ -39,6 +41,7 @@ export const LIGHT: MapPalette = {
   water: "#6b8aa6",
   rough: "#7a7a5a",
   closedDoor: "#c9b48a",
+  raised: "#80601f",
   reach: "#9fd4a6",
   reachDash: "#e8dc9a",
   route: "#b5462f",
@@ -58,6 +61,7 @@ export const DARK: MapPalette = {
   water: "#8cc2ee",
   rough: "#d6cf9c",
   closedDoor: "#8c7448",
+  raised: "#f0c987",
   reach: "#6fd08a",
   reachDash: "#e9d36a",
   route: "#ff9a76",

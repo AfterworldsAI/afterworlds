@@ -24,8 +24,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from afterworlds.mapper.geometry import distance_ft, sight_line
-from afterworlds.mapper.models import Snapshot, token_squares
+from afterworlds.mapper.geometry import sight_between
+from afterworlds.mapper.heights import distance_between_ft
+from afterworlds.mapper.models import Snapshot
 
 CoverClaim = Literal["none", "half", "three_quarters", "total"]
 
@@ -61,16 +62,15 @@ def check_claim(truth: Snapshot, claim: SpatialClaim) -> None:
     if a is None or b is None or a.square is None or b.square is None:
         raise ClaimContradictsGeometry("both creatures need squares on the map")
     if claim.distance_ft is not None:
-        measured = min(
-            distance_ft(x, y) for x in token_squares(a) for y in token_squares(b)
-        )
+        measured = distance_between_ft(truth, a, b)
         if claim.distance_ft != measured:
             raise ClaimContradictsGeometry(
                 f"they are {measured} ft apart, not {claim.distance_ft} ft"
             )
     if claim.cover is None:
         return
-    line = sight_line(truth, a.square, b.square, ignore=(a.token_id, b.token_id))
+    line = sight_between(truth, a, b, ignore=(a.token_id, b.token_id))
+    assert line is not None  # noqa: S101 — both have squares
     rank = _ORDER.index(claim.cover)
     if not line.clear:
         if claim.cover != "total":
@@ -82,14 +82,8 @@ def check_claim(truth: Snapshot, claim: SpatialClaim) -> None:
         if rank > 0:
             raise ClaimContradictsGeometry("nothing stands between them")
         return
-    objects: CoverClaim = "none"
-    for item in line.passes_through:
-        if item.startswith("feature:"):
-            feature = truth.feature(item.split(":", 1)[1])
-            if feature is not None:
-                degree = _FROM_GEOMETRY[feature.cover_geometry]
-                if _ORDER.index(degree) > _ORDER.index(objects):
-                    objects = degree
+    # What walls, ledges and things screen of the target, as sight has it.
+    objects: CoverClaim = _FROM_GEOMETRY[line.objects]
     if rank < _ORDER.index(objects):
         raise ClaimContradictsGeometry(
             f"an object in the line screens {objects.replace('_', '-')}"

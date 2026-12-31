@@ -17,7 +17,7 @@ import afterworlds.persistence.orm.story  # noqa: F401
 from afterworlds.mapper import store
 from afterworlds.mapper.narration import PartyMember, place_seed
 from afterworlds.models.enums import StoryMode
-from afterworlds.models.spatial_narration import SpatialReport
+from afterworlds.models.spatial_narration import PlannedHeights, SpatialReport
 from afterworlds.models.story import Story
 from afterworlds.persistence.crud.story import create_story
 from afterworlds.persistence.database import create_engine, create_session_factory
@@ -298,3 +298,58 @@ def test_sun_and_shade_the_story_tells_of_are_kept_with_the_place(
     c0, r0, w, h = yard.bounds
     assert revision.snapshot.sun_at((c0, r0)) == "shade"
     assert revision.snapshot.sun_at((c0 + w - 1, r0)) is None
+
+
+def test_the_planners_heights_reach_the_place_the_party_is_in(session: Session) -> None:
+    story_id = _story(session)
+    planned = [
+        PlannedHeights(name="mill floor", ceiling_ft=25),
+        PlannedHeights(name="nave", ceiling_ft=60),
+    ]
+    arrive = _r(
+        {"kind": "enter", "place": "The Old Mill", "room": "mill floor"},
+        {"kind": "room", "place": "the Crypt", "name": "nave"},
+    )
+    _recorder().record(session, story_id, arrive, turn_id=None, planned=planned)
+    floor = _active(session, story_id)[1].snapshot.area("mill-floor")
+    assert floor.ceiling_ft == 25
+    crypt = store.place_record(session, story_id=story_id, place_key="crypt")
+    assert crypt is not None
+    nave = crypt[1].snapshot.area("nave")
+    assert nave is not None
+    assert nave.ceiling_ft is None
+
+
+def test_the_planners_heights_settle_a_room_told_of_before(session: Session) -> None:
+    story_id = _story(session)
+    enter = _r({"kind": "enter", "place": "The Old Mill", "room": "mill floor"})
+    _recorder().record(session, story_id, enter, turn_id=None)
+    planned = [PlannedHeights(name="mill floor", ceiling_ft=25)]
+    first = _recorder().record(session, story_id, [], turn_id=None, planned=planned)
+    again = _recorder().record(session, story_id, [], turn_id=None, planned=planned)
+    assert (len(first.staged), len(again.staged)) == (1, 0)
+    assert _active(session, story_id)[1].snapshot.area("mill-floor").ceiling_ft == 25
+
+
+def test_planned_heights_before_any_place_record_nothing(session: Session) -> None:
+    story_id = _story(session)
+    planned = [PlannedHeights(name="mill floor", ceiling_ft=25)]
+    done = _recorder().record(session, story_id, [], turn_id=None, planned=planned)
+    assert done.staged == []
+    assert store.active_scene(session, story_id) is None
+
+
+def test_only_a_judged_story_lifts_the_party_by_narration(session: Session) -> None:
+    for judged in (False, True):
+        story_id = _story(session)
+        done = _recorder().record(
+            session,
+            story_id,
+            _r(
+                {"kind": "enter", "place": "The Old Mill", "room": "mill floor"},
+                {"kind": "height", "who": "Kael", "height_ft": 10},
+            ),
+            turn_id=None,
+            branching=judged,
+        )
+        assert bool(done.refused) is not judged

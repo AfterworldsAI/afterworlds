@@ -27,7 +27,14 @@ from afterworlds.mapper import store
 from afterworlds.mapper.models import Revision, blank_snapshot
 from afterworlds.mapper.narration import PartyMember, place_seed, slug, translate
 from afterworlds.mapper.views import player_snapshot, text_view
-from afterworlds.models.spatial_narration import EnterPlace, SpatialReport, StopReport
+from afterworlds.models.spatial_narration import (
+    CreatureReport,
+    EnterPlace,
+    HeightReport,
+    PlannedHeights,
+    SpatialReport,
+    StopReport,
+)
 
 #: The story's character as a party token, or ``None`` when it has none.
 PartyReader = Callable[[UUID], PartyMember | None]
@@ -44,6 +51,12 @@ class NarrationRecord:
     #: Where the prose stopped a drawn move (Branching Mode): not facts
     #: about a place, so the caller settles them against the move.
     stops: list[StopReport] = field(default_factory=list)
+    #: How high the prose left the Sojourner whose drawn move is still to be
+    #: settled, handed back for the same reason.
+    rises: list[HeightReport] = field(default_factory=list)
+    #: Reports the map couldn't take of the place the party is in while the
+    #: drawn move is unsettled: told again after it.
+    again: list[SpatialReport] = field(default_factory=list)
 
 
 class NarrationRecorder:
@@ -81,18 +94,57 @@ class NarrationRecorder:
         hold_place: bool = False,
         path: store.Path = None,
         branching: bool = False,
+        planned: Sequence[PlannedHeights] = (),
+        moving: bool = False,
     ) -> NarrationRecord:
         """Stage *reports* in *session*. With *hold_place* (play waits on a
         roll or reaction) the party can't go to another place: such an
         ``enter`` is dropped. With a *path*, everything is read and staged on
         that branch of the story. A *branching* story notes the place entered
-        at *node_id*, so each branch keeps its own scene. ``stop`` reports
+        at *node_id*, so each branch keeps its own scene. The Planner's
+        *planned* heights fill in what the story leaves out of the place the
+        party ends the Turn in (issue #211, flight). While a drawn move is
+        *moving* the Sojourner, the heights the prose gives them are handed
+        back too, for after it settles, with what of the place the map couldn't
+        take before then. ``stop`` reports
         are handed back in :attr:`NarrationRecord.stops`. Raises only for a
         store failure."""
         out = NarrationRecord()
         out.stops = [r for r in reports if isinstance(r, StopReport)]
         reports = [r for r in reports if not isinstance(r, StopReport)]
-        if not reports:
+        if moving:
+            member = self._party_reader(story_id)
+            name = slug(member.label) if member is not None else ""
+            into = [slug(r.place) for r in reports if isinstance(r, EnterPlace)]
+
+            def here_now(r: SpatialReport) -> bool:
+                """Whether *r* is about the place the Turn ends in: how high
+                they were in the one they left says nothing of it."""
+                if not into or hold_place or not r.place:
+                    return True
+                return slug(r.place) == into[-1]
+
+            ours = [
+                r
+                for r in reports
+                if isinstance(r, HeightReport) and slug(r.who) == name
+            ]
+            reports = [r for r in reports if r not in ours]
+            out.rises = [r for r in ours if here_now(r)]
+            seen: list[HeightReport] = []
+            for i, r in enumerate(reports):
+                # A creature report can give the Sojourner's height as well;
+                # a height report has the last word, as on the map.
+                if (
+                    isinstance(r, CreatureReport)
+                    and slug(r.name) == name
+                    and r.height_ft is not None
+                ):
+                    if here_now(r):
+                        seen.append(HeightReport(who=r.name, height_ft=r.height_ft))
+                    reports[i] = r.model_copy(update={"height_ft": None})
+            out.rises = [*seen, *out.rises]
+        if not reports and not planned:
             return out
         active = store.active_scene(session, story_id, path)
         here: str | None = active[0].place_key if active is not None else None
@@ -128,6 +180,9 @@ class NarrationRecorder:
             labels.setdefault(key, report.place or key)
             groups.setdefault(key, []).append(report)
 
+        if planned and here is not None:
+            groups.setdefault(here, [])
+
         party = self._party_reader(story_id) if entered is not None else None
         now = self._clock()
         for key, batch in groups.items():
@@ -157,8 +212,12 @@ class NarrationRecorder:
                 revision=revision.revision,
                 seed=map_record.seed,
                 party=party if key == entered else None,
+                planned=planned if key == here else (),
+                judged=branching,
             )
             out.refused.extend(translation.refused)
+            if moving and key == here:
+                out.again = translation.again
             if translation.updates:
                 out.staged.append(
                     store.stage_revision(

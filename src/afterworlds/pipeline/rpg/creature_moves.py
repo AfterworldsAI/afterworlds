@@ -480,7 +480,8 @@ def reach_left(
     reach and every step of *travelled* that leaves it, or ``None`` when it
     can't react now or the move never leaves it. A gap that can't be
     measured refuses."""
-    from afterworlds.pipeline.rpg.reactions import gap_ft
+    from afterworlds.mapper.heights import distance_between_ft
+    from afterworlds.pipeline.rpg.reactions import along
 
     token, ref, subject = reactor
     encounter = document.encounter
@@ -492,8 +493,8 @@ def reach_left(
         return None
     reach = max(reaches_of(subject))
     steps: list[int] = []
-    for i, (a, b) in enumerate(zip(travelled, travelled[1:], strict=False)):
-        da, db = gap_ft(mover, a, token), gap_ft(mover, b, token)
+    gaps = [distance_between_ft(snap, m, token) for m in along(snap, mover, travelled)]
+    for i, (da, db) in enumerate(zip(gaps, gaps[1:], strict=False)):
         if da is None or db is None:
             raise _refuse(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -520,13 +521,14 @@ def provokers(
     with its Reaction unspent, not dead, Incapacitated or Blinded, and has a
     melee reach. Sight is not judged: a route that might provoke is refused,
     never guessed through."""
-    from afterworlds.pipeline.rpg.reactions import leaves_reach
+    from afterworlds.pipeline.rpg.reactions import along, leaves_reach
 
     encounter = document.encounter
     if encounter is None or len(travelled) < 2:
         return []
     order = {e.subject for e in encounter.order}
     out: list[str] = []
+    path = along(snap, mover, travelled)
     for token, ref, subject in reactors:
         if token.token_id == mover.token_id or token.side == mover.side:
             continue
@@ -534,9 +536,6 @@ def provokers(
             continue
         if not _can_react(document, ref, subject):
             continue
-        if any(
-            leaves_reach(travelled, mover, token, reach)
-            for reach in reaches_of(subject)
-        ):
+        if any(leaves_reach(snap, path, token, reach) for reach in reaches_of(subject)):
             out.append(token.token_id)
     return out

@@ -51,7 +51,7 @@ from afterworlds.pipeline.rpg.movement import (
     walk,
     way_fits,
 )
-from afterworlds.pipeline.rpg.reactions import DEFAULT_REACH_FT, leaves_reach
+from afterworlds.pipeline.rpg.reactions import DEFAULT_REACH_FT, along, leaves_reach
 
 #: ``(truth, update, seed) -> (refined, update that worked, reasons)``.
 Refiner = Callable[
@@ -421,11 +421,12 @@ def _reaches_left(
     if mover is None:
         return frozenset()
     out: set[tuple[str, int]] = set()
+    path = along(player, mover, travelled)
     for t in player.tokens:
         if t.token_id == mover.token_id or t.side == mover.side or t.square is None:
             continue
         for reach_ft in reaches.get(t.token_id, (DEFAULT_REACH_FT,)):
-            if leaves_reach(travelled, mover, t, reach_ft):
+            if leaves_reach(player, path, t, reach_ft):
                 out.add((t.token_id, reach_ft))
     return frozenset(out)
 

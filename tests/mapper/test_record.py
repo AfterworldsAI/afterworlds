@@ -117,12 +117,21 @@ def test_route_facts_and_distance() -> None:
 
 def test_leaves_distance_reports_the_step() -> None:
     goblin = Token(token_id="g", glyph="G", ref="r", side="hostile", square=(3, 4))
-    route = ((3, 3), (3, 2), (3, 1))
-    assert leaves_distance(route, goblin, 5) == 0
-    assert leaves_distance(route, goblin, 10) == 1
-    assert leaves_distance(((0, 0), (0, 1)), goblin, 5) is None
+    hero = Token(token_id="h", glyph="H", ref="h", side="party", square=(3, 3))
+    yard = fixture.build()
+
+    def leaves(path: list[tuple[int, int]], around: Token, feet: int) -> int | None:
+        return leaves_distance(yard, hero, [(s, None) for s in path], around, feet)
+
+    route = [(3, 3), (3, 2), (3, 1)]
+    assert leaves(route, goblin, 5) == 0
+    assert leaves(route, goblin, 10) == 1
+    assert leaves([(0, 0), (0, 1)], goblin, 5) is None
     unplaced = goblin.model_copy(update={"square": None})
-    assert leaves_distance(route, unplaced, 5) is None
+    assert leaves(route, unplaced, 5) is None
+    # Straight up out of 5 feet: the first 5 are still beside the goblin.
+    up = [((3, 3), 0), ((3, 3), 5), ((3, 3), 10)]
+    assert leaves_distance(yard, hero, up, goblin, 5) == 1
 
 
 def test_sight_walls_and_obstruction() -> None:

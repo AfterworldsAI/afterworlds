@@ -29,22 +29,26 @@ from dataclasses import dataclass, field, replace
 from heapq import heappop, heappush
 from typing import Any
 
-from afterworlds.mapper import coords
+from afterworlds.mapper import coords, heights
 from afterworlds.mapper.geometry import chebyshev, edge_between, edge_fact, is_door
 from afterworlds.mapper.models import (
     FEET_PER_SQUARE,
     SIZES,
     Area,
     Feature,
+    Level,
     MarkExplored,
     MoveToken,
     Pit,
+    SetElevation,
     SetFeatureState,
     SetHidden,
     Snapshot,
     SpatialUpdate,
     Square,
     Token,
+    door_lines,
+    door_sides,
     token_squares,
 )
 from afterworlds.mapper.updates import footprint_free
@@ -183,9 +187,15 @@ DIFFICULT_LANDING = "can't land a jump in difficult terrain"
 ONLY_CRAWLING = "while Prone you can only crawl"
 PIT_JUMP = "can't jump from the bottom of a pit"
 EFFECT_HELD = "an effect on you changes how you move"
+#: Moving through the air is not played yet: a flight begun would have no
+#: rule to end it (issue #211, flight).
+#: A climb with a balcony over it: it goes round, not through.
+THROUGH_FLOOR = "a floor in the way overhead"
+IN_THE_AIR = "moving through the air isn't on the map yet"
 REFUSALS = frozenset(
     {
         EFFECT_HELD,
+        IN_THE_AIR,
         ONLY_CRAWLING,
         PIT_JUMP,
         THROUGH_CREATURE,
@@ -193,6 +203,7 @@ REFUSALS = frozenset(
         WALL,
         CORNER,
         SOLID,
+        THROUGH_FLOOR,
         LOCKED,
         SECOND_DOOR,
         OCCUPIED_END,
@@ -550,12 +561,14 @@ def crossing_stop(
     walked_ft: int,
     *,
     dash: bool,
+    leaving: tuple[Square, int] | None = None,
 ) -> str | None:
     """Why the mover, after *walked_ft* of the gridded route, could not take
     the step through *hop*'s way as *snap* has the way: shut
-    (``way:<label>``), too narrow (``narrow:<label>``) or too little
-    movement left (:data:`OUT_OF_MOVEMENT`); ``None`` when it can (issue
-    #211)."""
+    (``way:<label>``), too narrow (``narrow:<label>``), not at the height the
+    mover is as it leaves the route's last square (*leaving*, with its feet;
+    ``above:<label>``) or too little movement left (:data:`OUT_OF_MOVEMENT`);
+    ``None`` when it can (issue #211)."""
     way = snap.feature(hop.via)
     label = way.label if way is not None and way.label else hop.via
     if way is not None and way.state not in (None, "open", "broken"):
@@ -563,9 +576,29 @@ def crossing_stop(
     fits = way.fits if way is not None else None
     if crossing_ft(profile, rules, fits) is None:
         return f"narrow:{label}"
+    mover = snap.token(profile.token_id)
+    if leaving is not None and way is not None and mover is not None:
+        square, at_ft = leaving
+        body = heights.body_ft(mover.footprint)
+        if any(
+            heights.above_doorway(snap, e, body, at_ft)
+            for e in door_lines(way)
+            if square in e.sides()
+        ):
+            return f"above:{label}"
     if not can_cross(profile, rules, walked_ft, dash=dash, fits=fits):
         return OUT_OF_MOVEMENT
     return None
+
+
+def left_from(
+    snap: Snapshot, token_id: str, w: Walk, end: Square
+) -> tuple[Square, int]:
+    """Where *w* leaves the mover and how high, for :func:`crossing_stop`."""
+    if w.steps:
+        return end, w.steps[-1].z_ft
+    mover = snap.token(token_id)
+    return end, (heights.z_of(snap, mover) if mover is not None else None) or 0
 
 
 @dataclass(frozen=True)
@@ -581,6 +614,10 @@ class MoveIntent:
     carried: tuple[int, int] = (0, 0)
     #: Where the move goes on into an area still sketched (issue #211).
     coarse_hop: CoarseHop | None = None
+    #: The surface the mover chose on squares that have more than one (on top
+    #: of a balcony, or beneath it), as ``(square, feet)``; on any other it
+    #: steps to the one nearest where it stands.
+    surfaces: tuple[tuple[Square, int], ...] = ()
 
 
 # -- walking ---------------------------------------------------------------
@@ -600,6 +637,8 @@ class Step:
     #: Squares passed over on the way to *square* (a jumped pit), so the
     #: saved move stays a chain of adjacent squares; they cost nothing more.
     through: tuple[Square, ...] = ()
+    #: How high the surface it stands on there is.
+    z_ft: int = 0
 
 
 @dataclass(frozen=True)
@@ -625,9 +664,22 @@ class Walk:
         return self.steps[-1].cumulative_ft if self.steps else 0
 
 
-def _feature_on(snap: Snapshot, square: Square) -> Feature | None:
-    return next(
-        (f for f in snap.features if square in f.squares and f.blocks_step), None
+def _blocked(snap: Snapshot, square: Square, z_ft: int, body: int) -> bool:
+    """Whether a thing at *square* is in the way of a creature *body* feet
+    high standing at *z_ft*: one overhead is not."""
+    return heights.thing_blocking(snap, square, (z_ft, z_ft + body)) is not None
+
+
+def _overhead(snap: Snapshot, squares: Iterable[Square], z_ft: int, body: int) -> bool:
+    """Whether a thing held up over any of *squares* is known to be in the way
+    of a creature *body* feet high standing at *z_ft*."""
+    return any(
+        f.blocks_step
+        and f.bottom_ft is not None
+        and s in f.squares
+        and heights.in_the_way(snap, f, s, (z_ft, z_ft + body))
+        for f in snap.features
+        for s in squares
     )
 
 
@@ -642,7 +694,9 @@ def _fits_on(snap: Snapshot, a: Square, b: Square) -> str | None:
     return min(known, key=SIZES.index) if known else None
 
 
-def _corner_cut(snap: Snapshot, a: Square, b: Square) -> bool:
+def _corner_cut(
+    snap: Snapshot, a: Square, b: Square, z_ft: int, body: int, from_ft: int
+) -> bool:
     n1, n2 = (b[0], a[1]), (a[0], b[1])
     lines = (
         edge_between(a, n1),
@@ -650,10 +704,17 @@ def _corner_cut(snap: Snapshot, a: Square, b: Square) -> bool:
         edge_between(n1, b),
         edge_between(n2, b),
     )
-    if any(edge_fact(snap, e).wall or snap.door_at(e) is not None for e in lines):
+    if any(
+        (edge_fact(snap, e).wall or snap.door_at(e) is not None)
+        and not heights.passes_over(snap, e, from_ft, z_ft)
+        for e in lines
+    ):
         return True
+    # Past a thing at either height, and at any between them.
+    span = (min(from_ft, z_ft), max(from_ft, z_ft) + body)
     return any(
-        snap.char(n) in "# " or _feature_on(snap, n) is not None for n in (n1, n2)
+        snap.char(n) in "# " or heights.thing_blocking(snap, n, span) is not None
+        for n in (n1, n2)
     )
 
 
@@ -689,6 +750,9 @@ def walk(
         return Walk(steps=(), refused=NOT_AT_START, refused_at=route[0])
     if profile.held is not None:
         return Walk(steps=(), refused=profile.held, refused_at=route[0])
+    standing = known.token(profile.token_id) or mover
+    if heights.is_aloft(known, standing):
+        return Walk(steps=(), refused=IN_THE_AIR, refused_at=route[0])
     if intent.dash and try_plain:
         # A route that fits without Dash is moved without it, so no step is
         # said to use Dash where it needn't (the cheapest speed may need it).
@@ -720,29 +784,66 @@ def walk(
     # are walked as its floor, and the step out climbs or jumps its depth
     # (glossary.climbing, glossary.high_jump). Once out, a pit is a pit again.
     in_pit = known.pit_at(route[0])
+    if not heights.over_pit(known, route[0], heights.z_of(known, standing) or 0):
+        in_pit = None  # on a level that crosses it
+    body = heights.body_ft(mover.footprint)
+    chosen = dict(intent.surfaces)
+    #: The surface the mover stands on where the walk has got to.
+    here_ft = heights.z_of(known, standing) or 0
 
-    def floor_ft(square: Square) -> int:
-        sunk = in_pit is not None and square in in_pit.squares
-        return known.height_at(square) - (in_pit.depth_ft if in_pit and sunk else 0)
+    def surface(square: Square) -> int | None:
+        """The surface the mover steps onto at *square* from where it is:
+        the one it chose there, or the nearest; ``None`` when it chose one
+        that isn't there or hasn't the height."""
+        squares = [s for s in cover(square) if known.on_map(s)]
+        if square not in chosen:
+            z = heights.footing(known, squares, here_ft, body)
+        else:
+            z = chosen[square]
+            if z not in heights.footholds(known, squares):
+                return None
+        return z if heights.room_to_stand(known, squares, z, body) else None
+
+    def pit_to_jump(square: Square) -> Pit | None:
+        """The known pit at *square*, unless the walk crosses it on a level."""
+        pit = known.pit_at(square)
+        if pit is None:
+            return None
+        squares = [s for s in cover(square) if known.on_map(s)]
+        on = heights.bridge_ft(
+            known, square, squares, here_ft, body, chosen.get(square)
+        )
+        return pit if on is None else None
 
     def refuse(reason: str, at: Square) -> Walk:
         return Walk(
             steps=tuple(steps), refused=reason, refused_at=at, warnings=tuple(warnings)
         )
 
-    def cross(a: Square, b: Square) -> tuple[str | None, str | None]:
-        """``(refusal, closed door opened)`` for one step from *a* to *b*:
-        the geometry the record itself checks, judged on what is known."""
+    def cross(a: Square, b: Square, z: int) -> tuple[str | None, str | None]:
+        """``(refusal, closed door opened)`` for one step from *a* to *b*,
+        from where the mover is to height *z* there: the geometry the record
+        itself checks, judged on what is known."""
         nonlocal doors_opened
         if chebyshev(a, b) != 1:
             return NOT_A_STEP, None
         if not known.on_map(b):
             return OFF_MAP, None
-        if known.char(b) in "# " or _feature_on(known, b) is not None:
+        if known.char(b) in "# " or _blocked(known, b, z, body):
             return SOLID, None
+        if len(cover(b)) > 1 and _overhead(known, cover(b), z, body):
+            return SOLID, None
+        if heights.through_level(known, cover(a), here_ft, cover(b), z):
+            return THROUGH_FLOOR, None
         if a[0] != b[0] and a[1] != b[1]:
-            return (CORNER if _corner_cut(known, a, b) else None), None
-        fact = edge_fact(known, edge_between(a, b))
+            cut = _corner_cut(known, a, b, z, body, here_ft)
+            return (CORNER if cut else None), None
+        edge = edge_between(a, b)
+        if heights.passes_over(known, edge, here_ft, z):
+            return None, None
+        if heights.above_doorway(known, edge, body, here_ft, z):
+            return WALL, None
+        fact = edge_fact(known, edge)
         door = fact.door if fact.door is not None and not fact.door.hidden else None
         if door is None:
             return (WALL if fact.wall else None), None
@@ -771,14 +872,11 @@ def walk(
             return True
         return _enter_cost(known, profile, rules, b, a)[2] is not False
 
-    def unseen_at(square: Square) -> list[Token]:
-        here = cover(square)
+    def unseen_at(square: Square, z: int) -> list[Token]:
         return [
             t
-            for t in truth.tokens
-            if t.token_id != profile.token_id
-            and here.intersection(token_squares(t))
-            and known.token(t.token_id) is None
+            for t in _others_at(truth, profile, square, z)
+            if known.token(t.token_id) is None
         ]
 
     def stop_for(creature: Token) -> Walk:
@@ -792,7 +890,7 @@ def walk(
         assert mover is not None  # noqa: S101 — checked above
         kept = list(steps)
         while kept and footprint_free(
-            truth, mover, kept[-1].square, sharing=profile.dead
+            truth, mover, kept[-1].square, sharing=profile.dead, z_ft=kept[-1].z_ft
         ):
             kept.pop()
         return Walk(
@@ -814,28 +912,44 @@ def walk(
         out = stop_for(surcharged_by)
         return replace(out, spent_unseen=True)
 
-    def fits_at(square: Square) -> bool:
+    def fits_at(square: Square, z: int) -> bool:
+        """Whether the mover fits in the pit it falls into from *z* ft up."""
         assert mover is not None  # noqa: S101 — checked above
-        return footprint_free(truth, mover, square, sharing=profile.dead) is None
+        lands = _fallen_ft(truth, mover, square, z)
+        return (
+            footprint_free(truth, mover, square, sharing=profile.dead, z_ft=lands)
+            is None
+        )
 
-    def hidden_pit_at(square: Square) -> Pit | None:
+    def hidden_pit_at(square: Square, z: int) -> Pit | None:
         pit = truth.pit_at(square)
-        return pit if pit is not None and known.pit_at(square) is None else None
+        if pit is None or known.pit_at(square) is not None:
+            return None
+        return pit if heights.over_pit(truth, square, z) else None
 
     while i + 1 < len(route):
         a, b = route[i], route[i + 1]
-        refusal, door_opened = cross(a, b)
+        if chebyshev(a, b) != 1:
+            return refuse(NOT_A_STEP, b)
+        if not known.on_map(b):
+            return refuse(OFF_MAP, b)
+        # Over a pit not yet in, the step is taken from where the mover is.
+        on_floor = in_pit is not None and b in in_pit.squares
+        open_pit = None if on_floor else pit_to_jump(b)
+        jumps = open_pit is not None
+        stands = here_ft if jumps else surface(b)
+        if stands is None:
+            return refuse(NO_ROOM, b)
+        refusal, door_opened = cross(a, b, stands)
         if refusal is not None:
             return refuse(refusal, b)
-        on_floor = in_pit is not None and b in in_pit.squares
-        open_pit = None if on_floor else known.pit_at(b)
         if open_pit is None and not room(a, b):
             # A footprint can't pass through rock, so wherever the move is
             # cut short the record can hold the mover there.
             return refuse(NO_ROOM, b)
         # Ending on a creature is the end check's to refuse.
         mid = i + 2 < len(route)
-        if open_pit is None and mid and not _passable(known, profile, b):
+        if open_pit is None and mid and not _passable(known, profile, b, stands):
             return refuse(THROUGH_CREATURE, b)
 
         # Hidden facts end the move; they never refuse it. A creature the
@@ -843,14 +957,14 @@ def walk(
         if truth is not known:
             unseen = [
                 t
-                for t in unseen_at(b)
+                for t in unseen_at(b, stands)
                 if t.footprint > profile.through_footprint
                 and not _passed_freely(profile, t)
             ]
             if unseen:
                 return stop_for(unseen[0])
-            hidden_pit = hidden_pit_at(b)
-            if hidden_pit is not None and not fits_at(b):
+            hidden_pit = hidden_pit_at(b, stands)
+            if hidden_pit is not None and not fits_at(b, stands):
                 # Another creature shares the space, which the record can't
                 # hold the mover in: the pit is found there, before the
                 # mover steps in, and the move ends where it last fitted.
@@ -864,6 +978,7 @@ def walk(
                         cost_ft=cost,
                         cumulative_ft=total,
                         door_opened=door_opened,
+                        z_ft=stands,
                     )
                 )
                 return Walk(
@@ -882,28 +997,40 @@ def walk(
             return refuse(PIT_JUMP, b)
         if pit is not None:
             j = i + 1
-            while j < len(route) and known.pit_at(route[j]) is not None:
+            while j < len(route) and pit_to_jump(route[j]) is not None:
                 j += 1
             if j >= len(route):
                 return refuse(TOO_FAR_TO_JUMP, a)
             # Every step of the jump crosses the same geometry as a walk, so
             # a wall or a door between the pit squares or at the landing
-            # counts too (the record refuses any it would not save).
+            # counts too (the record refuses any it would not save): as high
+            # as the take-off, and into the landing down or up to it.
+            landing = route[j]
+            lands = surface(landing)
             for k in range(i + 1, j):
-                refusal, opened = cross(route[k], route[k + 1])
+                into = lands if k + 1 == j and lands is not None else here_ft
+                refusal, opened = cross(route[k], route[k + 1], into)
                 if refusal is not None:
                     return refuse(refusal, route[k + 1])
                 door_opened = door_opened or opened
+            over = route[i + 1 : j]
+            for s in over:
+                way = [q for q in cover(s) if known.on_map(q)]
+                if not heights.room_to_stand(known, way, here_ft, body):
+                    return refuse(NO_ROOM, s)
+            if not all(_passable(known, profile, s, here_ft) for s in over):
+                return refuse(THROUGH_CREATURE, over[0])
             jump_ft = (j - i - 1) * rules.square_ft
             running = on_foot * rules.square_ft >= rules.jump_run_up_ft
             reach = profile.strength if running else profile.strength // 2
             if jump_ft > reach:
                 return refuse(TOO_FAR_TO_JUMP, a)
-            landing = route[j]
-            if not room(route[j - 1], landing):
+            if lands is None or not room(route[j - 1], landing):
                 return refuse(NO_ROOM, landing)
+            if abs(lands - here_ft) > rules.square_ft:
+                return refuse(TOO_FAR_TO_JUMP, landing)  # across, not up
             enter, rough, squeeze = _enter_cost(
-                known, profile, rules, landing, route[j - 1]
+                known, profile, rules, landing, route[j - 1], z_ft=lands
             )
             if squeeze is None:
                 return refuse(TOO_NARROW, landing)
@@ -913,12 +1040,16 @@ def walk(
                 # capability roster with the effect it carries, so the
                 # landing is refused rather than delivered without it.
                 return refuse(DIFFICULT_LANDING, landing)
-            if truth is not known and unseen_at(landing):
-                # Something unseen holds the landing: the mover stops before
-                # the take-off, as before any unseen creature.
-                return stop_for(unseen_at(landing)[0])
-            landed_in = hidden_pit_at(landing) if truth is not known else None
-            if landed_in is not None and not fits_at(landing):
+            if truth is not known:
+                # Something unseen holds the landing, or is in the air on the
+                # way: the mover stops before the take-off, as before any
+                # unseen creature.
+                met = [t for s in over for t in unseen_at(s, here_ft)]
+                met += unseen_at(landing, lands)
+                if met:
+                    return stop_for(met[0])
+            landed_in = hidden_pit_at(landing, lands) if truth is not known else None
+            if landed_in is not None and not fits_at(landing, lands):
                 return stop_short(f"pit:{landed_in.pit_id}")
             cost = jump_ft + enter
             total += cost
@@ -934,9 +1065,11 @@ def walk(
                     jump_ft=jump_ft,
                     door_opened=door_opened,
                     uses_dash=spent + total > profile.walk_ft,
-                    through=tuple(route[i + 1 : j]),
+                    through=over,
+                    z_ft=lands,
                 )
             )
+            here_ft = lands
             if landed_in is not None:
                 return Walk(
                     steps=tuple(steps),
@@ -955,21 +1088,26 @@ def walk(
         priced = known
         passed: list[Token] = []
         if truth is not known:
-            passed = unseen_at(b)
+            passed = unseen_at(b, stands)
             if passed:
                 priced = known.model_copy(update={"tokens": (*known.tokens, *passed)})
         cost, difficult, squeezing = _enter_cost(
-            priced, profile, rules, b, a, swim_speed=False
+            priced, profile, rules, b, a, swim_speed=False, z_ft=stands
         )
         added = 0
         if passed:
-            added = cost - _enter_cost(known, profile, rules, b, a, swim_speed=False)[0]
+            added = (
+                cost
+                - _enter_cost(
+                    known, profile, rules, b, a, swim_speed=False, z_ft=stands
+                )[0]
+            )
         if squeezing is None:
             return refuse(TOO_NARROW, b)
         water = known.char(b) == "="
         climb_ft = 0
         jumped_up = 0
-        rise = floor_ft(b) - floor_ft(a)
+        rise = stands - here_ft
         if profile.crawling and (abs(rise) > 1 or water):
             # Prone: crawling only, so no jump, climb or swim.
             return refuse(ONLY_CRAWLING, b)
@@ -993,7 +1131,9 @@ def walk(
         climbing = climb_ft * (1 + rules.climb_extra_per_ft + terrain_ft)
         options = [(cost + jumped_up + climbing, profile.walk_ft)]
         if water and profile.swim_ft:
-            swim, _, _ = _enter_cost(priced, profile, rules, b, a, swim_speed=True)
+            swim, _, _ = _enter_cost(
+                priced, profile, rules, b, a, swim_speed=True, z_ft=stands
+            )
             options.append((swim + jumped_up + climbing, profile.swim_ft))
         if climb_ft and profile.climb_ft:
             options.append((cost + climb_ft * (1 + terrain_ft), profile.climb_ft))
@@ -1019,10 +1159,12 @@ def walk(
                 climb_ft=climb_ft,
                 door_opened=door_opened,
                 uses_dash=spent + total > speed,
+                z_ft=stands,
             )
         )
+        here_ft = stands
         on_foot = 0 if water or climb_ft or jumped_up else on_foot + 1
-        if not on_floor:
+        if not on_floor or not heights.over_pit(known, b, stands):
             in_pit = None
         i += 1
 
@@ -1035,7 +1177,7 @@ def walk(
         hop is not None
         and hop.passable
         and len(route) > 1
-        and _passable(known, profile, end)
+        and _passable(known, profile, end, here_ft)
         and crossing_stop(
             known,
             profile,
@@ -1043,6 +1185,7 @@ def walk(
             hop,
             total - surcharge,
             dash=intent.dash if cross_dash is None else cross_dash,
+            leaving=(end, here_ft),
         )
         is None
     )
@@ -1053,10 +1196,10 @@ def walk(
         if any(not known.on_map(sq) or known.char(sq) in "# " for sq in here):
             steps.pop()
             return refuse(NO_ROOM, end)
-        if not goes_on and not _can_end(known, profile, end):
+        if not goes_on and not _can_end(known, profile, end, here_ft):
             steps.pop()
             return refuse(OCCUPIED_END, end)
-        held = [t for t in unseen_at(end) if not _a_body(profile, t)]
+        held = [t for t in unseen_at(end, here_ft) if not _a_body(profile, t)]
         if not goes_on and truth is not known and held:
             # Passing through an unseen creature is the entry's to allow;
             # ending in its space is not: the move ends where it last fitted.
@@ -1070,9 +1213,12 @@ def walk(
     )
 
 
-def _can_end(snap: Snapshot, profile: MoverProfile, square: Square) -> bool:
-    """Whether the mover's whole footprint fits at *square* with no other
-    creature in it (``play.combat › ending_in_occupied_space``)."""
+def _can_end(
+    snap: Snapshot, profile: MoverProfile, square: Square, z_ft: int | None = None
+) -> bool:
+    """Whether the mover's whole footprint fits at *square*, standing at
+    *z_ft*, with no other creature in its space (``play.combat ›
+    ending_in_occupied_space``)."""
     mover = snap.token(profile.token_id)
     here = (
         set(token_squares(mover.model_copy(update={"square": square})))
@@ -1081,7 +1227,8 @@ def _can_end(snap: Snapshot, profile: MoverProfile, square: Square) -> bool:
     )
     if any(not snap.on_map(sq) or snap.char(sq) in "# " for sq in here):
         return False
-    return not [t for t in _others_at(snap, profile, square) if not _a_body(profile, t)]
+    others = _others_at(snap, profile, square, z_ft)
+    return not [t for t in others if not _a_body(profile, t)]
 
 
 def _a_body(profile: MoverProfile, token: Token) -> bool:
@@ -1100,29 +1247,42 @@ def _passed_freely(profile: MoverProfile, token: Token) -> bool:
 _FOOTPRINT_SIZE = {2: "large", 3: "huge", 4: "gargantuan"}
 
 
-def _others_at(snap: Snapshot, profile: MoverProfile, square: Square) -> list[Token]:
-    """The other tokens the mover's whole footprint overlaps at *square*."""
+def _others_at(
+    snap: Snapshot, profile: MoverProfile, square: Square, z_ft: int | None = None
+) -> list[Token]:
+    """The other tokens whose space the mover's overlaps at *square*,
+    standing at *z_ft* (by default the surface nearest where it stands): one
+    above or beneath it is passed freely."""
     mover = snap.token(profile.token_id)
-    here = (
-        set(token_squares(mover.model_copy(update={"square": square})))
-        if mover is not None
-        else {square}
-    )
-    return [
-        t
+    if mover is None:
+        return [
+            t
+            for t in snap.tokens
+            if t.token_id != profile.token_id and square in token_squares(t)
+        ]
+    mine = set(token_squares(mover.model_copy(update={"square": square})))
+    if not any(
+        t.token_id != mover.token_id and mine.intersection(token_squares(t))
         for t in snap.tokens
-        if t.token_id != profile.token_id and here.intersection(token_squares(t))
-    ]
+    ):
+        return []
+    if z_ft is None:
+        placed = heights.walked_to(snap, mover, (square,))
+    else:
+        placed = heights.at_height(snap, mover, square, z_ft)
+    return heights.sharing_space(snap, placed)
 
 
-def _passable(snap: Snapshot, profile: MoverProfile, square: Square) -> bool:
+def _passable(
+    snap: Snapshot, profile: MoverProfile, square: Square, z_ft: int | None = None
+) -> bool:
     """Whether the mover may pass through every creature its footprint
     overlaps at *square* (``play.combat › moving_around``): an ally, an
     Incapacitated creature, a dead one's body, or a creature two sizes larger
     or smaller. A Tiny creature passes too, but no size below Medium is read
     here, so it is refused rather than guessed."""
     mover = snap.token(profile.token_id)
-    for t in _others_at(snap, profile, square):
+    for t in _others_at(snap, profile, square, z_ft):
         if mover is not None and t.side == mover.side:
             continue
         if _passed_freely(profile, t):
@@ -1145,6 +1305,7 @@ def _enter_cost(
     came_from: Square,
     *,
     swim_speed: bool | None = None,
+    z_ft: int | None = None,
 ) -> tuple[int, bool, bool | None]:
     """``(feet, difficult, squeezing)``; squeezing ``None`` means the opening
     is closed to the mover (more than one size smaller). *swim_speed* says
@@ -1154,7 +1315,7 @@ def _enter_cost(
     ch = snap.char(square)
     difficult = ch in ",~"
     mover = snap.token(profile.token_id)
-    for t in _others_at(snap, profile, square):
+    for t in _others_at(snap, profile, square, z_ft):
         ally = mover is not None and t.side == mover.side
         if not ally or _a_body(profile, t):
             difficult = True
@@ -1254,6 +1415,7 @@ def _reachable(
     profile: MoverProfile,
     rules: MovementRules,
     start: Square,
+    surfaces: tuple[tuple[Square, int], ...] = (),
 ) -> dict[Square, tuple[int, tuple[Square, ...], bool, bool]]:
     """Cheapest ``(cost, route, can_end_there, uses_dash)`` to each square
     the mover can reach, with Dash where it must, priced as the walk prices
@@ -1262,11 +1424,12 @@ def _reachable(
     Two searches, each priced one way throughout so its costs add up the way
     the walk's do: without Dash, then with it. A square the first reaches
     needs no Dash, and reports that way even where Dash would be cheaper."""
-    plain = _search(snap, profile, rules, start, dash=False)
-    dashed = _search(snap, profile, rules, start, dash=True)
+    plain = _search(snap, profile, rules, start, dash=False, surfaces=surfaces)
+    dashed = _search(snap, profile, rules, start, dash=True, surfaces=surfaces)
     out = {sq: (*v, False) for sq, v in plain.items()}
     for sq, v in dashed.items():
-        out.setdefault(sq, (*v, True))
+        if sq not in out or (v[2] and not out[sq][2]):
+            out[sq] = (*v, True)
     return out
 
 
@@ -1277,14 +1440,17 @@ def _search(
     start: Square,
     *,
     dash: bool,
+    surfaces: tuple[tuple[Square, int], ...] = (),
 ) -> dict[Square, tuple[int, tuple[Square, ...], bool]]:
     """Cheapest ``(cost, route, can_end_there)`` to each square, every route
     priced with Dash or without it throughout. Ties prefer fewer diagonal
     steps, then the earlier neighbour order.
 
-    A way is kept per square and per what the walk carries past movement
-    (``Walk.carry``): with that the same, every limit is on movement already
-    spent, so the cheaper way leaves the most for any step after it."""
+    A way is kept per square, how high the walker stands there, and what the
+    walk carries past movement (``Walk.carry``): with those the same, every
+    limit is on movement already spent, so the cheaper way leaves the most
+    for any step after it. Of a square's heights, one the mover can end at is
+    given first."""
     State = tuple[Square, tuple[int, ...]]
     origin: State = (start, ())
     # A mover in a pit walks its floor; any other pit square is a jump,
@@ -1295,8 +1461,8 @@ def _search(
     def closed(route: tuple[Square, ...], nxt: Square) -> bool:
         if nxt in route:
             return True
-        if snap.pit_at(nxt) is None:
-            return False
+        if snap.pit_at(nxt) is None or heights.levels_at(snap, nxt):
+            return False  # a level may cross the pit: the walk says
         return nxt not in floor or not floor.issuperset(route)
 
     best: dict[State, tuple[int, tuple[Square, ...], bool]] = {
@@ -1314,7 +1480,9 @@ def _search(
             nxt = (here[0] + dc, here[1] + dr)
             if closed(route, nxt):
                 continue
-            step = _step_cost(snap, profile, rules, route, nxt, dash=dash)
+            step = _step_cost(
+                snap, profile, rules, route, nxt, dash=dash, surfaces=surfaces
+            )
             if step is None:
                 continue
             total, end, after = step
@@ -1324,7 +1492,7 @@ def _search(
                 nd = diag + (1 if dc and dr else 0)
                 heappush(heap, (total, nd, (*route, nxt), after))
     out: dict[Square, tuple[int, tuple[Square, ...], bool]] = {}
-    for (square, _), v in sorted(best.items(), key=lambda kv: kv[1][0]):
+    for (square, _), v in sorted(best.items(), key=lambda kv: (not kv[1][2], kv[1][0])):
         out.setdefault(square, v)
     return out
 
@@ -1337,33 +1505,44 @@ def _step_cost(
     nxt: Square,
     *,
     dash: bool,
+    surfaces: tuple[tuple[Square, int], ...] = (),
 ) -> tuple[int, bool, tuple[int, ...]] | None:
-    """``(cost of the whole route, can_end_there, carry)`` once *route* is
+    """``(cost of the whole route, can_end_there, carry)``, the carry with how
+    high the route ends, once *route* is
     extended by one step, priced with or without Dash throughout; ``None``
     if the step is refused or out of reach. The walk's own total is used,
     never a sum of step prices from different walks."""
-    probe = MoveIntent(route=(*route, nxt), dash=dash)
+    probe = MoveIntent(route=(*route, nxt), dash=dash, surfaces=surfaces)
     shifted = _with_mover_at(snap, profile.token_id, route[0])
     w = walk(shifted, shifted, profile, rules, probe, check_end=False, try_plain=False)
     if w.refused is not None or len(w.steps) != len(route):
         return None
-    if _can_end(shifted, profile, nxt):
-        return w.cost_ft, True, w.carry
-    if not _passable(shifted, profile, nxt):
+    z_ft = w.steps[-1].z_ft
+    if _can_end(shifted, profile, nxt, z_ft):
+        return w.cost_ft, True, (*w.carry, z_ft)
+    if not _passable(shifted, profile, nxt, z_ft):
         return None
-    return w.cost_ft, False, w.carry
+    return w.cost_ft, False, (*w.carry, z_ft)
 
 
-def _with_mover_at(snap: Snapshot, token_id: str, square: Square) -> Snapshot:
+def _with_mover_at(
+    snap: Snapshot,
+    token_id: str,
+    square: Square,
+    route: tuple[Square, ...] = (),
+    surfaces: tuple[tuple[Square, int], ...] = (),
+) -> Snapshot:
+    """*snap* with the mover on *square*, as high as walking *route* there
+    leaves it."""
     token = snap.token(token_id)
     if token is None or token.square == square:
         return snap
+    way = route if route and route[-1] == square else (square,)
+    z = heights.crossing_heights(snap, token, way, dict(surfaces))[-1]
+    moved = heights.at_height(snap, token, square, z)
     return snap.model_copy(
         update={
-            "tokens": tuple(
-                t.model_copy(update={"square": square}) if t.token_id == token_id else t
-                for t in snap.tokens
-            )
+            "tokens": tuple(moved if t.token_id == token_id else t for t in snap.tokens)
         }
     )
 
@@ -1391,6 +1570,58 @@ class WordsRoute:
     #: words ("via the mill door") is the way the move takes, not one picked
     #: among the area's known ways (issue #211, Codex round 12).
     ways: tuple[str, ...] = ()
+    #: As :attr:`MoveIntent.surfaces`, when the words say on top of or
+    #: beneath something raised.
+    surfaces: tuple[tuple[Square, int], ...] = ()
+
+
+#: What the words before a balcony say of which side of it is meant.
+_ONTO = re.compile(
+    r"\b(?:onto|on to|up to|atop|on top of|climb(?:s|ing)?|mounts?)(?:\s+the)?\s*$"
+)
+_BENEATH = re.compile(r"\b(?:under|underneath|beneath|below)(?:\s+the)?\s*$")
+
+
+def _onto_or_beneath(
+    lowered: str, player: Snapshot, mover: Token, origin: Square
+) -> tuple[str, Square, tuple[tuple[Square, int], ...]] | None:
+    """The raised level the words say to go onto or beneath, as its name, the
+    square of it nearest *origin*, and the surface chosen on its squares. From
+    the other side of it, another of its squares: the mover goes round."""
+    found: list[tuple[int, str, Level, bool]] = []
+    for lv in player.levels:
+        if lv.underside_ft is None or not lv.label or not lv.squares:
+            continue
+        for m in re.finditer(rf"\b{re.escape(lv.label.lower())}\b", lowered):
+            before = lowered[: m.start()]
+            if _ONTO.search(before):
+                found.append((m.start(), lv.label, lv, True))
+            elif _BENEATH.search(before):
+                found.append((m.start(), lv.label, lv, False))
+    if not found:
+        return None
+    _, name, level, onto = max(found, key=lambda f: f[0])
+    open_ = [s for s in level.squares if player.char(s) not in "# "]
+    here = heights.z_of(player, mover)
+    if origin in open_ and (here == level.height_ft) is not onto:
+        others = [s for s in open_ if s != origin]
+    else:
+        others = open_
+    if not others:
+        return None
+
+    def near(s: Square) -> tuple[int, int, Square]:
+        across, down = abs(s[0] - origin[0]), abs(s[1] - origin[1])
+        return max(across, down), across + down, s
+
+    goal = min(others, key=near)
+    return (
+        name,
+        goal,
+        tuple(
+            (s, level.height_ft if onto else heights.floor_ft(player, s)) for s in open_
+        ),
+    )
 
 
 def _targets(player: Snapshot) -> list[tuple[str, Square | Feature | Area]]:
@@ -1462,15 +1693,22 @@ def route_from_words(
         found.append((m.start(), m.group(1).upper(), square, via, None))
     found.sort(key=lambda f: f[0])
     goals = [f for f in found if not f[3]]
+    surfaces: tuple[tuple[Square, int], ...] = ()
+    raised = _onto_or_beneath(lowered, player, mover, mover.square)
     if not goals:
-        return None
+        if raised is None:
+            return None
+        goals = [(len(lowered), raised[0], raised[1], False, None)]
     dest = goals[-1]
+    if raised is not None and any(s == dest[2] for s, _ in raised[2]):
+        # "Onto the gallery at H5" names the square and the side of it.
+        surfaces = raised[2]
     waypoints = [f for f in found if f[3]]
     route: tuple[Square, ...] = (mover.square,)
     legs = [*waypoints] if dest[4] is not None else [*waypoints, dest]
     for _, _, square, _, _ in legs:
         assert square is not None  # noqa: S101 — only a coarse area has none
-        leg = _leg(player, profile, rules, route, square)
+        leg = _leg(player, profile, rules, route, square, surfaces)
         route = (*route, *leg)
     return WordsRoute(
         route=route,
@@ -1480,6 +1718,7 @@ def route_from_words(
         disengage=bool(re.search(r"\bdisengag", lowered)),
         area=dest[4],
         ways=tuple(f for _, f in sorted(named)),
+        surfaces=surfaces,
     )
 
 
@@ -1493,8 +1732,12 @@ def _approach(player: Snapshot, feature: Feature, origin: Square) -> Square | No
     """The square a mover heads for to reach *feature*: beside a door on the
     mover's side, else the nearest open square beside the feature."""
     if feature.edge is not None:
-        a, b = feature.edge.sides()
-        options = [s for s in (a, b) if player.on_map(s) and player.char(s) not in "# "]
+        options = [
+            s
+            for sides in door_sides(feature)
+            for s in sides
+            if player.on_map(s) and player.char(s) not in "# "
+        ]
         if not options:
             return None
         return min(options, key=lambda s: (chebyshev(s, origin), s))
@@ -1521,6 +1764,7 @@ def _leg(
     rules: MovementRules,
     so_far: tuple[Square, ...],
     goal: Square,
+    surfaces: tuple[tuple[Square, int], ...] = (),
 ) -> tuple[Square, ...]:
     start = so_far[-1]
     if start == goal:
@@ -1528,11 +1772,17 @@ def _leg(
     line = _line(start, goal)
     shifted = _with_mover_at(player, profile.token_id, so_far[0])
     roomy = _roomy(profile)
-    trial = walk(shifted, shifted, roomy, rules, MoveIntent(route=(*so_far, *line)))
+    trial = walk(
+        shifted,
+        shifted,
+        roomy,
+        rules,
+        MoveIntent(route=(*so_far, *line), surfaces=surfaces),
+    )
     if trial.refused is None:
         return line
-    moved = _with_mover_at(player, profile.token_id, start)
-    best = _reachable(moved, roomy, rules, start)
+    moved = _with_mover_at(player, profile.token_id, start, so_far, surfaces)
+    best = _reachable(moved, roomy, rules, start, surfaces)
     if goal in best:
         return best[goal][1][1:]
     return line  # refused at Send with a player-safe reason
@@ -1652,6 +1902,8 @@ def _player_reason(stopped_by: str | None) -> str | None:
         # Issue #211: the way into a sketched area is built for a creature
         # two or more sizes smaller than the mover.
         "narrow": "the way in is too narrow",
+        # The way in is beneath the balcony the mover is on.
+        "above": "the way in is below you",
     }.get(kind, kind)
 
 
@@ -1753,7 +2005,11 @@ def resolve(
         mover = truth.token(profile.token_id)
         assert mover is not None  # noqa: S101 — planned found the mover
         while kept and footprint_free(
-            truth, mover, w.steps[kept - 1].square, sharing=profile.dead
+            truth,
+            mover,
+            w.steps[kept - 1].square,
+            sharing=profile.dead,
+            z_ft=w.steps[kept - 1].z_ft,
         ):
             kept -= 1
         w = replace(
@@ -1792,18 +2048,36 @@ def resolve(
         )
         consequences.append(Consequence(kind="door_opened", detail=door))
     if len(travelled) > 1:
+        ends = w.steps[-1].z_ft
+        walker = truth.token(profile.token_id)
+        if w.pit_id is not None and walker is not None:
+            ends = _fallen_ft(truth, walker, travelled[-1], ends)
+        bodies = tuple(
+            t.token_id
+            for t in _others_at(truth, profile, travelled[-1], ends)
+            if _a_body(profile, t)
+        )
+        chosen = _record_heights(truth, profile, w, travelled)
         updates.append(
             MoveToken(
                 base_revision=revision,
                 token_id=profile.token_id,
                 route=travelled,
-                sharing=tuple(
-                    t.token_id
-                    for t in _others_at(truth, profile, travelled[-1])
-                    if _a_body(profile, t)
-                ),
+                sharing=bodies,
+                **chosen,
             )
         )
+        if chosen and chosen["z_ft"][-1] != ends:
+            # The step or jump ends over the pit; the fall takes them down.
+            updates.append(
+                SetElevation(
+                    base_revision=revision,
+                    token_id=profile.token_id,
+                    z_ft=ends,
+                    sharing=bodies,
+                    judged=True,
+                )
+            )
     citations = [CITATIONS["entering_a_square"]]
     if any(s.difficult for s in w.steps):
         citations.append(CITATIONS["difficult_terrain_cost"])
@@ -1848,6 +2122,35 @@ def resolve(
         citations=tuple(dict.fromkeys(citations)),
         fall=fall,
     )
+
+
+def _fallen_ft(truth: Snapshot, mover: Token, square: Square, z_ft: int) -> int:
+    """Where *mover* lands that steps onto *square* at *z_ft* over a pit."""
+    placed = heights.at_height(truth, mover, square, z_ft)
+    under = heights.surface_under(truth, placed)
+    return z_ft if under is None else under
+
+
+def _record_heights(
+    truth: Snapshot, profile: MoverProfile, w: Walk, travelled: tuple[Square, ...]
+) -> dict[str, Any]:
+    """The heights the record needs with a move on foot: none where walking
+    the route takes the same surfaces anyway, else the surface at each square,
+    as the mover chose them. A step or a jump onto a pit ends over it, before
+    the fall."""
+    mover = truth.token(profile.token_id)
+    if mover is None or not w.steps:
+        return {}
+    # Over a pit no one has found, the record has them in the air.
+    aloft = heights.is_aloft(truth, mover)
+    if not aloft and not truth.levels:
+        return {}
+    z = [heights.z_of(truth, mover) or 0]
+    for s in w.steps:
+        z += [z[-1]] * len(s.through) + [s.z_ft]
+    if not aloft and heights.crossing_heights(truth, mover, travelled) == tuple(z):
+        return {}
+    return {"z_ft": tuple(z), "judged": True}
 
 
 def fall_request(depth_ft: int, roller: tuple[str, str]) -> RollRequest:

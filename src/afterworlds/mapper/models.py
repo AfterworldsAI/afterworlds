@@ -29,6 +29,13 @@ Walls sit on grid lines. ``hwalls`` holds ``height + 1`` strings of
 square ``(c, r)`` (``r == height`` is the bottom edge). ``vwalls`` holds
 ``height`` strings of ``width + 1`` characters: ``vwalls[r][c] == "|"`` is a
 wall on the line left of square ``(c, r)``.
+
+Heights are exact, absolute feet above the map's datum: the floor is 0, a
+raised level's top ``+height_ft``, a pit's floor ``-depth_ft``. A height the
+story never gave is left out (``None``) and reported as unknown, never
+guessed; :mod:`afterworlds.mapper.heights` reads them. Each height field is
+left out of the record while unset, so a map without any keeps its exact
+content and hash.
 """
 
 from __future__ import annotations
@@ -52,6 +59,13 @@ SIZES = ("tiny", "small", "medium", "large", "huge", "gargantuan")
 Size = Literal["tiny", "small", "medium", "large", "huge", "gargantuan"]
 
 Square = tuple[int, int]
+#: The height of something's top: feet, or all the way up.
+Top = int | Literal["full"]
+
+
+def _unset(value: object) -> bool:
+    """A height field nothing has set: left out of the record."""
+    return value is None
 
 
 class _Frozen(BaseModel):
@@ -74,6 +88,12 @@ class Edge(_Frozen):
             return (self.col, self.row - 1), (self.col, self.row)
         return (self.col - 1, self.row), (self.col, self.row)
 
+    def along(self, steps: int) -> Edge:
+        """The grid line *steps* further along the same line (east, south)."""
+        if self.orient == "h":
+            return Edge(orient="h", col=self.col + steps, row=self.row)
+        return Edge(orient="v", col=self.col, row=self.row + steps)
+
 
 FeatureKind = Literal[
     "door",
@@ -88,9 +108,13 @@ FeatureKind = Literal[
     "stairs",
     "trap",
     "light_source",
+    "beam",
     "other",
 ]
 DOOR_KINDS = frozenset({"door", "secret_door", "portcullis"})
+#: A door the story gives no size (Owner decision, Dec 30).
+DOOR_WIDTH_FT = 5
+DOOR_HEIGHT_FT = 7
 DOOR_STATES = frozenset({"open", "closed", "locked", "broken"})
 TRAP_STATES = frozenset({"armed", "sprung", "disarmed"})
 
@@ -100,8 +124,21 @@ class Feature(_Frozen):
     kind: FeatureKind
     label: str = ""
     squares: tuple[Square, ...] = ()
-    #: A door's grid line.
+    #: A door's grid line; for a door wider than one square, the first of
+    #: its lines (west or north end; :func:`door_lines` gives them all).
     edge: Edge | None = None
+    #: A door's opening, as the story sized it: how wide, and how high above
+    #: its sill (``bottom_ft``, or the floor it opens on). Whether a creature
+    #: squeezes through is Sojourn's. Left out, it is :data:`DOOR_WIDTH_FT`
+    #: by :data:`DOOR_HEIGHT_FT`.
+    width_ft: int | None = Field(default=None, ge=1, le=200, exclude_if=_unset)
+    height_ft: int | None = Field(default=None, ge=1, le=500, exclude_if=_unset)
+    #: The underside of something held up off the floor (a beam, a hanging
+    #: cage), or a door's raised sill. Not set for a thing on the floor.
+    bottom_ft: int | None = Field(default=None, exclude_if=_unset)
+    #: The top of something a creature can't step through; not set while the
+    #: story hasn't said.
+    top_ft: Top | None = Field(default=None, exclude_if=_unset)
     blocks_step: bool = False
     blocks_sight: Literal["none", "partial", "full"] = "none"
     #: How much of a creature-sized square it screens, as geometry; not a
@@ -112,6 +149,44 @@ class Feature(_Frozen):
     state: str | None = None
     emits_light: bool = False
     hidden: bool = False
+
+    @model_validator(mode="after")
+    def _heights_fit(self) -> Feature:
+        if self.kind not in DOOR_KINDS and (self.width_ft or self.height_ft):
+            raise ValueError("only a door has an opening's width and height")
+        if (
+            self.bottom_ft is not None
+            and isinstance(self.top_ft, int)
+            and self.top_ft <= self.bottom_ft
+        ):
+            raise ValueError("a thing's top is above its underside")
+        return self
+
+
+def door_width_squares(width_ft: int | None) -> int:
+    """How many squares wide a door of *width_ft* is drawn: the nearest
+    whole number, at least one (an 8-ft gate takes two, a 3-ft door one)."""
+    return 1 if width_ft is None else max(1, (2 * width_ft + 5) // 10)
+
+
+def door_size(feature: Feature) -> tuple[int, int]:
+    """``(width, height)`` of a door's opening in feet."""
+    return feature.width_ft or DOOR_WIDTH_FT, feature.height_ft or DOOR_HEIGHT_FT
+
+
+def door_lines(feature: Feature) -> tuple[Edge, ...]:
+    """Every grid line *feature*'s opening takes, in order; empty for a thing
+    set in no wall."""
+    if feature.edge is None:
+        return ()
+    return tuple(
+        feature.edge.along(i) for i in range(door_width_squares(feature.width_ft))
+    )
+
+
+def door_sides(feature: Feature) -> tuple[tuple[Square, Square], ...]:
+    """The two squares each of a door's lines separates."""
+    return tuple(e.sides() for e in door_lines(feature))
 
 
 class Pit(_Frozen):
@@ -158,11 +233,17 @@ class Level(_Frozen):
     surface: str = ""
     area_id: str | None = None
     along: Side | None = None
+    #: The underside of a level with open space beneath it (a balcony, a
+    #: bridge). A dais, stage or ledge without one is solid to the floor; a
+    #: balcony or platform without one leaves the space beneath unknown.
+    underside_ft: int | None = Field(default=None, ge=1, exclude_if=_unset)
 
     @model_validator(mode="after")
     def _placed_somewhere(self) -> Level:
         if not self.squares and self.area_id is None:
             raise ValueError("a level without squares names the area it is in")
+        if self.underside_ft is not None and self.underside_ft >= self.height_ft:
+            raise ValueError("a level's top is above its underside")
         return self
 
 
@@ -180,6 +261,10 @@ class Token(_Frozen):
     footprint: int = Field(default=1, ge=1, le=4)
     carries_light: bool = False
     hidden: bool = False
+    #: The bottom of its space, in feet, when it isn't standing on the top of
+    #: its square: in the air, or on the floor beneath a balcony. ``None``
+    #: for every creature that stands on its square's surface.
+    z_ft: int | None = Field(default=None, exclude_if=_unset)
 
 
 class Area(_Frozen):
@@ -192,6 +277,17 @@ class Area(_Frozen):
     #: ``(col, row, width, height)`` reserved on the grid.
     bounds: tuple[int, int, int, int]
     description: str = ""
+    #: How high the ceiling is. Indoors without one is unknown, never open;
+    #: outdoors without one is open sky.
+    ceiling_ft: int | None = Field(default=None, ge=1, exclude_if=_unset)
+    #: An indoor space the story left open to the sky (a roofless hall).
+    open_above: bool = Field(default=False, exclude_if=lambda v: not v)
+
+    @model_validator(mode="after")
+    def _one_ceiling(self) -> Area:
+        if self.open_above and self.ceiling_ft is not None:
+            raise ValueError("a space open above has no ceiling height")
+        return self
 
     def squares(self) -> list[Square]:
         c0, r0, w, h = self.bounds
@@ -200,6 +296,13 @@ class Area(_Frozen):
     def contains(self, square: Square) -> bool:
         c0, r0, w, h = self.bounds
         return c0 <= square[0] < c0 + w and r0 <= square[1] < r0 + h
+
+
+class WallTop(_Frozen):
+    """How high the wall on one grid line reaches, where the story said."""
+
+    edge: Edge
+    top_ft: Top
 
 
 class Zone(_Frozen):
@@ -230,6 +333,8 @@ class CoarsePlacement(_Frozen):
     zone_id: str
     at: str | None = None
     text: str = ""
+    #: How far above the surface it is, for a creature told of in the air.
+    height_ft: int | None = Field(default=None, ge=1, exclude_if=_unset)
 
 
 class CoarseLayer(_Frozen):
@@ -261,6 +366,9 @@ class Snapshot(_Frozen):
     #: said, never a light level: whether shade is Dim Light, and who stands
     #: in sunlight, stay the GameMaster's calls (CRD Issue 15d).
     sun: tuple[str, ...] = Field(default=(), exclude_if=lambda v: not v)
+    #: Walls whose height the story gave. A wall of an indoor space without
+    #: one reaches its ceiling; an outdoor one's height is unknown.
+    wall_tops: tuple[WallTop, ...] = Field(default=(), exclude_if=lambda v: not v)
 
     @model_validator(mode="after")
     def _sun_fits(self) -> Snapshot:
@@ -301,9 +409,20 @@ class Snapshot(_Frozen):
 
     def door_at(self, edge: Edge) -> Feature | None:
         return next(
-            (f for f in self.features if f.kind in DOOR_KINDS and f.edge == edge),
+            (
+                f
+                for f in self.features
+                if f.kind in DOOR_KINDS and edge in door_lines(f)
+            ),
             None,
         )
+
+    def wall_top(self, edge: Edge) -> Top | None:
+        """The height the story gave the wall on *edge*, if it gave one."""
+        return next((w.top_ft for w in self.wall_tops if w.edge == edge), None)
+
+    def level(self, level_id: str) -> Level | None:
+        return next((lv for lv in self.levels if lv.level_id == level_id), None)
 
     def pit_at(self, square: Square) -> Pit | None:
         return next((p for p in self.pits if square in p.squares), None)
@@ -397,6 +516,8 @@ class AddArea(_Update):
     #: west) the new area must span, as for a door already drawn there;
     #: centred on ``beside`` when not given.
     across: int | None = Field(default=None, ge=0)
+    ceiling_ft: int | None = Field(default=None, ge=1)
+    open_above: bool = False
 
     @model_validator(mode="after")
     def _side_with_beside(self) -> AddArea:
@@ -470,7 +591,13 @@ class RemoveToken(_Update):
 
 class MoveToken(_Update):
     """Geometry check only: each step adjacent, nothing solid entered, end
-    square free. Legality and cost were Sojourn's."""
+    square free. Legality and cost were Sojourn's.
+
+    With ``z_ft``, one height a square, the token passes through the air (or
+    onto and under raised levels) at those heights, and a square may repeat
+    for a step straight up or down. Without it the token walks the surfaces
+    it stands on; a token in the air can't be moved that way, so no move
+    lands one by leaving its height out."""
 
     op: Literal["move_token"] = "move_token"
     token_id: str
@@ -478,6 +605,67 @@ class MoveToken(_Update):
     #: Tokens the end square may share, as Sojourn judged: a dead creature's
     #: body holds no space (issue #211). The mapper only checks the rest.
     sharing: tuple[str, ...] = ()
+    z_ft: tuple[int, ...] | None = Field(default=None, exclude_if=_unset)
+    #: The story already said the creature goes this way, so a height the map
+    #: doesn't hold doesn't refuse it; what the map does hold still does.
+    judged: bool = Field(default=False, exclude_if=lambda v: not v)
+
+    @model_validator(mode="after")
+    def _a_height_a_square(self) -> MoveToken:
+        if self.z_ft is not None and len(self.z_ft) != len(self.route):
+            raise ValueError("a flying move gives one height for each square")
+        return self
+
+
+class SetElevation(_Update):
+    """The token goes straight up or down in its square (take-off, landing,
+    a fall's end). ``None`` puts it on the surface beneath it."""
+
+    op: Literal["set_elevation"] = "set_elevation"
+    token_id: str
+    z_ft: int | None = None
+    #: As :attr:`MoveToken.sharing`.
+    sharing: tuple[str, ...] = ()
+    #: As :attr:`MoveToken.judged`.
+    judged: bool = Field(default=False, exclude_if=lambda v: not v)
+
+
+class SetCeiling(_Update):
+    """How high a space's ceiling is, or that it has none (the Planner's
+    height for a new space, or the GameMaster's answer)."""
+
+    op: Literal["set_ceiling"] = "set_ceiling"
+    area_id: str
+    ceiling_ft: int | None = Field(default=None, ge=1)
+    open_above: bool = False
+
+    @model_validator(mode="after")
+    def _one_answer(self) -> SetCeiling:
+        if self.open_above == (self.ceiling_ft is not None):
+            raise ValueError("give a ceiling's height or say it is open above")
+        return self
+
+
+class SetExtent(_Update):
+    """The sizes of a thing, a door or a raised level the story has settled:
+    only the ones given change. A door takes ``width_ft`` and ``height_ft``
+    (and ``bottom_ft`` for a raised sill); a thing ``top_ft`` and
+    ``bottom_ft``; a level ``bottom_ft``, its underside."""
+
+    op: Literal["set_extent"] = "set_extent"
+    thing_id: str
+    width_ft: int | None = Field(default=None, ge=1, le=200)
+    height_ft: int | None = Field(default=None, ge=1, le=500)
+    bottom_ft: int | None = None
+    top_ft: Top | None = None
+
+
+class SetWallTop(_Update):
+    """How high the wall on these grid lines reaches."""
+
+    op: Literal["set_wall_top"] = "set_wall_top"
+    edges: tuple[Edge, ...] = Field(min_length=1)
+    top_ft: Top
 
 
 class SetFeatureState(_Update):
@@ -553,6 +741,10 @@ SpatialUpdate = Annotated[
     | PlaceToken
     | RemoveToken
     | MoveToken
+    | SetElevation
+    | SetCeiling
+    | SetExtent
+    | SetWallTop
     | SetFeatureState
     | AddFeature
     | RemoveFeature

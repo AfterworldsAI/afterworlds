@@ -273,3 +273,38 @@ def test_a_branching_route_is_refused_for_geometry(client: Any) -> None:
     )
     assert stale.status_code == 409
     assert stub.calls == []
+
+
+def _fly(client: Any, story: str, z_ft: list[int]) -> Any:
+    view = client.get(f"/api/stories/{story}/scene").json()
+    path = {"squares": STRAIGHT, "z_ft": z_ft, "view_hash": view["view_hash"]}
+    return client.post(
+        f"/api/stories/{story}/turns",
+        json={"user_input": "I fly.", "move_path": path},
+    )
+
+
+def test_a_drawn_flight_reaches_a_branching_turn(client: Any) -> None:
+    """ADR-015 Decision 15: a height for every square, or none at all."""
+    story, stub = _branching_story(client)
+    assert client.get(f"/api/stories/{story}/scene").json()["allowance"]["flying"]
+    climb = [min(5 * i, 10) for i in range(len(STRAIGHT))]
+    resp = _fly(client, story, climb)
+    assert resp.status_code == 200, resp.text
+    [call] = stub.calls
+    assert call["drawn_route"].z_ft == tuple(climb)
+    short = _fly(client, story, climb[:-1])
+    assert short.status_code == 422
+    assert short.json()["error_code"] == "validation_failed"
+
+
+def test_rpg_mode_takes_no_drawn_flight_yet(client: Any) -> None:
+    story = _rpg_story(client)
+    _seed_scene(client, story)
+    _seed_hosted(client)
+    stub = _stub(client)
+    assert not client.get(f"/api/stories/{story}/scene").json()["allowance"]["flying"]
+    resp = _fly(client, story, [min(5 * i, 10) for i in range(len(STRAIGHT))])
+    assert resp.status_code == 422, resp.text
+    assert resp.json()["error_code"] == "route_refused"
+    assert stub.calls == []

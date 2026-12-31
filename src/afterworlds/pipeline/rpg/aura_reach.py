@@ -23,8 +23,8 @@ contradicted when:
   earlier operation of the Turn that could change it).
 
 Reaches are read from ``monsters-A-Z.md`` (line per entry). Distance is the
-map's grid distance between the nearest squares of the two tokens
-(:func:`.mapper.geometry.distance_ft`).
+map's between the two tokens' spaces, up and down included
+(:func:`.mapper.heights.distance_between_ft`).
 
 **Stale map.** The orchestrator passes the map as the Turn's move left it
 (:class:`Placement`). A token an earlier operation of the Turn can move, or
@@ -117,7 +117,9 @@ class Placement:
         one, other = self.token(a), self.token(b)
         if one is None or other is None:
             return None
-        return _feet(one, other)
+        from afterworlds.mapper.heights import distance_between_ft
+
+        return distance_between_ft(self.snapshot, one, other)
 
     def hidden(self, subjects: Iterable[TurnSubject]) -> bool:
         """Whether any of *subjects* has a token the party's projection
@@ -135,17 +137,21 @@ class Placement:
         """Whether some square of *a* is within *feet* of some square of *b*
         along a line no wall, solid or full cover blocks (corners count as
         blocking): Total Cover is then not on every line."""
-        from afterworlds.mapper.geometry import distance_ft, sight_line
+        from afterworlds.mapper.geometry import sight_line
+        from afterworlds.mapper.heights import span_ft
         from afterworlds.mapper.models import token_squares
 
         one, other = self.token(a), self.token(b)
         if one is None or other is None:
             return False
+        first, second = span_ft(self.snapshot, one), span_ft(self.snapshot, other)
         for s in token_squares(one):
             for t in token_squares(other):
-                if distance_ft(s, t) > feet:
+                line = sight_line(
+                    self.snapshot, s, t, origin_ft=first, target_ft=second
+                )
+                if line.distance_ft > feet:
                     continue
-                line = sight_line(self.snapshot, s, t)
                 if line.clear and line.obstruction != "full" and not line.corners:
                     return True
         return False
