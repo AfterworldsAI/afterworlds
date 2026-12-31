@@ -351,6 +351,8 @@ def path_refusal(
             # A judged walk was already checked by whoever judged it, on
             # what its walker knew.
             if not judged:
+                if _wall_beside(snap, a, b, token.footprint):
+                    return i, WALL
                 if found.corner_blocked:
                     return i, CORNER
                 if found.obstacle is not None and found.obstacle.blocks:
@@ -410,6 +412,25 @@ def _on_foot(snap: Snapshot, a: Point, b: Point, body: int) -> str | None:
     if heights.above_doorway(snap, edge, body, a.z_ft, b.z_ft):
         return WALL
     return None
+
+
+def _wall_beside(snap: Snapshot, a: Point, b: Point, footprint: int) -> bool:
+    """Whether any square of a wide creature steps through a wall on foot;
+    going through a doorway, the wall to either side isn't one it crosses."""
+    dc, dr = b.square[0] - a.square[0], b.square[1] - a.square[1]
+    if footprint == 1 or (dc and dr):
+        return False
+    pairs = [
+        (Point(s, a.z_ft), Point((s[0] + dc, s[1] + dr), b.z_ft))
+        for s in _squares(a.square, footprint)
+    ]
+    doorways = [
+        p
+        for p in pairs
+        if heights.opening(snap, edge_between(p[0].square, p[1].square)) is not None
+    ]
+    body = heights.body_ft(footprint)
+    return any(_on_foot(snap, s, t, body) == WALL for s, t in doorways or pairs)
 
 
 def _worse(a: bool | None, b: bool | None) -> bool | None:

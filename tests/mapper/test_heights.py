@@ -425,6 +425,32 @@ def test_a_wide_door_opens_on_every_square_it_spans() -> None:
     assert "wall" in refused(shut, move("E5 E6"), move("E6 F6"))
 
 
+def test_a_wide_creature_on_foot_meets_a_wall_with_any_of_its_squares() -> None:
+    """Codex review of PR 267: every line its space crosses counts, up a step
+    too, but for the wall beside a doorway it squeezes through."""
+    ogre = token("hero", "E4", 0, "party", footprint=2)
+    beyond = [Edge(orient="v", col=6, row=r) for r in (3, 4)]
+    step_up = Level(
+        level_id="step",
+        kind="dais",
+        label="step",
+        squares=((6, 3), (6, 4)),
+        height_ft=5,
+    )
+    for levels, z_ft in (((), (0, 0)), ((step_up,), (0, 5))):
+        # The wall beyond its second row only: E5 and F5 to G5.
+        half = put(wall(ground(indoors=True), beyond[1]), ogre, levels=levels)
+        assert "wall" in refused(half, move("E4 F4", *z_ft))
+        door_there = door().model_copy(update={"edge": beyond[0]})
+        opened = put(
+            wall(ground(indoors=True), *beyond),
+            ogre,
+            features=(door_there,),
+            levels=levels,
+        )
+        assert do(opened, move("E4 F4", *z_ft)).token("hero").square == (5, 3)  # type: ignore[union-attr]
+
+
 def test_widening_a_door_takes_the_wall_beside_it() -> None:
     snap = put(
         wall(ground(indoors=True), LINE.along(-1), LINE),
