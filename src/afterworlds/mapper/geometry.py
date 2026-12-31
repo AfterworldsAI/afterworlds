@@ -442,7 +442,8 @@ class _Relief:
         """What stops the line from *eye* feet at the first cell to *aim* at
         the last, or ``None``. *own* names levels that don't count: the ones
         the square aimed at belongs to. Without *flat*, what a flat map blocks
-        too is left out; without *ends*, so are the ends of walls."""
+        too is left out, but for a thing wholly above or below whoever is at
+        either end of the line; without *ends*, so are the ends of walls."""
         last = len(cells) - 1
         for i, cell in enumerate(cells):
             parts = self.at(cell)
@@ -454,8 +455,12 @@ class _Relief:
             low, high = min(a, b), max(a, b) + 1e-9
             corner = not (cell[0] % 2 or cell[1] % 2)
             for p in parts:
-                if p.level in own or (p.flat and not flat):
+                if p.level in own:
                     continue
+                if p.flat and not flat:
+                    at = [eye] * (i == 0) + [aim] * (i == last)
+                    if not at or any(p.low < z < p.high for z in at):
+                        continue
                 if corner and p.what == "wall" and not ends:
                     continue
                 if low < p.high and p.low < high:
@@ -512,7 +517,13 @@ class _Sight:
             return False
         relief, cells = self.relief, _cells(self.viewer, square)
         placed = [p for c in cells for p in relief._placed(c)]
-        if shown and not relief.uneven and all(p.flat for p in placed):
+        ends = (cells[0], cells[-1])
+        if (
+            shown
+            and not relief.uneven
+            and all(p.flat for p in placed)
+            and not any(relief._placed(c) for c in ends)
+        ):
             return True
         crossed = any(p.flat for p in placed)
         for aim in aims:

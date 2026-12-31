@@ -1170,3 +1170,28 @@ def test_a_beam_of_unknown_underside_is_asked_about_beneath_a_balcony_too() -> N
         for z in heights.surfaces(snap, (5, 4)):
             [step] = flight_steps(snap, [Point((4, 4), z), Point((5, 4), z)])
             assert step.missing == ()
+
+
+@pytest.mark.parametrize("sight", ["full", "none"])
+def test_a_solid_beam_between_two_on_one_square_hides_them(sight: Any) -> None:
+    """Codex review of PR 267: straight up through what is overhead."""
+    beam_ = Feature(
+        feature_id="beam",
+        kind="beam",
+        squares=((4, 4),),
+        blocks_step=True,
+        blocks_sight=sight,
+        bottom_ft=8,
+        top_ft=10,
+    )
+    bat = token("bat", "E5", 15, "hostile")
+    snap = explored(put(ground(), HERO, bat, features=(beam_,)))
+    line = sight_between(snap, *snap.tokens)
+    assert line is not None and line.clear is (sight == "none")
+    assert bool(seen_squares(snap, *snap.tokens)) is (sight == "none")
+    assert bool(player_snapshot(snap).token("bat")) is (sight == "none")
+    # From the side the beam hides neither of them, nor its own square.
+    aside = token("elf", "A5", 0, "party")
+    for other in snap.tokens:
+        assert seen_squares(snap, aside, other)
+    assert (4, 4) in visible_squares(snap, (0, 4))
