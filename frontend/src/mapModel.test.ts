@@ -9,6 +9,7 @@ import {
   extendLegs,
   extendRoute,
   feetInTheAir,
+  footingsAt,
   heightNotes,
   label,
   moverSquare,
@@ -196,6 +197,44 @@ describe("heights on the map (issue #211, flight)", () => {
     ]);
     expect(said(over)).toBe("A1@0 B1@0 C1@10");
     expect(needsHeights(withGallery, over)).toBe(true);
+  });
+
+  it("doesn't walk beneath what is too low (Codex review of PR 267)", () => {
+    const [gallery] = withGallery.levels;
+    const low: MapSnapshot = {
+      ...withGallery,
+      levels: [{ ...gallery!, height_ft: 5, underside_ft: 4 }],
+    };
+    const squares = [sq("C1")];
+    for (const onTop of [undefined, true, false]) {
+      const path = pathOf(low, sq("B1"), 0, [{ squares, flyAt: null, onTop }]);
+      expect(said(path)).toBe("B1@0 C1@5");
+      expect(needsHeights(low, path)).toBe(false);
+    }
+    expect(footingsAt(low, sq("C1"))).toEqual([5]);
+    expect(footingsAt(withGallery, sq("C1"))).toEqual([0, 10]);
+    // 9 ft is room for a person and not for an ogre.
+    expect(footingsAt(withGallery, sq("C1"), 2)).toEqual([10]);
+  });
+
+  it("stands a wide creature on the highest of its squares", () => {
+    const { underside_ft, ...solid } = withGallery.levels[0]!;
+    expect(underside_ft).toBeDefined();
+    const step: MapSnapshot = {
+      ...FLAT,
+      levels: [{ ...solid, squares: [sq("B1")], height_ft: 5 }],
+    };
+    const ogre: MapToken = {
+      token_id: "o",
+      glyph: "o",
+      side: "neutral",
+      square: sq("A1"),
+      footprint: 2,
+    };
+    expect(tokenHeight(step, ogre)).toBe(5);
+    expect(feetInTheAir(step, ogre)).toBe(0);
+    expect(feetInTheAir(step, { ...ogre, z_ft: 15 })).toBe(10);
+    expect(needsHeights(step, [{ square: sq("A1"), z: 5 }], 2)).toBe(false);
   });
 
   it("knows who is in the air and who is beneath", () => {

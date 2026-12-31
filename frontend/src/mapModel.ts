@@ -462,6 +462,8 @@ export function moverSquare(
 
 // -- heights (issue #211, flight) -------------------------------------------
 
+/** How far across a square is, and how high a creature filling one. */
+const FEET_PER_SQUARE = 5;
 /** How far one step through the air may rise or sink, in feet. */
 export const FLIGHT_STEP_FT = 5;
 /** The most squares one move may hold, as the server accepts. */
@@ -488,26 +490,78 @@ export function surfacesAt(snap: MapSnapshot, sq: Square): number[] {
   return [...new Set([floor, ...over])].sort((a, b) => a - b);
 }
 
-/** The surface beneath someone at *z* ft over *sq*. */
-export function surfaceBelow(snap: MapSnapshot, sq: Square, z: number): number {
-  const found = surfacesAt(snap, sq);
-  const under = found.filter((h) => h <= z);
-  return under[under.length - 1] ?? found[0] ?? 0;
+/** The squares on the map beneath someone *footprint* squares across whose
+ * north-west square is *sq*. */
+function squaresUnder(
+  snap: MapSnapshot,
+  sq: Square,
+  footprint: number,
+): Square[] {
+  const out: Square[] = [];
+  for (let r = sq[1]; r < sq[1] + footprint; r++)
+    for (let c = sq[0]; c < sq[0] + footprint; c++)
+      if (c < snap.width && r < snap.height) out.push([c, r]);
+  return out;
+}
+
+/** The surface beneath someone at *z* ft over *sq*: the highest of those
+ * under their squares. */
+export function surfaceBelow(
+  snap: MapSnapshot,
+  sq: Square,
+  z: number,
+  footprint = 1,
+): number {
+  const each = squaresUnder(snap, sq, footprint).map((s) => {
+    const found = surfacesAt(snap, s);
+    const under = found.filter((h) => h <= z);
+    return under[under.length - 1] ?? found[0] ?? 0;
+  });
+  return each.length > 0 ? Math.max(...each) : 0;
+}
+
+/** The heights a walker *footprint* squares across can stand at on *sq*,
+ * lowest first: each surface with the space above it for their whole body.
+ * Where none has, the top one, as on the server. */
+export function footingsAt(
+  snap: MapSnapshot,
+  sq: Square,
+  footprint = 1,
+): number[] {
+  const squares = squaresUnder(snap, sq, footprint);
+  const each = squares.flatMap((s) => surfacesAt(snap, s));
+  const body = footprint * FEET_PER_SQUARE;
+  const fits = (z: number) =>
+    !squares.some((s) =>
+      snap.levels.some(
+        (lv) =>
+          lv.underside_ft !== undefined &&
+          holds(lv.squares, s) &&
+          lv.height_ft > (surfacesAt(snap, s)[0] ?? 0) &&
+          lv.underside_ft < z + body &&
+          z < lv.height_ft,
+      ),
+    );
+  const options = [
+    ...new Set(each.map((h) => surfaceBelow(snap, sq, h, footprint))),
+  ]
+    .filter(fits)
+    .sort((a, b) => a - b);
+  return options.length > 0 ? options : [Math.max(0, ...each)];
 }
 
 /** How high a token is; 0 for one with no square. */
 export function tokenHeight(snap: MapSnapshot, token: MapToken): number {
   if (token.z_ft !== undefined) return token.z_ft;
   if (token.square === null) return 0;
-  const found = surfacesAt(snap, token.square);
-  return found[found.length - 1] ?? 0;
+  return surfaceBelow(snap, token.square, Infinity, token.footprint);
 }
 
 /** How far above the surface below it a token is: 0 when it stands. */
 export function feetInTheAir(snap: MapSnapshot, token: MapToken): number {
   if (token.square === null) return 0;
   const z = tokenHeight(snap, token);
-  return z - surfaceBelow(snap, token.square, z);
+  return z - surfaceBelow(snap, token.square, z, token.footprint);
 }
 
 /** The raised level a token stands beneath, if any. */
@@ -515,11 +569,12 @@ export function overhead(snap: MapSnapshot, token: MapToken): MapLevel | null {
   const at = token.square;
   if (at === null || token.z_ft === undefined) return null;
   const z = token.z_ft;
+  const under = squaresUnder(snap, at, token.footprint ?? 1);
   return (
     snap.levels.find(
       (lv) =>
         lv.underside_ft !== undefined &&
-        holds(lv.squares, at) &&
+        under.some((s) => holds(lv.squares, s)) &&
         lv.underside_ft >= z,
     ) ?? null
   );
@@ -549,6 +604,7 @@ export function pathOf(
   start: Square,
   startZ: number,
   legs: Leg[],
+  footprint = 1,
 ): Point[] {
   const path: Point[] = [{ square: start, z: startZ }];
   let at = path[0] as Point;
@@ -562,7 +618,7 @@ export function pathOf(
     const goal = leg.flyAt;
     for (const square of leg.squares) {
       if (goal !== null) go(square, toward(goal));
-      else go(square, walkedHeight(snap, at, square, leg.onTop));
+      else go(square, walkedHeight(snap, at, square, footprint, leg.onTop));
     }
     while (goal !== null && at.z !== goal) go(at.square, toward(goal));
   }
@@ -575,11 +631,12 @@ function walkedHeight(
   snap: MapSnapshot,
   from: Point,
   square: Square,
+  footprint: number,
   onTop?: boolean,
 ): number {
   const pit = snap.pits.find((p) => holds(p.squares, square));
   if (pit && !(from.z < 0 && holds(pit.squares, from.square))) return from.z;
-  const found = surfacesAt(snap, square);
+  const found = footingsAt(snap, square, footprint);
   if (onTop === undefined || found.length === 1) return nearest(found, from.z);
   return (onTop ? found[found.length - 1] : found[0]) ?? 0;
 }
@@ -592,14 +649,19 @@ function nearest(found: number[], z: number): number {
 
 /** Whether a drawn move needs its heights sent: it leaves the ground, or
  * takes a surface a plain walk wouldn't. */
-export function needsHeights(snap: MapSnapshot, path: Point[]): boolean {
+export function needsHeights(
+  snap: MapSnapshot,
+  path: Point[],
+  footprint = 1,
+): boolean {
   const first = path[0];
   if (first === undefined) return false;
-  if (first.z !== surfaceBelow(snap, first.square, first.z)) return true;
+  if (first.z !== surfaceBelow(snap, first.square, first.z, footprint))
+    return true;
   let from = first;
   return path.slice(1).some((p) => {
     if (sameSquare(p.square, from.square)) return true;
-    const z = walkedHeight(snap, from, p.square);
+    const z = walkedHeight(snap, from, p.square, footprint);
     from = { square: p.square, z };
     return p.z !== z;
   });

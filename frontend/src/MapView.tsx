@@ -29,6 +29,7 @@ import {
   doorSquares,
   extendLegs,
   feetInTheAir,
+  footingsAt,
   FLIGHT_STEP_FT,
   heightNotes,
   label,
@@ -44,7 +45,6 @@ import {
   squaresOf,
   sunRuns,
   surfaceBelow,
-  surfacesAt,
   tokenHeight,
   traceRoute,
 } from "./mapModel";
@@ -749,18 +749,19 @@ export default function MapView({
   const start = moverSquare(snap, allowance);
   const mover = snap.tokens.find((t) => t.token_id === allowance?.token_id);
   const startZ = mover ? tokenHeight(snap, mover) : 0;
+  const wide = mover?.footprint ?? 1;
   const aloft = mover !== undefined && feetInTheAir(snap, mover) > 0;
   /** A move that hasn't been drawn yet: on foot, or as high as they are. */
   const fresh: Leg = { squares: [], flyAt: aloft ? startZ : null };
   const last = legs[legs.length - 1] ?? fresh;
   const path =
-    start && legs.length > 0 ? pathOf(snap, start, startZ, legs) : [];
+    start && legs.length > 0 ? pathOf(snap, start, startZ, legs, wide) : [];
   const route = path.map((p) => p.square);
   const tooLong = path.length > MAX_ROUTE_SQUARES;
   const at = path[path.length - 1] ?? null;
   const end = path.length > 1 && at ? at.square : null;
-  const withHeights = needsHeights(snap, path);
-  const upAtEnd = at ? at.z - surfaceBelow(snap, at.square, at.z) : 0;
+  const withHeights = needsHeights(snap, path, wide);
+  const upAtEnd = at ? at.z - surfaceBelow(snap, at.square, at.z, wide) : 0;
   const levelAtEnd = at
     ? snap.levels.find(
         (lv) =>
@@ -773,7 +774,7 @@ export default function MapView({
     at !== null &&
     last.flyAt === null &&
     levelAtEnd !== undefined &&
-    surfacesAt(snap, at.square).length > 1;
+    footingsAt(snap, at.square, wide).length > 1;
   const endsWhere =
     upAtEnd > 0
       ? `, ${upAtEnd} ft up in the air`
@@ -830,7 +831,7 @@ export default function MapView({
    * air; and on foot, which side of a balcony the move goes. */
   function heightControls() {
     const here = at ?? { square: start as Square, z: startZ };
-    const surface = surfaceBelow(snap, here.square, here.z);
+    const surface = surfaceBelow(snap, here.square, here.z, wide);
     const flying = last.flyAt !== null;
     return (
       <>
