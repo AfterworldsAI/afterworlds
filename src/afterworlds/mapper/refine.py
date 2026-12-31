@@ -23,7 +23,7 @@ import tcod.noise
 import tcod.random
 
 from afterworlds.mapper import coords, flight, heights
-from afterworlds.mapper.geometry import edge_between, edge_fact, sight_line
+from afterworlds.mapper.geometry import chebyshev, edge_between, edge_fact, sight_line
 from afterworlds.mapper.models import (
     DOOR_KINDS,
     FEET_PER_SQUARE,
@@ -197,14 +197,22 @@ def _refine(snap: Snapshot, u: RefineArea, seed: int) -> Snapshot:
         for p in snap.coarse.placements
         if p.token_id in placed and p.height_ft is not None
     }
-    staged = staged.model_copy(
-        update={
-            "tokens": tuple(
-                flight.raised(staged, t, up[t.token_id]) if t.token_id in up else t
-                for t in staged.tokens
+    for t in staged.tokens:
+        if t.token_id not in up or t.square is None:
+            continue
+        aloft = flight.raised(staged, t, up[t.token_id])
+        if aloft is None:
+            raise RefinementFailed(
+                f"{t.label or t.token_id} has no room {up[t.token_id]} ft up at"
+                f" {coords.label(t.square)}"
             )
-        }
-    )
+        staged = staged.model_copy(
+            update={
+                "tokens": tuple(
+                    aloft if x.token_id == t.token_id else x for x in staged.tokens
+                )
+            }
+        )
     for p in snap.coarse.placements:
         in_area = zone_area.get(p.zone_id) == area.area_id
         if in_area and p.token_id not in placed:
@@ -383,10 +391,34 @@ def _seeded_placements(
                 continue
             if any(not _beside(probe, sq, b) for b in near):
                 continue
+            if p.height_ft and flight.raised(probe, trial, p.height_ft) is None:
+                continue
             out[p.token_id] = sq
             taken.add(sq)
             break
     return out
+
+
+def clear_aloft(
+    snap: Snapshot, area: Area, token: Token, up_ft: int, near: str | None
+) -> Token | None:
+    """*token*, given a square of *area*, *up_ft* above it: there if that is
+    clear, else above the nearest square that is (beside *near*, when it is
+    given); ``None`` when none is."""
+    at = token.square
+    assert at is not None  # noqa: S101 — the caller placed it
+    for sq in sorted(area.squares(), key=lambda s: (chebyshev(s, at), s)):
+        trial = token.model_copy(update={"square": sq})
+        if near is not None and not _beside(snap, sq, near):
+            continue
+        try:
+            _check_room(snap, trial)
+        except RefinementFailed:
+            continue
+        aloft = flight.raised(snap, trial, up_ft)
+        if aloft is not None:
+            return aloft
+    return None
 
 
 def _beside_order(

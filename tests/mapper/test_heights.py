@@ -425,6 +425,14 @@ def test_a_wide_door_opens_on_every_square_it_spans() -> None:
     assert "wall" in refused(shut, move("E5 E6"), move("E6 F6"))
 
 
+def test_a_beam_told_only_its_underside_stops_whoever_its_underside_is_in() -> None:
+    beam = thing("beam", "F5", None).model_copy(update={"bottom_ft": 16})
+    snap = put(ground(), HERO, features=(beam,))
+    span = ((12, True), (16, True), (11, False), (17, None))
+    for low, meets in span:
+        assert heights.in_the_way(snap, beam, (5, 4), (low, low + 5)) is meets
+
+
 def test_a_wide_creature_on_foot_meets_a_wall_with_any_of_its_squares() -> None:
     """Codex review of PR 267: every line its space crosses counts, up a step
     too, but for the wall beside a doorway it squeezes through."""

@@ -387,14 +387,21 @@ def held_at(snap: Snapshot, token: Token) -> str | None:
     )
 
 
-def raised(snap: Snapshot, token: Token, up_ft: int) -> Token:
-    """*token*, standing where it is placed, *up_ft* above the surface there;
-    left standing where there isn't the space."""
+def raised(snap: Snapshot, token: Token, up_ft: int) -> Token | None:
+    """*token*, standing where it is placed, *up_ft* above the surface there,
+    or up against a known ceiling lower than that; ``None`` where something
+    else is in the way at that height."""
     under = heights.surface_under(snap, token)
     if token.square is None or under is None:
         return token
-    up = heights.at_height(snap, token, token.square, under + up_ft)
-    return token if held_at(snap, up) is not None else up
+    body = heights.body_ft(token.footprint)
+    areas = (snap.area_at(s) for s in token_squares(token))
+    ceilings = [a.ceiling_ft for a in areas if a is not None and a.ceiling_ft]
+    z = min([under + up_ft, *(c - body for c in ceilings)])
+    if z <= under:
+        return token
+    up = heights.at_height(snap, token, token.square, z)
+    return None if held_at(snap, up) is not None else up
 
 
 def _on_foot(snap: Snapshot, a: Point, b: Point, body: int) -> str | None:

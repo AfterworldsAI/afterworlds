@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from pydantic import TypeAdapter
 
 from afterworlds.mapper import heights
@@ -15,8 +16,8 @@ from afterworlds.mapper.models import (
     blank_snapshot,
 )
 from afterworlds.mapper.narration import PartyMember, Translation, translate
-from afterworlds.mapper.refine import refine_attempts
-from afterworlds.mapper.updates import apply_all
+from afterworlds.mapper.refine import refine_area, refine_attempts
+from afterworlds.mapper.updates import UpdateRefused, apply_all
 from afterworlds.mapper.views import player_snapshot, text_view
 from afterworlds.models.spatial_narration import PlannedHeights, SpatialReport
 
@@ -64,6 +65,78 @@ def _up(snap: Snapshot, label: str) -> int:
 
 
 # -- what the story says -------------------------------------------------------
+
+
+BEAMS = tuple(
+    {
+        "kind": "thing",
+        "name": f"{which} beam",
+        "room": "hall",
+        "what": "beam",
+        "underside_ft": 16,
+    }
+    for which in ("first", "second", "third", "fourth", "fifth", "sixth", "seventh")
+)
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_a_creature_in_the_air_is_given_a_square_clear_at_its_height(
+    seed: int,
+) -> None:
+    """Codex review of PR 267: never landed because a beam is in the way."""
+    bat = {"kind": "creature", "name": "bat", "room": "hall", "height_ft": 15}
+    sketch = _tell(HALL, *BEAMS, bat).snapshot
+    area = RefineArea(base_revision=0, area="hall", seed_placements=True)
+    drawn, _, reasons = refine_attempts(sketch, area, seed=seed)
+    assert drawn is not None, reasons
+    assert _up(drawn, "bat") == 15
+    # And once the room has squares.
+    empty, _, _ = refine_attempts(_tell(HALL, *BEAMS).snapshot, area, seed=seed)
+    assert empty is not None
+    told = translate(
+        empty, _REPORTS.validate_python([bat]), revision=0, seed=seed, party=KAEL
+    )
+    assert not told.refused
+    assert _up(told.snapshot, "bat") == 15
+
+
+def test_a_square_named_under_a_beam_is_refused_for_a_creature_up_there() -> None:
+    bat = {"kind": "creature", "name": "bat", "room": "hall", "height_ft": 15}
+    sketch = _tell(HALL, BEAMS[0], bat).snapshot
+    laid = _squares(_tell(HALL, BEAMS[0]).snapshot)
+    [beam] = [f for f in laid.features if f.label == "first beam"]
+    named = RefineArea(
+        base_revision=0,
+        area="hall",
+        seed_placements=True,
+        placements=((_tok(sketch, "bat").token_id, beam.squares[0]),),
+    )
+    with pytest.raises(UpdateRefused, match="no room 15 ft up"):
+        refine_area(sketch, named, seed=SEED)
+
+
+def test_a_creature_told_of_above_the_ceiling_is_up_against_it() -> None:
+    hall = {**HALL, "ceiling_ft": 12}
+    bat = {"kind": "creature", "name": "bat", "room": "hall", "height_ft": 15}
+    assert _up(_squares(_tell(hall, bat).snapshot), "bat") == 7
+    drawn = _squares(_tell(hall).snapshot)
+    assert _up(_tell(bat, on=drawn).snapshot, "bat") == 7
+
+
+def test_a_room_with_no_space_at_that_height_says_so() -> None:
+    """Beams wall to wall: the creature is there, on the floor, and noted."""
+    drawn = _squares(_tell(HALL, BEAMS[0]).snapshot)
+    [area] = drawn.areas
+    [beam] = drawn.features
+    filled = drawn.model_copy(
+        update={
+            "features": (beam.model_copy(update={"squares": tuple(area.squares())}),)
+        }
+    )
+    bat = {"kind": "creature", "name": "bat", "room": "hall", "height_ft": 15}
+    told = _tell(bat, on=filled)
+    assert told.refused == ["bat: no space 15 ft up in hall"]
+    assert _up(told.snapshot, "bat") == 0
 
 
 def test_a_room_keeps_the_ceiling_the_story_gave_it() -> None:

@@ -23,7 +23,7 @@ import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
-from afterworlds.mapper import flight, heights
+from afterworlds.mapper import heights
 from afterworlds.mapper.models import (
     DOOR_KINDS,
     AddArea,
@@ -52,7 +52,13 @@ from afterworlds.mapper.models import (
     Token,
     Zone,
 )
-from afterworlds.mapper.refine import RefinementFailed, _beside, area_seed, settle
+from afterworlds.mapper.refine import (
+    RefinementFailed,
+    _beside,
+    area_seed,
+    clear_aloft,
+    settle,
+)
 from afterworlds.mapper.updates import UpdateRefused, apply_all
 from afterworlds.mapper.views import STORY_REF
 from afterworlds.models.spatial_narration import (
@@ -1101,7 +1107,8 @@ class _Work:
     ) -> None:
         """Place *token* in *room*: coarsely while the room is coarse; on a
         free square, beside *near* where it can, once the room has squares;
-        and *up_ft* above it, where there is the space."""
+        and *up_ft* above it, where there is the space, or above the nearest
+        square where there is."""
         near_id = self.near_in(room, near) if near else None
         if room.level == "coarse":
             updates: list[SpatialUpdate] = []
@@ -1158,7 +1165,13 @@ class _Work:
             raise _Dropped(f"{what}: no free square in {room.label}")
         placed = token.model_copy(update={"square": spot.squares[0]})
         if up_ft:
-            placed = flight.raised(self.snap, placed, up_ft)
+            aloft = clear_aloft(self.snap, room, placed, up_ft, near_id)
+            if aloft is None:
+                self.out.refused.append(
+                    f"{what}: no space {up_ft} ft up in {room.label}"
+                )
+            else:
+                placed = aloft
         self._take([PlaceToken(base_revision=self.revision, token=placed)], what)
 
     def settled(self, probe: Snapshot, room: Area, thing_id: str) -> Snapshot:
