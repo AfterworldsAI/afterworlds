@@ -21,6 +21,13 @@ export interface MapFeature {
   edge: MapEdge | null;
   state?: string | null;
   blocks_step?: boolean;
+  /** A door's opening, where the story sized it. */
+  width_ft?: number;
+  height_ft?: number;
+  /** The underside of something held up off the floor, or a door's sill. */
+  bottom_ft?: number;
+  /** The top of a thing that can't be stepped through. */
+  top_ft?: number | "full";
 }
 
 export interface MapPit {
@@ -40,6 +47,8 @@ export interface MapLevel {
   label?: string;
   area_id?: string | null;
   along?: string | null;
+  /** How high the open space beneath it is; left out for a solid one. */
+  underside_ft?: number;
 }
 
 export interface MapRelation {
@@ -59,6 +68,7 @@ export interface MapPlacement {
   token_id: string;
   zone_id: string;
   text?: string;
+  height_ft?: number;
 }
 
 export interface MapCoarse {
@@ -74,6 +84,9 @@ export interface MapToken {
   label?: string;
   square: Square | null;
   footprint?: number;
+  /** How high it is, when it isn't on its square's top surface: in the air,
+   * or on the floor beneath a balcony. */
+  z_ft?: number;
 }
 
 export interface MapArea {
@@ -83,6 +96,8 @@ export interface MapArea {
   setting: "worked" | "natural";
   indoors: boolean;
   bounds: [number, number, number, number];
+  ceiling_ft?: number;
+  open_above?: boolean;
 }
 
 export interface MapSnapshot {
@@ -166,6 +181,53 @@ export interface SketchArea {
   lines: string[];
 }
 
+/** The ceiling the story settled, or nothing while it is unknown. */
+function above(a: MapArea): string {
+  if (a.ceiling_ft !== undefined) return `The ceiling is ${a.ceiling_ft} ft up`;
+  return a.open_above ? "Open to the sky" : "";
+}
+
+function beneath(lv: MapLevel): string {
+  return lv.underside_ft !== undefined
+    ? `, ${lv.underside_ft} ft of space beneath`
+    : "";
+}
+
+/** A door's size, where the story gave one. */
+function opening(f: MapFeature): string {
+  if (f.width_ft === undefined && f.height_ft === undefined) return "";
+  const wide = f.width_ft ?? DOOR_WIDTH_FT;
+  return `, ${wide} ft wide and ${f.height_ft ?? DOOR_HEIGHT_FT} ft high`;
+}
+
+/** A door the story doesn't size (the Owner's pick, Dec 30). */
+const DOOR_WIDTH_FT = 5;
+const DOOR_HEIGHT_FT = 7;
+
+/** What the map holds of how high things are, in words: what the paper
+ * can't show, for the areas that are drawn. */
+export function heightNotes(snap: MapSnapshot): string[] {
+  const out: string[] = [];
+  for (const a of snap.areas) {
+    const over = above(a);
+    if (a.level === "gridded" && over !== "") out.push(`${a.label}: ${over}`);
+  }
+  for (const lv of snap.levels) {
+    if (lv.squares.length === 0) continue;
+    out.push(`${lv.label || lv.level_id}: ${lv.height_ft} ft up${beneath(lv)}`);
+  }
+  for (const f of snap.features) {
+    const name = f.label || f.feature_id;
+    if (f.edge !== null) {
+      const size = opening(f);
+      if (size !== "") out.push(`${name}${size}`);
+    } else if (f.squares.length > 0 && f.bottom_ft !== undefined) {
+      out.push(`${name}: overhead, ${f.bottom_ft} ft up`);
+    }
+  }
+  return out;
+}
+
 /** What the story has told of each area that has no squares yet (issue #211
  * M4), in words: a Branching story never draws a move, so its rooms may stay
  * sketched, and the map still shows what the party knows of them. Built from
@@ -201,6 +263,8 @@ export function sketch(snap: MapSnapshot): SketchArea[] {
     .filter((a) => a.level === "coarse")
     .map((a) => {
       const lines: string[] = [];
+      const over = above(a);
+      if (over !== "") lines.push(over);
       for (const t of snap.tokens) {
         if (t.square !== null) continue;
         const placed = snap.coarse.placements.find(
@@ -212,13 +276,17 @@ export function sketch(snap: MapSnapshot): SketchArea[] {
         if (!here) continue;
         const who = name(t.token_id);
         const is = who === "You" ? "You are" : `${who} is`;
-        lines.push(`${is} here${near(t.token_id)}`);
+        const up = placed?.height_ft
+          ? `, ${placed.height_ft} ft up in the air`
+          : "";
+        lines.push(`${is} here${up}${near(t.token_id)}`);
       }
       for (const lv of snap.levels) {
         if (lv.squares.length > 0 || lv.area_id !== a.area_id) continue;
         const wall = lv.along ? ` along the ${lv.along} wall` : "";
         lines.push(
-          `${name(lv.level_id)}: ${lv.kind}, ${lv.height_ft} ft up${wall}`,
+          `${name(lv.level_id)}: ${lv.kind}, ${lv.height_ft} ft up${wall}` +
+            beneath(lv),
         );
       }
       for (const p of snap.pits) {
@@ -247,7 +315,8 @@ export function sketch(snap: MapSnapshot): SketchArea[] {
           ? snap.features.find((f) => f.feature_id === r.via)
           : undefined;
         const shut = via?.state ? `, ${via.state}` : "";
-        const door = r.via ? ` through ${name(r.via)}${shut}` : "";
+        const size = via ? opening(via) : "";
+        const door = r.via ? ` through ${name(r.via)}${shut}${size}` : "";
         lines.push(`On to ${name(other)}${door}`);
       }
       return { areaId: a.area_id, label: a.label, lines };
@@ -279,14 +348,20 @@ export function sameSquare(a: Square, b: Square): boolean {
   return a[0] === b[0] && a[1] === b[1];
 }
 
+/** How many squares wide a door is drawn (the server's rounding). */
+export function doorSquares(f: MapFeature): number {
+  const feet = f.width_ft ?? DOOR_WIDTH_FT;
+  return Math.max(1, Math.floor((2 * feet + 5) / 10));
+}
+
 function isDoorEdge(snap: MapSnapshot, edge: MapEdge): boolean {
-  return snap.features.some(
-    (f) =>
-      f.edge !== null &&
-      f.edge.orient === edge.orient &&
-      f.edge.col === edge.col &&
-      f.edge.row === edge.row,
-  );
+  return snap.features.some((f) => {
+    if (f.edge === null || f.edge.orient !== edge.orient) return false;
+    const along = edge.orient === "h" ? "col" : "row";
+    const across = edge.orient === "h" ? "row" : "col";
+    const by = edge[along] - f.edge[along];
+    return f.edge[across] === edge[across] && by >= 0 && by < doorSquares(f);
+  });
 }
 
 /** Whether a wall the party knows of stands between two orthogonal
@@ -383,4 +458,215 @@ export function moverSquare(
   return (
     snap.tokens.find((t) => t.token_id === allowance.token_id)?.square ?? null
   );
+}
+
+// -- heights (issue #211, flight) -------------------------------------------
+
+/** How far one step through the air may rise or sink, in feet. */
+export const FLIGHT_STEP_FT = 5;
+/** The most squares one move may hold, as the server accepts. */
+export const MAX_ROUTE_SQUARES = 64;
+
+function holds(squares: Square[], sq: Square): boolean {
+  return squares.some((s) => sameSquare(s, sq));
+}
+
+/** Every height someone can stand at on *sq*, lowest first. A raised level
+ * whose underside isn't known counts as solid, as on the server. */
+export function surfacesAt(snap: MapSnapshot, sq: Square): number[] {
+  const pit = snap.pits.find((p) => holds(p.squares, sq));
+  const levels = snap.levels.filter((lv) => holds(lv.squares, sq));
+  const floor = Math.max(
+    pit ? -pit.depth_ft : 0,
+    ...levels
+      .filter((lv) => lv.underside_ft === undefined)
+      .map((lv) => lv.height_ft),
+  );
+  const over = levels
+    .filter((lv) => lv.underside_ft !== undefined && lv.height_ft > floor)
+    .map((lv) => lv.height_ft);
+  return [...new Set([floor, ...over])].sort((a, b) => a - b);
+}
+
+/** The surface beneath someone at *z* ft over *sq*. */
+export function surfaceBelow(snap: MapSnapshot, sq: Square, z: number): number {
+  const found = surfacesAt(snap, sq);
+  const under = found.filter((h) => h <= z);
+  return under[under.length - 1] ?? found[0] ?? 0;
+}
+
+/** How high a token is; 0 for one with no square. */
+export function tokenHeight(snap: MapSnapshot, token: MapToken): number {
+  if (token.z_ft !== undefined) return token.z_ft;
+  if (token.square === null) return 0;
+  const found = surfacesAt(snap, token.square);
+  return found[found.length - 1] ?? 0;
+}
+
+/** How far above the surface below it a token is: 0 when it stands. */
+export function feetInTheAir(snap: MapSnapshot, token: MapToken): number {
+  if (token.square === null) return 0;
+  const z = tokenHeight(snap, token);
+  return z - surfaceBelow(snap, token.square, z);
+}
+
+/** The raised level a token stands beneath, if any. */
+export function overhead(snap: MapSnapshot, token: MapToken): MapLevel | null {
+  const at = token.square;
+  if (at === null || token.z_ft === undefined) return null;
+  const z = token.z_ft;
+  return (
+    snap.levels.find(
+      (lv) =>
+        lv.underside_ft !== undefined &&
+        holds(lv.squares, at) &&
+        lv.underside_ft >= z,
+    ) ?? null
+  );
+}
+
+/** Part of a drawn move: squares moved one way, all on foot or all heading
+ * for one height. */
+export interface Leg {
+  squares: Square[];
+  /** The height to fly at, or `null` on foot. */
+  flyAt: number | null;
+  /** On foot, where there is a choice: on top of what is raised, or beneath
+   * it. Left out, the surface nearest the last. */
+  onTop?: boolean;
+}
+
+export interface Point {
+  square: Square;
+  z: number;
+}
+
+/** The points a drawn move goes through. A leg through the air climbs or
+ * sinks 5 ft for each square until it is at its height, and what is left of
+ * the climb at its end is straight up or down there. */
+export function pathOf(
+  snap: MapSnapshot,
+  start: Square,
+  startZ: number,
+  legs: Leg[],
+): Point[] {
+  const path: Point[] = [{ square: start, z: startZ }];
+  let at = path[0] as Point;
+  const go = (square: Square, z: number) => {
+    at = { square, z };
+    path.push(at);
+  };
+  const toward = (goal: number) =>
+    at.z + Math.max(-FLIGHT_STEP_FT, Math.min(FLIGHT_STEP_FT, goal - at.z));
+  for (const leg of legs) {
+    const goal = leg.flyAt;
+    for (const square of leg.squares) {
+      if (goal !== null) go(square, toward(goal));
+      else go(square, walkedHeight(snap, at, square, leg.onTop));
+    }
+    while (goal !== null && at.z !== goal) go(at.square, toward(goal));
+  }
+  return path;
+}
+
+/** How high a walker steps onto *square* from *from*: the nearest surface,
+ * or the one chosen; over a pit it isn't in, it jumps from where it is. */
+function walkedHeight(
+  snap: MapSnapshot,
+  from: Point,
+  square: Square,
+  onTop?: boolean,
+): number {
+  const pit = snap.pits.find((p) => holds(p.squares, square));
+  if (pit && !(from.z < 0 && holds(pit.squares, from.square))) return from.z;
+  const found = surfacesAt(snap, square);
+  if (onTop === undefined || found.length === 1) return nearest(found, from.z);
+  return (onTop ? found[found.length - 1] : found[0]) ?? 0;
+}
+
+function nearest(found: number[], z: number): number {
+  let best = found[0] ?? 0;
+  for (const h of found) if (Math.abs(h - z) < Math.abs(best - z)) best = h;
+  return best;
+}
+
+/** Whether a drawn move needs its heights sent: it leaves the ground, or
+ * takes a surface a plain walk wouldn't. */
+export function needsHeights(snap: MapSnapshot, path: Point[]): boolean {
+  const first = path[0];
+  if (first === undefined) return false;
+  if (first.z !== surfaceBelow(snap, first.square, first.z)) return true;
+  let from = first;
+  return path.slice(1).some((p) => {
+    if (sameSquare(p.square, from.square)) return true;
+    const z = walkedHeight(snap, from, p.square);
+    from = { square: p.square, z };
+    return p.z !== z;
+  });
+}
+
+/** The squares from *a* to *b* as a flier goes: diagonals first. */
+export function straightLine(a: Square, b: Square): Square[] {
+  const out: Square[] = [];
+  let [c, r] = a;
+  while (c !== b[0] || r !== b[1]) {
+    c += Math.sign(b[0] - c);
+    r += Math.sign(b[1] - r);
+    out.push([c, r]);
+  }
+  return out;
+}
+
+/** The squares of a drawn move, its start first. */
+export function squaresOf(start: Square, legs: Leg[]): Square[] {
+  return [start, ...legs.flatMap((leg) => leg.squares)];
+}
+
+/** The legs after a tap on *target*, as `extendRoute` does on foot; a
+ * flight goes straight there. */
+export function extendLegs(
+  snap: MapSnapshot,
+  allowance: SceneAllowance,
+  start: Square,
+  legs: Leg[],
+  target: Square,
+): Leg[] {
+  const last = legs[legs.length - 1];
+  if (last === undefined) return legs;
+  const before = squaresOf(start, legs);
+  const at = before.findIndex((s) => sameSquare(s, target));
+  if (at >= 0) return cutLegs(legs, at);
+  if (last.flyAt !== null) {
+    const from = before[before.length - 1] ?? start;
+    return [
+      ...legs.slice(0, -1),
+      { ...last, squares: [...last.squares, ...straightLine(from, target)] },
+    ];
+  }
+  const after = extendRoute(snap, allowance, before, target);
+  const kept = before.every((s, i) => {
+    const other = after[i];
+    return other !== undefined && sameSquare(s, other);
+  });
+  if (kept) {
+    const more = after.slice(before.length);
+    return [
+      ...legs.slice(0, -1),
+      { ...last, squares: [...last.squares, ...more] },
+    ];
+  }
+  // The server's own route replaced the drawing.
+  return [{ ...last, squares: after.slice(1) }];
+}
+
+/** *legs* cut back to the *count*-th square after the start. */
+function cutLegs(legs: Leg[], count: number): Leg[] {
+  const out: Leg[] = [];
+  let left = count;
+  for (const leg of legs) {
+    out.push({ ...leg, squares: leg.squares.slice(0, left) });
+    left -= leg.squares.length;
+    if (left <= 0) break;
+  }
+  return out;
 }

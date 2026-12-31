@@ -2416,6 +2416,8 @@ export interface components {
         MovePathDTO: {
             /** Squares */
             squares: string[];
+            /** Z Ft */
+            z_ft?: number[] | null;
             /**
              * Dash
              * @default false
@@ -4035,6 +4037,11 @@ export interface components {
              * @default false
              */
             judged: boolean;
+            /**
+             * Flying
+             * @default false
+             */
+            flying: boolean;
             /**
              * Schema Version
              * @default 1

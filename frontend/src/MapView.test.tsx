@@ -557,3 +557,239 @@ describe("MapView sun and shade", () => {
     expect(strip(container)).toBe(lightShapes);
   });
 });
+
+describe("heights on the map (issue #211, flight)", () => {
+  /** An open yard, a gallery over C1 and D1, and You at A1. */
+  function yard(over: Record<string, unknown> = {}, allowance = {}): SceneView {
+    const size = 6;
+    return {
+      ...view,
+      map_id: "yard",
+      label: "the yard",
+      snapshot: {
+        width: size,
+        height: size,
+        terrain: Array.from({ length: size }, () => ".".repeat(size)),
+        hwalls: [],
+        vwalls: [],
+        areas: [],
+        features: [],
+        pits: [],
+        levels: [
+          {
+            level_id: "gallery",
+            kind: "balcony",
+            label: "gallery",
+            squares: [
+              [2, 0],
+              [3, 0],
+            ],
+            height_ft: 10,
+            underside_ft: 9,
+          },
+        ],
+        tokens: [
+          {
+            token_id: "you",
+            glyph: "Y",
+            side: "party",
+            label: "You",
+            square: [0, 0],
+          },
+        ],
+        ...over,
+      },
+      allowance: {
+        token_id: "you",
+        speed_ft: 0,
+        dash_ft: 0,
+        costs: {},
+        warnings: {},
+        routes: {},
+        judged: true,
+        flying: true,
+        schema_version: 1,
+        ...allowance,
+      },
+    } as unknown as SceneView;
+  }
+
+  async function show(scene: SceneView, onSendMove = vi.fn()) {
+    localStorage.clear();
+    localStorage.setItem("afterworlds:map-auto-open", "true");
+    mocks.getScene.mockReset();
+    mocks.getScene.mockResolvedValue(scene);
+    onSendMove.mockResolvedValue(true);
+    const { container } = render(
+      <MapView
+        storyId="s"
+        refreshKey={0}
+        disabled={false}
+        onSendMove={onSendMove}
+      />,
+    );
+    await screen.findByRole("img");
+    return { container, onSendMove };
+  }
+
+  const bat = {
+    token_id: "bat",
+    glyph: "b",
+    side: "hostile",
+    label: "bat",
+    square: [1, 1],
+    z_ft: 15,
+  };
+  const goblin = {
+    token_id: "goblin",
+    glyph: "g",
+    side: "hostile",
+    label: "goblin",
+    square: [1, 1],
+  };
+
+  it("shows both creatures over one square, with the flier's height", async () => {
+    const { container } = await show(yard({ tokens: [bat, goblin] }));
+    const token = (id: string) =>
+      container.querySelector(`[data-token="${id}"]`);
+    expect(token("bat")?.getAttribute("aria-label")).toBe(
+      "bat, 15 ft up in the air",
+    );
+    expect(token("goblin")?.getAttribute("aria-label")).toBe("goblin");
+    expect(token("bat")?.querySelector("[data-height]")?.textContent).toBe(
+      "15 ft",
+    );
+    expect(token("goblin")?.querySelector("[data-height]")).toBeNull();
+    const at = (id: string) => token(id)?.querySelector("circle");
+    expect(at("bat")?.getAttribute("cx")).not.toBe(
+      at("goblin")?.getAttribute("cx"),
+    );
+  });
+
+  it("draws what is raised or overhead, and says how high", async () => {
+    const beam = {
+      feature_id: "beam",
+      kind: "beam",
+      label: "roof beam",
+      squares: [[4, 4]],
+      edge: null,
+      bottom_ft: 12,
+    };
+    const { container } = await show(yard({ features: [beam] }));
+    expect(
+      container
+        .querySelector('[data-level="gallery"] path')
+        ?.getAttribute("stroke-dasharray"),
+    ).toBe("4 3");
+    expect(container.querySelector('[data-overhead="beam"]')?.textContent).toBe(
+      "12 ft",
+    );
+    expect(screen.getByLabelText("Heights").textContent).toContain(
+      "gallery: 10 ft up, 9 ft of space beneath",
+    );
+  });
+
+  it("draws a flight that climbs, and sends each height", async () => {
+    const { container, onSendMove } = await show(yard());
+    fireEvent.click(screen.getByRole("checkbox", { name: "Fly" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fly higher" }));
+    tapSquare(container, "A4");
+    expect(
+      screen.getByText(/Route to A4, 15 ft up in the air\./),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Send move" }));
+    await waitFor(() => expect(onSendMove).toHaveBeenCalled());
+    expect(onSendMove.mock.calls[0]?.[0]).toMatchObject({
+      squares: ["A1", "A2", "A3", "A4"],
+      z_ft: [0, 5, 10, 15],
+    });
+  });
+
+  it("changes height partway, and lands", async () => {
+    const { container, onSendMove } = await show(yard());
+    fireEvent.click(screen.getByRole("checkbox", { name: "Fly" }));
+    tapSquare(container, "A3");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change height from here" }),
+    );
+    tapSquare(container, "A4");
+    fireEvent.click(screen.getByRole("button", { name: "Land here" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send move" }));
+    await waitFor(() => expect(onSendMove).toHaveBeenCalled());
+    expect(onSendMove.mock.calls[0]?.[0]).toMatchObject({
+      squares: ["A1", "A2", "A3", "A4", "A4"],
+      z_ft: [0, 5, 10, 5, 0],
+    });
+  });
+
+  it("lets someone in the air land where they are", async () => {
+    const you = {
+      token_id: "you",
+      glyph: "Y",
+      side: "party",
+      label: "You",
+      square: [0, 0],
+      z_ft: 10,
+    };
+    const { onSendMove } = await show(yard({ tokens: [you] }));
+    // Whoever is in the air can't walk until they have landed.
+    expect(screen.getByRole("checkbox", { name: "Fly" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Land here" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send move" }));
+    await waitFor(() => expect(onSendMove).toHaveBeenCalled());
+    expect(onSendMove.mock.calls[0]?.[0]).toMatchObject({
+      squares: ["A1", "A1", "A1"],
+      z_ft: [10, 5, 0],
+    });
+  });
+
+  it("asks which side of a balcony a walk goes, and sends no heights beneath", async () => {
+    const { container, onSendMove } = await show(yard());
+    tapSquare(container, "B1");
+    tapSquare(container, "C1");
+    expect(screen.getByRole("radio", { name: "Beneath it" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "On top of gallery" }));
+    expect(
+      screen.getByText(/Route to C1, on top of gallery\./),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Beneath it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send move" }));
+    await waitFor(() => expect(onSendMove).toHaveBeenCalled());
+    expect(onSendMove.mock.calls[0]?.[0]).not.toHaveProperty("z_ft");
+  });
+
+  it("offers no flight where no rule plays it (RPG Mode)", async () => {
+    await show(yard({}, { judged: false, flying: false }));
+    expect(screen.queryByRole("checkbox", { name: "Fly" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Land here" })).toBeNull();
+  });
+
+  it("draws the heights in both looks", async () => {
+    mocks.getScene.mockResolvedValue(yard({ tokens: [bat, goblin] }));
+    localStorage.setItem("afterworlds:map-auto-open", "true");
+    for (const [theme, palette] of [
+      ["light", LIGHT],
+      ["dark", DARK],
+    ] as const) {
+      const { container, unmount } = render(
+        <ThemeContext.Provider
+          value={{ look: theme, theme, setLook: vi.fn() } as never}
+        >
+          <MapView
+            storyId="s"
+            refreshKey={0}
+            disabled={false}
+            onSendMove={vi.fn()}
+          />
+        </ThemeContext.Provider>,
+      );
+      await screen.findByRole("img");
+      expect(
+        container
+          .querySelector('[data-level="gallery"] path')
+          ?.getAttribute("stroke"),
+      ).toBe(palette.raised);
+      unmount();
+    }
+  });
+});

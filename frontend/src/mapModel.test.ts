@@ -5,16 +5,24 @@ import scene from "./fixtures/millYardScene.json";
 import cave from "./fixtures/sunkenCaveScene.json";
 import {
   asSnapshot,
+  doorSquares,
+  extendLegs,
   extendRoute,
+  feetInTheAir,
+  heightNotes,
   label,
   moverSquare,
+  needsHeights,
+  overhead,
   parseLabel,
+  pathOf,
   sketch,
   stepAllowed,
   sunRuns,
+  tokenHeight,
   traceRoute,
 } from "./mapModel";
-import type { Square } from "./mapModel";
+import type { MapSnapshot, MapToken, Square } from "./mapModel";
 
 const view = scene as unknown as SceneView;
 const snap = asSnapshot(view.snapshot);
@@ -135,6 +143,117 @@ describe("sunRuns", () => {
       { mark: "shade", col: 3, row: 0, length: 1 },
       { mark: "shade", col: 1, row: 1, length: 2 },
       { mark: "sunlit", col: 3, row: 1, length: 1 },
+    ]);
+  });
+});
+
+describe("heights on the map (issue #211, flight)", () => {
+  const FLAT: MapSnapshot = asSnapshot({
+    width: 12,
+    height: 12,
+    terrain: Array.from({ length: 12 }, () => ".".repeat(12)),
+  });
+  const sq = (text: string) => parseLabel(text) as Square;
+  const gallery = {
+    level_id: "gallery",
+    kind: "balcony",
+    label: "gallery",
+    squares: [sq("C1"), sq("D1")],
+    height_ft: 10,
+    underside_ft: 9,
+  };
+  const withGallery: MapSnapshot = { ...FLAT, levels: [gallery] };
+  const said = (path: { square: Square; z: number }[]) =>
+    path.map((p) => `${label(p.square)}@${p.z}`).join(" ");
+
+  it("climbs 5 ft a square, then flies level (the shared F12 example)", () => {
+    const legs = [{ squares: ["H9", "H10", "H11"].map(sq), flyAt: 15 }];
+    expect(said(pathOf(FLAT, sq("H8"), 0, legs))).toBe(
+      "H8@0 H9@5 H10@10 H11@15",
+    );
+  });
+
+  it("finishes a climb or a landing straight up or down", () => {
+    expect(said(pathOf(FLAT, sq("A1"), 0, [{ squares: [], flyAt: 10 }]))).toBe(
+      "A1@0 A1@5 A1@10",
+    );
+    const lands = [
+      { squares: [sq("B1")], flyAt: 10 },
+      { squares: [sq("C1")], flyAt: 3 },
+    ];
+    expect(said(pathOf(FLAT, sq("A1"), 0, lands))).toBe(
+      "A1@0 B1@5 B1@10 C1@5 C1@3",
+    );
+  });
+
+  it("walks beneath a balcony, or on top of it when chosen", () => {
+    const squares = ["B1", "C1"].map(sq);
+    const under = pathOf(withGallery, sq("A1"), 0, [{ squares, flyAt: null }]);
+    expect(said(under)).toBe("A1@0 B1@0 C1@0");
+    expect(needsHeights(withGallery, under)).toBe(false);
+    const over = pathOf(withGallery, sq("A1"), 0, [
+      { squares, flyAt: null, onTop: true },
+    ]);
+    expect(said(over)).toBe("A1@0 B1@0 C1@10");
+    expect(needsHeights(withGallery, over)).toBe(true);
+  });
+
+  it("knows who is in the air and who is beneath", () => {
+    const token = (square: string, z_ft?: number): MapToken => ({
+      token_id: "t",
+      glyph: "t",
+      side: "neutral",
+      square: sq(square),
+      ...(z_ft === undefined ? {} : { z_ft }),
+    });
+    expect(feetInTheAir(withGallery, token("A1", 15))).toBe(15);
+    expect(feetInTheAir(withGallery, token("C1", 15))).toBe(5);
+    expect(feetInTheAir(withGallery, token("C1"))).toBe(0);
+    expect(tokenHeight(withGallery, token("C1"))).toBe(10);
+    expect(overhead(withGallery, token("C1", 0))?.level_id).toBe("gallery");
+    expect(overhead(withGallery, token("C1"))).toBeNull();
+  });
+
+  it("flies straight to a far tap and cuts back to a tapped square", () => {
+    const allowance = {
+      token_id: "t",
+      speed_ft: 0,
+      dash_ft: 0,
+      costs: {},
+      warnings: {},
+      routes: {},
+      judged: true,
+      flying: true,
+      schema_version: 1,
+    } as const;
+    const start = [{ squares: [], flyAt: 10 }];
+    const there = extendLegs(FLAT, allowance, sq("A1"), start, sq("D2"));
+    expect(there[0]?.squares.map(label)).toEqual(["B2", "C2", "D2"]);
+    const back = extendLegs(FLAT, allowance, sq("A1"), there, sq("B2"));
+    expect(back[0]?.squares.map(label)).toEqual(["B2"]);
+  });
+
+  it("draws a wide door across each of its squares", () => {
+    const gate = {
+      feature_id: "gate",
+      kind: "door",
+      squares: [],
+      edge: { orient: "v" as const, col: 1, row: 0 },
+      width_ft: 10,
+      height_ft: 12,
+    };
+    const snap: MapSnapshot = {
+      ...FLAT,
+      vwalls: Array.from({ length: 12 }, () => " |" + " ".repeat(11)),
+      features: [gate],
+    };
+    expect(doorSquares(gate)).toBe(2);
+    expect(stepAllowed(snap, sq("A1"), sq("B1"))).toBe(true);
+    expect(stepAllowed(snap, sq("A2"), sq("B2"))).toBe(true);
+    expect(stepAllowed(snap, sq("A3"), sq("B3"))).toBe(false);
+    expect(heightNotes({ ...snap, levels: [gallery] })).toEqual([
+      "gallery: 10 ft up, 9 ft of space beneath",
+      "gate, 10 ft wide and 12 ft high",
     ]);
   });
 });

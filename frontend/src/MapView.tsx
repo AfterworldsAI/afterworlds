@@ -26,17 +26,36 @@ import type {
 import { localStorageState } from "./localStorage";
 import {
   asSnapshot,
-  extendRoute,
+  doorSquares,
+  extendLegs,
+  feetInTheAir,
+  FLIGHT_STEP_FT,
+  heightNotes,
   label,
+  MAX_ROUTE_SQUARES,
   moverSquare,
+  needsHeights,
+  overhead,
   parseLabel,
+  pathOf,
   samePath,
   sameSquare,
   sketch,
+  squaresOf,
   sunRuns,
+  surfaceBelow,
+  surfacesAt,
+  tokenHeight,
   traceRoute,
 } from "./mapModel";
-import type { MapSnapshot, Square, SunRun } from "./mapModel";
+import type {
+  Leg,
+  MapFeature,
+  MapSnapshot,
+  MapToken,
+  Square,
+  SunRun,
+} from "./mapModel";
 import { paletteFor, type MapPalette } from "./mapPalette";
 import { ThemeContext } from "./theme";
 
@@ -84,6 +103,9 @@ function areaSetting(snap: MapSnapshot, sq: Square): "worked" | "natural" {
 
 /** A Branching story's move: nothing is priced, the story judges it. */
 const JUDGED = "The story judges how far you get.";
+
+/** How far above the ground a flight starts out, until it is changed. */
+const TAKE_OFF_FT = 10;
 
 /** The server's warning on a square whose cheapest route needs Dash. */
 const USES_DASH = "uses your Dash";
@@ -258,6 +280,210 @@ function SunKey({
   );
 }
 
+/** What is raised or overhead: the outline of each ledge and balcony with
+ * its height (dashed where there is space beneath), and each beam or hanging
+ * thing, dashed, with how high its underside is. */
+function Raised({ snap, palette }: { snap: MapSnapshot; palette: MapPalette }) {
+  const out: JSX.Element[] = [];
+  const says = (key: string, [c, r]: Square, text: string) => (
+    <text
+      key={key}
+      x={x(c) + 2}
+      y={y(r) + 8}
+      fontSize={8}
+      fontFamily="Georgia, serif"
+      fill={palette.raised}
+    >
+      {text}
+    </text>
+  );
+  for (const lv of snap.levels) {
+    const at = new Set(lv.squares.map(label));
+    const lines = lv.squares.flatMap(([c, r]) => [
+      ...(at.has(label([c, r - 1])) ? [] : [`M${x(c)} ${y(r)} h${CELL}`]),
+      ...(at.has(label([c, r + 1])) ? [] : [`M${x(c)} ${y(r + 1)} h${CELL}`]),
+      ...(c > 0 && at.has(label([c - 1, r]))
+        ? []
+        : [`M${x(c)} ${y(r)} v${CELL}`]),
+      ...(at.has(label([c + 1, r])) ? [] : [`M${x(c + 1)} ${y(r)} v${CELL}`]),
+    ]);
+    const first = lv.squares[0];
+    if (first === undefined) continue;
+    out.push(
+      <g
+        key={`level-${lv.level_id}`}
+        data-level={lv.level_id}
+        aria-label={`${lv.label || lv.level_id}, ${lv.height_ft} ft up`}
+      >
+        <path
+          d={lines.join(" ")}
+          stroke={palette.raised}
+          strokeWidth={1.5}
+          strokeDasharray={lv.underside_ft === undefined ? undefined : "4 3"}
+          fill="none"
+        />
+        {says("height", first, `${lv.height_ft} ft`)}
+      </g>,
+    );
+  }
+  for (const f of snap.features) {
+    if (!isOverhead(f)) continue;
+    const first = f.squares[0];
+    if (first === undefined) continue;
+    out.push(
+      <g
+        key={`over-${f.feature_id}`}
+        data-overhead={f.feature_id}
+        aria-label={`${f.label || f.feature_id}, overhead`}
+      >
+        <path
+          d={band(f.squares)}
+          fill="none"
+          stroke={palette.raised}
+          strokeWidth={1.2}
+          strokeDasharray="3 2"
+        />
+        {f.bottom_ft !== undefined &&
+          says("height", first, `${f.bottom_ft} ft`)}
+      </g>,
+    );
+  }
+  return <g>{out}</g>;
+}
+
+/** A strip down the middle of *squares*, the way they run: a beam. */
+function band(squares: Square[]): string {
+  const cols = squares.map(([c]) => c);
+  const rows = squares.map(([, r]) => r);
+  const [c0, c1] = [Math.min(...cols), Math.max(...cols)];
+  const [r0, r1] = [Math.min(...rows), Math.max(...rows)];
+  const inset = 9;
+  const across = c1 - c0 >= r1 - r0;
+  const left = x(c0) + (across ? 2 : inset);
+  const top = y(r0) + (across ? inset : 2);
+  const w = (c1 - c0 + 1) * CELL - 2 * (across ? 2 : inset);
+  const h = (r1 - r0 + 1) * CELL - 2 * (across ? inset : 2);
+  return `M${left} ${top} h${w} v${h} h${-w} Z`;
+}
+
+/** Whether a thing hangs overhead, so whoever is on the floor walks under. */
+function isOverhead(f: MapFeature): boolean {
+  return f.edge === null && (f.kind === "beam" || f.bottom_ft !== undefined);
+}
+
+/** Every creature the party sees, those over one square drawn side by side,
+ * the lowest first, and each one in the air with how high it is. */
+function Tokens({ snap, palette }: { snap: MapSnapshot; palette: MapPalette }) {
+  const bySquare = new Map<string, MapToken[]>();
+  for (const t of snap.tokens) {
+    if (t.square === null) continue;
+    const key = label(t.square);
+    bySquare.set(key, [...(bySquare.get(key) ?? []), t]);
+  }
+  return (
+    <>
+      {[...bySquare.values()].flatMap((here) => {
+        const stack = [...here].sort(
+          (a, b) => tokenHeight(snap, a) - tokenHeight(snap, b),
+        );
+        const shared = stack.length > 1;
+        const radius = shared ? CELL / 2 - 6 : CELL / 2 - 3;
+        // Side by side across the square, the higher ones up and to the right.
+        const spread = shared ? 12 / (stack.length - 1) : 0;
+        return stack.map((t, i) => {
+          const [c, r] = t.square as Square;
+          const party = t.side === "party";
+          const up = feetInTheAir(snap, t);
+          const over = overhead(snap, t);
+          const cx = x(c) + CELL / 2 + (shared ? i * spread - 6 : 0);
+          const cy = y(r) + CELL / 2 - (shared ? i * spread - 6 : 0);
+          const where =
+            up > 0
+              ? `, ${up} ft up in the air`
+              : over !== null
+                ? `, beneath ${over.label || over.level_id}`
+                : "";
+          return (
+            <g
+              key={t.token_id}
+              data-token={t.token_id}
+              aria-label={`${t.label || t.token_id}${where}`}
+            >
+              <circle
+                cx={cx}
+                cy={cy}
+                r={radius}
+                fill={party ? palette.ink : palette.paper}
+                stroke={palette.ink}
+                strokeWidth={1.5}
+                strokeDasharray={over !== null ? "3 2" : undefined}
+              />
+              <text
+                x={cx}
+                y={cy + (shared ? 4 : 5)}
+                textAnchor="middle"
+                fontSize={shared ? 11 : 14}
+                fontFamily="Georgia, serif"
+                fill={party ? palette.paper : palette.ink}
+              >
+                {t.glyph}
+              </text>
+              {up > 0 && (
+                <HeightBadge
+                  cx={cx + radius}
+                  cy={cy - radius - 3}
+                  feet={up}
+                  palette={palette}
+                />
+              )}
+            </g>
+          );
+        });
+      })}
+    </>
+  );
+}
+
+/** How far up something in the air is, as a small tag beside it. */
+function HeightBadge({
+  cx,
+  cy,
+  feet,
+  palette,
+}: {
+  cx: number;
+  cy: number;
+  feet: number;
+  palette: MapPalette;
+}) {
+  const text = `${feet} ft`;
+  const w = text.length * 4.6 + 4;
+  return (
+    <g data-height={feet}>
+      <rect
+        x={cx - w / 2}
+        y={cy - 5.5}
+        width={w}
+        height={11}
+        rx={3}
+        fill={palette.paper}
+        stroke={palette.raised}
+        strokeWidth={1}
+      />
+      <text
+        x={cx}
+        y={cy + 3}
+        textAnchor="middle"
+        fontSize={8.5}
+        fontFamily="Georgia, serif"
+        fill={palette.raised}
+      >
+        {text}
+      </text>
+    </g>
+  );
+}
+
 function Paper({
   snap,
   mapId,
@@ -391,10 +617,11 @@ function Paper({
         const { orient, col, row } = f.edge;
         const open = f.state === "open";
         const key = `door-${f.feature_id}`;
+        const long = doorSquares(f) * CELL - 12;
         const [x1, y1, w, h] =
           orient === "v"
-            ? [x(col) - 3, y(row) + 6, 6, CELL - 12]
-            : [x(col) + 6, y(row) - 3, CELL - 12, 6];
+            ? [x(col) - 3, y(row) + 6, 6, long]
+            : [x(col) + 6, y(row) - 3, long, 6];
         out.push(
           <rect
             key={`${key}-gap`}
@@ -415,7 +642,8 @@ function Paper({
           ),
         );
       }
-      for (const [c, r] of f.squares) {
+      // What hangs overhead is drawn with the heights, not as a thing here.
+      for (const [c, r] of isOverhead(f) ? [] : f.squares) {
         const key = `feat-${f.feature_id}-${c}-${r}`;
         out.push(
           ...roughPaths(
@@ -458,7 +686,7 @@ export default function MapView({
     localStorageState.getMapAutoOpen(),
   );
   const [open, setOpen] = useState(autoOpen);
-  const [route, setRoute] = useState<Square[]>([]);
+  const [legs, setLegs] = useState<Leg[]>([]);
   const [dash, setDash] = useState(false);
   const [disengage, setDisengage] = useState(false);
   // Whether the map was open before a route choice popped it up; null while
@@ -488,7 +716,7 @@ export default function MapView({
         if (!live) return;
         setView(v);
         setLoadError(null);
-        setRoute([]);
+        setLegs([]);
         setDash(false);
       })
       .catch((err: unknown) => {
@@ -515,15 +743,50 @@ export default function MapView({
   const snap = asSnapshot(view.snapshot);
   const allowance = view.allowance ?? null;
   const sketched = sketch(snap);
+  const heights = heightNotes(snap);
   const sun = sunRuns(snap);
   const sunPrefix = `map-${view.map_id}`;
   const start = moverSquare(snap, allowance);
-  const end = route.length > 1 ? (route[route.length - 1] ?? null) : null;
+  const mover = snap.tokens.find((t) => t.token_id === allowance?.token_id);
+  const startZ = mover ? tokenHeight(snap, mover) : 0;
+  const aloft = mover !== undefined && feetInTheAir(snap, mover) > 0;
+  /** A move that hasn't been drawn yet: on foot, or as high as they are. */
+  const fresh: Leg = { squares: [], flyAt: aloft ? startZ : null };
+  const last = legs[legs.length - 1] ?? fresh;
+  const path =
+    start && legs.length > 0 ? pathOf(snap, start, startZ, legs) : [];
+  const route = path.map((p) => p.square);
+  const tooLong = path.length > MAX_ROUTE_SQUARES;
+  const at = path[path.length - 1] ?? null;
+  const end = path.length > 1 && at ? at.square : null;
+  const withHeights = needsHeights(snap, path);
+  const upAtEnd = at ? at.z - surfaceBelow(snap, at.square, at.z) : 0;
+  const levelAtEnd = at
+    ? snap.levels.find(
+        (lv) =>
+          lv.underside_ft !== undefined &&
+          lv.squares.some((s) => sameSquare(s, at.square)),
+      )
+    : undefined;
+  const raisedName = levelAtEnd ? levelAtEnd.label || levelAtEnd.level_id : "";
+  const choosesTop =
+    at !== null &&
+    last.flyAt === null &&
+    levelAtEnd !== undefined &&
+    surfacesAt(snap, at.square).length > 1;
+  const endsWhere =
+    upAtEnd > 0
+      ? `, ${upAtEnd} ft up in the air`
+      : choosesTop
+        ? at.z > 0
+          ? `, on top of ${raisedName}`
+          : `, beneath ${raisedName}`
+        : "";
   // The allowance prices one route to each square. Cost and Dash depend on
   // the way taken, so its figures describe the drawn route only when it is
   // that route; any other route is priced by the server at Send.
   const priced =
-    end && allowance && start
+    end && allowance && start && !withHeights
       ? samePath(route, traceRoute(allowance, start, end))
       : false;
   const endCost =
@@ -539,28 +802,141 @@ export default function MapView({
 
   function tap(sq: Square) {
     if (disabled || !allowance || !start) return;
-    if (route.length === 0) {
-      if (sameSquare(sq, start)) setRoute([start]);
-      else {
-        const next = extendRoute(snap, allowance, [start], sq);
-        setRoute(next.length > 1 ? next : []);
-      }
+    if (legs.length === 0 && sameSquare(sq, start)) {
+      setLegs([fresh]);
       return;
     }
-    setRoute(extendRoute(snap, allowance, route, sq));
+    const next = extendLegs(
+      snap,
+      allowance,
+      start,
+      legs.length === 0 ? [fresh] : legs,
+      sq,
+    );
+    const drawn = squaresOf(start, next).length > 1;
+    setLegs(legs.length === 0 && !drawn ? [] : next);
+  }
+
+  /** Change how the part of the move being drawn goes. */
+  function changeLeg(change: Partial<Leg>) {
+    setLegs((was) => {
+      const all = was.length === 0 ? [fresh] : was;
+      const now = all[all.length - 1] ?? fresh;
+      return [...all.slice(0, -1), { ...now, ...change }];
+    });
+  }
+
+  /** The height controls, where the story lets a move be drawn through the
+   * air; and on foot, which side of a balcony the move goes. */
+  function heightControls() {
+    const here = at ?? { square: start as Square, z: startZ };
+    const surface = surfaceBelow(snap, here.square, here.z);
+    const flying = last.flyAt !== null;
+    return (
+      <>
+        {allowance?.flying && (
+          <div className="map-heights" role="group" aria-label="Height">
+            <label>
+              <input
+                type="checkbox"
+                checked={flying}
+                // Whoever is in the air can't walk until they have landed.
+                disabled={disabled || (flying && legs.length < 2 && aloft)}
+                onChange={(e) =>
+                  changeLeg({
+                    flyAt: e.target.checked ? here.z + TAKE_OFF_FT : null,
+                    onTop: undefined,
+                  })
+                }
+              />{" "}
+              Fly
+            </label>{" "}
+            {last.flyAt !== null && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Fly lower"
+                  disabled={disabled || last.flyAt <= surface}
+                  onClick={() =>
+                    changeLeg({
+                      flyAt: Math.max(
+                        surface,
+                        (last.flyAt ?? 0) - FLIGHT_STEP_FT,
+                      ),
+                    })
+                  }
+                >
+                  −
+                </button>{" "}
+                <output aria-label="Flying height">
+                  {last.flyAt - surface} ft up
+                </output>{" "}
+                <button
+                  type="button"
+                  aria-label="Fly higher"
+                  disabled={disabled}
+                  onClick={() =>
+                    changeLeg({ flyAt: (last.flyAt ?? 0) + FLIGHT_STEP_FT })
+                  }
+                >
+                  +
+                </button>{" "}
+                <button
+                  type="button"
+                  disabled={disabled || last.flyAt === surface}
+                  onClick={() => changeLeg({ flyAt: surface })}
+                >
+                  Land here
+                </button>{" "}
+                <button
+                  type="button"
+                  disabled={disabled || last.squares.length === 0}
+                  onClick={() =>
+                    setLegs([...legs, { squares: [], flyAt: last.flyAt }])
+                  }
+                >
+                  Change height from here
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {choosesTop && at !== null && (
+          <div role="radiogroup" aria-label={`Which side of ${raisedName}`}>
+            {[
+              { onTop: true, says: `On top of ${raisedName}` },
+              { onTop: false, says: "Beneath it" },
+            ].map(({ onTop, says }) => (
+              <label key={says}>
+                <input
+                  type="radio"
+                  name={`${view?.map_id ?? "map"}-side`}
+                  checked={at.z > 0 === onTop}
+                  disabled={disabled}
+                  onChange={() => changeLeg({ onTop })}
+                />{" "}
+                {says}{" "}
+              </label>
+            ))}
+          </div>
+        )}
+        {tooLong && <p>That is too long for one move.</p>}
+      </>
+    );
   }
 
   async function send() {
-    if (route.length < 2) return;
+    if (path.length < 2 || tooLong) return;
     const ok = await onSendMove({
       squares: route.map(label),
+      ...(withHeights ? { z_ft: path.map((p) => p.z) } : {}),
       dash,
       disengage,
       view_hash: view!.view_hash,
       schema_version: 1,
     });
     if (ok) {
-      setRoute([]);
+      setLegs([]);
       setDash(false);
       setDisengage(false);
     }
@@ -650,6 +1026,7 @@ export default function MapView({
                 );
               })}
             <Paper snap={snap} mapId={view.map_id} palette={palette} />
+            <Raised snap={snap} palette={palette} />
             {route.length > 1 && (
               <polyline
                 data-testid="route"
@@ -705,34 +1082,15 @@ export default function MapView({
                 </g>
               );
             })}
-            {snap.tokens
-              .filter((t) => t.square !== null)
-              .map((t) => {
-                const [c, r] = t.square as Square;
-                const party = t.side === "party";
-                return (
-                  <g key={t.token_id} aria-label={t.label || t.token_id}>
-                    <circle
-                      cx={x(c) + CELL / 2}
-                      cy={y(r) + CELL / 2}
-                      r={CELL / 2 - 3}
-                      fill={party ? palette.ink : palette.paper}
-                      stroke={palette.ink}
-                      strokeWidth={1.5}
-                    />
-                    <text
-                      x={x(c) + CELL / 2}
-                      y={y(r) + CELL / 2 + 5}
-                      textAnchor="middle"
-                      fontSize={14}
-                      fontFamily="Georgia, serif"
-                      fill={party ? palette.paper : palette.ink}
-                    >
-                      {t.glyph}
-                    </text>
-                  </g>
-                );
-              })}
+            <Tokens snap={snap} palette={palette} />
+            {end && upAtEnd > 0 && (
+              <HeightBadge
+                cx={x(end[0]) + CELL / 2}
+                cy={y(end[1]) + CELL - 6}
+                feet={upAtEnd}
+                palette={palette}
+              />
+            )}
             {Array.from({ length: snap.height }, (_, r) =>
               Array.from({ length: snap.width }, (_, c) => (
                 <rect
@@ -750,6 +1108,13 @@ export default function MapView({
             )}
           </svg>
           <SunKey runs={sun} prefix={sunPrefix} palette={palette} />
+          {heights.length > 0 && (
+            <ul className="map-height-notes" aria-label="Heights">
+              {heights.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
           {sketched.length > 0 && (
             <div className="map-sketch" aria-label="What the story has told of">
               {sketched.map((a) => (
@@ -773,20 +1138,21 @@ export default function MapView({
             <div className="map-move">
               <p>
                 {end
-                  ? `Route to ${label(end)}. ${JUDGED}`
+                  ? `Route to ${label(end)}${endsWhere}. ${JUDGED}`
                   : `Tap your square or a destination to draw a move. ${JUDGED}`}
               </p>
+              {start && heightControls()}
               <button
                 type="button"
-                disabled={disabled || route.length < 2}
+                disabled={disabled || route.length < 2 || tooLong}
                 onClick={() => send()}
               >
                 Send move
               </button>{" "}
               <button
                 type="button"
-                disabled={route.length === 0}
-                onClick={() => setRoute([])}
+                disabled={legs.length === 0}
+                onClick={() => setLegs([])}
               >
                 Clear route
               </button>
@@ -796,12 +1162,13 @@ export default function MapView({
             <div className="map-move">
               <p>
                 {end
-                  ? `Route to ${label(end)}${
+                  ? `Route to ${label(end)}${endsWhere}${
                       endCost !== undefined ? ` (${endCost} ft)` : ""
                     }.${priced ? "" : " Sojourn prices this route when you send it."}`
                   : "Tap your square or a destination to draw a move."}
                 {warning ? ` ${warning}` : ""}
               </p>
+              {start && heightControls()}
               <label>
                 <input
                   type="checkbox"
@@ -823,15 +1190,20 @@ export default function MapView({
               {needsDash && !dash && <span>This route needs a Dash.</span>}{" "}
               <button
                 type="button"
-                disabled={disabled || route.length < 2 || (needsDash && !dash)}
+                disabled={
+                  disabled ||
+                  route.length < 2 ||
+                  tooLong ||
+                  (needsDash && !dash)
+                }
                 onClick={() => send()}
               >
                 Send move
               </button>{" "}
               <button
                 type="button"
-                disabled={route.length === 0}
-                onClick={() => setRoute([])}
+                disabled={legs.length === 0}
+                onClick={() => setLegs([])}
               >
                 Clear route
               </button>
