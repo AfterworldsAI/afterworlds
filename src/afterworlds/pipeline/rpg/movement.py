@@ -747,7 +747,7 @@ def walk(
             return heights.footing(known, squares, here_ft, body)
         z = chosen[square]
         there = z in heights.surfaces(known, square)
-        return z if there and heights.clear_of_levels(known, squares, z, body) else None
+        return z if there and heights.room_to_stand(known, squares, z, body) else None
 
     def refuse(reason: str, at: Square) -> Walk:
         return Walk(
@@ -1331,7 +1331,8 @@ def _reachable(
     dashed = _search(snap, profile, rules, start, dash=True, surfaces=surfaces)
     out = {sq: (*v, False) for sq, v in plain.items()}
     for sq, v in dashed.items():
-        out.setdefault(sq, (*v, True))
+        if sq not in out or (v[2] and not out[sq][2]):
+            out[sq] = (*v, True)
     return out
 
 
@@ -1348,9 +1349,11 @@ def _search(
     priced with Dash or without it throughout. Ties prefer fewer diagonal
     steps, then the earlier neighbour order.
 
-    A way is kept per square and per what the walk carries past movement
-    (``Walk.carry``): with that the same, every limit is on movement already
-    spent, so the cheaper way leaves the most for any step after it."""
+    A way is kept per square, how high the walker stands there, and what the
+    walk carries past movement (``Walk.carry``): with those the same, every
+    limit is on movement already spent, so the cheaper way leaves the most
+    for any step after it. Of a square's heights, one the mover can end at is
+    given first."""
     State = tuple[Square, tuple[int, ...]]
     origin: State = (start, ())
     # A mover in a pit walks its floor; any other pit square is a jump,
@@ -1392,7 +1395,7 @@ def _search(
                 nd = diag + (1 if dc and dr else 0)
                 heappush(heap, (total, nd, (*route, nxt), after))
     out: dict[Square, tuple[int, tuple[Square, ...], bool]] = {}
-    for (square, _), v in sorted(best.items(), key=lambda kv: kv[1][0]):
+    for (square, _), v in sorted(best.items(), key=lambda kv: (not kv[1][2], kv[1][0])):
         out.setdefault(square, v)
     return out
 
@@ -1407,7 +1410,8 @@ def _step_cost(
     dash: bool,
     surfaces: tuple[tuple[Square, int], ...] = (),
 ) -> tuple[int, bool, tuple[int, ...]] | None:
-    """``(cost of the whole route, can_end_there, carry)`` once *route* is
+    """``(cost of the whole route, can_end_there, carry)``, the carry with how
+    high the route ends, once *route* is
     extended by one step, priced with or without Dash throughout; ``None``
     if the step is refused or out of reach. The walk's own total is used,
     never a sum of step prices from different walks."""
@@ -1418,10 +1422,10 @@ def _step_cost(
         return None
     z_ft = w.steps[-1].z_ft
     if _can_end(shifted, profile, nxt, z_ft):
-        return w.cost_ft, True, w.carry
+        return w.cost_ft, True, (*w.carry, z_ft)
     if not _passable(shifted, profile, nxt, z_ft):
         return None
-    return w.cost_ft, False, w.carry
+    return w.cost_ft, False, (*w.carry, z_ft)
 
 
 def _with_mover_at(

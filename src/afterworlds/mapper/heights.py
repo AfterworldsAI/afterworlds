@@ -197,6 +197,24 @@ def clear_of_levels(
     )
 
 
+def room_to_stand(
+    snap: Snapshot, squares: Sequence[Square], z_ft: int, body: int
+) -> bool:
+    """Whether a creature *body* feet high has the height to stand at *z_ft*
+    on *squares*: no raised level cuts through it, and above the floor no
+    known ceiling does (one lower than a creature on the floor is a crawl the
+    rules or the story judge)."""
+    if not clear_of_levels(snap, squares, z_ft, body):
+        return False
+    if z_ft <= max(floor_ft(snap, s) for s in squares):
+        return True
+    areas = (snap.area_at(s) for s in squares)
+    return not any(
+        a is not None and a.ceiling_ft is not None and a.ceiling_ft < z_ft + body
+        for a in areas
+    )
+
+
 def crossing_heights(
     snap: Snapshot,
     token: Token,

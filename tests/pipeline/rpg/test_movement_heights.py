@@ -14,6 +14,7 @@ from afterworlds.mapper.updates import apply_all
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.movement import (
     IN_THE_AIR,
+    NO_ROOM,
     OCCUPIED_END,
     OVER_BUDGET,
     SOLID,
@@ -21,6 +22,7 @@ from afterworlds.pipeline.rpg.movement import (
     MoveIntent,
     MoveOutcome,
     MoverProfile,
+    allowance,
     preview,
     resolve,
     route_from_words,
@@ -221,6 +223,60 @@ def test_a_drawn_route_says_which_surface() -> None:
     assert _surfaces(snap, WALKER, route, None) == ()
     assert _surfaces(snap, WALKER, route, (0, 0, 0)) == ()
     assert _surfaces(snap, WALKER, route, (0, 0, 10)) == ((coords.parse("H5"), 10),)
+
+
+def over_the_crates(ledge_at: str = "B5") -> Snapshot:
+    """A ledge up to a gallery that runs over a row of 3 ft crates: the only
+    way across is on top, though its first column is reached beneath too."""
+    rows = [f"{r + 1}" for r in range(len(ground().terrain))]
+    crates = Feature(
+        feature_id="crates",
+        kind="other",
+        label="crates",
+        squares=sq(*(f"D{r}" for r in rows)),
+        blocks_step=True,
+        top_ft=3,
+    )
+    ledge = Level(
+        level_id="ledge",
+        kind="ledge",
+        label="ledge",
+        squares=sq(ledge_at),
+        height_ft=10,
+    )
+    deck = Level(
+        level_id="deck",
+        kind="balcony",
+        label="deck",
+        squares=sq(*(f"{c}{r}" for c in "CD" for r in rows)),
+        height_ft=10,
+        underside_ft=9,
+    )
+    snap = scene(token("hero", "A5", 0, "party"), things=(crates,))
+    return snap.model_copy(update={"levels": (ledge, deck)})
+
+
+def test_a_way_on_top_is_found_past_a_cheaper_way_beneath() -> None:
+    """Two heights at one square are two places to go on from (Codex review of
+    PR 267)."""
+    snap = over_the_crates()
+    seen = allowance(snap, HERO, rules())
+    assert "E5" in seen.costs, sorted(seen.costs)
+    done = go(snap, *seen.routes["E5"])
+    assert done.refused is None
+    assert done.movement_spent_ft == seen.costs["E5"]
+
+
+def test_a_chosen_top_needs_the_height_to_stand() -> None:
+    snap = scene(WALKER)
+    low = snap.model_copy(
+        update={
+            "areas": tuple(a.model_copy(update={"ceiling_ft": 12}) for a in snap.areas)
+        }
+    )
+    onto = ((coords.parse("H5"), 10),)
+    assert go(snap, "F5", "G5", "H5", surfaces=onto).refused is None
+    assert go(low, "F5", "G5", "H5", surfaces=onto).refused == NO_ROOM
 
 
 def test_a_later_choice_is_kept_after_an_earlier_one() -> None:

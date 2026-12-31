@@ -24,6 +24,7 @@ from afterworlds.mapper.models import (
     Area,
     Edge,
     Feature,
+    Level,
     MoveToken,
     Pit,
     SetFeatureState,
@@ -871,6 +872,47 @@ def test_the_steps_on_foot_are_checked_whether_or_not_heights_are_drawn(
         with pytest.raises(RouteRefused) as caught:
             _checked(db, snap, DrawnRoute(squares=(*start, "C1", "D2"), z_ft=z_ft))
         assert caught.value.at == "D2"
+
+
+def test_a_way_on_top_is_offered_past_a_shorter_way_beneath() -> None:
+    from tests.pipeline.rpg.test_movement_heights import over_the_crates
+
+    snap = over_the_crates("B9")
+    offered = judged_allowance(snap, snap.tokens[0])
+    assert offered.routes["E9"][-4:] == ("B9", "C9", "D9", "E9")
+
+
+@pytest.mark.parametrize(
+    ("low", "z_ft"),
+    [({"height_ft": 5, "underside_ft": 4}, (0, 0)), ({"ceiling_ft": 12}, (0, 10))],
+)
+def test_a_step_on_foot_needs_the_height_to_stand(
+    db: tuple[Session, BranchingSceneService],
+    low: dict[str, int],
+    z_ft: tuple[int, int],
+) -> None:
+    """Beneath a balcony with 4 ft under it, or on top of one with 2 ft over
+    it (Codex review of PR 267)."""
+    ceiling = low.pop("ceiling_ft", None)
+    base = _room(you_at=(0, 0))
+    balcony = Level(
+        level_id="b",
+        kind="balcony",
+        label="balcony",
+        squares=((0, 1),),
+        **{"height_ft": 10, "underside_ft": 9, **low},
+    )
+    snap = base.model_copy(
+        update={
+            "levels": (balcony,),
+            "areas": tuple(
+                a.model_copy(update={"ceiling_ft": ceiling}) for a in base.areas
+            ),
+        }
+    )
+    with pytest.raises(RouteRefused) as caught:
+        _checked(db, snap, DrawnRoute(squares=("A1", "A2"), z_ft=z_ft))
+    assert (caught.value.reason, caught.value.at) == ("there isn't the height", "A2")
 
 
 def test_a_wall_of_unknown_height_is_the_storys_to_judge(

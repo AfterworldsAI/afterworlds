@@ -348,6 +348,15 @@ def path_refusal(
             ground = _on_foot(snap, a.square, b.square)
             if ground is not None:
                 return i, ground
+            # A judged walk was already checked by whoever judged it, on
+            # what its walker knew.
+            if not judged and not heights.clear_of_levels(
+                snap,
+                _squares(b.square, token.footprint),
+                b.z_ft,
+                heights.body_ft(token.footprint),
+            ):
+                return i, TOO_LOW
             continue
         if abs(a.z_ft - b.z_ft) > STEP_FT:
             return i, TOO_STEEP

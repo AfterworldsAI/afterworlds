@@ -232,8 +232,8 @@ def _air_refusal(
     """The first step of a route with heights that can't be taken on *snap*,
     and why: only what is known can stop it, since a height the story hasn't
     given is the story's to judge. The steps on foot are checked as any move on
-    foot is: no pit, corner or thing. Sinking into a pit through the air is not
-    refused."""
+    foot is: no pit, corner or thing, and the height to stand. Sinking into a
+    pit through the air is not refused."""
     path = [flight.Point(s, z) for s, z in zip(route, z_ft, strict=True)]
     for i, (a, b) in enumerate(zip(path, path[1:], strict=False), start=1):
         if a.square == b.square or not (
@@ -241,6 +241,10 @@ def _air_refusal(
         ):
             continue
         reason = step_refusal(snap, a.square, b.square, floor=floor, z_ft=b.z_ft)
+        if reason is None and not heights.room_to_stand(
+            snap, [b.square], b.z_ft, heights.body_ft(1)
+        ):
+            reason = flight.TOO_LOW
         if reason is not None:
             first = flight.path_refusal(snap, token, path[: i + 1], judged=True)
             return first if first is not None and first[0] < i else (i, reason)
@@ -267,33 +271,42 @@ def judged_allowance(player: Snapshot, token: Token) -> Allowance:
     floor = _floor(player, start)
     aloft = heights.is_aloft(player, token)
     opened = _doors_open(player)
-    at = {start: heights.z_of(player, token) or 0}
-    routes: dict[Square, tuple[Square, ...]] = {start: (start,)}
-    queue = deque([start])
+    at_start = heights.z_of(player, token) or 0
+    #: The shortest way to each square at each height it is reached at: from
+    #: on top of a balcony the line goes on where from beneath it can't.
+    routes: dict[tuple[Square, int], tuple[Square, ...]] = {(start, at_start): (start,)}
+    queue = deque(routes)
     while queue:
-        here = queue.popleft()
-        if len(routes[here]) >= MAX_ROUTE_SQUARES:
+        here, high = queue.popleft()
+        route = routes[(here, high)]
+        if len(route) >= MAX_ROUTE_SQUARES:
             continue  # no longer route can be sent
         for dc, dr in _NEIGHBOURS:
             nxt = (here[0] + dc, here[1] + dr)
-            if nxt in routes or not player.on_map(nxt):
+            if nxt in route or not player.on_map(nxt):
                 continue
             if aloft:
-                z = at[start]
+                z = at_start
+                if (nxt, z) in routes:
+                    continue
                 if _air_refusal(opened, token, (here, nxt), (z, z), floor=floor):
                     continue
             else:
-                z = heights.footing(player, (nxt,), at[here], heights.body_ft(1))
+                z = heights.footing(player, (nxt,), high, heights.body_ft(1))
+                if (nxt, z) in routes:
+                    continue
                 if step_refusal(player, here, nxt, floor=floor, z_ft=z):
                     continue
-            at[nxt] = z
-            routes[nxt] = (*routes[here], nxt)
-            queue.append(nxt)
-    ends = {
-        s: r
-        for s, r in routes.items()
-        if s != start and footprint_free(player, token, s, z_ft=at[s]) is None
-    }
+            routes[(nxt, z)] = (*route, nxt)
+            queue.append((nxt, z))
+    ends: dict[Square, tuple[Square, ...]] = {}
+    for (s, z), r in routes.items():  # shortest first
+        if (
+            s != start
+            and s not in ends
+            and footprint_free(player, token, s, z_ft=z) is None
+        ):
+            ends[s] = r
     return replace(
         out,
         costs={coords.label(s): _FT * (len(r) - 1) for s, r in ends.items()},
