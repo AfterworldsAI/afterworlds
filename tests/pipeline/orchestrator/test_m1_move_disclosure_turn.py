@@ -125,7 +125,7 @@ def test_an_opportunity_attack_refusal_names_only_a_seen_reactor(
 
 _READY = [
     ("dark", "sees_at", "which is dark"),
-    ("unmeasurable", "_gap", "can't be measured"),
+    ("unmeasurable", "heights.distance_between_ft", "can't be measured"),
     ("unread", None, "could not be read"),
 ]
 
@@ -146,7 +146,7 @@ def test_a_readied_attack_refusal_names_only_a_seen_reactor(
     if hidden:
         _hide_goblin(monkeypatch)
     if patched is not None:
-        monkeypatch.setattr(reactions, patched, lambda *a, **k: None)
+        monkeypatch.setattr(f"{reactions.__name__}.{patched}", lambda *a, **k: None)
     rig, reacting, goblin = ready_yard._setup(session_factory, ("D7",))
     closing.append(rig)
     if cause == "unread":
