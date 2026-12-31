@@ -259,6 +259,9 @@ class _Part:
     what: str
     #: Ground and raised levels, by level: a square is seen by its own top.
     level: str | None = None
+    #: Whether a flat map blocks the whole cell for it: a wall or a thing
+    #: that only its known height lets anyone see past.
+    flat: bool = False
 
 
 class _Relief:
@@ -274,7 +277,8 @@ class _Relief:
                 top = f.top_ft if isinstance(f.top_ft, int) else _HIGH
                 for s in f.squares:
                     low = f.bottom_ft if f.bottom_ft is not None else _LOW
-                    self.things.setdefault(s, []).append(_Part(low, top, "solid"))
+                    part = _Part(low, top, "solid", flat=True)
+                    self.things.setdefault(s, []).append(part)
             if is_door(f) and not f.hidden:
                 sill = heights.sill_ft(snap, f)
                 for e in door_lines(f):
@@ -283,25 +287,63 @@ class _Relief:
                     wall = heights.wall_top(snap, e)
                     high = float(wall) if isinstance(wall, int) else _HIGH
                     over = _Part(sill + door_size(f)[1], high, "wall")
-                    self.lines.setdefault(_edge_cell(e), []).append(over)
+                    self._stand(e, over)
                     if sill:
-                        self.lines[_edge_cell(e)].append(_Part(_LOW, sill, "wall"))
+                        self._stand(e, _Part(_LOW, sill, "wall"))
         for w in snap.wall_tops:
             if isinstance(w.top_ft, int) and edge_fact(snap, w.edge).blocks:
-                part = _Part(_LOW, w.top_ft, "wall")
-                self.lines.setdefault(_edge_cell(w.edge), []).append(part)
+                self._stand(w.edge, _Part(_LOW, w.top_ft, "wall", flat=True))
         self.uneven = any(lv.squares for lv in snap.levels) or any(
             p.squares for p in snap.pits
         )
+        self.flat = [
+            (cell, p.low, p.high)
+            for cell, parts in (
+                *self.lines.items(),
+                *((_square_cell(sq), parts) for sq, parts in self.things.items()),
+            )
+            for p in parts
+            if p.flat
+        ]
+        self.open = transparency(snap, limited=False)
+        self.whole = transparency(snap) if self.flat else self.open
+
+    def _stand(self, edge: Edge, part: _Part) -> None:
+        """Put *part* along *edge*: on the line and at both its ends, where a
+        diagonal line of sight passes."""
+        x, y = _edge_cell(edge)
+        ends = (
+            ((x - 1, y), (x + 1, y)) if edge.orient == "h" else ((x, y - 1), (x, y + 1))
+        )
+        for cell in ((x, y), *ends):
+            self.lines.setdefault(cell, []).append(part)
 
     def __bool__(self) -> bool:
         return bool(self.things or self.lines or self.uneven)
 
-    def touches(self, cells: Sequence[tuple[int, int]]) -> bool:
-        """Whether anything here lies on a line at all, whatever its height."""
-        return self.uneven or any(
-            c in self.lines or (c[0] // 2, c[1] // 2) in self.things for c in cells
-        )
+    def _placed(self, cell: tuple[int, int]) -> list[_Part]:
+        """The walls, doorways and things in one cell, without the ground."""
+        x, y = cell
+        if x % 2 and y % 2:
+            return self.things.get((x // 2, y // 2), [])
+        return self.lines.get(cell, [])
+
+    def hides(
+        self, viewer: Square, target: Square, eye: float, aim: float
+    ) -> npt.NDArray[np.bool_]:
+        """The doubled grid for one line's height all along: what a flat map
+        blocks lets sight past where the line runs over it or beneath it."""
+        grid = self.open.copy()
+        (x0, y0), (x1, y1) = _square_cell(viewer), _square_cell(target)
+        dx, dy = x1 - x0, y1 - y0
+        length = max(abs(dx), abs(dy)) or 1
+        near = abs(aim - eye) / (2 * length)
+        for (x, y), low, high in self.flat:
+            t = ((x - x0) * dx + (y - y0) * dy) / ((dx * dx + dy * dy) or 1)
+            at = eye + (aim - eye) * min(1.0, max(0.0, t))
+            if low < at + near and at - near < high:
+                grid[y, x] = False
+        return grid
 
     def _ground(self, square: Square) -> list[_Part]:
         snap = self.snap
@@ -331,8 +373,7 @@ class _Relief:
             if self.uneven:
                 parts += self._ground(square)
         else:
-            if x % 2 or y % 2:
-                parts += self.lines.get(cell, [])
+            parts += self.lines.get(cell, [])
             if self.uneven:
                 cols = [(x - 1) // 2] if x % 2 else [x // 2 - 1, x // 2]
                 rows = [(y - 1) // 2] if y % 2 else [y // 2 - 1, y // 2]
@@ -357,10 +398,14 @@ class _Relief:
         eye: float,
         aim: float,
         own: frozenset[str] = frozenset(),
+        *,
+        flat: bool = True,
+        ends: bool = True,
     ) -> str | None:
         """What stops the line from *eye* feet at the first cell to *aim* at
         the last, or ``None``. *own* names levels that don't count: the ones
-        the square aimed at belongs to."""
+        the square aimed at belongs to. Without *flat*, what a flat map blocks
+        too is left out; without *ends*, so are the ends of walls."""
         last = len(cells) - 1
         for i, cell in enumerate(cells):
             parts = self.at(cell)
@@ -370,8 +415,11 @@ class _Relief:
             t1 = min(1.0, (i + 0.5) / last) if last else 1.0
             a, b = eye + (aim - eye) * t0, eye + (aim - eye) * t1
             low, high = min(a, b), max(a, b) + 1e-9
+            corner = not (cell[0] % 2 or cell[1] % 2)
             for p in parts:
-                if p.level in own:
+                if p.level in own or (p.flat and not flat):
+                    continue
+                if corner and p.what == "wall" and not ends:
                     continue
                 if low < p.high and p.low < high:
                     return p.what
@@ -400,6 +448,47 @@ def _fov(grid: npt.NDArray[np.bool_], viewer: Square) -> npt.NDArray[np.bool_]:
     )
 
 
+class _Sight:
+    """What someone on one square sees across a relief."""
+
+    def __init__(self, relief: _Relief, viewer: Square) -> None:
+        self.relief = relief
+        self.viewer = viewer
+        #: Seen past everything whose known height might let it be, and seen
+        #: with all of that in the way.
+        self.open = _fov(relief.open, viewer)
+        self.whole = _fov(relief.whole, viewer) if relief.flat else self.open
+
+    def reaches(
+        self,
+        square: Square,
+        eye: float,
+        aims: Sequence[float],
+        own: frozenset[str] = frozenset(),
+    ) -> bool:
+        """Whether a line from *eye* feet to any of *aims* at *square* gets
+        there. Where a flat map shows the square, walls and things don't hide
+        it; where one doesn't, the line has to pass over or beneath them."""
+        x, y = _square_cell(square)
+        if not self.open[y, x]:
+            return False
+        relief, cells = self.relief, _cells(self.viewer, square)
+        shown = bool(self.whole[y, x])
+        placed = [p for c in cells for p in relief._placed(c)]
+        if shown and not relief.uneven and all(p.flat for p in placed):
+            return True
+        crossed = any(p.flat for p in placed)
+        for aim in aims:
+            if relief.stopped(cells, eye, aim, own, flat=not shown) is not None:
+                continue
+            if shown or crossed:
+                return True
+            # What hides it is beside the line, not on it.
+            if _fov(relief.hides(self.viewer, square, eye, aim), self.viewer)[y, x]:
+                return True
+        return False
+
+
 def _standing_span(snap: Snapshot, square: Square) -> tuple[int, int]:
     top = heights.surfaces(snap, square)[-1]
     return top, top + FEET_PER_SQUARE
@@ -419,15 +508,16 @@ def visible_squares(
     mouth, so a ledge or a pit in view is seen to be there. Whether a
     creature on it is seen is :func:`seen_squares`."""
     relief = _Relief(snap)
+    sight = _Sight(relief, viewer)
     if not relief:
-        seen = _fov(transparency(snap), viewer)
+        seen = sight.whole
         return frozenset(
             (c, r)
             for r in range(snap.height)
             for c in range(snap.width)
             if seen[2 * r + 1, 2 * c + 1]
         )
-    seen = _fov(transparency(snap, limited=False), viewer)
+    seen = sight.open
     eye = _eye(viewer_ft or _standing_span(snap, viewer))
     out = set()
     for r in range(snap.height):
@@ -440,14 +530,8 @@ def visible_squares(
                 continue
             own = {lv.level_id for lv in heights.levels_at(snap, square)}
             floor = max(0, _standing_span(snap, square)[0])
-            cells = _cells(viewer, square)
-            if not relief.touches(cells) or any(
-                relief.stopped(
-                    cells, eye, floor + part * FEET_PER_SQUARE, frozenset(own)
-                )
-                is None
-                for part in _AIM
-            ):
+            aims = [floor + part * FEET_PER_SQUARE for part in _AIM]
+            if sight.reaches(square, eye, aims, frozenset(own)):
                 out.add(square)
     return frozenset(out)
 
@@ -460,32 +544,16 @@ def seen_squares(snap: Snapshot, viewer: Token, target: Token) -> frozenset[Squa
     if eyes is None or body is None:
         return frozenset()
     relief = _Relief(snap)
-    grid = transparency(snap, limited=not relief)
+    aims = [body[0] + part * (body[1] - body[0]) for part in _AIM]
     out: set[Square] = set()
     for origin in token_squares(viewer):
-        seen = _fov(grid, origin)
-        for c, r in token_squares(target):
-            if (c, r) in out or not snap.on_map((c, r)):
+        sight = _Sight(relief, origin)
+        for square in token_squares(target):
+            if square in out or not snap.on_map(square):
                 continue
-            if not seen[2 * r + 1, 2 * c + 1]:
-                continue
-            if relief and not _clear_parts(relief, _cells(origin, (c, r)), eyes, body):
-                continue
-            out.add((c, r))
+            if sight.reaches(square, _eye(eyes), aims):
+                out.add(square)
     return frozenset(out)
-
-
-def _clear_parts(
-    relief: _Relief,
-    cells: Sequence[tuple[int, int]],
-    eyes: tuple[int, int],
-    body: tuple[int, int],
-) -> int:
-    """How many of the four lines to *body* nothing with a height stops."""
-    return sum(
-        relief.stopped(cells, _eye(eyes), body[0] + part * (body[1] - body[0])) is None
-        for part in _AIM
-    )
 
 
 def lit_areas(snap: Snapshot) -> frozenset[str]:
@@ -547,7 +615,7 @@ def sight_line(
     spaces are *origin_ft* and *target_ft* (standing on their squares, when
     not given)."""
     relief = _Relief(snap)
-    grid = transparency(snap, limited=not relief)
+    grid = relief.open
     eyes = origin_ft or _standing_span(snap, origin)
     body = target_ft or _standing_span(snap, target)
     cells = _cells(origin, target)
@@ -569,7 +637,10 @@ def sight_line(
     for i, (x, y) in enumerate(cells[1:-1], start=1):
         low, high = heights_at(i)
         if x % 2 == 0 and y % 2 == 0:
-            if not grid[y, x]:
+            if not grid[y, x] or any(
+                p.what == "wall" and low < p.high and p.low < high
+                for p in relief.lines.get((x, y), [])
+            ):
                 corners += 1
                 through.append("corner")
             continue
@@ -606,7 +677,9 @@ def sight_line(
     screened = "none"
     if relief and clear:
         stops = [
-            relief.stopped(cells, _eye(eyes), body[0] + part * (body[1] - body[0]))
+            relief.stopped(
+                cells, _eye(eyes), body[0] + part * (body[1] - body[0]), ends=False
+            )
             for part in _AIM
         ]
         blocked = [s for s in stops if s is not None]

@@ -2394,9 +2394,13 @@ def _surfaces(
         raise RouteRefused("a route gives a height for each of its squares")
     if z_ft[0] != heights.z_of(player, token):
         raise RouteRefused(NOT_AT_START, coords.label(route[0]))
-    walked = heights.crossing_heights(player, token, route)
-    chosen = []
-    for s, z, level in zip(route[1:], z_ft[1:], walked[1:], strict=True):
+    chosen: dict[Square, int] = {}
+    for i, (s, z) in enumerate(zip(route, z_ft, strict=True)):
+        if not i:
+            continue
+        # From where the choices so far have it: the surface nearest a
+        # balcony just left isn't the one nearest the floor.
+        level = heights.crossing_heights(player, token, route[: i + 1], chosen)[-1]
         placed = heights.at_height(player, token, s, z)
         if z == level and not heights.is_aloft(player, placed):
             continue
@@ -2404,8 +2408,10 @@ def _surfaces(
             continue  # over a pit it jumps
         if heights.is_aloft(player, placed) or z not in heights.surfaces(player, s):
             raise RouteRefused(IN_THE_AIR, coords.label(s))
-        chosen.append((s, z))
-    return tuple(chosen)
+        chosen[s] = z
+    if heights.crossing_heights(player, token, route, chosen) != z_ft:
+        raise RouteRefused("a move crosses each square at one height")
+    return tuple(chosen.items())
 
 
 class _NoFallDice:

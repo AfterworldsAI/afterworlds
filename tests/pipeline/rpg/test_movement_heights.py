@@ -223,6 +223,34 @@ def test_a_drawn_route_says_which_surface() -> None:
     assert _surfaces(snap, WALKER, route, (0, 0, 10)) == ((coords.parse("H5"), 10),)
 
 
+def test_a_later_choice_is_kept_after_an_earlier_one() -> None:
+    """Off a 20 ft balcony to the floor beneath a 10 ft one, whose top is
+    nearer (Codex review of PR 267)."""
+    high = Level(
+        level_id="high",
+        kind="balcony",
+        label="loft",
+        squares=sq("G5"),
+        height_ft=20,
+        underside_ft=19,
+    )
+    low = Level(
+        level_id="low",
+        kind="balcony",
+        label="stand",
+        squares=sq("H5"),
+        height_ft=10,
+        underside_ft=9,
+    )
+    snap = scene(WALKER).model_copy(update={"levels": (high, low)})
+    route = sq("F5", "G5", "H5")
+    chosen = _surfaces(snap, WALKER, route, (0, 20, 0))
+    assert chosen == ((sq("G5")[0], 20), (sq("H5")[0], 0))
+    assert heights.crossing_heights(snap, WALKER, route, dict(chosen)) == (0, 20, 0)
+    onto = _surfaces(snap, WALKER, route, (0, 20, 10))
+    assert heights.crossing_heights(snap, WALKER, route, dict(onto)) == (0, 20, 10)
+
+
 @pytest.mark.parametrize("z_ft", [(0, 5, 10), (0, 0, 7), (0, 0, 15), (0, 5, 0)])
 def test_a_drawn_flight_is_refused_not_begun(z_ft: tuple[int, ...]) -> None:
     snap = scene(WALKER)

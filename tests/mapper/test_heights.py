@@ -4,6 +4,7 @@ and what the player is shown of them (issue #211, flight)."""
 from __future__ import annotations
 
 import json
+import random
 from typing import Any
 
 import pytest
@@ -62,10 +63,18 @@ def put(snap: Snapshot, *tokens: Token, **more: Any) -> Snapshot:
 
 
 def wall(snap: Snapshot, *edges: Edge) -> Snapshot:
-    rows = [list(r) for r in snap.vwalls]
+    up, across = [list(r) for r in snap.vwalls], [list(r) for r in snap.hwalls]
     for e in edges:
-        rows[e.row][e.col] = "|"
-    return snap.model_copy(update={"vwalls": tuple("".join(r) for r in rows)})
+        if e.orient == "v":
+            up[e.row][e.col] = "|"
+        else:
+            across[e.row][e.col] = "-"
+    return snap.model_copy(
+        update={
+            "vwalls": tuple("".join(r) for r in up),
+            "hwalls": tuple("".join(r) for r in across),
+        }
+    )
 
 
 HERO = token("hero", "E5", 0, "party")
@@ -503,6 +512,57 @@ def test_a_flier_sees_over_a_wall_that_a_walker_does_not() -> None:
     # Tight against the far side of the wall, it is still hidden.
     near = walled(8, token("hero", "A5", 10, "party"), token("g", "I5", 0, "hostile"))
     assert not seen_squares(near, *near.tokens)
+
+
+def test_a_walls_end_hides_what_is_past_it_until_seen_over() -> None:
+    """A line past the end of a wall is stopped there up to its top, as it
+    is at a wall whose height nobody gave (Codex review of PR 267)."""
+    edge = Edge(orient="v", col=1, row=0)
+    goblin = token("goblin", "B2", 0, "hostile")
+    flat = put(wall(ground(), edge), token("hero", "A1", 0, "party"), goblin)
+    told = do(flat, SetWallTop(base_revision=0, edges=(edge,), top_ft=10))
+    for snap in (flat, told):
+        assert not seen_squares(snap, *snap.tokens)
+        assert (1, 1) not in visible_squares(snap, (0, 0))
+        line = sight_between(snap, *snap.tokens)
+        assert line is not None and line.corners == 1
+        assert "corner" in line.passes_through
+    over = put(told, token("hero", "A1", 30, "party"), goblin)
+    assert seen_squares(over, *over.tokens)
+    assert (1, 1) in visible_squares(over, (0, 0), viewer_ft=(30, 35))
+    line = sight_between(over, *over.tokens)
+    assert line is not None and line.corners == 0 and line.clear
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_a_wall_told_to_be_high_hides_what_an_untold_one_does(seed: int) -> None:
+    rng = random.Random(seed)
+    size = 9
+    lines = {
+        Edge(orient=o, col=rng.randrange(1, size), row=rng.randrange(1, size))
+        for o in ("v", "h")
+        for _ in range(9)
+    }
+    edges = tuple(sorted(lines, key=lambda e: (e.orient, e.col, e.row)))
+    here = (rng.randrange(size), rng.randrange(size))
+    flat = wall(ground(), *edges)
+    high = do(flat, SetWallTop(base_revision=0, edges=edges, top_ft=500))
+    low = do(flat, SetWallTop(base_revision=0, edges=edges, top_ft=3))
+    assert visible_squares(high, here) == visible_squares(flat, here)
+    # Whoever is far above a low wall sees all of the ground.
+    every = visible_squares(ground(), here)
+    assert visible_squares(low, here, viewer_ft=(200, 205)) == every
+    for square in sorted(every):
+        a = sight_line(flat, here, square)
+        b = sight_line(high, here, square)
+        assert (a.clear, a.obstruction, a.corners) == (
+            b.clear,
+            b.obstruction,
+            b.corners,
+        )
+        at = coords.label(square)
+        pair = token("a", coords.label(here), 0, "party"), token("b", at, 0, "hostile")
+        assert seen_squares(high, *pair) == seen_squares(flat, *pair)
 
 
 def test_a_wall_of_unknown_height_blocks_and_says_so() -> None:
