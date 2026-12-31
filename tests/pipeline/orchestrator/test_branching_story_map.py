@@ -389,6 +389,56 @@ def test_a_drawn_move_goes_as_far_as_the_story_lets_it(fresh_db: Any) -> None:
         orch.close()
 
 
+def test_a_drawn_flight_is_judged_and_the_prose_lands_it(fresh_db: Any) -> None:
+    """ADR-015 Decision 15: the line climbs, every pass reads that whether the
+    Sojourner flies is the story's to judge, and the prose brings them down."""
+    factory = fresh_db()
+    orch, branching, extractor, seen = _drawn_story(factory)
+
+    def fly(z_ft: list[int], route: list[str], says: list[dict[str, Any]]) -> None:
+        view = branching.view(STORY_ID)
+        assert view is not None
+        extractor.script.append(says)
+        result = orch.orchestrate_turn(
+            STORY_ID,
+            NODE_ID,
+            "I spread my wings.",
+            SOJOURNER,
+            RuntimeAccessPath.HOSTED,
+            drawn_route=DrawnRoute(
+                squares=tuple(route),
+                z_ft=tuple(z_ft),
+                view_hash=str(view["view_hash"]),
+            ),
+        )
+        assert result.disposition is PipelineDisposition.DELIVERED, result
+
+    def height() -> int | None:
+        view = branching.view(STORY_ID)
+        assert view is not None
+        snapshot: dict[str, Any] = view["snapshot"]  # type: ignore[assignment]
+        [you] = [t for t in snapshot["tokens"] if t["label"] == "You"]
+        return you.get("z_ft")
+
+    try:
+        _, route = _far_route(branching)
+        climb = [min(5 * i, 10) for i in range(len(route))]
+        fly(climb, route, [])
+        scene = dict(seen.planner).get("spatial_scene") or ""
+        assert "goes through the air" in scene
+        assert "is the story's to judge" in scene
+        assert _you(factory) == coords.parse(route[-1])
+        assert height() == climb[-1]
+        # Level flight back, and the prose drops them at its end.
+        back = list(reversed(route))
+        fall = [{"kind": "height", "who": "You", "height_ft": 0}]
+        fly([climb[-1]] * len(back), back, fall)
+        assert _you(factory) == coords.parse(back[-1])
+        assert height() is None
+    finally:
+        orch.close()
+
+
 def test_a_stale_drawn_move_is_refused_before_the_story_runs(fresh_db: Any) -> None:
     factory = fresh_db()
     orch, branching, extractor, seen = _drawn_story(factory)

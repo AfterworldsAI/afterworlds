@@ -563,6 +563,36 @@ settling, so a pit the Sojourner didn't know of never lets them walk over it.
 
 ---
 
+## Decision 15: Heights on the map
+
+> **Status: Proposed (2026-12-31), for the mapper's half of flight (#211).** Decisions 1 to 14 are
+> unchanged except as stated here. The Owner approved building it on 30 December 2026, and chose that
+> doorways have a width and a height (5 ft by 7 ft when unstated) and that reach counts up and down.
+
+**Context:** Creatures fly, climb and stand above one another, and the map knew only squares. The rules
+for flying are CRD Issue 15d's; where everything is, up and down, is the map's.
+
+**Decision** (the full design is `docs/architecture/mapper-flight.md`):
+
+- **The record holds exact heights**: a creature's when it isn't standing on its square's surface, a
+  room's ceiling, a doorway's width and height, the underside and top of what is raised or overhead, and
+  a wall's top. A height nobody gave is unknown, never guessed.
+- **The Planner may give heights** for what a beat brings in for the first time. This changes Decision 13's
+  "Planner output contract: unchanged": the plan gains one optional field, `heights`, left out of the
+  serialized plan when empty. It fills only what the story has not said. The mapper still only records.
+- **Narration gives them too.** The places addendum (version 5) adds ceilings, door sizes, undersides,
+  beams, and a `height` report for who rises, sinks, lands or falls. In RPG Mode it lifts only creatures
+  the story itself placed; the party's and the game's own creatures move by the rules.
+- **Distance, reach, sight and cover count up and down** wherever the map reports them. On level ground
+  nothing changes.
+- **RPG Mode refuses a flight** until the rules side plays one. **Branching Mode judges it**, as Decision 14
+  does any drawn move: the view offers flying controls (`flying: true`), and the story decides whether the
+  Sojourner can fly the line.
+
+**Stable prefix:** unchanged.
+
+---
+
 ## Consequences
 
 - `PipelinePassId.RPG_ADJUDICATION` is added to `entitlement/enums.py`
@@ -594,3 +624,6 @@ settling, so a pit the Sojourner didn't know of never lets them walk over it.
   making it active, and `store.place_record` reads one place's record
 - (Decision 13) `PitReport` and the mapper's `AddPit` update added; a `Pit` may be coarse (no squares,
   held to an area); `NarrationRecorder.scene_text` added; the places addendum is version 2
+- (Decision 15) `mapper/heights.py` and `mapper/flight.py` added; `PlannerOutput.heights`,
+  `PlannedHeights` and `HeightReport` added; `MovePathDTO.z_ft` and `SceneAllowanceDTO.flying` added;
+  the places addendum is version 5
