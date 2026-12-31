@@ -599,3 +599,54 @@ def test_a_ledge_is_not_above_the_ceiling_whichever_is_told_first() -> None:
     later = _tell(low, on=_tell({"kind": "room", "name": "hall"}, GALLERY).snapshot)
     [area] = later.snapshot.areas
     assert area.ceiling_ft is None and "ceiling" in later.refused[0]
+
+
+def test_a_creature_in_the_air_needs_no_room_on_the_ground_below_it() -> None:
+    """Codex review of PR 267: above a low pillar, or over someone."""
+    pillar = {
+        "kind": "thing",
+        "name": "pillar",
+        "room": "hall",
+        "what": "pillar",
+        "top_ft": 5,
+    }
+    bat = {**BAT, "height_ft": 10}
+    laid = _squares(_tell(HALL, pillar, CAT).snapshot)
+    over_pillar = laid.features[0].squares[0]
+    over_cat = _tok(laid, "cat").square
+    assert over_cat is not None
+    sketch = _tell(HALL, pillar, CAT, bat).snapshot
+    named = RefineArea(base_revision=0, area="hall", seed_placements=True)
+    for square in (over_pillar, over_cat):
+        spots = {"bat": square, "cat": over_cat}
+        drawn = refine_area(
+            sketch,
+            named.model_copy(
+                update={
+                    "placements": tuple(
+                        (_tok(sketch, who).token_id, at) for who, at in spots.items()
+                    )
+                }
+            ),
+            seed=SEED,
+        )
+        assert (_tok(drawn, "bat").square, _up(drawn, "bat")) == (square, 10)
+        assert _up(drawn, "cat") == 0
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_a_room_full_below_still_has_space_above(seed: int) -> None:
+    small = {**HALL, "width_ft": 10, "length_ft": 10}
+    crowd = [{**CAT, "name": f"cat {n}"} for n in range(4)]
+    bat = {**BAT, "height_ft": 10}
+    drawn = _laid(_tell(small, *crowd, bat).snapshot, seed)
+    assert drawn is not None and _up(drawn, "bat") == 10
+    full = _laid(_tell(small, *crowd).snapshot, seed)
+    assert full is not None
+    told = _tell(bat, on=full)
+    assert (told.refused, _up(told.snapshot, "bat")) == ([], 10)
+    # Four in the air over the four: each above someone else.
+    flock = [{**bat, "name": f"bat {n}"} for n in range(4)]
+    drawn = _laid(_tell(small, *crowd, *flock).snapshot, seed)
+    assert drawn is not None
+    assert len({t.square for t in drawn.tokens if t.label.startswith("bat")}) == 4

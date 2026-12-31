@@ -1239,10 +1239,15 @@ class _Work:
                 ),
             }
         )
-        spot = self.settled(probe, room, token.token_id).feature(probe_id)
-        if spot is None or not spot.squares:
-            raise _Dropped(f"{what}: no free square in {room.label}")
-        given = token.model_copy(update={"square": spot.squares[0]})
+        try:
+            spot = self.settled(probe, room, token.token_id).feature(probe_id)
+            square = spot.squares[0] if spot is not None else room.bounds[:2]
+        except _Dropped:
+            if not up_ft:
+                raise
+            # Every square on the ground is taken: above one of them.
+            square = room.bounds[:2]
+        given = token.model_copy(update={"square": square})
         placed = clear_aloft(self.snap, room, given, up_ft, near_id)
         if placed is None and up_ft:
             self.out.refused.append(f"{what}: no space {up_ft} ft up in {room.label}")

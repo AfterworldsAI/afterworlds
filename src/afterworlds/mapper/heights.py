@@ -438,13 +438,15 @@ def in_the_way(
     """Whether *feature*, which can't be stepped through, takes up space at
     *square* within *span*; ``None`` when that turns on its unknown top."""
     low, high = span
+    if isinstance(feature.top_ft, int) and low >= feature.top_ft:
+        return False
     if hangs_unknown(feature):
         # Overhead, the story said, but not how far: anyone on the floor
         # or on something raised walks beneath it.
         under = [h for h in surfaces(snap, square) if h <= low]
         return False if not under or under[-1] == low else None
     base = base_ft(snap, feature, square)
-    if high <= base or (isinstance(feature.top_ft, int) and low >= feature.top_ft):
+    if high <= base:
         return False
     if feature.top_ft == "full" or low <= base:
         return True  # its bottom is within them, however high it goes

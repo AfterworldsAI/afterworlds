@@ -1166,6 +1166,11 @@ def test_a_beam_of_unknown_underside_is_asked_about_beneath_a_balcony_too() -> N
     for snap in (base, base.model_copy(update={"levels": (deck,)})):
         [step] = flight_steps(snap, [Point((4, 4), 0), Point((5, 4), 2)])
         assert heights.Missing("underside", "beam") in step.missing
+        # Above its known top, it is not in the way however low it hangs.
+        topped = hung.model_copy(update={"top_ft": 2})
+        over = snap.model_copy(update={"features": (topped,)})
+        [step] = flight_steps(over, [Point((4, 4), 0), Point((5, 4), 2)])
+        assert step.missing == ()
         # On the floor, or on the balcony, no one walks into it.
         for z in heights.surfaces(snap, (5, 4)):
             [step] = flight_steps(snap, [Point((4, 4), z), Point((5, 4), z)])
