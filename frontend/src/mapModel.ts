@@ -698,8 +698,10 @@ function walkedHeight(
   if (!pit || (from.z === -pit.depth_ft && holds(pit.squares, from.square)))
     return picked;
   if (picked === -pit.depth_ft) return from.z;
-  // Only a step up or down leads onto a bridge no one chose.
-  return onTop || Math.abs(picked - from.z) <= FEET_PER_SQUARE
+  // Only a step up or down leads onto a bridge no one chose; something solid
+  // to the pit's floor leaves no pit there.
+  const open = surfacesAt(snap, square)[0] === -pit.depth_ft;
+  return onTop || !open || Math.abs(picked - from.z) <= FEET_PER_SQUARE
     ? picked
     : from.z;
 }

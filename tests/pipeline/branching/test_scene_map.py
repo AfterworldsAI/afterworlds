@@ -464,9 +464,9 @@ def test_a_corner_the_story_blocked_stops_a_diagonal_step() -> None:
         squares=((0, 2),),
         blocks_step=True,
     )
-    assert step_refusal(snap, (0, 1), (1, 2), floor=frozenset()) is None
+    assert step_refusal(snap, (0, 1), (1, 2)) is None
     blocked = snap.model_copy(update={"features": (*snap.features, boulder)})
-    assert step_refusal(blocked, (0, 1), (1, 2), floor=frozenset()) == CORNER
+    assert step_refusal(blocked, (0, 1), (1, 2)) == CORNER
     assert settle(blocked, _move("A2", "B3"), [], revision=0).update is None
 
 
@@ -482,7 +482,7 @@ def test_a_door_the_story_put_on_a_corner_stops_a_diagonal_step() -> None:
         state="open",
     )
     gated = snap.model_copy(update={"features": (*snap.features, door)})
-    assert step_refusal(gated, (3, 1), (4, 0), floor=frozenset()) == CORNER
+    assert step_refusal(gated, (3, 1), (4, 0)) == CORNER
     settled = settle(gated, _move("A2", "B2", "C2", "D2", "E1"), [], revision=0)
     assert settled.update is not None
     assert settled.update.route == _sq("A2", "B2", "C2", "D2")
@@ -1106,6 +1106,30 @@ def test_flying_over_a_pit_is_drawn_where_walking_in_is_not(
     with pytest.raises(RouteRefused) as no:
         service.check(STORY, into)
     assert no.value.reason == PIT_IN_WAY
+
+
+def test_a_flight_that_lands_in_a_pit_walks_on_along_its_floor(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    """Codex review of PR 267: the floor counts from where the line lands,
+    not from where it starts; and back out it is a pit again."""
+    pit = Pit(pit_id="shaft", squares=((1, 1), (2, 1), (2, 2)), depth_ft=10)
+    snap = _room().model_copy(update={"pits": (pit,)})
+    drawn = DrawnRoute(squares=("A2", "B2", "C2", "C3"), z_ft=(0, -5, -10, -10))
+    scene = _checked(db, snap, drawn)
+    assert scene.move is not None
+    settled = settle(snap, scene.move, [], revision=0)
+    assert settled.update is not None
+    assert settled.update.route == _sq("A2", "B2", "C2", "C3")
+    [you] = [t for t in snap.tokens if t.token_id == YOU]
+    below = you.model_copy(update={"square": (2, 1), "z_ft": None})
+    inside = snap.model_copy(update={"tokens": (below,)})
+    offered = judged_allowance(inside, below).routes
+    assert offered["C3"] == ("C2", "C3")
+    assert "B2" in offered
+    climbs = replace(_move("C2", "C1", "B2"), token_id=YOU)
+    [ended] = _ends(inside, climbs)
+    assert ended == "C1"
 
 
 def test_the_sojourners_height_waits_for_their_drawn_move(

@@ -40,6 +40,7 @@ from afterworlds.mapper.models import (
     MarkExplored,
     MoveToken,
     Pit,
+    SetElevation,
     SetFeatureState,
     SetHidden,
     Snapshot,
@@ -866,8 +867,7 @@ def walk(
     def fits_at(square: Square, z: int) -> bool:
         """Whether the mover fits in the pit it falls into from *z* ft up."""
         assert mover is not None  # noqa: S101 — checked above
-        fallen = heights.at_height(truth, mover, square, z)
-        lands = heights.surface_under(truth, fallen)
+        lands = _fallen_ft(truth, mover, square, z)
         return (
             footprint_free(truth, mover, square, sharing=profile.dead, z_ft=lands)
             is None
@@ -970,6 +970,8 @@ def walk(
             lands = surface(landing)
             if lands is None or not room(route[j - 1], landing):
                 return refuse(NO_ROOM, landing)
+            if abs(lands - here_ft) > rules.square_ft:
+                return refuse(TOO_FAR_TO_JUMP, landing)  # across, not up
             enter, rough, squeeze = _enter_cost(
                 known, profile, rules, landing, route[j - 1]
             )
@@ -1976,24 +1978,36 @@ def resolve(
         )
         consequences.append(Consequence(kind="door_opened", detail=door))
     if len(travelled) > 1:
+        ends = w.steps[-1].z_ft
+        walker = truth.token(profile.token_id)
+        if w.pit_id is not None and walker is not None:
+            ends = _fallen_ft(truth, walker, travelled[-1], ends)
+        bodies = tuple(
+            t.token_id
+            for t in _others_at(truth, profile, travelled[-1], ends)
+            if _a_body(profile, t)
+        )
+        chosen = _record_heights(truth, profile, w, travelled)
         updates.append(
             MoveToken(
                 base_revision=revision,
                 token_id=profile.token_id,
                 route=travelled,
-                sharing=tuple(
-                    t.token_id
-                    for t in _others_at(
-                        truth,
-                        profile,
-                        travelled[-1],
-                        w.steps[-1].z_ft if w.pit_id is None else None,
-                    )
-                    if _a_body(profile, t)
-                ),
-                **_record_heights(truth, profile, w, travelled),
+                sharing=bodies,
+                **chosen,
             )
         )
+        if chosen and chosen["z_ft"][-1] != ends:
+            # The jump ends over the pit; the fall takes the mover down.
+            updates.append(
+                SetElevation(
+                    base_revision=revision,
+                    token_id=profile.token_id,
+                    z_ft=ends,
+                    sharing=bodies,
+                    judged=True,
+                )
+            )
     citations = [CITATIONS["entering_a_square"]]
     if any(s.difficult for s in w.steps):
         citations.append(CITATIONS["difficult_terrain_cost"])
@@ -2040,20 +2054,30 @@ def resolve(
     )
 
 
+def _fallen_ft(truth: Snapshot, mover: Token, square: Square, z_ft: int) -> int:
+    """Where *mover* lands that steps onto *square* at *z_ft* over a pit."""
+    placed = heights.at_height(truth, mover, square, z_ft)
+    under = heights.surface_under(truth, placed)
+    return z_ft if under is None else under
+
+
 def _record_heights(
     truth: Snapshot, profile: MoverProfile, w: Walk, travelled: tuple[Square, ...]
 ) -> dict[str, Any]:
     """The heights the record needs with a move on foot: none where walking
     the route takes the same surfaces anyway, else the surface at each square,
-    as the mover chose them."""
+    as the mover chose them. A step into a pit ends on its floor, a jump into
+    one over it."""
     mover = truth.token(profile.token_id)
-    if mover is None or w.pit_id is not None or not w.steps or not truth.levels:
+    if mover is None or not w.steps or not truth.levels:
         return {}
     z = [heights.z_of(truth, mover) or 0]
     for s in w.steps:
         z += [z[-1]] * len(s.through) + [s.z_ft]
     if heights.crossing_heights(truth, mover, travelled) == tuple(z):
         return {}
+    if w.pit_id is not None and not w.steps[-1].through:
+        z[-1] = _fallen_ft(truth, mover, travelled[-1], z[-1])
     return {"z_ft": tuple(z), "judged": True}
 
 

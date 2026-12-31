@@ -54,7 +54,8 @@ Unknown stays unknown until one of these gives it. The map never guesses a heigh
   is the rules'.
 - **A bridge across a pit** is walked like any floor. It is stepped onto from no more than 5 ft above or
   below, or when chosen; otherwise a walker meets the pit beneath it, to jump (RPG Mode) or to say how
-  they cross it (Branching Mode).
+  they cross it (Branching Mode). A long jump lands no more than 5 ft above or below where it
+  starts. Something solid down to the pit's floor leaves no pit there.
 - **Flying** steps rise or sink at most 5 ft for each square, or straight up and down. Each step is
   checked at its height against walls, corners, things, ceilings and doorways.
 - **Distance** between two creatures is between their spaces: the larger of the grid distance and the

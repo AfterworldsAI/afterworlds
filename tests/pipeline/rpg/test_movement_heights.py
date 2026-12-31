@@ -32,6 +32,7 @@ from afterworlds.pipeline.rpg.movement import (
     OVER_BUDGET,
     SOLID,
     THROUGH_CREATURE,
+    TOO_FAR_TO_JUMP,
     WALL,
     MoveIntent,
     MoveOutcome,
@@ -642,6 +643,108 @@ def test_a_pit_beneath_a_high_balcony_is_still_jumped() -> None:
     assert done.refused is None
     assert z(after(snap, done)) == 0
     assert heights.crossing_heights(snap, snap.tokens[0], route) == (0,) * 5
+
+
+def test_a_jump_does_not_land_up_on_a_balcony() -> None:
+    """A long jump goes across: its landing is no more than a step higher or
+    lower than where it starts."""
+    base = chasm("C6")
+    [bridge] = base.levels
+    ledge = bridge.model_copy(update={"squares": sq("G6")})
+    snap = base.model_copy(update={"levels": (ledge,)})
+    strong = replace(HERO, strength=40)
+
+    def jump(*surfaces: tuple[tuple[int, int], int]) -> MoveOutcome:
+        return resolve(
+            snap,
+            snap,
+            strong,
+            rules(),
+            MoveIntent(route=sq("C6", "D6", "E6", "F6", "G6"), surfaces=surfaces),
+            dice=SystemRandomDiceService(1),
+            roller=("character", "hero"),
+            revision=0,
+        )
+
+    assert jump().refused is None
+    assert z(after(snap, jump())) == 0
+    assert jump((coords.parse("G6"), 10)).refused == TOO_FAR_TO_JUMP
+
+
+def test_a_climb_down_onto_a_hidden_pit_falls_into_it() -> None:
+    """From 10 ft up on a gallery onto what looks like floor."""
+    base = chasm("C5", top=10)
+    [pit], [bridge] = base.pits, base.levels
+    truth = base.model_copy(
+        update={
+            "pits": (pit.model_copy(update={"hidden": True, "disguise": "."}),),
+            "levels": (bridge,),
+        }
+    )
+    known = player_snapshot(truth)
+    fell = resolve(
+        truth,
+        known,
+        HERO,
+        rules(),
+        MoveIntent(route=sq("C5", "D5"), surfaces=((coords.parse("D5"), 0),)),
+        dice=SystemRandomDiceService(1),
+        roller=("character", "hero"),
+        revision=0,
+    )
+    assert fell.stopped_by == "pit:chasm"
+    assert z(after(truth, fell)) == -20
+
+
+def test_a_solid_step_over_a_pit_is_no_pit() -> None:
+    """Down from a gallery onto a block that fills the pit, however far."""
+    base = chasm("C5")
+    [bridge] = base.levels
+    block = Level(
+        level_id="block", kind="dais", label="block", squares=sq("D5"), height_ft=2
+    )
+    gallery = bridge.model_copy(update={"squares": sq("C5")})
+    snap = base.model_copy(update={"levels": (gallery, block)})
+    done = go(snap, "C5", "D5")
+    assert done.refused is None
+    assert z(after(snap, done)) == 2
+
+
+def test_a_fall_past_a_low_bridge_is_recorded_in_the_pit() -> None:
+    """The walker keeps to what looks like floor beside a step up; the record
+    has them in the pit, not on the step."""
+    base = chasm("C6", top=2)
+    [pit], [bridge] = base.pits, base.levels
+    raised = bridge.model_copy(update={"height_ft": 6, "underside_ft": 5})
+    truth = base.model_copy(
+        update={
+            "pits": (pit.model_copy(update={"hidden": True, "disguise": "."}),),
+            "levels": (
+                raised,
+                raised.model_copy(
+                    update={
+                        "level_id": "low",
+                        "squares": sq("C6"),
+                        "height_ft": 3,
+                        "underside_ft": None,
+                    }
+                ),
+            ),
+        }
+    )
+    known = player_snapshot(truth)
+    fell = resolve(
+        truth,
+        known,
+        HERO,
+        rules(),
+        MoveIntent(route=sq("C6", "D5"), surfaces=((coords.parse("D5"), 0),)),
+        dice=SystemRandomDiceService(1),
+        roller=("character", "hero"),
+        revision=0,
+    )
+    assert fell.stopped_by == "pit:chasm"
+    assert z(after(truth, fell)) == -20
 
 
 def test_a_pit_no_one_sees_opens_only_beneath_the_bridge() -> None:

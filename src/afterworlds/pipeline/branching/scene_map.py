@@ -134,12 +134,15 @@ def path_in(nodes: Mapping[str, BranchNode], node_id: UUID) -> store.Path:
 # -- drawing ----------------------------------------------------------------
 
 
-def _in_a_pit(snap: Snapshot, square: Square, z_ft: int | None) -> bool:
-    """Whether a walker *z_ft* up at *square* has only a pit beneath them; on
-    a level that crosses it they walk on."""
-    if snap.pit_at(square) is None:
+def _pit_in_way(
+    snap: Snapshot, a: Square, b: Square, from_ft: int | None, z_ft: int | None
+) -> bool:
+    """Whether a step on foot to *b*, *z_ft* up, meets a pit there: not on a
+    level that crosses it, nor along its own floor from *a*."""
+    pit = snap.pit_at(b)
+    if pit is None or (z_ft is not None and not heights.over_pit(snap, b, z_ft)):
         return False
-    return z_ft is None or heights.over_pit(snap, square, z_ft)
+    return snap.pit_at(a) != pit or from_ft != -pit.depth_ft
 
 
 def _solid(snap: Snapshot, square: Square, span: tuple[int, int] | None = None) -> bool:
@@ -184,15 +187,14 @@ def step_refusal(
     a: Square,
     b: Square,
     *,
-    floor: frozenset[Square],
     z_ft: int | None = None,
     from_ft: int | None = None,
 ) -> str | None:
     """Why a step on foot from *a* to *b* can't be drawn on *snap* (a player
     snapshot), or ``None``. It goes from *from_ft* up to the surface *z_ft*
     up, where there is more than one. Doors are drawn through in any state: whether a
-    shut one opens is the story's. A pit square is drawn onto only from the
-    pit's own floor (*floor*, where the route starts)."""
+    shut one opens is the story's. A pit square is drawn onto only along
+    the pit's own floor, or on a level that crosses it."""
     if max(abs(a[0] - b[0]), abs(a[1] - b[1])) != 1:
         return NOT_A_STEP
     if not snap.on_map(b):
@@ -204,7 +206,7 @@ def step_refusal(
         snap, [b], z_ft, heights.body_ft(1)
     ):
         return flight.TOO_LOW
-    if b not in floor and _in_a_pit(snap, b, z_ft):
+    if _pit_in_way(snap, a, b, from_ft, z_ft):
         return PIT_IN_WAY
     if a[0] == b[0] or a[1] == b[1]:
         edge = edge_between(a, b)
@@ -255,8 +257,6 @@ def _air_refusal(
     token: Token,
     route: Sequence[Square],
     z_ft: Sequence[int],
-    *,
-    floor: frozenset[Square],
 ) -> tuple[int, str] | None:
     """The first step of a route with heights that can't be taken on *snap*,
     and why: only what is known can stop it, since a height the story hasn't
@@ -269,24 +269,11 @@ def _air_refusal(
             flight.stands(snap, token, a) and flight.stands(snap, token, b)
         ):
             continue
-        reason = step_refusal(
-            snap, a.square, b.square, floor=floor, z_ft=b.z_ft, from_ft=a.z_ft
-        )
+        reason = step_refusal(snap, a.square, b.square, z_ft=b.z_ft, from_ft=a.z_ft)
         if reason is not None:
             first = flight.path_refusal(snap, token, path[: i + 1], judged=True)
             return first if first is not None and first[0] < i else (i, reason)
     return flight.path_refusal(snap, token, path, judged=True)
-
-
-def _floor(snap: Snapshot, token: Token) -> frozenset[Square]:
-    """The floor of the pit *token* is in, if it is in one."""
-    z = heights.z_of(snap, token)
-    if token.square is None or z is None:
-        return frozenset()
-    pit = snap.pit_at(token.square)
-    if pit is None or not heights.over_pit(snap, token.square, z):
-        return frozenset()
-    return frozenset(pit.squares)
 
 
 def judged_allowance(player: Snapshot, token: Token) -> Allowance:
@@ -301,7 +288,6 @@ def judged_allowance(player: Snapshot, token: Token) -> Allowance:
     if token.square is None:
         return out
     start = token.square
-    floor = _floor(player, token)
     aloft = heights.is_aloft(player, token)
     opened = _doors_open(player)
     at_start = heights.z_of(player, token) or 0
@@ -322,14 +308,14 @@ def judged_allowance(player: Snapshot, token: Token) -> Allowance:
                 z = at_start
                 if (nxt, z) in routes:
                     continue
-                if _air_refusal(opened, token, (here, nxt), (z, z), floor=floor):
+                if _air_refusal(opened, token, (here, nxt), (z, z)):
                     continue
             else:
                 here_at = heights.at_height(player, token, here, high)
                 z = heights.crossing_heights(player, here_at, (here, nxt))[-1]
                 if (nxt, z) in routes:
                     continue
-                if step_refusal(player, here, nxt, floor=floor, z_ft=z, from_ft=high):
+                if step_refusal(player, here, nxt, z_ft=z, from_ft=high):
                     continue
             routes[(nxt, z)] = (*route, nxt)
             queue.append((nxt, z))
@@ -585,9 +571,8 @@ def settle(
                 " they started",
             )
         route = route[: cut + 1]
-    floor = _floor(truth, token)
     if move.z_ft is not None:
-        return _settle_in_the_air(truth, token, move, route, floor, revision)
+        return _settle_in_the_air(truth, token, move, route, revision)
     at = heights.crossing_heights(truth, token, route)
     kept = [route[0]]
     for a, b, was, z in zip(route, route[1:], at, at[1:], strict=False):
@@ -596,7 +581,7 @@ def settle(
             not truth.on_map(b)
             or _solid(truth, b, span)
             or not heights.room_to_stand(truth, [b], z, heights.body_ft(1))
-            or (b not in floor and _in_a_pit(truth, b, z))
+            or _pit_in_way(truth, a, b, was, z)
         ):
             break
         if a[0] == b[0] or a[1] == b[1]:
@@ -627,7 +612,6 @@ def _settle_in_the_air(
     token: Token,
     move: BranchingMove,
     route: tuple[Square, ...],
-    floor: frozenset[Square],
     revision: int,
 ) -> Settled:
     """As :func:`settle`, for a line with heights: it ends before the first
@@ -637,7 +621,7 @@ def _settle_in_the_air(
     z_ft = move.z_ft[: len(route)]
     if heights.z_of(truth, token) != z_ft[0]:
         return Settled(None, "the Sojourner isn't where the drawn move started")
-    stopped = _air_refusal(truth, token, route, z_ft, floor=floor)
+    stopped = _air_refusal(truth, token, route, z_ft)
     end = len(route) if stopped is None else stopped[0]
     while (
         end > 1
@@ -803,15 +787,14 @@ class BranchingSceneService:
             raise RouteRefused(NOT_A_HEIGHT)
         if z_ft is not None and z_ft[0] != heights.z_of(player, token):
             raise RouteRefused(NOT_AT_START, coords.label(route[0]))
-        floor = _floor(player, token)
         at = _heights_along(player, token, route, z_ft)
         if z_ft is not None:
-            stopped = _air_refusal(_doors_open(player), token, route, z_ft, floor=floor)
+            stopped = _air_refusal(_doors_open(player), token, route, z_ft)
             if stopped is not None:
                 raise RouteRefused(stopped[1], coords.label(route[stopped[0]]))
         else:
             for a, b, was, z in zip(route, route[1:], at, at[1:], strict=False):
-                reason = step_refusal(player, a, b, floor=floor, z_ft=z, from_ft=was)
+                reason = step_refusal(player, a, b, z_ft=z, from_ft=was)
                 if reason is not None:
                     raise RouteRefused(reason, coords.label(b))
         if footprint_free(player, token, route[-1], z_ft=at[-1]) is not None:

@@ -281,16 +281,18 @@ def bridge_ft(
 ) -> int | None:
     """How high the level is that carries a walker *near_ft* up across the pit
     at *square* (their space covers *squares*): the one *chosen*, or one no
-    more than a step up or down. ``None`` when the pit has none, so it is
+    more than a step up or down; one solid down to the pit's floor leaves no
+    pit there. ``None`` when it is the pit that is crossed, so it is
     jumped."""
     if chosen is not None:
         return None if over_pit(snap, square, chosen) else chosen
     if not levels_at(snap, square):
         return None
     z = footing(snap, squares, near_ft, body)
-    if over_pit(snap, square, z) or abs(z - near_ft) > FEET_PER_SQUARE:
+    if over_pit(snap, square, z):
         return None
-    return z
+    open_beneath = over_pit(snap, square, floor_ft(snap, square))
+    return None if open_beneath and abs(z - near_ft) > FEET_PER_SQUARE else z
 
 
 def walked_heights(
