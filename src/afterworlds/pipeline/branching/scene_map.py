@@ -231,20 +231,19 @@ def _air_refusal(
 ) -> tuple[int, str] | None:
     """The first step of a route with heights that can't be taken on *snap*,
     and why: only what is known can stop it, since a height the story hasn't
-    given is the story's to judge. Stepping into a pit on foot is refused as
-    for any move on foot; sinking into one through the air is not."""
+    given is the story's to judge. The steps on foot are checked as any move on
+    foot is: no pit, corner or thing. Sinking into a pit through the air is not
+    refused."""
     path = [flight.Point(s, z) for s, z in zip(route, z_ft, strict=True)]
-    pits = _pit_squares(snap)
     for i, (a, b) in enumerate(zip(path, path[1:], strict=False), start=1):
-        if (
-            b.square in pits
-            and b.square not in floor
-            and a.square != b.square
-            and flight.stands(snap, token, a)
-            and flight.stands(snap, token, b)
+        if a.square == b.square or not (
+            flight.stands(snap, token, a) and flight.stands(snap, token, b)
         ):
+            continue
+        reason = step_refusal(snap, a.square, b.square, floor=floor, z_ft=b.z_ft)
+        if reason is not None:
             first = flight.path_refusal(snap, token, path[: i + 1], judged=True)
-            return first if first is not None and first[0] < i else (i, PIT_IN_WAY)
+            return first if first is not None and first[0] < i else (i, reason)
     return flight.path_refusal(snap, token, path, judged=True)
 
 

@@ -845,6 +845,34 @@ def test_a_line_through_the_air_is_refused_where_the_map_stops_it(
     assert (no.value.reason, no.value.at) == (reason, at)
 
 
+@pytest.mark.parametrize("z_ft", [None, (0, 0), (0, 5, 0, 0)])
+def test_the_steps_on_foot_are_checked_whether_or_not_heights_are_drawn(
+    db: tuple[Session, BranchingSceneService], z_ft: tuple[int, ...] | None
+) -> None:
+    """A corner and a thing stop a walk drawn with heights as they stop one
+    drawn without, after a landing too (Codex review of PR 267)."""
+    landing = z_ft is not None and len(z_ft) == 4
+    start = ("A1", "B1") if landing else ()
+    corner = _walled(_room(you_at=(0, 0) if landing else (2, 0)), 10)
+    pillar = _room(you_at=(0, 0) if landing else (2, 0)).model_copy(
+        update={
+            "features": (
+                Feature(
+                    feature_id="p",
+                    kind="pillar",
+                    label="pillar",
+                    squares=((3, 1),),
+                    blocks_step=True,
+                ),
+            )
+        }
+    )
+    for snap in (corner, pillar):
+        with pytest.raises(RouteRefused) as caught:
+            _checked(db, snap, DrawnRoute(squares=(*start, "C1", "D2"), z_ft=z_ft))
+        assert caught.value.at == "D2"
+
+
 def test_a_wall_of_unknown_height_is_the_storys_to_judge(
     db: tuple[Session, BranchingSceneService],
 ) -> None:
