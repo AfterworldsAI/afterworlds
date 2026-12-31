@@ -374,16 +374,17 @@ class BranchingScene:
 
 
 def move_text(
-    player: Snapshot, route: Sequence[Square], z_ft: Sequence[int] | None = None
+    player: Snapshot,
+    mover: Token,
+    route: Sequence[Square],
+    z_ft: Sequence[int] | None = None,
 ) -> str:
-    """The drawn move as every pass reads it: the route, how high it goes,
+    """*mover*'s drawn move as every pass reads it: the route, how high it goes,
     what it passes, over or under, and the doors it crosses, and that the
     story judges how far it gets and whether the Sojourner can fly it."""
-    mover = next((t for t in player.tokens if t.square == route[0]), None)
     at = _heights_along(player, mover, route, z_ft)
     aloft = [
-        mover is not None
-        and heights.is_aloft(player, heights.at_height(player, mover, s, z))
+        heights.is_aloft(player, heights.at_height(player, mover, s, z))
         for s, z in zip(route, at, strict=True)
     ]
     flies = any(aloft)
@@ -450,7 +451,7 @@ def move_text(
             verb = how(lv.squares, under, lv.height_ft)
             note(lv.level_id, f"{verb} {lv.label or lv.level_id}")
     for t in player.tokens:
-        if t is mover or t.square is None:
+        if t.token_id == mover.token_id or t.square is None:
             continue
         if any(s in near for s in [t.square]):
             span = heights.span_ft(player, t)
@@ -479,7 +480,7 @@ def move_text(
 
 def _heights_along(
     snap: Snapshot,
-    mover: Token | None,
+    mover: Token,
     route: Sequence[Square],
     z_ft: Sequence[int] | None,
 ) -> Sequence[int]:
@@ -487,8 +488,6 @@ def _heights_along(
     surfaces a move on foot takes."""
     if z_ft is not None:
         return z_ft
-    if mover is None:
-        return [heights.floor_ft(snap, s) for s in route]
     return heights.crossing_heights(snap, mover, route)
 
 
@@ -696,6 +695,8 @@ def explored_along(
     hadn't explored: in a dark room, the squares beside each step."""
     seen: set[Square] = set()
     mover = truth.token(move.token_id)
+    if mover is None:
+        return None
     along = _heights_along(truth, mover, move.route, move.z_ft)
     for square, z in zip(move.route, along, strict=True):
         at = truth.model_copy(
@@ -827,7 +828,7 @@ class BranchingSceneService:
             revision,
             text_view(player, label=record.label),
             move,
-            move_text(player, route, z_ft),
+            move_text(player, token, route, z_ft),
         )
 
     def prepare(

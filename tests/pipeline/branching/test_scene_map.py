@@ -98,6 +98,11 @@ RIGHT = UUID("5a5a5a5a-0000-4000-8000-000000000312")
 YOU = "you"
 
 
+def _you(snap: Snapshot) -> Token:
+    [you] = [t for t in snap.tokens if t.token_id == YOU]
+    return you
+
+
 def _room(*, door: str = "closed", you_at: tuple[int, int] | None = (0, 1)) -> Snapshot:
     """Two rooms of three squares by three, a wall between them with a door
     in its middle, outdoors (so lit), all explored. You stand at A2."""
@@ -556,7 +561,7 @@ def test_a_stop_report_is_not_a_fact_about_the_place() -> None:
 
 def test_move_text_names_creatures_and_pits_along_the_way() -> None:
     player = player_snapshot(_gap_room())
-    text = move_text(player, _sq("A2", "B2", "C2", "D2", "E2"))
+    text = move_text(player, _you(player), _sq("A2", "B2", "C2", "D2", "E2"))
     assert "passes goblin" in text
     assert "passes pit sinkhole, 10 ft deep" in text
 
@@ -1092,9 +1097,28 @@ def test_the_drawn_flight_says_what_it_passes_over_and_under() -> None:
     )
     table = snap.features[1].model_copy(update={"top_ft": 3})
     snap = snap.model_copy(update={"features": (snap.features[0], table, beam)})
-    text = move_text(snap, _sq("A1", "B1", "C1"), (0, 5, 5))
+    text = move_text(snap, _you(snap), _sq("A1", "B1", "C1"), (0, 5, 5))
     assert "passes over table" in text
     assert "passes under beam" in text
+
+
+def test_who_hovers_over_the_sojourner_is_not_the_one_who_walks() -> None:
+    """Codex review of PR 267: a bat listed first, straight above them."""
+    snap = _room(you_at=(0, 0))
+    you = _you(snap)
+    bat = you.model_copy(
+        update={
+            "token_id": "bat",
+            "ref": "story:bat",
+            "label": "bat",
+            "side": "hostile",
+            "z_ft": 15,
+        }
+    )
+    snap = snap.model_copy(update={"tokens": (bat, *snap.tokens)})
+    text = move_text(snap, you, _sq("A1", "B1"))
+    assert "through the air" not in text
+    assert "passes bat" in text
 
 
 def test_flying_over_a_pit_is_drawn_where_walking_in_is_not(
@@ -1144,7 +1168,7 @@ def test_straight_up_and_down_is_checked_told_and_settled(
 
 def test_a_line_through_the_doorway_says_it_crosses_the_door() -> None:
     snap = _walled(_room(door="open"), 10)
-    said = move_text(snap, _sq("B2", "C2", "D2"), (0, 2, 2))
+    said = move_text(snap, _you(snap), _sq("B2", "C2", "D2"), (0, 2, 2))
     assert "crosses oak door (open)" in said
 
 
@@ -1233,7 +1257,7 @@ def test_words_for_a_line_along_a_pits_floor_do_not_go_under_it() -> None:
             "tokens": (token("hero", "D2", 0, "party"),),
         }
     )
-    said = move_text(snap, _sq("D2", "E2"), (-10, -10))
+    said = move_text(snap, snap.tokens[0], _sq("D2", "E2"), (-10, -10))
     assert "under pit" not in said and "shaft" in said
 
 
