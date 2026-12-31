@@ -1108,6 +1108,41 @@ def test_flying_over_a_pit_is_drawn_where_walking_in_is_not(
     assert no.value.reason == PIT_IN_WAY
 
 
+def test_straight_up_and_down_is_checked_told_and_settled(
+    db: tuple[Session, BranchingSceneService],
+) -> None:
+    """Codex review of PR 267: take off on the spot, over the wall, and land
+    on the spot, as the map draws it."""
+    session, service = db
+    snap = _walled(_room(door="open"), 10)
+    squares = ("A2", "A2", "A2", "B2", "C2", "D2", "D2", "D2")
+    drawn = DrawnRoute(squares=squares, z_ft=(0, 5, 10, 10, 10, 10, 5, 0))
+    scene = _checked(db, snap, drawn)
+    assert scene.move is not None and scene.move_text is not None
+    assert "passes over oak door" in scene.move_text
+    assert "crosses oak door" not in scene.move_text
+    notes = service.after_narration(
+        session,
+        STORY,
+        path=None,
+        node_id=None,
+        turn_id=None,
+        move=scene.move,
+        stops=[],
+    )
+    assert notes == ["moved to D2, 0 ft up"]
+    found = store.active_scene(session, STORY)
+    assert found is not None
+    you = found[1].snapshot.token(YOU)
+    assert you is not None and (you.square, you.z_ft) == ((3, 1), None)
+
+
+def test_a_line_through_the_doorway_says_it_crosses_the_door() -> None:
+    snap = _walled(_room(door="open"), 10)
+    said = move_text(snap, _sq("B2", "C2", "D2"), (0, 2, 2))
+    assert "crosses oak door (open)" in said
+
+
 def test_a_flight_that_lands_in_a_pit_walks_on_along_its_floor(
     db: tuple[Session, BranchingSceneService],
 ) -> None:

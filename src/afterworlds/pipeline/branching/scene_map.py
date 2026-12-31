@@ -23,6 +23,7 @@ from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from itertools import pairwise
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -42,6 +43,7 @@ from afterworlds.mapper.models import (
     Square,
     Token,
     door_sides,
+    door_size,
 )
 from afterworlds.mapper.narration import slug
 from afterworlds.mapper.updates import UpdateRefused, footprint_free
@@ -407,12 +409,18 @@ def move_text(
             return "passes under"
         return "passes"
 
-    for a, b in zip(route, route[1:], strict=False):
-        if a[0] == b[0] or a[1] == b[1]:
-            door = player.door_at(edge_between(a, b))
-            if door is not None and not door.hidden:
-                name = door.label or door.feature_id
-                note(door.feature_id, f"crosses {name} ({door.state or 'closed'})")
+    for (a, low), (b, high) in pairwise(zip(route, at, strict=True)):
+        if (a[0] == b[0]) == (a[1] == b[1]):
+            continue  # straight up or down, or across a corner: no line crossed
+        door = player.door_at(edge_between(a, b))
+        if door is None or door.hidden:
+            continue
+        name = door.label or door.feature_id
+        opening = heights.sill_ft(player, door) + door_size(door)[1]
+        if min(low, high) >= opening:
+            note(door.feature_id, f"passes over {name}")
+        else:
+            note(door.feature_id, f"crosses {name} ({door.state or 'closed'})")
     for f in player.features:
         if f.hidden or is_door(f) or not f.squares:
             continue
