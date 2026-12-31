@@ -614,11 +614,8 @@ def _clear_of(snap: Snapshot, token: Token, z_ft: int) -> Token:
             heights.floor_ft(snap, s) for s in squares
         ) and heights.clear_of_levels(snap, squares, z, body)
 
-    options = {z_ft}
+    options = {z_ft, *heights.footholds(snap, squares)}
     for s in squares:
-        options.update(
-            heights._under(snap, squares, h) for h in heights.surfaces(snap, s)
-        )
         for f in snap.features:
             if f.blocks_step and s in f.squares:
                 if isinstance(f.top_ft, int):

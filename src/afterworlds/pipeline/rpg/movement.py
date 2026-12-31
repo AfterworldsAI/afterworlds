@@ -752,7 +752,7 @@ def walk(
         if square not in chosen:
             return heights.footing(known, squares, here_ft, body)
         z = chosen[square]
-        there = z in heights.surfaces(known, square)
+        there = z in heights.footholds(known, squares)
         return z if there and heights.room_to_stand(known, squares, z, body) else None
 
     def refuse(reason: str, at: Square) -> Walk:
@@ -2019,17 +2019,16 @@ def _record_heights(
     truth: Snapshot, profile: MoverProfile, w: Walk, travelled: tuple[Square, ...]
 ) -> dict[str, Any]:
     """The heights the record needs with a move on foot: none where walking
-    the route leaves the mover on the surface it ends on anyway, else the
-    surface at each square, as the mover chose them."""
+    the route takes the same surfaces anyway, else the surface at each square,
+    as the mover chose them."""
     mover = truth.token(profile.token_id)
-    if mover is None or w.pit_id is not None or not w.steps:
-        return {}
-    walked = heights.walked_to(truth, mover, travelled)
-    if heights.z_of(truth, walked) == w.steps[-1].z_ft:
+    if mover is None or w.pit_id is not None or not w.steps or not truth.levels:
         return {}
     z = [heights.z_of(truth, mover) or 0]
     for s in w.steps:
         z += [z[-1]] * len(s.through) + [s.z_ft]
+    if heights.crossing_heights(truth, mover, travelled) == tuple(z):
+        return {}
     return {"z_ft": tuple(z), "judged": True}
 
 

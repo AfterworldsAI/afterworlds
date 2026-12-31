@@ -180,9 +180,17 @@ def footing(snap: Snapshot, squares: Sequence[Square], near_ft: int, body: int) 
     top = max(found[-1] for found in each)
     if all(len(found) == 1 for found in each):
         return top
-    options = {_under(snap, squares, h) for found in each for h in found}
+    options = footholds(snap, squares)
     fits = [h for h in options if clear_of_levels(snap, squares, h, body)]
     return min(fits or [top], key=lambda h: (abs(h - near_ft), h))
+
+
+def footholds(snap: Snapshot, squares: Sequence[Square]) -> frozenset[int]:
+    """Every height a creature covering *squares* could stand at: on the
+    highest surface under it."""
+    return frozenset(
+        _under(snap, squares, h) for s in squares for h in surfaces(snap, s)
+    )
 
 
 def clear_of_levels(

@@ -315,6 +315,41 @@ def test_a_bridge_is_walked_over_a_low_wall() -> None:
     assert go(under, "B5", "C5", "D5").refused == WALL
 
 
+def test_a_walk_up_and_down_again_is_saved_as_it_went() -> None:
+    """Over a wall by way of the deck, though it ends where a walk along the
+    floor would (Codex review of PR 267)."""
+    snap = bridge_over_a_wall(3)
+    [hero] = snap.tokens
+    snap = snap.model_copy(
+        update={"tokens": (hero.model_copy(update={"square": coords.parse("A5")}),)}
+    )
+    route = sq("A5", "B5", "C5", "D5", "E5", "F5")
+    chosen = _surfaces(snap, snap.tokens[0], route, (0, 10, 10, 10, 10, 0))
+    done = go(snap, "A5", "B5", "C5", "D5", "E5", "F5", surfaces=chosen, dash=True)
+    assert done.refused is None
+    moved = after(snap, done).tokens[0]
+    assert (moved.square, moved.z_ft) == (coords.parse("F5"), None)
+
+
+def test_a_wide_mover_may_stand_on_what_part_of_it_is_over() -> None:
+    """Its north-west square has only the floor (Codex review of PR 267)."""
+    gallery = Level(
+        level_id="gallery",
+        kind="balcony",
+        label="gallery",
+        squares=sq("C1", "C2"),
+        height_ft=15,
+        underside_ft=14,
+    )
+    ogre = token("hero", "A1", 0, "party", footprint=2)
+    snap = scene(ogre).model_copy(update={"levels": (gallery,)})
+    chosen = _surfaces(snap, ogre, sq("A1", "B1"), (0, 15))
+    assert chosen == ((coords.parse("B1"), 15),)
+    done = go(snap, "A1", "B1", surfaces=chosen, dash=True)
+    assert done.refused is None
+    assert z(after(snap, done)) == 15
+
+
 def test_a_chosen_top_needs_the_height_to_stand() -> None:
     snap = scene(WALKER)
     low = snap.model_copy(

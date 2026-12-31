@@ -42,6 +42,7 @@ from afterworlds.mapper.models import (
     Square,
     Token,
     door_sides,
+    token_squares,
 )
 from afterworlds.mapper.narration import slug
 from afterworlds.mapper.updates import UpdateRefused, footprint_free
@@ -261,7 +262,10 @@ def _air_refusal(
             snap, a.square, b.square, floor=floor, z_ft=b.z_ft, from_ft=a.z_ft
         )
         if reason is None and not heights.room_to_stand(
-            snap, [b.square], b.z_ft, heights.body_ft(1)
+            snap,
+            token_squares(token.model_copy(update={"square": b.square})),
+            b.z_ft,
+            heights.body_ft(token.footprint),
         ):
             reason = flight.TOO_LOW
         if reason is not None:

@@ -2406,7 +2406,8 @@ def _surfaces(
             continue
         if player.pit_at(s) is not None and z == level:
             continue  # over a pit it jumps
-        if heights.is_aloft(player, placed) or z not in heights.surfaces(player, s):
+        on = heights.footholds(player, token_squares(placed))
+        if heights.is_aloft(player, placed) or z not in on:
             raise RouteRefused(IN_THE_AIR, coords.label(s))
         chosen[s] = z
     if heights.crossing_heights(player, token, route, chosen) != z_ft:
