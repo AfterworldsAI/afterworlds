@@ -611,13 +611,12 @@ def _fits(snap: Snapshot, token: Token, z_ft: int, was_ft: int, stood: bool) -> 
     squares = token_squares(token)
     body = heights.body_ft(token.footprint)
     placed = heights.at_height(snap, token, token.square, z_ft)
-    if z_ft != was_ft and (
-        heights.sharing_space(snap, placed)
-        or any(heights.thing_blocking(snap, s, (z_ft, z_ft + body)) for s in squares)
-    ):
+    if z_ft != was_ft and heights.sharing_space(snap, placed):
         return False
     if heights.is_aloft(snap, placed):
         return not stood and flight.held_at(snap, placed) is None
+    if any(heights.thing_blocking(snap, s, (z_ft, z_ft + body)) for s in squares):
+        return False
     return z_ft in heights.footholds(snap, squares) and heights.room_to_stand(
         snap, squares, z_ft, body
     )

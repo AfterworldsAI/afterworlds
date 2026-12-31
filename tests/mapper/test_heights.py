@@ -817,6 +817,18 @@ def test_a_change_that_leaves_someone_no_height_is_refused() -> None:
     assert heights.z_of(done, done.tokens[0]) == 10
 
 
+def test_steps_on_foot_in_an_unjudged_flight_are_checked_too() -> None:
+    """A walk before take-off or after landing, unless whoever judged it
+    already did."""
+    crate = thing("crate", "F6", 3)
+    snap = put(ground(), HERO, features=(crate,))
+    corner = put(wall(ground(), LINE), HERO)
+    for truth, route in ((snap, "E5 F6"), (corner, "E5 F6")):
+        assert refused(truth, move(route, 0, 0))
+        judged = move(route, 0, 0).model_copy(update={"judged": True})
+        assert do(truth, judged)
+
+
 def test_no_one_is_placed_where_there_is_no_height_to_stand() -> None:
     deck = Level(
         level_id="deck",
@@ -832,6 +844,21 @@ def test_no_one_is_placed_where_there_is_no_height_to_stand() -> None:
     under = bat.token.model_copy(update={"z_ft": 0})
     assert do(low, PlaceToken(base_revision=0, token=under)).tokens == (under,)
     assert do(yard, bat).tokens == (bat.token,)
+
+
+def test_a_beam_told_to_be_lower_waits_for_who_stands_there() -> None:
+    """Codex review of PR 267."""
+    hero = token("hero", "E6", 0, "party")
+    snap = put(ground(), hero, features=(beam(8, 10),))
+
+    def lower(bottom: int) -> SetExtent:
+        return SetExtent(base_revision=0, thing_id="beam", bottom_ft=bottom)
+
+    assert "no height to stand" in refused(snap, lower(4))
+    assert do(snap, lower(5)).tokens == (hero,)
+    # Someone it already hung through doesn't hold up what is told next.
+    inside = put(snap, hero, features=(beam(4, 10),))
+    assert do(inside, lower(3)).tokens == (hero,)
 
 
 def test_a_low_ceiling_told_of_leaves_no_one_through_it() -> None:
