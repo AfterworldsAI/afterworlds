@@ -1603,13 +1603,15 @@ def route_from_words(
     found.sort(key=lambda f: f[0])
     goals = [f for f in found if not f[3]]
     surfaces: tuple[tuple[Square, int], ...] = ()
+    raised = _onto_or_beneath(lowered, player, mover.square)
     if not goals:
-        raised = _onto_or_beneath(lowered, player, mover.square)
         if raised is None:
             return None
         goals = [(len(lowered), raised[0], raised[1], False, None)]
-        surfaces = raised[2]
     dest = goals[-1]
+    if raised is not None and any(s == dest[2] for s, _ in raised[2]):
+        # "Onto the gallery at H5" names the square and the side of it.
+        surfaces = raised[2]
     waypoints = [f for f in found if f[3]]
     route: tuple[Square, ...] = (mover.square,)
     legs = [*waypoints] if dest[4] is not None else [*waypoints, dest]

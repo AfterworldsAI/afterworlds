@@ -213,6 +213,26 @@ def test_words_say_on_top_or_beneath(words: str, end: int) -> None:
     assert z(after(snap, done)) == end
 
 
+@pytest.mark.parametrize(
+    ("words", "height"),
+    [
+        ("I climb onto the gallery at H5", 10),
+        ("I walk to I5, on top of the gallery", 10),
+        ("I run to H5 beneath the gallery", 0),
+        ("I walk to D5, not under the gallery", None),
+    ],
+)
+def test_the_side_of_the_balcony_goes_with_a_named_square(
+    words: str, height: int | None
+) -> None:
+    """Codex review of PR 267."""
+    found = route_from_words(words, scene(WALKER), HERO, rules())
+    assert found is not None
+    end = found.route[-1]
+    assert dict(found.surfaces).get(end) == height
+    assert bool(found.surfaces) is (height is not None)
+
+
 def test_a_place_named_beside_the_balcony_is_still_the_place() -> None:
     statue = thing("statue", "C5", None).model_copy(update={"label": "statue"})
     snap = scene(WALKER, things=(statue,))

@@ -437,6 +437,8 @@ def _place_token(snap: Snapshot, u: PlaceToken) -> Snapshot:
     if reason is not None:
         raise UpdateRefused(reason)
     held = flight.held_at(snap, u.token)
+    if heights.cramped(snap, u.token):
+        held = flight.TOO_LOW
     if held is not None:
         raise UpdateRefused(f"{coords.label(u.token.square)}: {held}")
     return snap.model_copy(update={"tokens": (*snap.tokens, u.token)})
@@ -669,13 +671,14 @@ def _set_ceiling(snap: Snapshot, u: SetCeiling) -> Snapshot:
     changed = area.model_copy(
         update={"ceiling_ft": u.ceiling_ft, "open_above": u.open_above}
     )
-    return snap.model_copy(
+    after = snap.model_copy(
         update={
             "areas": tuple(
                 changed if a.area_id == area.area_id else a for a in snap.areas
             )
         }
     )
+    return _keep_heights(snap, after)
 
 
 def _set_extent(snap: Snapshot, u: SetExtent) -> Snapshot:

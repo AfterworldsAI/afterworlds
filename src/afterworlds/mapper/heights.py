@@ -223,6 +223,15 @@ def room_to_stand(
     )
 
 
+def cramped(snap: Snapshot, token: Token) -> bool:
+    """Whether *token* stands where it hasn't the height to."""
+    z = z_of(snap, token)
+    if z is None or is_aloft(snap, token):
+        return False
+    body = body_ft(token.footprint)
+    return not room_to_stand(snap, token_squares(token), z, body)
+
+
 def crossing_heights(
     snap: Snapshot,
     token: Token,

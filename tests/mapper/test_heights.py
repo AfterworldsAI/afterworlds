@@ -817,6 +817,42 @@ def test_a_change_that_leaves_someone_no_height_is_refused() -> None:
     assert heights.z_of(done, done.tokens[0]) == 10
 
 
+def test_no_one_is_placed_where_there_is_no_height_to_stand() -> None:
+    deck = Level(
+        level_id="deck",
+        kind="balcony",
+        squares=(coords.parse("C3"),),
+        height_ft=10,
+        underside_ft=9,
+    )
+    yard = put(ground(indoors=True), levels=(deck,))
+    low = do(yard, SetCeiling(base_revision=0, area_id="yard", ceiling_ft=12))
+    bat = PlaceToken(base_revision=0, token=token("bat", "C3", 0, "neutral"))
+    assert "there isn't the height" in refused(low, bat)
+    under = bat.token.model_copy(update={"z_ft": 0})
+    assert do(low, PlaceToken(base_revision=0, token=under)).tokens == (under,)
+    assert do(yard, bat).tokens == (bat.token,)
+
+
+def test_a_low_ceiling_told_of_leaves_no_one_through_it() -> None:
+    """Whoever stood on the balcony is beneath it, or the ceiling waits."""
+    deck = Level(
+        level_id="deck",
+        kind="balcony",
+        squares=(coords.parse("C3"),),
+        height_ft=10,
+        underside_ft=9,
+    )
+    yard = put(ground(indoors=True), token("hero", "C3", 0, "party"), levels=(deck,))
+    low = SetCeiling(base_revision=0, area_id="yard", ceiling_ft=12)
+    after = do(yard, low)
+    assert heights.z_of(after, after.tokens[0]) == 0
+    no_room = yard.model_copy(
+        update={"levels": (deck.model_copy(update={"underside_ft": 4}),)}
+    )
+    assert "no height to stand" in refused(no_room, low)
+
+
 def test_a_balcony_told_of_where_someone_flies_is_flown_round() -> None:
     snap = put(ground(), token("bat", "C3", 7, "neutral"))
     deck = Level(

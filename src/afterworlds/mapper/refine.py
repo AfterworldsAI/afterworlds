@@ -450,6 +450,12 @@ def _check_room(snap: Snapshot, token: Token) -> None:
             raise RefinementFailed(
                 f"{token.label or token.token_id} has no room at {coords.label(s)}"
             )
+    # On top of a balcony only with the height above it to stand.
+    if heights.cramped(snap, token) and token.square is not None:
+        raise RefinementFailed(
+            f"{token.label or token.token_id} has no room at"
+            f" {coords.label(token.square)}"
+        )
 
 
 def _check_coarse(
