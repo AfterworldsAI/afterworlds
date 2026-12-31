@@ -22,10 +22,11 @@ import tcod.bsp
 import tcod.noise
 import tcod.random
 
-from afterworlds.mapper import coords
+from afterworlds.mapper import coords, heights
 from afterworlds.mapper.geometry import edge_between, edge_fact, sight_line
 from afterworlds.mapper.models import (
     DOOR_KINDS,
+    FEET_PER_SQUARE,
     TERRAIN_CHARS,
     Area,
     CoarsePlacement,
@@ -35,6 +36,9 @@ from afterworlds.mapper.models import (
     Snapshot,
     Square,
     Token,
+    door_lines,
+    door_sides,
+    door_width_squares,
     token_squares,
 )
 
@@ -139,13 +143,15 @@ def _refine(snap: Snapshot, u: RefineArea, seed: int) -> Snapshot:
             if not area.contains(s):
                 raise RefinementFailed(f"{f.label or f.feature_id} doesn't fit")
         if f.edge is not None:
-            _check_door_joins(snap, area, f.edge)
-            _set_wall(snap, hwalls, vwalls, f.edge)
+            for e in door_lines(f):
+                _check_door_joins(snap, area, e)
+                _set_wall(snap, hwalls, vwalls, e)
         features.append(f)
     # Doors the coarse layer already named in this area's walls keep a line.
     for f in snap.features:
-        if f.edge is not None and _touches(area, f.edge):
-            _set_wall(snap, hwalls, vwalls, f.edge)
+        for e in door_lines(f):
+            if _touches(area, e):
+                _set_wall(snap, hwalls, vwalls, e)
 
     gridded = area.model_copy(update={"level": "gridded", "setting": setting})
     staged = snap.model_copy(
@@ -407,8 +413,9 @@ def _check_room(snap: Snapshot, token: Token) -> None:
                 raise RefinementFailed(
                     f"{token.label or token.token_id} has no room at {coords.label(s)}"
                 )
-        # A thing no one can step into (a pillar, a boulder) holds its square.
-        if any(f.blocks_step and s in f.squares for f in snap.features):
+        # A thing no one can step into (a pillar, a boulder) holds its square;
+        # a beam overhead leaves it free.
+        if heights.blocks_standing(snap, s, token.footprint):
             raise RefinementFailed(
                 f"{token.label or token.token_id} has no room at {coords.label(s)}"
             )
@@ -512,7 +519,7 @@ def settle(snap: Snapshot, area_id: str, seed: int) -> Snapshot:
         solid.update(token_squares(t))
     for f in snap.features:
         if f.blocks_step:
-            solid.update(f.squares)
+            solid.update(sq for sq in f.squares if heights.blocks_standing(snap, sq))
     coarse = {lv.level_id for lv in snap.levels if not lv.squares}
     settled = _seeded_features(snap, area, solid, seed)
     for lv in settled.levels:
@@ -576,14 +583,22 @@ def _seeded_features(
             and (area.area_id not in joined_areas)
         ):
             continue
-        edges = _door_lines(snap, area, wall, joined_areas - {area.area_id})
+        # As wide as the story made it, or as much of that as the wall holds.
+        edges: list[Edge] = []
+        fitted = f
+        for n in range(door_width_squares(f.width_ft), 0, -1):
+            if n != door_width_squares(f.width_ft):
+                fitted = f.model_copy(update={"width_ft": n * FEET_PER_SQUARE})
+            edges = _door_lines(snap, area, wall, joined_areas - {area.area_id}, n)
+            if edges:
+                break
         if not edges:
             # Left coarse it would never be drawn: this attempt fails.
             raise RefinementFailed(
                 f"{f.label or f.feature_id} has no place in a wall of {area.label}"
             )
         pick = edges[rng.randint(0, len(edges) - 1)]
-        features[i] = f.model_copy(update={"edge": pick})
+        features[i] = fitted.model_copy(update={"edge": pick})
         # The next door in this wall sees this one's line as taken.
         snap = snap.model_copy(update={"features": tuple(features)})
     snap = snap.model_copy(update={"features": tuple(features)})
@@ -602,11 +617,15 @@ def _seeded_features(
     }
     features = list(snap.features)
     for f in features:
-        taken |= set(f.squares)
+        if f.bottom_ft is None:
+            taken |= set(f.squares)
     for i, f in enumerate(features):
         if f.squares or f.edge is not None or f.feature_id not in inside:
             continue
         near = [b for a, b in besides if a == f.feature_id]
+        if f.kind == "beam":
+            features[i] = f.model_copy(update={"squares": _span(snap, area, near, rng)})
+            continue
         order = sorted(area.squares(), key=lambda q: (rng.randint(0, 1 << 30), q))
         probe = snap.model_copy(update={"features": tuple(features)})
         for sq in order:
@@ -625,6 +644,31 @@ def _seeded_features(
                 f"{f.label or f.feature_id} has no room in {area.label}"
             )
     return snap.model_copy(update={"features": tuple(features)})
+
+
+def _span(
+    snap: Snapshot, area: Area, near: list[str], rng: tcod.random.Random
+) -> tuple[Square, ...]:
+    """The squares a beam crosses: from wall to wall the shorter way, beside
+    what the story put it beside where it can be, and clear of the room's
+    raised levels where there is a line that is. It hangs over the floor, so
+    what stands there doesn't matter."""
+    c0, r0, w, h = area.bounds
+    if w <= h:
+        lines = [[(c, r) for c in range(c0, c0 + w)] for r in range(r0, r0 + h)]
+    else:
+        lines = [[(c, r) for r in range(r0, r0 + h)] for c in range(c0, c0 + w)]
+    raised = {s for lv in snap.levels for s in lv.squares}
+
+    def worse(line: list[Square]) -> tuple[int, int, int]:
+        away = sum(
+            1
+            for b in near
+            if _placed(snap, b) and not any(_beside(snap, s, b) for s in line)
+        )
+        return away, sum(1 for s in line if s in raised), rng.randint(0, 1 << 30)
+
+    return tuple(min(lines, key=worse))
 
 
 def _pit_shape(width_ft: int, *, indoors: bool) -> list[Square]:
@@ -715,11 +759,12 @@ def _strip(area: Area, side: str, depth: int) -> list[Square]:
 
 
 def _door_lines(
-    snap: Snapshot, area: Area, wall: object, others: set[str]
+    snap: Snapshot, area: Area, wall: object, others: set[str], width: int = 1
 ) -> list[Edge]:
     """The lines a coarse door may take: on *wall*'s side of its area, with
     one of *others* (the areas it joins) on the far side when it names any,
-    and never at a corner."""
+    and never at a corner. For a door *width* squares wide, the first of its
+    lines, where all of them fit."""
     from afterworlds.mapper.models import Relation
 
     candidates = [e for e in _boundary(area)]
@@ -746,7 +791,11 @@ def _door_lines(
         out.append(e)
     # Keep clear of corners where there is room.
     inner = [e for e in out if not _at_corner(area, e)]
-    return inner or out
+
+    def runs(lines: list[Edge]) -> list[Edge]:
+        return [e for e in lines if all(e.along(i) in lines for i in range(width))]
+
+    return runs(inner) or runs(out)
 
 
 def _at_corner(area: Area, e: Edge) -> bool:
@@ -765,8 +814,8 @@ def _beside(snap: Snapshot, square: Square, thing: str) -> bool:
     f = snap.feature(thing)
     if f is not None:
         near = set(f.squares)
-        if f.edge is not None:
-            near |= set(f.edge.sides())
+        for sides in door_sides(f):
+            near |= set(sides)
         return any(max(abs(square[0] - s[0]), abs(square[1] - s[1])) <= 1 for s in near)
     t = snap.token(thing)
     if t is not None and t.square is not None:

@@ -45,6 +45,7 @@ from afterworlds.mapper.models import (
     SpatialUpdate,
     Square,
     Token,
+    door_sides,
     token_squares,
 )
 from afterworlds.mapper.updates import footprint_free
@@ -1493,8 +1494,12 @@ def _approach(player: Snapshot, feature: Feature, origin: Square) -> Square | No
     """The square a mover heads for to reach *feature*: beside a door on the
     mover's side, else the nearest open square beside the feature."""
     if feature.edge is not None:
-        a, b = feature.edge.sides()
-        options = [s for s in (a, b) if player.on_map(s) and player.char(s) not in "# "]
+        options = [
+            s
+            for sides in door_sides(feature)
+            for s in sides
+            if player.on_map(s) and player.char(s) not in "# "
+        ]
         if not options:
             return None
         return min(options, key=lambda s: (chebyshev(s, origin), s))

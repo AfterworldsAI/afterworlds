@@ -39,6 +39,7 @@ from afterworlds.mapper.models import (
     SpatialUpdate,
     Square,
     Token,
+    door_sides,
 )
 from afterworlds.mapper.narration import slug
 from afterworlds.mapper.updates import UpdateRefused, footprint_free
@@ -309,7 +310,7 @@ def _named(truth: Snapshot, name: str) -> tuple[list[Square], int]:
             if f.squares:
                 return list(f.squares), 1
             if f.edge is not None:
-                return list(f.edge.sides()), 0
+                return [s for sides in door_sides(f) for s in sides], 0
     for p in truth.pits:
         if not p.hidden and matches(p.label, p.pit_id):
             return list(p.squares), 1

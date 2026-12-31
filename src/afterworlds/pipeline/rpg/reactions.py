@@ -71,7 +71,14 @@ from afterworlds.mapper.geometry import (
     lit_areas,
     visible_squares,
 )
-from afterworlds.mapper.models import Snapshot, Square, Token, token_squares
+from afterworlds.mapper.models import (
+    Snapshot,
+    Square,
+    Token,
+    door_lines,
+    door_sides,
+    token_squares,
+)
 from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
 from afterworlds.models.rpg import (
     ResolvedAdjudicationRecord,
@@ -919,11 +926,14 @@ def can_shut(
         return False
     if door.state != "open" and door_id not in opened:
         return False
-    sides = set(door.edge.sides())
-    if not touching(door.edge.sides()) & set(token_squares(reactor)):
+    # Every line of a wide door counts, for reach and for standing across it.
+    lines = door_sides(door)
+    if not {s for sides in lines for s in touching(sides)} & set(
+        token_squares(reactor)
+    ):
         return False
-    standing = token_squares(mover.model_copy(update={"square": square}))
-    return not sides <= set(standing)
+    standing = set(token_squares(mover.model_copy(update={"square": square})))
+    return not any(set(sides) <= standing for sides in lines)
 
 
 def touching(sides: tuple[Square, Square]) -> set[Square]:
@@ -949,7 +959,7 @@ def crosses(
         if abs(dc) + abs(dr) != 1:
             continue
         for sq in token_squares(mover.model_copy(update={"square": a})):
-            if edge_between(sq, (sq[0] + dc, sq[1] + dr)) == door.edge:
+            if edge_between(sq, (sq[0] + dc, sq[1] + dr)) in door_lines(door):
                 return True
     return False
 

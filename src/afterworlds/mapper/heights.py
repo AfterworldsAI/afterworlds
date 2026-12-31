@@ -1,0 +1,535 @@
+"""Heights over one revision: what stands where, up and down (issue #211).
+
+Exact feet, no rule. A creature's space is a cube on its footprint, five feet
+high for each square across. What the record doesn't hold is answered as
+unknown, with the name of the missing fact, never as a guess: a rules layer
+that needs it asks, and the answer is saved with ``set_ceiling``,
+``set_extent`` or ``set_wall_top`` so it is never asked again.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+from afterworlds.mapper.models import (
+    FEET_PER_SQUARE,
+    Edge,
+    Feature,
+    Level,
+    Snapshot,
+    Square,
+    Token,
+    Top,
+    door_size,
+    token_squares,
+)
+
+_SOLID = "# "
+#: Levels that may have open space beneath them, so one whose underside the
+#: story never gave leaves that space unknown.
+OPEN_KINDS = frozenset({"balcony", "platform"})
+_PASSABLE = frozenset({"open", "broken"})
+
+
+@dataclass(frozen=True)
+class Missing:
+    """A height the record doesn't hold: which fact, of what."""
+
+    fact: Literal["ceiling", "underside", "top", "wall_top"]
+    thing: str
+
+    def wire(self) -> dict[str, str]:
+        return {"fact": self.fact, "thing": self.thing}
+
+
+def edge_key(edge: Edge) -> str:
+    """A wall line's name in a :class:`Missing` (``"v:8:4"``)."""
+    return f"{edge.orient}:{edge.col}:{edge.row}"
+
+
+# -- surfaces ----------------------------------------------------------------
+
+
+def levels_at(snap: Snapshot, square: Square) -> list[Level]:
+    return [lv for lv in snap.levels if square in lv.squares]
+
+
+def floor_ft(snap: Snapshot, square: Square) -> int:
+    """The lowest place to stand at *square*: a pit's floor, the top of
+    whatever is solid from the floor up, or the floor. A level whose
+    underside isn't known counts as solid until it is."""
+    pit = snap.pit_at(square)
+    base = -pit.depth_ft if pit is not None else 0
+    solid = [lv.height_ft for lv in levels_at(snap, square) if lv.underside_ft is None]
+    return max([base, *solid])
+
+
+def slabs(snap: Snapshot, square: Square) -> list[tuple[int, int, Level]]:
+    """``(underside, top, level)`` for each level held up over *square*,
+    lowest first."""
+    floor = floor_ft(snap, square)
+    out = [
+        (lv.underside_ft, lv.height_ft, lv)
+        for lv in levels_at(snap, square)
+        if lv.underside_ft is not None and lv.height_ft > floor
+    ]
+    return sorted(out, key=lambda s: s[:2])
+
+
+def surfaces(snap: Snapshot, square: Square) -> tuple[int, ...]:
+    """Every height a creature can stand at on *square*, lowest first."""
+    return tuple(
+        sorted({floor_ft(snap, square), *(top for _, top, _ in slabs(snap, square))})
+    )
+
+
+def surface_ft(
+    snap: Snapshot, square: Square, below_ft: int | None = None
+) -> int | None:
+    """The highest surface at *square*, or with *below_ft* the highest at or
+    below that height (the lowest there is, when none is: a point inside
+    something solid is below its surface). ``None`` for rock or off the map."""
+    if snap.char(square) in _SOLID:
+        return None
+    found = surfaces(snap, square)
+    if below_ft is None:
+        return found[-1]
+    under = [h for h in found if h <= below_ft]
+    return under[-1] if under else found[0]
+
+
+def _under(snap: Snapshot, squares: Iterable[Square], z_ft: int) -> int:
+    """The surface under a footprint at *z_ft*: the highest of its squares'."""
+    out = []
+    for s in squares:
+        found = surfaces(snap, s)
+        under = [h for h in found if h <= z_ft]
+        out.append(under[-1] if under else found[0])
+    return max(out)
+
+
+def _top_of(snap: Snapshot, squares: Iterable[Square]) -> int:
+    return max(surfaces(snap, s)[-1] for s in squares)
+
+
+# -- creatures ---------------------------------------------------------------
+
+
+def body_ft(footprint: int) -> int:
+    """How high a creature's space is: a cube on its footprint."""
+    return footprint * FEET_PER_SQUARE
+
+
+def z_of(snap: Snapshot, token: Token) -> int | None:
+    """The bottom of *token*'s space in feet; ``None`` while it has no
+    square."""
+    if token.square is None:
+        return None
+    if token.z_ft is not None:
+        return token.z_ft
+    return _top_of(snap, token_squares(token))
+
+
+def surface_under(snap: Snapshot, token: Token) -> int | None:
+    """The surface beneath *token* (what it stands on, or would land on)."""
+    z = z_of(snap, token)
+    return None if z is None else _under(snap, token_squares(token), z)
+
+
+def is_aloft(snap: Snapshot, token: Token) -> bool:
+    """Whether *token* is in the air: placed, and on no surface."""
+    z = z_of(snap, token)
+    return z is not None and z != surface_under(snap, token)
+
+
+def span_ft(snap: Snapshot, token: Token) -> tuple[int, int] | None:
+    """``(bottom, top)`` of *token*'s space. One standing across uneven
+    ground takes from the lowest square under it to its full height above
+    the highest."""
+    z = z_of(snap, token)
+    if z is None:
+        return None
+    low = z
+    if token.z_ft is None:
+        low = min(surfaces(snap, s)[-1] for s in token_squares(token))
+    return low, z + body_ft(token.footprint)
+
+
+def at_height(snap: Snapshot, token: Token, square: Square, z_ft: int) -> Token:
+    """*token* at *square* with its bottom at *z_ft*, as the record keeps it:
+    no height for one on its square's top surface."""
+    placed = token.model_copy(update={"square": square, "z_ft": None})
+    standing = _top_of(snap, token_squares(placed))
+    return placed.model_copy(update={"z_ft": None if z_ft == standing else z_ft})
+
+
+def footing(snap: Snapshot, squares: Sequence[Square], near_ft: int, body: int) -> int:
+    """The surface a creature *body* feet high steps onto at *squares* from
+    *near_ft*: the nearest one it has the height to stand on, the lower of
+    two as near. With no room on any but the top, the top."""
+    top = _top_of(snap, squares)
+    options = {_under(snap, squares, h) for s in squares for h in surfaces(snap, s)}
+    fits = [
+        h
+        for h in options
+        if all(
+            not (low < h + body and h < high)
+            for s in squares
+            for low, high, _ in slabs(snap, s)
+        )
+    ]
+    return min(fits or [top], key=lambda h: (abs(h - near_ft), h))
+
+
+def walked_heights(
+    snap: Snapshot,
+    token: Token,
+    route: Sequence[Square],
+    surfaces_: Mapping[Square, int] | None = None,
+) -> tuple[int, ...]:
+    """The height at each square of *route* for *token* walking it from where
+    it is: on each square the surface nearest the last, or the one
+    *surfaces_* names for that square."""
+    chosen = surfaces_ or {}
+    body = body_ft(token.footprint)
+    here = z_of(snap, token)
+    out: list[int] = []
+    for i, square in enumerate(route):
+        squares = token_squares(token.model_copy(update={"square": square}))
+        if any(not snap.on_map(s) for s in squares):
+            squares = [square]
+        if i == 0 and here is not None and square == token.square:
+            z = here
+        elif square in chosen:
+            z = chosen[square]
+        else:
+            z = footing(snap, squares, here if here is not None else 0, body)
+        out.append(z)
+        here = z
+    return tuple(out)
+
+
+def walked_to(
+    snap: Snapshot,
+    token: Token,
+    route: Sequence[Square],
+    surfaces_: Mapping[Square, int] | None = None,
+) -> Token:
+    """*token* at the end of *route* walked from where it is."""
+    if not route:
+        return token
+    z = walked_heights(snap, token, route, surfaces_)[-1]
+    return at_height(snap, token, route[-1], z)
+
+
+def overlaps(a: tuple[int, int], b: tuple[int, int]) -> bool:
+    """Whether two heights ranges share any space (touching is not)."""
+    return a[0] < b[1] and b[0] < a[1]
+
+
+def sharing_space(snap: Snapshot, token: Token) -> list[Token]:
+    """The other tokens whose space *token*'s overlaps where it is placed:
+    the same square and the same height."""
+    mine, span = set(token_squares(token)), span_ft(snap, token)
+    out = []
+    for t in snap.tokens:
+        if t.token_id == token.token_id or not mine.intersection(token_squares(t)):
+            continue
+        theirs = span_ft(snap, t)
+        if span is None or theirs is None or overlaps(span, theirs):
+            out.append(t)
+    return out
+
+
+def distance_between_ft(snap: Snapshot, a: Token, b: Token) -> int | None:
+    """The distance between two creatures' spaces, up and down included: the
+    larger of the squares between them, counted as the grid counts them, and
+    the height between them, which is 5 ft when one is just above the other
+    and the exact space between plus 5 ft otherwise. On level ground it is
+    the grid distance. ``None`` when either has no square."""
+    one, other = token_squares(a), token_squares(b)
+    first, second = span_ft(snap, a), span_ft(snap, b)
+    if first is None or second is None:
+        return None
+    across = min(max(abs(p[0] - q[0]), abs(p[1] - q[1])) for p in one for q in other)
+    return max(across * FEET_PER_SQUARE, rise_between_ft(first, second))
+
+
+def rise_between_ft(a: tuple[int, int], b: tuple[int, int]) -> int:
+    """The up-and-down part of :func:`distance_between_ft`."""
+    if overlaps(a, b):
+        return 0
+    return max(a[0] - b[1], b[0] - a[1]) + FEET_PER_SQUARE
+
+
+# -- what fills the space ------------------------------------------------------
+
+
+def base_ft(snap: Snapshot, feature: Feature, square: Square) -> int:
+    """Where a thing's bottom is at *square*: its underside, or the floor."""
+    if feature.bottom_ft is not None:
+        return feature.bottom_ft
+    return floor_ft(snap, square)
+
+
+def in_the_way(
+    snap: Snapshot, feature: Feature, square: Square, span: tuple[int, int]
+) -> bool | None:
+    """Whether *feature*, which can't be stepped through, takes up space at
+    *square* within *span*; ``None`` when that turns on its unknown top."""
+    low, high = span
+    if high <= base_ft(snap, feature, square):
+        return False
+    if feature.top_ft == "full":
+        return True
+    if feature.top_ft is None:
+        # Whoever stands on the floor walks into it, however high it is.
+        return True if low <= surfaces(snap, square)[-1] else None
+    return low < feature.top_ft
+
+
+def thing_blocking(
+    snap: Snapshot, square: Square, span: tuple[int, int]
+) -> Feature | None:
+    """A thing a creature filling *span* at *square* can't step through; one
+    whose top isn't known counts."""
+    return next(
+        (
+            f
+            for f in snap.features
+            if f.blocks_step
+            and square in f.squares
+            and in_the_way(snap, f, square, span) is not False
+        ),
+        None,
+    )
+
+
+def blocks_standing(snap: Snapshot, square: Square, footprint: int = 1) -> bool:
+    """Whether a thing there keeps a creature from standing at *square*: one
+    overhead that leaves it the height doesn't."""
+    floor = floor_ft(snap, square)
+    return thing_blocking(snap, square, (floor, floor + body_ft(footprint))) is not None
+
+
+@dataclass(frozen=True)
+class Headroom:
+    """What is above a point: open sky, a ceiling (or the underside of
+    something held up) at a height, or not known."""
+
+    kind: Literal["open", "ceiling", "unknown"]
+    ceiling_ft: int | None = None
+    missing: tuple[Missing, ...] = ()
+
+    def wire(self) -> dict[str, object]:
+        if self.kind == "ceiling":
+            return {"kind": "ceiling", "ceiling_ft": self.ceiling_ft}
+        return {"kind": self.kind}
+
+
+def headroom(
+    snap: Snapshot, squares: Iterable[Square], z_ft: int, body: int
+) -> Headroom:
+    """What is above a creature *body* feet high at *z_ft* on *squares*. A
+    known ceiling too low for it is the answer even where another height is
+    unknown; otherwise an unknown one is."""
+    known: list[int] = []
+    missing: list[Missing] = []
+    for square in squares:
+        area = snap.area_at(square)
+        if area is None:
+            missing.append(Missing("ceiling", ""))
+        elif area.ceiling_ft is not None:
+            known.append(area.ceiling_ft)
+        elif area.indoors and not area.open_above:
+            missing.append(Missing("ceiling", area.area_id))
+        for low, high, _ in slabs(snap, square):
+            if z_ft < high:
+                known.append(low)
+        for lv in levels_at(snap, square):
+            if (
+                lv.underside_ft is None
+                and lv.kind in OPEN_KINDS
+                and z_ft < lv.height_ft
+            ):
+                missing.append(Missing("underside", lv.level_id))
+    lowest = min(known, default=None)
+    if lowest is not None and lowest < z_ft + body:
+        return Headroom("ceiling", lowest)
+    if missing:
+        return Headroom("unknown", None, tuple(dict.fromkeys(missing)))
+    if lowest is not None:
+        return Headroom("ceiling", lowest)
+    return Headroom("open")
+
+
+# -- walls and doors -------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class LineFact:
+    """What a creature filling some span meets crossing one grid line."""
+
+    #: ``None``: it turns on a height the record doesn't hold.
+    blocked: bool | None
+    #: Something stands on the line: a wall, a shut door, or the wall over an
+    #: open one.
+    crossed: bool = False
+    top_ft: Top | None = None
+    #: The open doorway passed through, if any.
+    door: Feature | None = None
+    missing: tuple[Missing, ...] = ()
+
+
+def wall_top(snap: Snapshot, edge: Edge) -> Top | None:
+    """How high the wall on *edge* reaches: the story's height, all the way
+    up beside an indoor space, or ``None`` when nothing says."""
+    stated = snap.wall_top(edge)
+    if stated is not None:
+        return stated
+    for side in edge.sides():
+        area = snap.area_at(side)
+        if area is not None and area.indoors:
+            return "full"
+    return None
+
+
+def sill_ft(snap: Snapshot, door: Feature) -> int:
+    """The bottom of a door's opening: its raised sill, or the floor it
+    opens on (the higher of its two sides')."""
+    if door.bottom_ft is not None:
+        return door.bottom_ft
+    if door.edge is None:
+        return 0
+    return max(
+        (max(0, floor_ft(snap, s)) for s in door.edge.sides() if snap.on_map(s)),
+        default=0,
+    )
+
+
+def opening(snap: Snapshot, edge: Edge) -> Feature | None:
+    """The doorway standing open on *edge*, if one does."""
+    door = snap.door_at(edge)
+    if door is None or door.hidden or door.state not in _PASSABLE:
+        return None
+    return door
+
+
+def line_fact(
+    snap: Snapshot, edge: Edge, span: tuple[int, int], *, level: bool = True
+) -> LineFact:
+    """What a creature filling *span* meets crossing *edge*. Not *level*, it
+    rises or sinks as it crosses, and *span* takes in both ends."""
+    in_range = (
+        0 <= edge.row <= snap.height and 0 <= edge.col < snap.width
+        if edge.orient == "h"
+        else 0 <= edge.row < snap.height and 0 <= edge.col <= snap.width
+    )
+    door = snap.door_at(edge)
+    shown = door if door is not None and not door.hidden else None
+    standing = in_range and snap.wall(edge)
+    if shown is None and not standing:
+        return LineFact(False)
+    low, high = span
+    top = wall_top(snap, edge)
+    if isinstance(top, int) and low >= top:
+        return LineFact(False, crossed=standing or shown is not None, top_ft=top)
+    if shown is not None and opening(snap, edge) is not None:
+        sill = sill_ft(snap, shown)
+        if low == sill and level:
+            # On the threshold: whoever walks through a doorway passes,
+            # and whether it is too small for them is Sojourn's.
+            return LineFact(False, door=shown)
+        if low >= sill and high <= sill + door_size(shown)[1]:
+            return LineFact(False, door=shown)
+    if top is None:
+        floors = [
+            surfaces(snap, s)[-1]
+            for s in edge.sides()
+            if snap.on_map(s) and snap.char(s) not in _SOLID
+        ]
+        if low <= max([0, *floors]):
+            return LineFact(True, crossed=True)
+        return LineFact(
+            None, crossed=True, missing=(Missing("wall_top", edge_key(edge)),)
+        )
+    return LineFact(True, crossed=True, top_ft=top)
+
+
+def _line_between(a: Square, b: Square) -> Edge:
+    if a[1] == b[1]:
+        return Edge(orient="v", col=max(a[0], b[0]), row=a[1])
+    return Edge(orient="h", col=a[0], row=max(a[1], b[1]))
+
+
+def _cell_blocks(
+    snap: Snapshot, square: Square, span: tuple[int, int]
+) -> tuple[bool | None, tuple[Missing, ...]]:
+    """Whether the square beside a diagonal step fills the corner."""
+    if snap.char(square) in _SOLID:
+        return True, ()
+    found: bool | None = False
+    missing: list[Missing] = []
+    for f in snap.features:
+        if not f.blocks_step or square not in f.squares:
+            continue
+        meets = in_the_way(snap, f, square, span)
+        if meets:
+            return True, ()
+        if meets is None:
+            found = None
+            missing.append(Missing("top", f.feature_id))
+    return found, tuple(missing)
+
+
+def corner_fact(
+    snap: Snapshot, a: Square, b: Square, span: tuple[int, int]
+) -> tuple[bool | None, tuple[Missing, ...]]:
+    """Whether a diagonal step from *a* to *b* cuts a corner something fills
+    at that height: a wall or a door's frame on one of the four lines that
+    meet there, or a square beside the step that is solid or holds a thing
+    that can't be stepped through. ``None`` when an unknown height decides."""
+    n1, n2 = (b[0], a[1]), (a[0], b[1])
+    unknown: list[Missing] = []
+    for x, y in ((a, n1), (a, n2), (n1, b), (n2, b)):
+        edge = _line_between(x, y)
+        if snap.door_at(edge) is None and not _wall_on(snap, edge):
+            continue
+        top = wall_top(snap, edge)
+        if isinstance(top, int) and span[0] >= top:
+            continue
+        if top is None and span[0] > max(
+            [0, *(surfaces(snap, s)[-1] for s in (x, y) if snap.on_map(s))]
+        ):
+            unknown.append(Missing("wall_top", edge_key(edge)))
+            continue
+        return True, ()
+    for n in (n1, n2):
+        blocks, missing = _cell_blocks(snap, n, span)
+        if blocks:
+            return True, ()
+        unknown.extend(missing)
+    return (None, tuple(dict.fromkeys(unknown))) if unknown else (False, ())
+
+
+def _wall_on(snap: Snapshot, edge: Edge) -> bool:
+    if edge.orient == "h":
+        inside = 0 <= edge.row <= snap.height and 0 <= edge.col < snap.width
+    else:
+        inside = 0 <= edge.row < snap.height and 0 <= edge.col <= snap.width
+    return inside and snap.wall(edge)
+
+
+# -- what the record still doesn't say ----------------------------------------------
+
+
+def unset_heights(snap: Snapshot) -> tuple[Missing, ...]:
+    """Each indoor space whose ceiling nothing has given yet, for whoever
+    sets a new map's heights."""
+    return tuple(
+        Missing("ceiling", a.area_id)
+        for a in snap.areas
+        if a.indoors and not a.open_above and a.ceiling_ft is None
+    )
