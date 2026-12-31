@@ -1294,3 +1294,17 @@ def test_a_flight_into_another_place_ends_there_as_high_as_the_prose_says(
     you = snap.token_by_ref(party_ref(STORY))
     assert you is not None and you.square is not None
     assert heights.z_of(snap, you) == min(10, ceiling_ft - 5)
+
+
+@pytest.mark.parametrize("z_ft", [None, (0, 12)])
+def test_a_climb_from_a_pit_no_one_found_goes_as_from_the_floor(
+    z_ft: tuple[int, ...] | None,
+) -> None:
+    ledge = Level(
+        level_id="ledge", kind="ledge", label="ledge", squares=_sq("E2"), height_ft=12
+    )
+    snap = _trapped(0).model_copy(update={"levels": (ledge,)})
+    shown = player_snapshot(snap)
+    assert judged_allowance(shown, shown.tokens[0]).routes["E2"] == ("D2", "E2")
+    line = replace(_move("D2", "E2"), token_id="hero", z_ft=z_ft)
+    assert _ends(snap, line) == ["E2"]

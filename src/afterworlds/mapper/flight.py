@@ -327,9 +327,15 @@ def refusal(step: Step, footprint: int = 1, *, judged: bool = False) -> str | No
 
 
 def stands(snap: Snapshot, token: Token, point: Point) -> bool:
-    """Whether *token* at *point* would be standing on something."""
-    placed = heights.at_height(snap, token, point.square, point.z_ft)
-    return not heights.is_aloft(snap, placed)
+    """Whether *token* at *point* would be standing on something: what looks
+    like floor over a pit no one has found counts."""
+    told = heights.as_told(snap)
+    return any(
+        not heights.is_aloft(
+            seen, heights.at_height(seen, token, point.square, point.z_ft)
+        )
+        for seen in ((snap,) if told is snap else (snap, told))
+    )
 
 
 def path_refusal(

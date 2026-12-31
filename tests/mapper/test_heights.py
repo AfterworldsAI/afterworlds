@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from afterworlds.mapper import coords, heights
+from afterworlds.mapper import coords, flight, heights
 from afterworlds.mapper.flight import MapFlight, Point, flight_steps
 from afterworlds.mapper.geometry import (
     seen_squares,
@@ -1137,3 +1137,36 @@ def test_a_walls_answer_is_for_the_whole_of_it() -> None:
     assert [after.wall_top(e) for e in lines] == [10] * 5
     full = do(snap, heights.answered(snap, asked, None, base_revision=0))
     assert full.wall_top(lines[0]) == "full"
+
+
+def test_a_thing_told_lower_than_the_floor_it_is_on_is_in_no_ones_way() -> None:
+    """A crate 3 ft high under a deck nobody said has space beneath it."""
+    crate = thing("crate", "F5", 3)
+    for z in (10, 15):
+        deck = BALCONY.model_copy(
+            update={"squares": ((5, 4),), "height_ft": 10, "underside_ft": None}
+        )
+        snap = put(ground(), HERO, features=(crate,), levels=(deck,))
+        up = token("hero", "E5", z, "party")
+        assert (
+            flight.path_refusal(
+                snap, up, [Point((4, 4), z), Point((5, 4), z)], judged=True
+            )
+            is None
+        )
+
+
+def test_a_beam_of_unknown_underside_is_asked_about_beneath_a_balcony_too() -> None:
+    """Codex review of PR 267: the balcony says nothing of the beam."""
+    hung = Feature(feature_id="beam", kind="beam", squares=((5, 4),), blocks_step=True)
+    deck = BALCONY.model_copy(
+        update={"squares": ((5, 4),), "height_ft": 10, "underside_ft": 9}
+    )
+    base = put(ground(), HERO, features=(hung,))
+    for snap in (base, base.model_copy(update={"levels": (deck,)})):
+        [step] = flight_steps(snap, [Point((4, 4), 0), Point((5, 4), 2)])
+        assert heights.Missing("underside", "beam") in step.missing
+        # On the floor, or on the balcony, no one walks into it.
+        for z in heights.surfaces(snap, (5, 4)):
+            [step] = flight_steps(snap, [Point((4, 4), z), Point((5, 4), z)])
+            assert step.missing == ()

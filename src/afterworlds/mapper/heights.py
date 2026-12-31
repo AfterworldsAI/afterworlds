@@ -440,10 +440,11 @@ def in_the_way(
     low, high = span
     if hangs_unknown(feature):
         # Overhead, the story said, but not how far: anyone on the floor
-        # walks beneath it.
-        return False if low <= surfaces(snap, square)[-1] else None
+        # or on something raised walks beneath it.
+        under = [h for h in surfaces(snap, square) if h <= low]
+        return False if not under or under[-1] == low else None
     base = base_ft(snap, feature, square)
-    if high <= base:
+    if high <= base or (isinstance(feature.top_ft, int) and low >= feature.top_ft):
         return False
     if feature.top_ft == "full" or low <= base:
         return True  # its bottom is within them, however high it goes
@@ -451,7 +452,7 @@ def in_the_way(
         if any(base < under <= low for under, _, _ in slabs(snap, square)):
             return False  # it stands beneath the level they are on
         return None
-    return low < feature.top_ft
+    return True
 
 
 def thing_blocking(
