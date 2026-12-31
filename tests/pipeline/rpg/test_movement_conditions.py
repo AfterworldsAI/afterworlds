@@ -25,7 +25,7 @@ from afterworlds.pipeline.rpg.movement import (
     under_conditions,
 )
 from afterworlds.pipeline.rpg.spatial_turn import price_character
-from afterworlds.services.dnd5e_state.turn import TurnCharacter
+from afterworlds.services.dnd5e_state.turn import TurnCharacter, with_effects
 from tests.rpg_characters import srd_character
 
 BASE = MoverProfile(token_id="hero", walk_ft=30, strength=14, swim_ft=15)
@@ -133,9 +133,24 @@ def _under(record_key: str) -> TurnCharacter:
 )
 def test_an_effect_that_may_change_speed_holds_the_move(record_key: str) -> None:
     """No spell, feature or item states a typed Speed fact the move could
-    execute, so any of them in effect holds it, as checks do (Codex round 5)."""
+    execute, so any of them in effect holds it, as checks do (Codex round 5).
+    A bare Slow record (no ``slow`` component, not as a hit records it) holds
+    too; Slow as recorded is priced (below)."""
     priced = price_character(_under(record_key))
     assert priced is not None and priced[0].held == EFFECT_HELD
+
+
+def test_a_typed_slow_on_the_sojourner_is_priced_not_held() -> None:
+    """#231 M2: Slow as a weapon hit records it (``mastery.new_effect``) is
+    its typed 10 ft off each Speed; the bare record above stays held."""
+    from afterworlds.pipeline.rpg import mastery
+
+    hero = _with()
+    free = price_character(hero)
+    slowed = with_effects(hero, [mastery.new_effect(hero, "slow", hero, "start", None)])
+    priced = price_character(slowed)
+    assert free is not None and priced is not None
+    assert (priced[0].walk_ft, priced[0].held) == (free[0].walk_ft - 10, None)
 
 
 @pytest.mark.parametrize("mastery", ["sap", "vex"])

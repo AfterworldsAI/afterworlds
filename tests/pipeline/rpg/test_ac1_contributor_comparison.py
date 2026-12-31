@@ -1556,6 +1556,22 @@ def _check(case: dict[str, Any]) -> dict[str, Any]:
     return _prepared_check(checks.prepare(proposal, _character(case["subject"])))
 
 
+def _escape_check(case: dict[str, Any]) -> dict[str, Any]:
+    """The character's check to escape a grapple (#231 M2), as
+    ``grapple_ops`` prepares it: the contest check on the escape."""
+    character = _character(case["subject"])
+    assert character.index is not None
+    return _prepared_check(
+        checks.contest_check(
+            character,
+            AbilityScore(case["ability"]),
+            None,
+            certify(Operation.ESCAPE_GRAPPLE, character.index),
+            Operation.ESCAPE_GRAPPLE,
+        )
+    )
+
+
 class _Faces:
     """Backend dice showing *face* on every die; no decision source."""
 
@@ -1794,6 +1810,7 @@ PROBES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "aura_check": _aura_check,
     "shared_damage": _shared_damage,
     "check": _check,
+    "escape_check": _escape_check,
     "rolled_check": _rolled_check,
     "initiative": _initiative,
     "fall": _fall,

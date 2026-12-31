@@ -123,6 +123,7 @@ from afterworlds.models.rpg import (
     TurnUseRef,
     WeaponAttackSelection,
 )
+from afterworlds.pipeline.rpg import athlete as athlete_move
 from afterworlds.pipeline.rpg import (
     bystanders,
     channel_divinity,
@@ -196,6 +197,7 @@ from afterworlds.pipeline.rpg.mastery import (
     attack_effects,
     new_effect,
     other_effects,
+    reference,
 )
 from afterworlds.pipeline.rpg.open_increases import ability_score
 from afterworlds.pipeline.rpg.proficiency_legality import weapon_proficiency
@@ -568,6 +570,8 @@ class PreparedAttack:
     sacred: channel_divinity.Imbued | None = None
     #: #231 M2 everyday: the attack's sight both ways (:mod:`.vision`).
     sight: dict[str, object] | None = None
+    #: A Champion's Remarkable Athlete, offered on a Critical Hit (:mod:`.athlete`).
+    athlete: athlete_move.Plan | None = None
 
     @property
     def expression(self) -> str:
@@ -618,6 +622,8 @@ class RolledAttack:
     #: Frenzy's, Colossus Slayer's and Cunning Strike's on this hit (#231 M2).
     rider_effects: tuple[SheetEffect, ...] = ()
     rider_result: dict[str, object] | None = None
+    #: Remarkable Athlete's move on this Critical Hit, by name (:mod:`.athlete`).
+    athlete_result: dict[str, object] | None = None
 
     @property
     def total(self) -> int:
@@ -703,6 +709,12 @@ class RolledAttack:
                 **({"result": "pushed"} if self._open_hand_pushed else {}),
                 **({"giant_ancestry": self.giant_result} if self.giant_result else {}),
                 **({"riders": self.rider_result} if self.rider_result else {}),
+                # withdraw.withdrew() stages a mapped move only on this key.
+                **(
+                    {athlete_move.KEY: self.athlete_result}
+                    if self.athlete_result
+                    else {}
+                ),
                 **({"sacred_weapon": p.sacred.record} if p.sacred else {}),
                 **({"sight": p.sight} if p.sight else {}),
                 **(
@@ -2687,8 +2699,14 @@ def _mastery_outcome(
             "result": "applied",
         }
     if name is WeaponMastery.SLOW:
+        # #231 M2: each wielder's Slow is its own source, ending at its own
+        # turn edge; the 10-ft cap is the pricers' (mastery.slow_ft). One
+        # ending at this wielder's same edge already stands: nothing to add.
         if any(
             e.source.record_key == "equipment.weapons.slow"
+            and e.ends is not None
+            and e.ends.turn is not None
+            and e.ends.turn.of == reference(actor)
             for e in target.stored.state.active_effects or ()
         ):
             return [], {"mastery": "slow", "result": "already_slowed"}
@@ -3212,7 +3230,8 @@ def prepare(
         damage_type.value,
     )
     plan_faces = plan.most_faces()
-    bound_types = hit_types  # the hit's own types stay its reactions' reading
+    # the hit's own types stay its reactions' reading
+    bound_types: tuple[DamageType, ...] = hit_types
     if coated is not None:
         poison = coated[1].dice
         faces = str(getattr(poison.die, "value", poison.die)).lstrip("d")
@@ -3493,6 +3512,11 @@ def prepare(
     )
     if critical_from is not None:
         relied |= critical_from[1]
+    # Remarkable Athlete's move, offered on a Critical Hit: gated before any
+    # die (#231 M2 AC3, :mod:`.athlete`).
+    athlete = athlete_move.prepare(proposal, actor)
+    if athlete is not None:
+        relied |= athlete.authorities
     monk = _monk_riders(
         sel, actor, target, unarmed is not None, arts, coordination, subjects
     )
@@ -3557,6 +3581,7 @@ def prepare(
         riders=plan,
         sacred=sacred,
         sight=sight.record if sight else None,
+        athlete=athlete,
     )
 
 
@@ -4094,6 +4119,11 @@ def roll(
     rage_effects, rage_result = _rage_outcome(
         prepared, actor, coordination, intent, result
     )
+    # Remarkable Athlete, once the Critical Hit's damage is dealt: the move
+    # is staged after this record (:mod:`.withdraw`), so it follows the hit.
+    athlete_result = (
+        athlete_move.outcome(prepared.athlete, dice, actor) if critical else None
+    )
     # On the final outcome: a knockout or a survival effect is no drop to 0.
     blessed = _blessing(prepared, actor, taken.outcome, dice)
     others = _bystanders(prepared, actor, taken.outcome, dice)
@@ -4123,6 +4153,7 @@ def roll(
         giant_result=giant_result,
         rider_effects=tuple(cunning_effects),
         rider_result=rider_result or None,
+        athlete_result=athlete_result,
     )
 
 

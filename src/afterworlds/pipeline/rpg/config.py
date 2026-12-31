@@ -7,7 +7,16 @@ from dataclasses import dataclass
 
 _DEFAULT_ADJUDICATION_MODEL: str = "claude-haiku-4-5-20251001"
 
-ADJUDICATION_MAX_TOKENS: int = 512
+#: #231 M2: the main ask only. The largest output the existing bounds allow
+#: (five proposals, or one companion bind with its complete sheet) must fit;
+#: the hero's sheet comes from the setup Writer at the same 4096. Settlement
+#: charges the tokens actually produced, never this cap; a cut-off answer is
+#: refused.
+ADJUDICATION_MAX_TOKENS: int = 4096
+
+#: #231 M2: the short clarification asks (reduction, sunlight, choice,
+#: reaction) keep the earlier cap, set explicitly; a cut-off answer is refused.
+ADJUDICATION_CLARIFICATION_MAX_TOKENS: int = 512
 
 #: Maximum number of roll proposals the pass will accept per turn.
 #: Proposals beyond this limit are silently dropped with a diagnostic note.
@@ -49,5 +58,6 @@ class AdjudicationConfig:
 __all__ = [
     "AdjudicationConfig",
     "ADJUDICATION_MAX_TOKENS",
+    "ADJUDICATION_CLARIFICATION_MAX_TOKENS",
     "ADJUDICATION_MAX_ROLLS_PER_TURN",
 ]

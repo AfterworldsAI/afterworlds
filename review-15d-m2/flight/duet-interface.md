@@ -2,7 +2,7 @@
 
 **Status:** handoff for implementation, draft revision 2. It was prepared in the #231 M2 candidate (CRD Issue 15d) and is proposed pending Owner merge; no Owner approval of this text is claimed. Revision 2 folds in [the Codex review](codex-review.md). Its resolutions are **Codex review resolutions, not Owner rulings**. Where this text and that review differ, the review governs.
 
-Nothing here is deployed. A passing contract test on either side proves only that side against the examples (§9).
+Nothing here is deployed. A passing contract test on either side proves only that side against the examples (§9). Since #267 the RPG side flies a Sojourner on Duet's map in local delivered Turns (hero lane phase 2, §7); that is not acceptance.
 
 ## Why this exists
 
@@ -60,7 +60,7 @@ Each line is an independent message:
 ```
 
 * `MoveToken` gains an optional `z_ft` list, parallel to `route` and of the same length.
-  * Absent, it keeps today's ground behaviour for a token on its surface. **It cannot implicitly land an airborne token**: a heightless move of a token aloft is rejected. At binding the RPG refuses one first (`flight.ground_route_refusal`, `AIRBORNE`; written and tested, with no production caller yet, since no token is aloft today).
+  * Absent, it keeps today's ground behaviour for a token on its surface. **It cannot implicitly land an airborne token**: a heightless move of a token aloft is rejected. In play (phase 2) the RPG refuses one first, by walking's own `IN_THE_AIR` in `movement.walk` (`flight.ground_route_refusal`/`AIRBORNE` still has no production caller).
   * `footprint_free` must check vertical overlap: a token aloft doesn't block one on the surface below it.
 * `SetElevation` covers take-off or landing in place, and a fall's landing: `null` means on the surface of the token's square. A fall never moves a token sideways.
 * Forced movement aloft (R11) is a `move_token` whose `z_ft` repeats the token's height.
@@ -148,7 +148,7 @@ The sources are `rules-glossary.md` Flying (:806), Fly Speed (:810), Hover (:899
 
 ## 7. The RPG consumer (this candidate; not deployed)
 
-`pipeline/rpg/flight.py`, reading the `FlightGeometry` Protocol, which **no production code binds**. Everything below is written and tested against the fixtures; apart from the spoken-flight refusal, none of it has a production caller until binding:
+`pipeline/rpg/flight.py`, reading the `FlightGeometry` Protocol. **Since #267 (local merge 13538755, hero lane phase 2, 31 Dec; not accepted):** `SpatialTurnService.flight_geometry` binds Duet's `mapper.flight.MapFlight`, and a Sojourner's flight is priced from Duet's typed `mapper.flight.flight_steps` through `flight.typed_steps` (an RPG adapter that keeps `Obstacle.blocks`, `wall_blocks` and the door size, with `movement._fits_on` for an opening) by `flight.flown`, which `movement.walk` calls for any intent with heights. The rest below is unchanged:
 
 * parses `afterworlds.flight/1` step records and refuses any other version;
 * `price(known, truth, flier, rules, dash_ft=)` returns a `FlightPlan`: `completed`, `stopped` (a hidden thing, at the last point the flier may end), `refused`, or `ask` (the GM clarification path). A refused or asked flight stages nothing and spends nothing;
@@ -159,16 +159,49 @@ The sources are `rules-glossary.md` Flying (:806), Fly Speed (:810), Hover (:899
 
 Fly Speed reaches the mover's profile, limited by conditions (Speed 0, Exhaustion, Prone): from the sheet's Speeds, from a standing Draconic Flight (equal to the Speed), and from a creature's stat block, with hover. Draconic Flight's start, 10-minute timer and ends are the hero lane's (`species_traits`).
 
-In production a spoken flight on the map is refused by name before anything moves or is charged: "moving through the air isn't on the map yet", or "no Fly Speed" for a hero without one. It is never walked as if on flat ground. A drawn route with no flight words is a walk; one sent with flight words is refused (`RouteRefused`). A GameMaster's `creature_move` walks, and the prompt says so.
+In play (phase 2): a Sojourner with a Fly Speed on a bound map flies. Spoken ("I fly to E5", "I fly 10 feet up") flies straight to the named square at the named height above its surface, or up in place; a drawn route with heights flies as drawn; a drawn route with flight words and no heights climbs early or late, and asks (`FLIGHT_CHOICE`) when that changes the move. The flight rides the walking path: `planned`/`resolve` price it on the player map and the truth, Opportunity Attacks read its heights (`reactions.along`), a pause carries `MoveContinuation.z_ft` and resumes with `rest_z()`, and a hidden pit under a landing is revealed. A hero with no Fly Speed, or a map with no bound geometry, is still refused by name. A Turn that leaves the Sojourner aloft without flight falls straight down (R7, `SpatialTurnService.aloft_fall`, recorded as a move's fall), sharing any space involuntarily (`playing-the-game.md:1015`); a fall that can't be staged refuses the Turn. A GameMaster's `creature_move` still walks, and the prompt says so.
 
-Tests: `tests/pipeline/rpg/test_flight_contract.py` loads [`fixtures/flight-v1.json`](fixtures/flight-v1.json), so these examples and the code can't drift apart; `tests/pipeline/orchestrator/test_flight_turn.py` covers a delivered Turn.
+Tests: `tests/pipeline/rpg/test_flight_contract.py` loads [`fixtures/flight-v1.json`](fixtures/flight-v1.json), so these examples and the code can't drift apart; `test_flight_mapflight.py` checks the typed path against the wire plan; `tests/pipeline/orchestrator/test_flight_turn.py` covers the unbound refusals and `test_flight_play_turn.py` delivered and resumed Dragonborn Turns (pit, climb, Dash, Opportunity Attack pause and resume, Disengage, R7 fall).
+
+*Still open after phase 2 (history; superseded below):* a fall from flight lost to damage is refused (the existing pairing rule), not fallen; R7 isn't read on sequence or resumed Turns, nor after a move in the same Turn (refused); turn-end Prone for a shared space isn't applied; spoken waypoints aren't flown through; an `ask` reaches the player as a refusal (no GM answer wired); creature and companion flight; Duet's sight gap (3D sight, §3).
+
+**Current integration status (hero lane, phases 3–5, 31 Dec; local, uncommitted, not accepted).** R7 is now read on every delivered Turn, and ADR-015b 15b-50 is the single owner of when the fall lands: the Turn that narrates the hit.
+
+* **Ordinary Turn.** A hit or a save on the Turn, a move first included, brings the flier down after the hit's damage, on the sheet it leaves.
+* **A move's pause (the announce Turn).** The fall lands before "Keep going?" is asked.
+* **A resumed move's later pause, or its final delivery.** The fall lands on that Turn. This covers a later grounding hit after a non-grounding hit the Sojourner kept going past.
+
+The fall is the sequence's operation after its proposals, on the same ledger. Its die is drawn once. On a resumed delivery the die is committed before narration (`ActionResolutionService.land`), so a failed narration rolls back the Turn but keeps the die, and the retry serves it. The checkpoint, or the final delivery, applies and audits it once. After the fall, the rest of the flight lapses and nothing more is flown. Ends of Draconic Flight on Incapacitated come from any record (hit, save or rider) through `species_traits.ended_in`; the `creature_attacks.py` and `saves.py` flight refusals are gone. A dead flier falls at once (`aloft_until_land_fall_or_die`), with no die and no Prone. Live tests: `tests/pipeline/orchestrator/test_flight_live_turn.py`.
+
+**Holds that remain (each refuses the Turn, keeping nothing):**
+
+* **A fall that would ask a question at a pause or a resumed delivery:** the Sojourner's own fall die in player-rolls mode, a reroll offer, Slow Fall or Relentless Rage. The pause already asks one, and a second question at one pause has no delivery shape yet.
+* **A shared landing that would owe the untyped Prone (below).**
+* **A loss whose cause predates the Turn** (for example, Draconic Flight's 10 minutes running out between Turns). It falls first on the next Turn. If that Turn also changes Hit Points, it is refused by the existing #211 / ADR-015 Fork B1 pairing.
+* **Unchanged from phase 2:** spoken waypoints; `ask` reaching the player as a refusal; creature and companion flight (and a creature's fall die, §8.5); Duet's sight gap (§3).
+
+**M2 dependency: `play.combat › ending_in_occupied_space` (`playing-the-game.md:1015`; inventory milestone M2, disposition open).** The rule says that if you somehow end a turn in a space with another creature, you have the Prone condition, unless you are Tiny or larger than the other creature. C29 doesn't type it: its release has a bare `condition_effect` (Prone applies) with `applies_when: null`, and the trigger and both exceptions stay prose (`no_identified_structured_use`). Nothing reads it, so it needs a reviewed typed trigger and exceptions in a later recording; no data or oracle is invented here.
+
+Only a fall from lost flight can put the Sojourner involuntarily in a living creature's space:
+
+* a flight's own end there is refused (`OCCUPIED_END`, a body excepted);
+* a walking fall needs a free footprint.
+
+The fall's landing records `sharing` (`flight.fall_on`). The exact guard is `spatial_turn.shared_landing_owed`, called from both the ordinary Turn and the sequence paths. It holds the Turn only where the result would otherwise be silently wrong. The player reads only the generic movement refusal (`MOVE_REFUSED`, 15b-55) on the initial and resumed paths alike, since the creature there may be unseen; the precise reason (`SHARED_LANDING`) is logged. The guard needs all of:
+
+* a living creature shares the landing space (a body doesn't count);
+* the faller isn't dead and isn't Prone after the fall and the hit;
+* the faller isn't Tiny;
+* the faller isn't provably larger than that creature. A one-square token is Tiny, Small or Medium alike, so a Medium faller is never provably larger than one.
+
+Where the faller ends Prone anyway (a damaging fall, or a Prone hit), nothing is owed and the Turn is delivered.
 
 ## 8. Blocked on Duet (M2 stays open)
 
 1. The storage and updates in §1 and §2, the queries in §3, and the projection in §5.
-2. Binding `FlightGeometry` to the mapper in `SpatialTurnService`, with the flight outcome on the move record and the continuation on the sequence. Until then the spoken-flight refusal stands. **Proposed seam (hero lane, 30 Dec; not agreed with Duet): a `flight_geometry` attribute on `SpatialTurnService`.** Duet may choose another binding, and the orchestrator's one read moves with it. The orchestrator reads it with `flight.bound(...)`: a geometry whose `contract` is `afterworlds.flight/1` and which answers `position`, `surface_ft` and `flight_steps`. It passes the result to the adjudication pass as `map_flight`. While it is unbound, starting Draconic Flight on a map scene refuses before any spend. The same change that binds it must also lift the spoken-flight refusal in `spatial_turn.prepare`; otherwise Flight starts but can't move, and the spend is stranded again.
+2. *(Bound in phase 2, 31 Dec, to Duet's `MapFlight`; the spoken-flight refusal is lifted for a bound map. Kept for history:)* Binding `FlightGeometry` to the mapper in `SpatialTurnService`, with the flight outcome on the move record and the continuation on the sequence. Until then the spoken-flight refusal stands. **Proposed seam (hero lane, 30 Dec; not agreed with Duet): a `flight_geometry` attribute on `SpatialTurnService`.** Duet may choose another binding, and the orchestrator's one read moves with it. The orchestrator reads it with `flight.bound(...)`: a geometry whose `contract` is `afterworlds.flight/1` and which answers `position`, `surface_ft` and `flight_steps`. It passes the result to the adjudication pass as `map_flight`. While it is unbound, starting Draconic Flight on a map scene refuses before any spend. The same change that binds it must also lift the spoken-flight refusal in `spatial_turn.prepare`; otherwise Flight starts but can't move, and the spend is stranded again.
 3. The DTO and UI in §4.
-4. Airborne positions, which an in-play flight loss needs. With no token aloft in production, no fall from flight can occur yet. The refusals for a hit or a save that would end a standing Draconic Flight (`creature_attacks.py`, `saves.py`) stay as they are.
+4. Airborne positions, which an in-play flight loss needs. *(Phase 2: tokens are aloft in play and R7 falls on a delivered Turn. Since phase 4 the refusals for a hit or a save that would end a standing Draconic Flight are gone: it ends through `species_traits.ended_in`. See §7's current status.)*
 5. A creature's flying move (`creature_move` with heights), and a creature's fall (`creature_moves.NoDice` still refuses its die).
 6. 3D sight and cover answers (§3).
 
@@ -182,7 +215,7 @@ Tests: `tests/pipeline/rpg/test_flight_contract.py` loads [`fixtures/flight-v1.j
 
 [`fixtures/flight-v1.json`](fixtures/flight-v1.json) is normative for the wire. Duet's queries must produce each case's `steps` from a map built to match it; the RPG's consumer must produce its `expect`. Wire changes are made in the examples on both sides before integration.
 
-**What counts as acceptance.** The Owner's instruction (30 Dec), verbatim: "any acceptance must require live movement + geometry, not just geometry methods." The rest of this paragraph is the party lane's proposal for applying it; it is not an Owner decision. The fixture runs and the module tests (`test_flight_contract.py`, the typed-rule checks included) are diagnostics of each side's methods, not acceptance. Flight would be accepted only on live delivered Turns. Each one goes through the orchestrator with Duet's `FlightGeometry` bound in `SpatialTurnService`, the spoken-flight refusal lifted, and the move priced, staged and committed with the Turn's coordination: the meter, the continuation, and any fall from flight loss rolled by `falls.fall_operation` under `flight_rules(...)` read from the live index. Until that binding exists, no flight case here is accepted, whatever the module tests show.
+**What counts as acceptance.** The Owner's instruction (30 Dec), verbatim: "any acceptance must require live movement + geometry, not just geometry methods." The rest of this paragraph is the party lane's proposal for applying it; it is not an Owner decision. The fixture runs and the module tests (`test_flight_contract.py`, the typed-rule checks included) are diagnostics of each side's methods, not acceptance. Flight would be accepted only on live delivered Turns. Each one goes through the orchestrator with Duet's `FlightGeometry` bound in `SpatialTurnService`, the spoken-flight refusal lifted, and the move priced, staged and committed with the Turn's coordination: the meter, the continuation, and any fall from flight loss rolled by `falls.fall_operation` under `flight_rules(...)` read from the live index. Until that binding exists, no flight case here is accepted, whatever the module tests show. *(Phase 2, 31 Dec: the binding exists locally and delivered Turns fly; the acceptance set above has not been run as a set, so nothing is accepted yet.)*
 
 | Case | What it proves |
 |---|---|

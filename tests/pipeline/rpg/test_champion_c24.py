@@ -381,9 +381,12 @@ def test_bypassing_the_typed_advantage_shows_the_omission(
 
 
 def test_the_critical_hit_move_stays_masked_by_improved_critical() -> None:
-    """Remarkable Athlete's move after a Critical Hit is prose. Every Champion
-    3+ weapon or Unarmed Strike attack refuses on Improved Critical before a
-    die, so no Critical Hit can reach it; lifting that guard must add one."""
+    """Improved Critical stays an attack contributor that a Champion 3 holds.
+    So on a release that does not type it, every such attack still refuses
+    before a die, and no Critical Hit reaches Remarkable Athlete's move. The
+    name is historical: on the selected C29 both are typed and execute
+    (``attacks``' lowered threshold; the move in ``athlete``, proved in
+    ``test_m2_remarkable_athlete``)."""
     champion3 = _champion(3)
     assert champion3.index is not None
     improved = "classes.fighter.champion.improved_critical"

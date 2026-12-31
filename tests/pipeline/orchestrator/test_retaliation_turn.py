@@ -26,6 +26,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from afterworlds.entitlement.enums import RuntimeAccessPath
+from afterworlds.ingestion.mechanical.representation import ConditionKind
 from afterworlds.models.dnd5e_state import (
     CreatureState,
     DeathState,
@@ -37,7 +38,7 @@ from afterworlds.models.dnd5e_state import (
 from afterworlds.models.enums import RpgInteractionPhase
 from afterworlds.models.rpg import DiceResult, MechanicalDecisionSubmission
 from afterworlds.pipeline.orchestrator import PipelineDisposition
-from afterworlds.pipeline.rpg import retaliation
+from afterworlds.pipeline.rpg import grapple, retaliation
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.sequence import ActionResolutionService
@@ -500,7 +501,7 @@ def test_an_added_shove_can_be_the_retaliation(
 ) -> None:
     """An Unarmed Strike way the engine added (Shove, knocking Prone) is
     offered and taken like the club: it alone resolves, against the wolf's
-    stated Strength save (15 + 1 against DC 8 - 1 + 4: saved, so not Prone),
+    stated Strength save (15 + 2 against DC 8 - 1 + 4: saved, so not Prone),
     spending the Reaction once; every other way records ``not_chosen``."""
     sequences = world.sequences
     assert sequences is not None
@@ -544,7 +545,33 @@ def test_an_added_shove_can_be_the_retaliation(
     ways = records[2 : 2 + WAYS]
     shove = ways[3]
     assert shove["retaliation"]["choice"] == TAKE_PRONE
-    assert shove["weapon"] == retaliation.UNARMED_STRIKE
+    # The Shove's own identity (grapple_ops): named for display, keyed by
+    # its Unarmed Strike option, never the damage way's weapon key.
+    assert shove["weapon"] == "Unarmed Strike (Shove)"
+    assert shove["unarmed_strike"] == shove["option"] == grapple.SHOVE
+    # The GameMaster's stated Strength save: the wolf's 15 + 2 against DC
+    # 8 + 4 - 1 resists, so nothing is applied and no Prone is stored.
+    assert shove["retaliation"]["judgment"]["target_save"] == "strength"
+    save = shove["save"]
+    assert (save["ability"], save["raw_rolls"], save["breakdown"], save["total"]) == (
+        "strength",
+        [15],
+        {"strength_save": 2},
+        17,
+    )
+    assert shove["dc_breakdown"] == {
+        "base": 8,
+        "proficiency_bonus": 4,
+        "strength_modifier": -1,
+    }
+    assert shove["dc"] == save["dc"] == 11
+    assert shove["result"] == "resisted"
+    with world.rig.session_factory() as s:
+        wolf = state_store.get_creature(s, world.wolf)
+    assert wolf is not None
+    assert all(
+        c.condition is not ConditionKind.PRONE for c in wolf.state.conditions or ()
+    )
     assert [w["retaliation"] for i, w in enumerate(ways) if i != 3] == [
         "not_chosen"
     ] * (WAYS - 1)

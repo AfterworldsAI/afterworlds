@@ -40,6 +40,8 @@ if TYPE_CHECKING:
     from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 
 from afterworlds.mapper import coords, heights, store
+from afterworlds.mapper.flight import MapFlight
+from afterworlds.mapper.flight import surface_ft as map_surface_ft
 from afterworlds.mapper.models import (
     MapRecord,
     RefineArea,
@@ -99,7 +101,18 @@ from afterworlds.pipeline.rpg.economy import (
     movement_grants,
     step_for_focus,
 )
-from afterworlds.pipeline.rpg.flight import FLIGHT_WAITS, NO_FLY_SPEED, says_flight
+from afterworlds.pipeline.rpg.flight import (
+    FLIGHT_CHOICE,
+    FLIGHT_WAITS,
+    FLIGHT_WHERE,
+    NO_FLY_SPEED,
+    Cause,
+    bound,
+    canonical_path,
+    flight_rules,
+    height_from_words,
+    says_flight,
+)
 from afterworlds.pipeline.rpg.movement import (
     DOOR_SHUT_PREFIX,
     EFFECT_HELD,
@@ -117,7 +130,9 @@ from afterworlds.pipeline.rpg.movement import (
     MoveOutcome,
     MoverProfile,
     Preview,
+    RulesChanged,
     WordsRoute,
+    _line,
     allowance,
     can_cross,
     crossing_ft,
@@ -242,6 +257,27 @@ NOT_YOUR_TURN = "it isn't your turn in the Initiative order"
 #: #231 M1 (AC6): the party's one refusal for a move held on what it can't
 #: see (an unseen reactor, a hidden pit's fall), so no wording marks which.
 MOVE_REFUSED = "this move can't be resolved here yet; choose another route"
+#: #231 M2: the Sojourner's token on the map isn't its character's size (a
+#: Large Form taken off the map); player-safe, it names only their own size.
+WRONG_SIZE = (
+    "your token on the map isn't your character's size, and the map can't "
+    "resize it yet; end the change of size to move here"
+)
+#: The sizes one token footprint (in squares) holds (play.combat ›
+#: creature_size): one square for Tiny to Medium.
+_FOOTPRINT_SIZES = {
+    1: frozenset({"tiny", "small", "medium"}),
+    2: frozenset({"large"}),
+    3: frozenset({"huge"}),
+    4: frozenset({"gargantuan"}),
+}
+
+
+def fits_footprint(size: str, footprint: int) -> bool:
+    """Whether a token *footprint* squares wide is a creature of *size*."""
+    return size in _FOOTPRINT_SIZES.get(footprint, frozenset())
+
+
 #: Player-safe reasons a move from a sketched area is held (issue #211).
 UNDRAWN_HERE = "the area you're in won't draw yet, so a move from it can't be priced"
 #: #231 M2-DSH-01: player-safe reasons a move's Dash or Disengage can't be
@@ -254,6 +290,24 @@ BONUS_TAKEN = "your Bonus Action this turn is already taken"
 #: #231 M2: Step of the Wind for Focus on a route into a sketched area, or by
 #: a mover placed only in one: not threaded through refinement and route
 #: choice, so refused by name before anything moves or is spent.
+#: A drawn route giving one square two heights on foot.
+ONE_HEIGHT = "a move crosses each square at one height"
+#: #231 M2 R7: a flier this Turn would leave aloft without flight, where its
+#: fall can't be staged with the Turn. Nothing is delivered: never aloft
+#: without flight.
+FLIGHT_LOSS_UNREAD = (
+    "whether the flier stays aloft can't be read from its rules, so the Turn "
+    "is not delivered"
+)
+#: #231 M2: playing-the-game.md:1015 (``play.combat › ending_in_occupied_space``,
+#: M2, open) is untyped in the C29 release: a landing that would owe it is held.
+#: Logged only: it names a creature the party may not see, so the party reads
+#: :data:`MOVE_REFUSED` (15b-55).
+SHARED_LANDING = (
+    "the fall lands in another creature's space, and the rule for ending a turn "
+    "there (Prone, unless Tiny or larger) can't be read from the rules yet, so "
+    "the Turn is not delivered"
+)
 STEP_HERE = (
     "Step of the Wind for Focus is taken on a route over the map's squares; "
     "not into or within a sketched area yet"
@@ -358,6 +412,12 @@ def outcome_text(outcome: MoveOutcome) -> str:
 class SpatialTurnService:
     """The per-Turn consult, movement resolution and staging."""
 
+    #: #231 M2: the flight geometry this service's scenes answer
+    #: (``afterworlds.flight/1``, Duet's): bound, a Sojourner with a Fly
+    #: Speed flies on the map (:func:`.flight.flown` reads Duet's typed steps
+    #: of each scene's own snapshots) and Draconic Flight starts there.
+    flight_geometry: object | None = MapFlight
+
     def __init__(
         self,
         session_factory: Callable[[], Session],
@@ -389,6 +449,15 @@ class SpatialTurnService:
                 mover,
                 profile=replace(mover.profile, incapacitated=down, dead=dead),
             )
+            token = truth.token(mover.profile.token_id)
+            if (
+                token is not None
+                and mover.profile.held is None
+                and not fits_footprint(mover.profile.size, token.footprint)
+            ):
+                # #231 M2: never moved on the wrong size (a standing Large
+                # Form on a 1-square token): no map update resizes a token.
+                mover = replace(mover, profile=replace(mover.profile, held=WRONG_SIZE))
         if mover is None or self._coordination_reader is None:
             return mover, None, True
         kind, subject_id = mover.roller
@@ -511,14 +580,19 @@ class SpatialTurnService:
             # is told, and nothing moves.
             note = (NOT_YOUR_TURN,) if _MOVE_VERBS.search(user_input) else ()
             return SceneTurn(record, revision, player, text, mover, None, note)
-        if says_flight(user_input):
+        flies = says_flight(user_input)
+        if flies and (mover.profile.fly_ft <= 0 or not bound(self.flight_geometry)):
             # #231 M2 (Owner decision B, 30 Dec): the map's heights are Claude
-            # Duet's (afterworlds.flight/1, unbound): a flight is never walked
-            # as if on flat ground. The Planner is told; nothing moves.
+            # Duet's (afterworlds.flight/1): a flight is never walked as if on
+            # flat ground. The Planner is told; nothing moves.
             why = FLIGHT_WAITS if mover.profile.fly_ft > 0 else NO_FLY_SPEED
             if drawn is not None:
                 raise RouteRefused(why)
             return SceneTurn(record, revision, player, text, mover, None, (why,), spent)
+        if flies and drawn is None:
+            return self._spoken_flight(
+                record, revision, player, text, mover, spent, user_input
+            )
         if focus_spend(user_input) == "ask" and (
             drawn is not None or _MOVE_VERBS.search(user_input)
         ):
@@ -555,7 +629,14 @@ class SpatialTurnService:
         warnings: list[str] = []
         intent: MoveIntent | None = None
         if drawn is not None:
-            intent = self._drawn_intent(record, revision, player, mover, drawn)
+            intent = self._drawn_intent(
+                record,
+                revision,
+                player,
+                mover,
+                drawn,
+                landing=(height_from_words(user_input) or 0) if flies else None,
+            )
             if drawn.drag is not None:  # priced after the view's own check
                 mover = self._hero_drags(story_id, truth, mover, drawn.drag)
             # #231 M2-DSH-01: the drawn route's Dash or Disengage is taken as
@@ -849,7 +930,10 @@ class SpatialTurnService:
         player: Snapshot,
         mover: Mover,
         drawn: DrawnRoute,
+        landing: int | None = None,
     ) -> MoveIntent:
+        """*landing*: the words ask to fly the drawn squares (feet above the
+        last one's surface), at the canonical heights."""
         if drawn.view_hash is not None:
             current = self._view(record, revision, player, mover)["view_hash"]
             if drawn.view_hash != current:
@@ -863,12 +947,118 @@ class SpatialTurnService:
             raise RouteRefused("a route needs at least two squares")
         if token is None or token.square != route[0]:
             raise RouteRefused(NOT_AT_START, coords.label(route[0]))
-        return MoveIntent(
-            route=route,
-            dash=drawn.dash,
-            disengage=drawn.disengage,
-            source="drawn",
-            surfaces=_surfaces(player, token, route, drawn.z_ft),
+        plain = MoveIntent(
+            route=route, dash=drawn.dash, disengage=drawn.disengage, source="drawn"
+        )
+        if landing is not None and drawn.z_ft is None:
+            found = self._flight_intent(player, mover, plain, landing)
+            if isinstance(found, str):
+                raise RouteRefused(found)
+            return found
+        try:
+            return replace(plain, surfaces=_surfaces(player, token, route, drawn.z_ft))
+        except RouteRefused as exc:
+            # #231 M2: heights that leave the surfaces are a flight, for a
+            # mover with a Fly Speed where the map binds it.
+            if (
+                exc.reason not in (IN_THE_AIR, ONE_HEIGHT)
+                or drawn.z_ft is None
+                or mover.profile.fly_ft <= 0
+                or not bound(self.flight_geometry)
+            ):
+                raise
+            return replace(plain, z_ft=drawn.z_ft)
+
+    def _flight_intent(
+        self, player: Snapshot, mover: Mover, plain: MoveIntent, above: int
+    ) -> MoveIntent | str:
+        """#231 M2: *plain*'s squares flown (handoff §4), from where the mover
+        is to *above* feet over the last square's surface: the canonical
+        heights (:func:`.flight.canonical_path`), or, where climbing early or
+        late differs in anything the Sojourner can see, the question (never
+        the fallback silently). Priced on the player's map only."""
+        token = player.token(mover.profile.token_id)
+        assert token is not None  # noqa: S101 — the caller found it
+        start_z = heights.z_of(player, token) or 0
+        under = map_surface_ft(player, plain.route[-1])
+        end_z = (start_z if under is None else under) + above
+        paths = [
+            canonical_path(plain.route, start_z, end_z, late=late)
+            for late in (False, True)
+        ]
+        flights = [
+            replace(
+                plain,
+                route=tuple(p.square for p in path),
+                z_ft=tuple(p.z_ft for p in path),
+            )
+            for path in paths
+        ]
+        if paths[0] != paths[1]:
+            early, late = (
+                walk(player, player, mover.profile, mover.rules, f) for f in flights
+            )
+            seen = [
+                (w.refused, w.cost_ft, w.steps[-1].z_ft if w.steps else None)
+                for w in (early, late)
+            ]
+            if seen[0] != seen[1]:
+                return FLIGHT_CHOICE
+        return flights[0]
+
+    def _spoken_flight(
+        self,
+        record: MapRecord,
+        revision: Revision,
+        player: Snapshot,
+        text: str,
+        mover: Mover,
+        spent: int | None,
+        user_input: str,
+    ) -> SceneTurn:
+        """#231 M2: a flight in words: straight to the square the words name,
+        landing there unless they name a height (``height_from_words``). A
+        question the flight raises is told to the Planner; nothing moves."""
+        # The words already tell of a move (``says_flight``): only where to.
+        # shortcut: a waypoint the words name is not flown through; the flight
+        # goes straight to the destination (draw the route to fly another).
+        words = route_from_words(user_input, player, mover.profile, mover.rules)
+        token = player.token(mover.profile.token_id)
+        above = height_from_words(user_input)
+        note: str | None = None
+        intent: MoveIntent | None = None
+        if token is None or token.square is None or (words is None and above is None):
+            note = FLIGHT_WHERE
+        elif words is not None and words.area is not None:
+            note = FLIGHT_WAITS  # into a sketched area: no heights there yet
+        else:
+            # No square named but a height: straight up or down where it is.
+            dest = token.square if words is None else words.route[-1]
+            found = self._flight_intent(
+                player,
+                mover,
+                MoveIntent(
+                    route=(token.square, *_line(token.square, dest)),
+                    dash=words is not None and words.dash,
+                    disengage=words is not None and words.disengage,
+                    source="words",
+                    bonus_action=words is not None and words.bonus_action,
+                ),
+                above or 0,
+            )
+            if isinstance(found, str):
+                note = found
+            elif len(found.route) > 1:
+                intent = found
+        return SceneTurn(
+            record,
+            revision,
+            player,
+            text,
+            mover,
+            intent,
+            () if note is None else (note,),
+            spent,
         )
 
     # -- adjudication and staging ----------------------------------------------
@@ -1001,6 +1191,7 @@ class SpatialTurnService:
                 creatures=creatures,
                 opened=opened,
                 surfaces=scene.intent.surfaces,
+                z_ft=scene.intent.z_ft,
             )
             # Issue #211 M2c: a creature's Ready the move sets off as it
             # enters the squares readied for, which Disengage doesn't stop.
@@ -1014,6 +1205,7 @@ class SpatialTurnService:
                 creatures=creatures,
                 opened=opened,
                 surfaces=scene.intent.surfaces,
+                z_ft=scene.intent.z_ft,
             )
         except ReactorRefusal as exc:
             # #231 M1 (AC6): the refusal reaches the player, so a reactor the
@@ -1282,8 +1474,7 @@ class SpatialTurnService:
         if through and hop is None:
             return None
         intent = replace(
-            scene.intent,
-            route=route[k : stop + 1] if ready else route[k : stop + 2],
+            scene.intent.leg(k, stop + 1 if ready else stop + 2),
             coarse_hop=hop if through else None,
         )
         w = walk(
@@ -1403,6 +1594,10 @@ class SpatialTurnService:
             for i, square in enumerate(travelled[: paused.step + 1])
             if square == outcome.final_square
         ]
+        if scene.intent.z_ft:
+            # A flight names a square again to climb in it: where it stopped
+            # is how far it went along its route, never a square's label.
+            at = [len(outcome.travelled) - 1]
         if not at:
             raise ValueError("the paused move ended off its own route")
         # What the move carried there (doors opened, squares on foot toward a
@@ -1416,7 +1611,12 @@ class SpatialTurnService:
             scene.player,
             scene.mover.profile,
             scene.mover.rules,
-            replace(scene.intent, route=travelled[: ended + 1]),
+            # A flight's travelled squares are its route's (no jumps).
+            (
+                replace(scene.intent, route=travelled[: ended + 1])
+                if not scene.intent.z_ft
+                else scene.intent.leg(0, ended + 1)
+            ),
             check_end=False,
         ).carry
         return MoveContinuation(
@@ -1431,6 +1631,7 @@ class SpatialTurnService:
             hop=hop_data(scene.intent.coarse_hop),
             bonus_action=scene.intent.bonus_action,
             surfaces=tuple((coords.label(s), z) for s, z in scene.intent.surfaces),
+            z_ft=scene.intent.z_ft,
         )
 
     def walk_on(
@@ -1489,7 +1690,7 @@ class SpatialTurnService:
             leg = replace(
                 current,
                 mover=replace(mover, profile=profile),
-                intent=replace(intent, route=leg_route, carried=carried),
+                intent=replace(intent.leg(offset), carried=carried),
             )
             outcome = rest_of_move(leg, None if stop is None else (stop, why))
             if (
@@ -1533,7 +1734,7 @@ class SpatialTurnService:
                     leg.player,
                     profile,
                     mover.rules,
-                    replace(intent, route=leg_route[: stop + 1], carried=carried),
+                    replace(intent.leg(offset, offset + stop + 1), carried=carried),
                     check_end=False,
                 ).carry
             )
@@ -1554,7 +1755,7 @@ class SpatialTurnService:
                                 mover.profile, spent_ft=mover.profile.spent_ft + spent
                             ),
                         ),
-                        intent=replace(intent, route=leg_route[stop:], carried=carried),
+                        intent=replace(intent.leg(offset + stop), carried=carried),
                     )
                 )
             )
@@ -1624,6 +1825,119 @@ class SpatialTurnService:
                     left += 1
         return tuple(out), left, carried, reached
 
+    def aloft(self, scene: SceneTurn, outcome: MoveOutcome | None) -> bool:
+        """Whether the Sojourner's token is aloft on the true map as
+        *outcome* (its move this Turn, if any) leaves it."""
+        if scene.mover is None:
+            return False
+        here = scene if outcome is None else self.scene_after(scene, outcome)
+        token = here.truth.token(scene.mover.profile.token_id)
+        return (
+            token is not None
+            and token.square is not None
+            and heights.is_aloft(here.truth, token)
+        )
+
+    def aloft_fall(
+        self,
+        scene: SceneTurn,
+        outcome: MoveOutcome | None,
+        character: TurnCharacter,
+        mover: Mover,
+        dice: DiceService,
+    ) -> MoveOutcome | str | None:
+        """#231 M2 R7: the Sojourner's character as this Turn's records leave
+        it (*character*, priced as *mover*), where *outcome* (its move, if
+        any) leaves it on the map. Aloft and no longer held up there
+        (Incapacitated, Prone, Speed 0 or no Fly Speed left, unless what
+        remains hovers: :func:`.flight.flight_loss`), it falls straight down
+        now, as an outcome the Turn stages and records like a move's fall
+        (its die rolled on *dice*): after *outcome*'s move, kept, when it
+        moved. ``None`` when it is not aloft or stays up; a refusal (never
+        left aloft without flight) where the fall can't be decided: on
+        untyped or uncertified flight rules."""
+        from afterworlds.pipeline.rpg.dice import request
+        from afterworlds.pipeline.rpg.flight import fall_on, flight_rules, staged
+        from afterworlds.pipeline.rpg.movement import RulesChanged, fall_request
+
+        if outcome is not None and outcome.status == "refused":
+            outcome = None  # a refused move moved nothing: the fall is this Turn's
+        if scene.mover is None or not self.aloft(scene, outcome):
+            return None
+        here = scene if outcome is None else self.scene_after(scene, outcome)
+        token = here.truth.token(scene.mover.profile.token_id)
+        assert token is not None and token.square is not None  # noqa: S101
+        index = character.index
+        if index is None:
+            return FLIGHT_LOSS_UNREAD
+        try:
+            # #231 M2 (#267): staying up, like falling, rests on the flight
+            # rules; neither is decided on uncertified ones.
+            authorities = flight_authorities(character)
+        except (AdjudicationRefusal, RulesChanged):
+            return FLIGHT_LOSS_UNREAD
+        profile = mover.profile
+        cause = loss_cause(character, profile)
+        if cause is None:
+            return None
+        try:
+            rules = flight_rules(lookup_from_index(index))
+        except RulesChanged:
+            return FLIGHT_LOSS_UNREAD
+        fall, updates = fall_on(
+            MapFlight(here.player),
+            MapFlight(here.truth),
+            token.token_id,
+            token.footprint,
+            cause=cause,
+            fly_after=profile.fly_ft,
+            hover_after=profile.hover,
+            rules=mover.rules,
+            flight=rules,
+        )
+        if fall is None:
+            return None
+        if _dead(character):
+            # The corpse lands; no damage die, no Prone, no death save.
+            fall = replace(fall, expression="", prone=False)
+        if fall.expression:
+            rolled = request(
+                dice, fall.expression, fall_request(fall.depth_ft, mover.roller)
+            )
+            fall = replace(fall, raw_rolls=tuple(rolled.raw_rolls), total=rolled.chosen)
+        fall = replace(
+            fall, encounter=profile.encounter, flight=tuple(sorted(authorities.items()))
+        )
+        if outcome is not None:
+            # The move came first (the Turn resolves it before the records
+            # that brought the flier down): it falls where the move left it,
+            # the move kept, both staged on the revision the Turn read.
+            return replace(
+                outcome,
+                updates=(
+                    *outcome.updates,
+                    *staged(updates, scene.revision.revision),
+                ),
+                fall=fall,
+            )
+        square = token.square
+        return MoveOutcome(
+            token_id=token.token_id,
+            status="completed",
+            route=(square,),
+            travelled=(square,),
+            distance_ft=0,
+            movement_spent_ft=0,
+            final_square=square,
+            stopped_by=None,
+            refused=None,
+            dash=False,
+            disengage=False,
+            source="flight_lost",
+            updates=tuple(staged(updates, here.revision.revision)),
+            fall=fall,
+        )
+
     def scene_after(self, scene: SceneTurn, outcome: MoveOutcome) -> SceneTurn:
         """*scene* as *outcome* leaves the map: its updates applied, in
         memory, as the next revision. An outcome that changes nothing leaves
@@ -1674,7 +1988,14 @@ class SpatialTurnService:
         # its last square, so a pause there leaves that step to walk.
         if len(rest) >= 2 or (rest and scene.intent.coarse_hop is not None):
             _, left, _, reached = self.walk_on(
-                replace(scene, intent=replace(scene.intent, route=rest)),
+                replace(
+                    scene,
+                    intent=replace(
+                        scene.intent,
+                        route=rest,
+                        z_ft=continuation.rest_z() or (),
+                    ),
+                ),
                 ((mover, None, ""),),
                 continuation.carried,
             )
@@ -2913,6 +3234,9 @@ class SpatialTurnService:
             if out.source == "withdraw":
                 # #231 M2: Cunning Strike's Withdraw, no Disengage taken.
                 facts[-1] |= {"disengage": False, "by": "cunning_strike_withdraw"}
+            elif out.source in ("remarkable_athlete", "tactical_shift"):
+                # #231 M2 AC3: a Fighter's half-Speed move (.athlete, .withdraw).
+                facts[-1] |= {"disengage": False, "by": out.source}
             if p.entry is not None:
                 # Issue #211 M2c3: the entry it moved by, and the creatures
                 # it went through that the party can see; the effect on
@@ -3016,7 +3340,7 @@ def _surfaces(
             raise RouteRefused(IN_THE_AIR, coords.label(s))
         chosen[s] = z
     if heights.crossing_heights(player, token, route, chosen) != z_ft:
-        raise RouteRefused("a move crosses each square at one height")
+        raise RouteRefused(ONE_HEIGHT)
     return tuple(chosen.items())
 
 
@@ -3037,8 +3361,12 @@ def _holds(scene: SceneTurn, way: tuple[Square, ...]) -> bool:
     token = scene.truth.token(scene.mover.profile.token_id)
     if token is None:
         return True
-    chosen = dict(scene.intent.surfaces) if scene.intent is not None else {}
-    z_ft = heights.crossing_heights(scene.player, token, way, chosen)[-1]
+    intent = scene.intent
+    if intent is not None and intent.z_ft and intent.route[: len(way)] == way:
+        z_ft: int | None = intent.z_ft[len(way) - 1]  # #231 M2: the flight's height
+    else:
+        chosen = dict(intent.surfaces) if intent is not None else {}
+        z_ft = heights.crossing_heights(scene.player, token, way, chosen)[-1]
     return (
         footprint_free(
             scene.truth,
@@ -3171,7 +3499,8 @@ def rest_of_move(scene: SceneTurn, stop: tuple[int, str] | None) -> MoveOutcome 
             scene.player,
             mover.profile,
             mover.rules,
-            replace(intent, route=route),
+            # Always a prefix of the route: a flight's heights cut with it.
+            replace(intent, route=route, z_ft=intent.z_ft[: len(route)]),
             dice=_NoFallDice(),
             roller=mover.roller,
             revision=scene.revision.revision,
@@ -3373,6 +3702,114 @@ def speed_authorities(character: TurnCharacter) -> dict[str, str]:
     return {f"source:{k}": certify_template(index, k) for k in sorted(keys)}
 
 
+#: #231 M2 (#267): player-safe; a flight's rules or its Fly Speed's source
+#: is not the certified authority (:func:`flight_authorities`).
+FLIGHT_UNCERTIFIED = (
+    "flying isn't certified under this rules release, so this flight is not priced"
+)
+
+
+def _dead(character: TurnCharacter) -> bool:
+    death = character.stored.state.death_state
+    return death is not None and death.dead
+
+
+#: Size order, and the largest size a token's footprint allows (one square
+#: holds a Tiny, Small or Medium creature alike: ``movement._FOOTPRINT_SIZE``).
+_SIZE_RANK = {
+    "tiny": 0,
+    "small": 1,
+    "medium": 2,
+    "large": 3,
+    "huge": 4,
+    "gargantuan": 5,
+}
+_FOOTPRINT_MOST = {1: 2, 2: 3, 3: 4, 4: 5}
+
+
+def shared_landing_owed(
+    scene: SceneTurn, outcome: MoveOutcome, character: TurnCharacter, prone: bool
+) -> bool:
+    """#231 M2: whether the fall *outcome* stages lands the Sojourner in a
+    living creature's space where ``playing-the-game.md:1015`` ("If you
+    somehow end a turn in a space with another creature, you have the Prone
+    condition ... unless you are Tiny or are of a larger size than the other
+    creature") would leave it Prone at its turn's end, which nothing typed
+    applies: not dead, not Prone after the fall (*prone*), not Tiny, and not
+    provably larger than each creature there. A body is no creature here."""
+    mover = scene.mover
+    if mover is None or prone or _dead(character):
+        return False
+    profile = mover.profile
+    shared = {
+        t
+        for u in outcome.updates
+        if getattr(u, "token_id", None) == profile.token_id
+        for t in getattr(u, "sharing", ())
+    } - set(profile.dead)
+    mine = _SIZE_RANK.get(str(profile.size))
+    if not shared or mine == 0:
+        return False
+    for token_id in shared:
+        token = scene.truth.token(token_id)
+        most = 5 if token is None else _FOOTPRINT_MOST.get(token.footprint, 5)
+        if mine is None or mine <= most:
+            return True
+    return False
+
+
+def loss_cause(character: TurnCharacter, profile: MoverProfile) -> Cause | None:
+    """#231 M2 R7: why *character* (priced as *profile*) is no longer held
+    up aloft (``glossary.flying``: Incapacitated, Prone, or its Fly Speed 0
+    or gone), as :data:`.flight.Cause`; ``None`` while it is."""
+    from afterworlds.ingestion.mechanical.representation import ConditionKind
+    from afterworlds.pipeline.rpg import species_traits
+    from afterworlds.pipeline.rpg.conditions import effective
+
+    if _dead(character):
+        # glossary.fly_speed (aloft_until_land_fall_or_die): a dead creature
+        # stays aloft no longer, whatever still gives it a Fly Speed or Hover.
+        return "flight_ended"
+    index = character.index
+    held = (
+        set() if index is None else {c.condition for c in effective(character, index)}
+    )
+    if ConditionKind.INCAPACITATED in held:
+        return "incapacitated"
+    if ConditionKind.PRONE in held:
+        return "prone"
+    if profile.fly_ft > 0:
+        return None
+    # A Fly Speed still had but reduced to 0, or none left at all.
+    states = character.stored.state.speeds or ()
+    had = species_traits.flying(character) or any(
+        str(getattr(s.mode, "value", s.mode)) == "fly" for s in states
+    )
+    return "speed_0" if had else "flight_ended"
+
+
+def flight_authorities(character: TurnCharacter) -> dict[str, str]:
+    """#231 M2 (#267): what a Sojourner's flight rests on, certified, keyed as
+    a fall's authorities are: the flight rules with the walking procedure
+    they ride on (:func:`.capability.certify_flight`), and a standing
+    Draconic Flight's species record (:func:`.capability.certify_template`).
+    A Fly Speed recorded on the sheet is its source's (:func:`speed_authorities`).
+    The typed rules are read too (:func:`.flight.flight_rules`), so a shape
+    the runtime doesn't execute refuses here as at a loss. Raises
+    ``AdjudicationRefusal`` (a typed-rule change as ``RulesChanged``)."""
+    from afterworlds.pipeline.rpg import species_traits
+    from afterworlds.pipeline.rpg.capability import certify_flight, certify_template
+
+    index = character.index
+    assert index is not None  # noqa: S101 — priced or read above
+    out = {"rules:flight": certify_flight(index)["fingerprint"]}
+    flight_rules(lookup_from_index(index))
+    if species_traits.flying(character):
+        record = species_traits.DRACONIC_FLIGHT[0]
+        out[f"species:{record}"] = certify_template(index, record)
+    return out
+
+
 def granted_speeds(character: TurnCharacter, profile: MoverProfile) -> MoverProfile:
     """*profile* (the sheet's recorded Speeds) with the C22 typed grants of
     the features and feats *character* holds (#231 M1): each
@@ -3513,9 +3950,20 @@ def price_character(
     # #231 M2: a standing Large Form makes the Goliath Large and its Speed
     # 10 feet more, before conditions set or reduce it. A standing Draconic
     # Flight gives a Fly Speed equal to the Speed; only :mod:`.flight` reads
-    # it (a walk never flies; flight on the map waits for Duet's heights).
+    # it (a walk never flies; a route with heights does, :func:`.flight.flown`).
     if species_traits.flying(character):
         profile = replace(profile, fly_ft=max(profile.fly_ft, profile.walk_ft))
+    if _dead(character):
+        # aloft_until_land_fall_or_die: a corpse flies with nothing; the
+        # standing trait's effect is left to its own end.
+        profile = replace(profile, fly_ft=0, hover=False)
+    if profile.fly_ft > 0:
+        # #231 M2 (#267): a Fly Speed flies only on certified flight rules
+        # and source; a walk is unaffected.
+        try:
+            flight_authorities(character)
+        except (AdjudicationRefusal, RulesChanged):
+            profile = replace(profile, flight_held=FLIGHT_UNCERTIFIED)
     large = species_traits.size(character)
     if large is not None:
         profile = replace(
@@ -3538,17 +3986,25 @@ def price_character(
     if hazards.speed_zero(character):
         # #231 M2 gear: Caltrops' typed Speed 0 until its typed turn edge.
         limited = replace(limited, walk_ft=0, swim_ft=0, climb_ft=0, fly_ft=0)
+    # #231 M2: each typed Frost's Chill, and a typed Slow once.
+    cut = species_traits.speed_cut_ft(character)
+    if cut:
+        limited = species_traits.chilled(limited, cut)
     if any(
         e.source.record_key not in {*_NOT_SPEED, riders.STEADY_AIM}
-        # Only the standing traits read above; Frost's Chill's Speed
-        # reduction (a Giant Ancestry effect) stays held.
+        # The standing traits read above, and the typed reductions.
         and (e.source.record_key, e.source.component_key) not in species_traits.STANDING
+        and not (
+            cut is not None
+            and (e.source.record_key, e.source.component_key)
+            in species_traits.SPEED_CUTS
+        )
         # #231 M2 gear: carried light, coatings, Burning, hazards: no Speed.
         and not e.instance_id.startswith(EXECUTED_INSTANCES)
         for e in character.stored.state.active_effects or ()
     ):
         # A spell, feature or item in effect may change Speed (Longstrider,
-        # Haste, the Slow mastery), and none is executed here or stated as a
+        # Haste, an untyped Slow), and none is executed here or stated as a
         # typed fact: held, as checks hold an unexecuted effect.
         limited = replace(limited, held=EFFECT_HELD)
     return limited, load_rules(lookup_from_index(character.index))

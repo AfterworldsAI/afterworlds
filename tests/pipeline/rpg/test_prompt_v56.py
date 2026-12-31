@@ -16,8 +16,8 @@ def _prompt() -> str:
 
 def test_v56_states_the_controller_and_visibility_rules() -> None:
     prompt = _prompt()
-    # v56 stays in the version history under v57 (#231 M2 Retaliation offers).
-    assert "*Version: v57 (CRD Issue 15d, #231 M2 Retaliation offers" in prompt
+    # v56 stays in the version history under v57 and v58 (#231 M2 AC3).
+    assert "; v57 (CRD Issue 15d, #231 M2 Retaliation offers" in prompt
     assert "; v56 (CRD Issue 15d, #231 M2 integration" in prompt
     for text in (
         "On a hidden roll it never asks: it applies the standing preference",

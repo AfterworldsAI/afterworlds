@@ -768,6 +768,9 @@ def fall_record(
                 "source_refs": ["glossary.falling"],
                 **({"templates": templates} if templates else {}),
                 **({"certificate": certificate} if certificate else {}),
+                # #231 M2 (#267): a fall from flight lost, and what that
+                # flight was certified on (spatial_turn.flight_authorities).
+                **({"flight": dict(fall.flight)} if fall.flight else {}),
             },
             sort_keys=True,
         ),
@@ -789,11 +792,14 @@ def fall_stored(fall: FallRoll) -> dict[str, object]:
         "prone": fall.prone,
         # Kept only when established, so the resumed fall reads it as asked.
         **({} if fall.encounter is None else {"encounter": fall.encounter}),
+        # #231 M2 (#267): only for a fall from flight, so others read the same.
+        **({"flight": dict(fall.flight)} if fall.flight else {}),
     }
 
 
 def fall_from(stored: dict[str, object]) -> FallRoll:
     encounter = stored.get("encounter")
+    flight = stored.get("flight")
     return FallRoll(
         depth_ft=int(stored["depth_ft"]),  # type: ignore[call-overload]
         expression=str(stored["expression"]),
@@ -801,6 +807,11 @@ def fall_from(stored: dict[str, object]) -> FallRoll:
         total=0,
         prone=bool(stored["prone"]),
         encounter=None if encounter is None else bool(encounter),
+        flight=(
+            tuple(sorted((str(k), str(v)) for k, v in flight.items()))
+            if isinstance(flight, dict)
+            else ()
+        ),
     )
 
 

@@ -8,6 +8,8 @@ Jaunt off the map, and a flight interrupted where the flier can't end.
 * Cloud's Jaunt (C28 ``ancestry_benefit`` kind ``teleport``): off the map, a
   Bonus Action and a Giant Ancestry use on the GameMaster's statement of the
   destination; on a map scene it refuses first (no map update teleports).
+* Large Form: on a map scene its start refuses first (no map update resizes
+  a token); off the map it starts, and a standing one may end anywhere.
 * :meth:`.flight.FlightPlan.interrupted` ends on the last point the flier may
   end, along the flown path, at that point's cost.
 """
@@ -169,10 +171,51 @@ def test_on_a_map_ending_or_timing_a_flight_is_unchanged(typed: Any) -> None:
 
 
 def test_a_standing_flight_is_not_refused_by_the_map_guard(typed: Any) -> None:
-    # Other traits' starts pass the guard (Large Form needs no map).
-    species_traits.refuse_on_map(
-        [_trait("large_form", space_for_size=True), _trait("adrenaline_rush")], False
+    # Other traits' starts pass the guard.
+    species_traits.refuse_on_map([_trait("adrenaline_rush")], False)
+
+
+# ---------------------------------------------------------------------------
+# Large Form: no map update resizes a token (large-form-interface.md)
+# ---------------------------------------------------------------------------
+
+
+def _large_goliath(typed: Any) -> TurnCharacter:
+    from tests.pipeline.rpg.test_m2_giant_ancestry import ancestry
+
+    made = _hero(typed, "goliath", sub="classes.fighter.champion")
+    state = ancestry(made.stored.state, "stone_giant")
+    return dataclasses.replace(
+        made, stored=dataclasses.replace(made.stored, state=state)
     )
+
+
+def test_on_a_map_large_form_refuses_before_any_spend(typed: Any) -> None:
+    hero = _large_goliath(typed)
+    before = hero.stored.state.model_dump_json()
+    grow = _trait("large_form", space_for_size=True)
+    for map_flight in (False, True):
+        _refused(
+            lambda m=map_flight: _pass(hero, grow, m),
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            "growing isn't on the map yet",
+        )
+    assert hero.stored.state.model_dump_json() == before
+    # Off the map it starts as before: its use and Bonus Action spent.
+    result = _pass(hero, grow, None)
+    assert _spent(result, hero, "large_form") == 1
+    (record,) = result.proposals
+    assert economy.BONUS_ACTION in [u.key for u in record.turn_uses]
+    assert species_traits.size(_after(hero, record)) is not None
+
+
+def test_on_a_map_a_standing_large_form_can_still_end(typed: Any) -> None:
+    """The way back to the token's size is never refused on a map."""
+    hero = _large_goliath(typed)
+    large = _after(hero, _resolve(hero, _trait("large_form", space_for_size=True)))
+    result = _pass(large, _trait("large_form", "end"), False)
+    (record,) = result.proposals
+    assert species_traits.size(_after(large, record)) is None
 
 
 # ---------------------------------------------------------------------------

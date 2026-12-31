@@ -131,6 +131,93 @@ def test_darkvision_sees_dim_as_bright_and_darkness_as_dim_in_gray() -> None:
     assert not vision.sees(hero, light="magical_darkness", distance_ft=10).sees
 
 
+def test_blindsight_in_range_lifts_darkvisions_obscurement_but_not_its_gray() -> None:
+    """Blindsight sees within its range without physical sight, even in
+    Darkness (``rules-glossary.md``:265): Darkness seen by Darkvision is
+    Lightly Obscured (:662) only beyond it. Colors stay Darkvision's gray."""
+    hero = _hero((vision.DARKVISION, 60), (vision.BLINDSIGHT, 10))
+    at = vision.sees(hero, light="darkness", distance_ft=10)
+    assert at == vision.Seen(True, vision.BLINDSIGHT, gray=True)
+    beyond = vision.sees(hero, light="darkness", distance_ft=11)
+    assert beyond == vision.Seen(
+        True, vision.DARKVISION, lightly_obscured=True, gray=True
+    )
+    assert not vision.sees(
+        hero, light="darkness", distance_ft=10, total_cover=True
+    ).sees
+    # Darkvision alone is unchanged.
+    alone = vision.sees(
+        _hero((vision.DARKVISION, 60)), light="darkness", distance_ft=10
+    )
+    assert alone == vision.Seen(
+        True, vision.DARKVISION, lightly_obscured=True, gray=True
+    )
+
+
+def test_blindsight_in_range_lifts_dim_lights_obscurement() -> None:
+    hero = _hero((vision.BLINDSIGHT, 10))
+    assert vision.sees(hero, light="dim", distance_ft=10) == vision.Seen(
+        True, vision.BLINDSIGHT
+    )
+    assert vision.sees(hero, light="dim", distance_ft=11) == vision.Seen(
+        True, "sight", lightly_obscured=True
+    )
+    # Seen either way: an unstated distance is not asked for here.
+    assert vision.sees(hero, light="dim", distance_ft=None).sees
+    # Darkvision in range keeps its own answer (no obscurement either way).
+    both = _hero((vision.DARKVISION, 60), (vision.BLINDSIGHT, 10))
+    assert vision.sees(both, light="dim", distance_ft=5).by == vision.DARKVISION
+
+
+def test_perception_takes_no_dim_light_disadvantage_within_blindsight() -> None:
+    from afterworlds.models.rpg import PerceptionSight
+
+    hero = _hero((vision.BLINDSIGHT, 10))
+
+    def sources(subject: Any, distance: int | None, light: str = "dim") -> Any:
+        sight = PerceptionSight(light=light, distance_ft=distance)  # type: ignore[arg-type]
+        return vision.perception_sources(subject, sight)
+
+    assert sources(hero, 10) == ()
+    assert sources(hero, 11) == (vision.LIGHTLY_OBSCURED,)
+    with pytest.raises(AdjudicationRefusal) as caught:
+        sources(hero, None)
+    assert caught.value.kind is RefusalKind.MISSING_STATE
+    both = _hero((vision.DARKVISION, 60), (vision.BLINDSIGHT, 10))
+    assert sources(both, 10, "darkness") == ()
+    assert sources(both, 11, "darkness") == (vision.LIGHTLY_OBSCURED,)
+    # An observer without Blindsight: unchanged, and never asked a distance.
+    assert sources(_hero(), None) == (vision.LIGHTLY_OBSCURED,)
+
+
+@pytest.mark.parametrize(
+    ("template", "blind", "dark"),
+    [
+        ("animals.giant_wolf_spider", 10, 60),
+        ("monsters.black_dragons.young_black_dragon", 30, 120),
+    ],
+)
+def test_printed_overlapping_blindsight_and_darkvision(
+    template: str, blind: int, dark: int
+) -> None:
+    """C29's printed ranges: Blindsight decides Darkness up to its edge,
+    Darkvision's gray dim sight beyond it, nothing past Darkvision."""
+    from tests.pipeline.rpg.test_prose_holds import _mob
+
+    seer = _mob(template)
+    assert vision.creature_senses(seer) is not None
+    assert dict(vision.creature_senses(seer) or ()) == {
+        vision.BLINDSIGHT: blind,
+        vision.DARKVISION: dark,
+    }
+    at = vision.sees(seer, light="darkness", distance_ft=blind)
+    assert at == vision.Seen(True, vision.BLINDSIGHT, gray=True)
+    out = vision.sees(seer, light="darkness", distance_ft=blind + 1)
+    assert out == vision.Seen(True, vision.DARKVISION, lightly_obscured=True, gray=True)
+    assert not vision.sees(seer, light="darkness", distance_ft=dark + 1).sees
+    assert vision.sees(seer, light="dim", distance_ft=blind + 1).by == vision.DARKVISION
+
+
 def test_a_sense_without_a_stated_distance_refuses_never_defaults_to_seen() -> None:
     hero = _hero((vision.DARKVISION, 60))
     with pytest.raises(AdjudicationRefusal) as caught:

@@ -28,13 +28,15 @@ kernel are :mod:`.grapple_ops`.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
     ActionCost,
+    AdvantageFact,
+    AdvantageState,
     AttackReachFact,
     ComponentReference,
     ConditionEffectFact,
@@ -51,10 +53,14 @@ from afterworlds.models.dnd5e_state import ConditionInstance, SubjectReference
 from afterworlds.models.enums import ConditionVisibility
 from afterworlds.models.rpg import HandFacts, SheetEffect
 from afterworlds.pipeline.rpg import attacks
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.capability import (
+    AdjudicationRefusal,
+    RefusalKind,
+    certify_template,
+)
 from afterworlds.pipeline.rpg.checks import proficiency_bonus
 from afterworlds.pipeline.rpg.conditions import cannot_act, effective
-from afterworlds.pipeline.rpg.defense import condition_immune, facts_of
+from afterworlds.pipeline.rpg.defense import condition_immune, facts_of, template
 from afterworlds.pipeline.rpg.dice import DiceService
 from afterworlds.pipeline.rpg.ids import new_id
 from afterworlds.pipeline.rpg.mastery import reference
@@ -234,6 +240,60 @@ def _size(subject: TurnSubject, who: str) -> CreatureSize:
     return size
 
 
+def sizes_of(subject: TurnSubject) -> tuple[CreatureSize, ...]:
+    """Every size *subject* may be: its one resolved size (a character's
+    recorded size, a stat block printing one), or each size a stat block
+    prints ("Medium or Small"), since no creature records which it is. Empty:
+    not known."""
+    try:
+        return (_size(subject, "subject"),)
+    except AdjudicationRefusal:
+        pass  # no one size: read what the stat block prints
+    from afterworlds.ingestion.mechanical.representation import CreatureSizeFact
+    from afterworlds.services.dnd5e_state.turn import TurnCreature
+
+    if not isinstance(subject, TurnCreature) or subject.index is None:
+        return ()
+    printed = (
+        s
+        for f in facts_of(subject.index, template(subject))
+        if isinstance(f, CreatureSizeFact)
+        for s in f.sizes
+    )
+    return tuple(dict.fromkeys(printed))
+
+
+def by_size[T](
+    what: str,
+    judge: Callable[[CreatureSize, CreatureSize], T],
+    a: tuple[TurnSubject, str],
+    b: tuple[TurnSubject, str],
+) -> T:
+    """*judge*'s answer for the sizes of *a* and *b* (each ``(subject,
+    who)``), read across every size each may be (:func:`sizes_of`): one
+    answer is the rule's, whichever printed size the creature is. Refuses
+    (``MISSING_STATE``, before any die) where a size is not known, or where
+    the printed sizes answer *what* differently, so the creature's actual
+    size decides it and no size is assumed."""
+    found = [(who, sizes_of(s)) for s, who in (a, b)]
+    for who, sizes in found:
+        if not sizes:
+            raise _refuse(RefusalKind.MISSING_STATE, f"the {who}'s size is not known")
+    answers = {judge(x, y) for x in found[0][1] for y in found[1][1]}
+    if len(answers) == 1:
+        return answers.pop()
+    multi = [
+        f"the {who}'s ({' or '.join(s.value.title() for s in sizes)})"
+        for who, sizes in found
+        if len(sizes) > 1
+    ]
+    raise _refuse(
+        RefusalKind.MISSING_STATE,
+        f"{what} depends on which printed size {' and '.join(multi)} is, and "
+        "no size is recorded for it",
+    )
+
+
 def _dc_ability(
     actor: TurnCharacter,
     rule: UnarmedStrikeOption,
@@ -355,10 +415,13 @@ def prepare_option(
         raise _refuse(
             RefusalKind.INVALID_SELECTION, f"the target is not within {reach} feet"
         )
-    larger = _SIZES.index(_size(target, "target")) - _SIZES.index(
-        _size(actor, "character")
-    )
-    if larger > rule.target_max_sizes_larger:
+    limit = rule.target_max_sizes_larger
+    if not by_size(
+        f"whether {where} is possible",
+        lambda theirs, mine: _SIZES.index(theirs) - _SIZES.index(mine) <= limit,
+        (target, "target"),
+        (actor, "character"),
+    ):
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
             f"{where} is possible only against a target no more than "
@@ -577,6 +640,60 @@ def prepare_escape(
             f"the grappled subject can't take its {rule.cost.value} ({blocked})",
         )
     return EscapeCheck(instance, ability, skill, instance.escape_dc, rule.cost)
+
+
+def _ends_grapple(fact: object) -> bool:
+    """The holder's own unlimited Advantage on any ability check it makes to
+    end the Grappled condition."""
+    return (
+        isinstance(fact, AdvantageFact)
+        and fact.state is AdvantageState.ADVANTAGE
+        and fact.roll.actor is RollActor.SUBJECT
+        and fact.roll.context is RollContext.ABILITY_CHECK
+        and fact.roll.ability is None
+        and fact.roll.skill is None
+        and fact.use_limit is None
+        and not fact.requires_proficiencies
+        and fact.attack_ability is None
+        and fact.to_end_condition is ConditionKind.GRAPPLED
+    )
+
+
+def escape_advantage(
+    character: TurnCharacter,
+) -> tuple[frozenset[str], tuple[str, ...], dict[str, str]]:
+    """The escape check's species Advantage (#231 M2): each trait of the
+    character's species typed as Advantage on an ability check to end the
+    Grappled condition (Powerful Build, ``character-origins.md``:277), with
+    the species' certified authority. A trait whose ability-check Advantage
+    is typed in another shape, or under a condition, stays held."""
+    index, species = character.index, character.stored.state.species
+    record = (
+        index.record(species.record_key)
+        if index is not None and species is not None
+        else None
+    )
+    done: list[str] = []
+    for component in record.components if record is not None else ():
+        typed = [
+            ef
+            for ef in component.facts
+            if isinstance(ef.fact, AdvantageFact)
+            and ef.fact.roll.context is RollContext.ABILITY_CHECK
+        ]
+        if (
+            typed
+            and component.applies_when is None
+            and all(ef.qualifier is None and _ends_grapple(ef.fact) for ef in typed)
+        ):
+            assert species is not None  # noqa: S101 - record read from it
+            done.append(f"{species.record_key}/{component.semantic_key}")
+    if not done:
+        return frozenset(), (), {}
+    assert index is not None and species is not None  # noqa: S101 - as above
+    key = species.record_key
+    authority = {f"species:{key}": certify_template(index, key)}
+    return frozenset(done), tuple(done), authority
 
 
 def escape_outcome(

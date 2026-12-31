@@ -32,12 +32,12 @@ fallback.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from types import SimpleNamespace
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from afterworlds.ingestion.mechanical.representation import (
     AbilityScore,
@@ -88,6 +88,9 @@ from afterworlds.services.dnd5e_state.turn import (
     TurnSubject,
     with_effects,
 )
+
+if TYPE_CHECKING:  # movement imports this module's importers at load
+    from afterworlds.pipeline.rpg.movement import MoverProfile
 
 __all__ = [
     "ADRENALINE_RUSH",
@@ -165,6 +168,11 @@ FLIGHT_UNBOUND = (
 JAUNT_ON_MAP = (
     "teleporting isn't on the map yet: Cloud's Jaunt on a map scene would spend "
     "its Bonus Action and a use with no move; nothing was written"
+)
+LARGE_ON_MAP = (
+    "growing isn't on the map yet: Large Form on a map scene would spend its "
+    "Bonus Action and its use while your token stays its old size; nothing was "
+    "written"
 )
 _SECONDS = {TimeUnit.MINUTE.value: 60, TimeUnit.HOUR.value: 3600}
 _NO_STACKING = "play.damage_and_healing/no_stacking_temporary"
@@ -531,6 +539,44 @@ def ended_by(
     return tuple(ending)
 
 
+def ended_in(
+    effects: tuple[SheetEffect, ...],
+    actor: TurnSubject,
+    subjects: Mapping[tuple[str, str], TurnSubject],
+) -> tuple[SheetEffect, ...]:
+    """#231 M2: *effects* (one operation's, every path: a hit's rider, a
+    failed save, a creature's effect) and the end of each character's
+    standing trait they bring its typed early-end condition (:func:`ended_by`),
+    on the characters as the operation read them; an end *effects* already
+    record (damage's Unconscious) is not doubled. An effect naming no
+    subject is the actor's."""
+    me = (
+        "character" if isinstance(actor, TurnCharacter) else "creature",
+        str(actor.subject_id),
+    )
+
+    def owner(e: SheetEffect) -> tuple[str, str]:
+        return me if e.subject_id is None else (str(e.subject_kind), str(e.subject_id))
+
+    done = {
+        json.loads(e.value_json).get("instance_id")
+        for e in effects
+        if e.operation == "end_effect"
+    }
+    extra: list[SheetEffect] = []
+    for key in sorted({owner(e) for e in effects}):
+        subject = actor if key == me else subjects.get(key)
+        if not isinstance(subject, TurnCharacter):
+            continue
+        mine = tuple(e for e in effects if owner(e) == key)
+        extra += [
+            e
+            for e in ended_by(subject, mine)
+            if json.loads(e.value_json)["instance_id"] not in done
+        ]
+    return (*effects, *extra) if extra else effects
+
+
 def kept_through(character: TurnCharacter, imposes: frozenset[ConditionKind]) -> bool:
     """Whether the conditions *imposes* leave every standing trait standing:
     none is, or brings, its typed early-end condition (as Rage's)."""
@@ -587,10 +633,12 @@ class Prepared:
 def refuse_on_map(proposals: Iterable[RollProposal], map_flight: bool | None) -> None:
     """Before any die or spend (the pass calls it first). On a map scene
     (*map_flight* not ``None``: whether the scene binds flight geometry,
-    :func:`.flight.bound`), starting Draconic Flight with none bound, or
-    Cloud's Jaunt (no map update teleports a token), refuses by name rather
-    than spend a use and a Bonus Action that move nothing. Off the map
-    (``None``) both stand as before, as does ending or timing a Flight."""
+    :func:`.flight.bound`), starting Draconic Flight with none bound, Cloud's
+    Jaunt (no map update teleports a token), or Large Form (no map update
+    resizes a token; ``review-15d-m2/flight/large-form-interface.md``)
+    refuses by name rather than spend a use and a Bonus Action the map can't
+    show. Off the map (``None``) each stands as before, as does ending or
+    timing one already standing."""
     if map_flight is None:
         return
     for p in proposals:
@@ -602,6 +650,8 @@ def refuse_on_map(proposals: Iterable[RollProposal], map_flight: bool | None) ->
             raise _refuse(RefusalKind.UNSUPPORTED_CAPABILITY, FLIGHT_UNBOUND)
         if p.species_trait == JAUNT:
             raise _refuse(RefusalKind.UNSUPPORTED_CAPABILITY, JAUNT_ON_MAP)
+        if p.species_trait == "large_form":
+            raise _refuse(RefusalKind.UNSUPPORTED_CAPABILITY, LARGE_ON_MAP)
 
 
 def _selection(proposal: RollProposal) -> tuple[Trait, Step]:
@@ -1940,6 +1990,63 @@ def on_hit(
         effects.append(_bounded_effect(after, actor, coordination, found))
         record["speed_reduction_ft"] = reduce_ft
     return tuple(effects), record
+
+
+def chill_ft(subject: TurnSubject) -> int | None:
+    """Frost's Chill's Speed reduction on *subject* (:func:`_bounded_effect`),
+    read from its binding's typed row: 0 when none stands, the reduction once
+    per standing chill, ``None`` when one stands but the binding types no
+    reduction (the move stays held). The caller floors each Speed at 0.
+    Stacking is Codex's SRD interpretation under standing guidance, not an
+    Owner ruling: Frost's Chill prints no limit on repeats, unlike the Slow
+    mastery (equipment.md), and the no-combining rule is the spells'."""
+    standing = sum(
+        (e.source.record_key, e.source.component_key) == GIANT_ANCESTRY
+        for e in subject.stored.state.active_effects or ()
+    )
+    if not standing:
+        return 0
+    index = subject.index
+    if index is None:
+        return None
+    rows = [
+        f
+        for f in typed_facts(index, *GIANT_ANCESTRY, AncestryBenefitFact)
+        if str(getattr(getattr(f, "chosen", None), "option", "")) == "frosts_chill"
+    ]
+    reduce_ft = getattr(rows[0], "speed_reduction_ft", None) if len(rows) == 1 else None
+    if not isinstance(reduce_ft, int) or reduce_ft <= 0:
+        return None
+    return reduce_ft * standing
+
+
+#: The standing effects :func:`speed_cut_ft` prices: Frost's Chill and Slow.
+SPEED_CUTS: frozenset[tuple[str, str | None]] = frozenset(
+    {GIANT_ANCESTRY, ("equipment.weapons.slow", "slow")}
+)
+
+
+def speed_cut_ft(subject: TurnSubject) -> int | None:
+    """Every typed Speed reduction standing on *subject*, added: each Frost's
+    Chill (:func:`chill_ft`) and, independently, the Slow mastery once
+    (:func:`.mastery.slow_ft`). ``None`` when either is untyped (held)."""
+    from afterworlds.pipeline.rpg.mastery import slow_ft
+
+    chill, slow = chill_ft(subject), slow_ft(subject)
+    return None if chill is None or slow is None else chill + slow
+
+
+def chilled(profile: MoverProfile, reduce_ft: int) -> MoverProfile:
+    """*profile* with every Speed reduced by *reduce_ft*, not below 0: a
+    change to the Speed changes each special Speed equally
+    (``rules-glossary.md`` "Changes to Your Speeds")."""
+    return replace(
+        profile,
+        walk_ft=max(0, profile.walk_ft - reduce_ft),
+        swim_ft=max(0, profile.swim_ft - reduce_ft),
+        climb_ft=max(0, profile.climb_ft - reduce_ft),
+        fly_ft=max(0, profile.fly_ft - reduce_ft),
+    )
 
 
 def chosen(state: Dnd5eCharacterState, vocabulary: str) -> set[str]:

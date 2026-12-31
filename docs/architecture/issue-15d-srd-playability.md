@@ -5490,8 +5490,8 @@ grants no new approval.*
 * **Flight (Owner decision B, 30 December 2026): the mapper geometry is exclusively Claude Duet's (#211).**
   - #231 owns the flight rules and the consumer (`pipeline/rpg/flight.py`, `FlightGeometry`). The interface is `review-15d-m2/flight/duet-interface.md` (`afterworlds.flight/1`, draft revision 2, with the Codex review); its fixtures are `fixtures/flight-v1.json`.
   - This narrows M-4's "no mapper query changes": flight needs mapper storage, updates and queries, all of them Duet's.
-  - **Not built in production:** no geometry is bound. A spoken flight on the map is refused by name before anything moves or is charged, and starting Draconic Flight on a map scene refuses before any spend.
-  - **Acceptance:** fixture and module tests are diagnostics only. Acceptance needs live delivered Turns with Duet's geometry bound.
+  - **Status (31 December 2026).** Duet's #267 geometry is merged into this branch (`dd672a30`, reconciled in `13538755`). RPG flight integration is in progress in the flight lane. At this check no production wiring binds `FlightGeometry`, so a spoken flight on the map is still refused by name before anything moves or is charged.
+  - **Acceptance:** fixture and module tests are diagnostics only. The Owner's flight test and joint live flight tests with Duet are still required.
   - The drag, sight, hazard and teleport handoffs sit beside it in `review-15d-m2/flight/`.
 * **Worn armor on checks (R-ARMOR, 31 December 2026).** Checks apply worn armor's typed training penalty and Stealth column. The paragraph "Rolls certify the sources they use" above has the details.
 * **Retaliation offers within the Turn bound (31 December 2026; prompt contract v57).**
@@ -5513,15 +5513,43 @@ grants no new approval.*
     - The pre-C28 shape with a separate Damage offer was over the budget already.
     - The adapter does not check a `max_tokens` stop; only schema validation stands between a cut-off and the proposals.
     - Two weapons, or a Multiattack answered twice, do not fit. A Multiattack with two triggers is six raw proposals even compact, so it is refused before any die, as before.
+    - **Resolved for #231 M2 (31 December 2026; Codex-verified defect, solution A approved).**
+      - **Why.** A companion bind carries its complete sheet. The route's Wren is 8,312 compact JSON characters and Oska 7,039; a complex five-proposal Turn is about 4,500. All three were over 512 tokens.
+      - **Decision.** `ADJUDICATION_MAX_TOKENS` is 4096, the setup Writer's cap, for the main adjudication ask only. The four clarification asks (reduction, sunlight, choice, reaction) keep the earlier 512, set explicitly as `ADJUDICATION_CLARIFICATION_MAX_TOKENS`. Each ask is still a single call.
+      - **Cut-off refused.** `ProviderCallResult.truncated` is reported by both adapters: Anthropic `stop_reason` `max_tokens` or `model_context_window_exceeded`; OpenRouter `finish_reason` `length`. All five adjudication call sites refuse it as `AdjudicationPassError` before reading it, including a schema-valid prefix: nothing it names is applied, and the failed Turn writes nothing. Dice drawn earlier in the pass, before a clarification, are discarded with it. OpenRouter arguments cut mid-JSON stay the shared `ProviderCallError`, now naming the limit.
+      - **Unchanged.** The five-roll bound, one companion operation per Turn, payer, entitlement routing, BYOK, fallback eligibility, streaming (off), and retries (none).
+      - **Evidence.** Native installed-SDK response fixtures through both real adapters (`tests/pipeline/provider/test_adapter_cut_off.py`); orchestrator Turns on a real database for award, bind, roll prefix and ordinary Turn. Each clarification ask has a cut-off test that also pins its 512 cap: sunlight and reduction (`tests/services/dnd5e_state/test_adjudication_cut_off_turn.py`), reaction (`test_reaction_question_budget.py`, where every reaction ask checks its cap), and choice (`tests/pipeline/orchestrator/test_companion_choice_cut_off.py`). The size check is a character estimate at an assumed 2.5 characters per token, not a token count. Wren would stop fitting only below about 2.03 characters per token. No tokenizer or model guarantees this.
+      - **Limits.** No live provider call was made. Whether a live non-streamed `max_tokens` stop returns a partial tool input or an empty one is not verified; either way it is refused.
+      - **Cost.** The main ask can now produce up to 4096 output tokens instead of 512. A Turn's worst case is 4096 plus 512 for each clarification asked. Settlement charges the tokens actually produced (`entitlement/policy.py`): answers of the old size cost the same, and only longer main answers cost more. No price changes.
+      - **Clarification schemas.** Estimated at every string's schema maximum and 2.5 characters per token, reduction, choice and reaction (asked one question at a time) fit 512.
+      - **Open: sunlight.** Its `sunlight` array is unbounded: one call per position, each with a basis of up to 400 characters. By estimate, three differently placed sunlight-sensitive creatures with maximal bases already pass 512. Such an answer is refused as a cut-off, never read. Raising that ask's cap is not decided here.
+      - **Pre-existing, unchanged.** A failed adjudication pass, a cut-off one included, is not settled. That gap belongs to CRD Issue 13.
   - **Open: Retaliation still refused on two routes (production gaps the bound had masked).**
     - **On a map.** `grapple_moves.plan_pushes` refuses a mapped Shove push at or after the Turn's first pause, and a Retaliation offer is a pause. On any map scene since C28, every Retaliation is refused before any die. Options: stage the push to resume after the pause, or a ruling on offering a way that can't execute in this Turn.
     - **Against a multi-size creature.** `grapple._size` cannot pick one size from a stat block printing several (37 of 336, such as Knight, Bandit, Cultist and Commoner). Once Shove or Grapple is typed, every Retaliation against them is refused. Options: a stored creature size, or legality checked across every printed size.
+* **The Fighter's half-Speed moves (AC3, 31 December 2026; prompt contract v58, v57 kept in its history).**
+  - **Rules.** Remarkable Athlete (`classes.md:4799`, Champion 3) after a Critical Hit, and Tactical Shift (`classes.md:4757`, Fighter 5) after Second Wind with a Bonus Action: move up to half the Speed without provoking Opportunity Attacks. C29 types both as `half_speed_unprovoked_move` (`pipeline/rpg/athlete.py`).
+  - **Choice.** At that moment the holder is asked Move or Stay, through the generic pending decision; a companion's choice is the GameMaster's. With no decision source the holder stays.
+  - **On a map.** The squares (`athlete_route`, `tactical_route`) or an advance decline (`athlete_move` / `tactical_move` false) are given before any die, through the Withdraw planner. Omitting both on an eligible operation is refused before any die. A different square after seeing the result takes a new Turn.
+  - **Five-roll bound.** The move is a field of its operation and takes no proposal. An operation with squares must be the Turn's last (an inherited shortcut), so with Extra Attack a later attack goes in the next Turn, or the earlier attacks decline the move.
+  - **Not offered.** On a hidden roll (the move would reveal the hit, as Withdraw refuses at `withdraw.py:207`), on a Reaction's attack, or on a Grapple or Shove. A stated move there is refused, and each record names the reason.
+  - **Off the map.** Half the walking Speed. As with Withdraw, none of the turn's movement is spent.
+  - **Visibility (closed locally, same v58).** The GameMaster can no longer withhold these moves by hiding the hero's own action.
+    - The hero's own Second Wind by a Tactical Shift holder is refused hidden before any use or die (`athlete.prepare`), telling the GameMaster to propose it shown.
+    - The hero's own hidden melee attack was already refused before any die (`service._decisions_offered`); its message now names Remarkable Athlete and says to propose it shown.
+    - Ordinary own ranged attacks are shown per the prompt and the `visibility` schema text. A hidden ranged attack stays the GameMaster's judgment for an outcome beyond the character's notice (a shot into obscurity). It offers no move and asks nothing, so a hidden hit is never betrayed, as Withdraw refuses at `withdraw.py`.
+    - A companion's visibility stays the GameMaster's: its hidden Second Wind or ranged attack records the move as not offered (`hidden`).
+    - No new preference is needed: these choices are made knowingly on shown rolls.
+    - *Limit.* "Beyond their notice" for a ranged attack is not checked by code. The map is not read to judge it, so no hidden fact is inferred. A GameMaster could still hide an ordinary ranged shot against the prompt; that move is then withheld, and the record names it.
+  - **Playtests.** The M1 and M2 scripted routes have no Champion or Fighter 5, so no holder is reached, and their evidence stands.
 * **Binding and versions (local, 31 December 2026).** The selected and certified release is C29 (schema 41, `a79a4d5d-…`), and the single M2 bump is `15b-manifest-25` / `15b-d20-34` (ADR-015b version note).
   - C29 moved no governing set.
-  - The inventory is not yet regenerated for C29.
-* **M2 stays open.** Closing it needs both of these; nothing here claims acceptance:
+  - The inventory is regenerated for C29 locally and is still under review (not committed).
+* **The Net.** Escaping a Net is typed and tested (`thrown.py`, `net_escape`; `test_m2_gear_turns.py`). Destroying a Net (damage to an object) is still refused by name.
+* **M2 stays open.** Closing it needs all of these; nothing here claims acceptance:
   - the integrated merge candidate;
-  - the Owner's playtest of the route.
+  - the Owner's playtest of the route;
+  - the Owner's flight test and joint flight tests with Duet.
 
   Current implementation, gaps and dependencies are in `review-15d-m2/README.md`.
 

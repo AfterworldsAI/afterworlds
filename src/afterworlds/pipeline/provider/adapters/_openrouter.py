@@ -244,6 +244,8 @@ class OpenRouterAdapter:
             latency_ms=latency_ms,
             sojourner_id=request.sojourner_id,
             turn_id=request.turn_id,
+            # "length": stopped at max_tokens; the content may be a prefix.
+            truncated=response.choices[0].finish_reason == "length",
         )
 
     # -----------------------------------------------------------------------
@@ -293,6 +295,11 @@ class OpenRouterAdapter:
                 except Exception as exc:
                     raise ProviderCallError(
                         "OpenRouter returned malformed tool_call arguments"
+                        + (
+                            " (cut off at the output limit)"
+                            if choice.finish_reason == "length"
+                            else ""
+                        )
                     ) from exc
                 parts.append(
                     ProviderToolCallPart(

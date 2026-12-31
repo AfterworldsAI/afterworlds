@@ -8,11 +8,11 @@
   "related": 96
  },
  "disposition": {
-  "guarded_refusal": 88,
-  "open": 5715
+  "guarded_refusal": 72,
+  "open": 5731
  },
- "inventory_sha256": "sha256:2a6a75752fee0203e9712a1b132a076969efb1432531b63476fea4fe8c41bea5",
- "oracle_sha256": "sha256:919da727a285b704fd216b4f9b7795d7364a26fb6f370e1c7ab3ca89628f392b",
+ "inventory_sha256": "sha256:53fa070c93cbf65e97f8d6d576604e9c5565f0bf9fc08da8d19d42e87105a9f4",
+ "oracle_sha256": "sha256:c9e8568306df99c6dc792ccdcaf6a16b99a5102a03bd1b172da01b8d345033f1",
  "rows": 5803,
  "rule_hits": {
   "actions": 77,

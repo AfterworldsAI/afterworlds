@@ -191,7 +191,7 @@ EFFECT_HELD = "an effect on you changes how you move"
 #: rule to end it (issue #211, flight).
 #: A climb with a balcony over it: it goes round, not through.
 THROUGH_FLOOR = "a floor in the way overhead"
-IN_THE_AIR = "moving through the air isn't on the map yet"
+IN_THE_AIR = "in the air: a move from here is a flight, with its heights"
 REFUSALS = frozenset(
     {
         EFFECT_HELD,
@@ -381,6 +381,10 @@ class MoverProfile:
     #: steps, ending on the square the mover left last.
     dragging: str | None = None
     drag_extra_per_ft: int = 0
+    #: #231 M2 (#267): a player-safe reason the Fly Speed can't fly under this
+    #: binding (its rules or source not certified): a flight is refused with
+    #: it, a walk is not (:func:`.flight.flier`).
+    flight_held: str | None = None
 
     @property
     def strength_mod(self) -> int:
@@ -647,6 +651,14 @@ class MoveIntent:
     #: of a balcony, or beneath it), as ``(square, feet)``; on any other it
     #: steps to the one nearest where it stands.
     surfaces: tuple[tuple[Square, int], ...] = ()
+    #: #231 M2: a flight (:func:`.flight.flown`): the height at each point of
+    #: *route*, which may name a square twice to climb or sink in it. Empty
+    #: for a walk.
+    z_ft: tuple[int, ...] = ()
+
+    def leg(self, start: int, stop: int | None = None) -> MoveIntent:
+        """The intent along *route*[start:stop], a flight's heights with it."""
+        return replace(self, route=self.route[start:stop], z_ft=self.z_ft[start:stop])
 
 
 # -- walking ---------------------------------------------------------------
@@ -687,6 +699,9 @@ class Walk:
     #: The move was stopped because the cost of creatures passed through
     #: unseen used up its movement (a Dash may still carry it further).
     spent_unseen: bool = False
+    #: A flight's: hidden pits found under its landing (R6), never fallen
+    #: into.
+    revealed: tuple[str, ...] = ()
 
     @property
     def cost_ft(self) -> int:
@@ -770,7 +785,12 @@ def walk(
     far as it knows, doesn't end on its last square: that square is passed
     like any other, so an ally may hold it (issue #211). Whoever crosses
     keeps a legal place to stop if the truth then won't let it through.
-    *cross_dash* is the Dash that step is priced with (the intent's own)."""
+    *cross_dash* is the Dash that step is priced with (the intent's own).
+    An intent with heights is a flight (:func:`.flight.flown`)."""
+    if intent.z_ft:
+        from afterworlds.pipeline.rpg.flight import flown
+
+        return flown(truth, known, profile, rules, intent)
     mover = truth.token(profile.token_id)
     route = intent.route
     if mover is None or mover.square is None:
@@ -1932,6 +1952,9 @@ class FallRoll:
     #: its Reaction is tracked; ``None`` when the Turn did not establish it.
     #: A Reaction-taken protection (Slow Fall) executes only on ``False``.
     encounter: bool | None = None
+    #: #231 M2 (#267): a fall from flight lost, with the flight authorities
+    #: it was certified on (``spatial_turn.flight_authorities``), for its record.
+    flight: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -2158,6 +2181,7 @@ def resolve(
             stopped_by=stop[1],
             stopped_at=w.steps[kept - 1].square if kept else start,
             pit_id=None,
+            revealed=(),
         )
         # Every square passed over, jumped ones included: the record only
         # saves a move made of adjacent steps.
@@ -2203,6 +2227,10 @@ def resolve(
             if _a_body(profile, t)
         )
         chosen = _record_heights(truth, profile, w, travelled)
+        if intent.z_ft:
+            # A flight's heights, never judged: the record checks every step
+            # on the truth (Owner decision B: the heights are Duet's).
+            chosen = {"z_ft": (intent.z_ft[0], *(s.z_ft for s in w.steps))}
         updates.append(
             MoveToken(
                 base_revision=revision,
@@ -2251,6 +2279,11 @@ def resolve(
         fall = replace(fall, encounter=profile.encounter)
         consequences.extend(landed)
         citations.extend([CITATIONS["fall_damage"], CITATIONS["prone_on_landing"]])
+    # R6: a hidden pit under a flight's landing is found; nothing falls.
+    updates.extend(
+        SetHidden(base_revision=revision, thing_id=pit, hidden=False)
+        for pit in w.revealed
+    )
     if w.stopped_by is not None and w.pit_id is None and stop is None:
         # Found before the mover reached it: revealed, nothing fallen into.
         thing = w.stopped_by.split(":", 1)[1]

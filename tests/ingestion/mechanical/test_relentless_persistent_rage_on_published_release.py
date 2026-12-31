@@ -140,7 +140,10 @@ def _set_up(s: Spine, level: int, preference: str | None = None) -> tuple[str, s
     Sojourner, who sets Persistent Rage's hidden-Initiative *preference* on
     Accept as the character gains it (omitted when None). (story id, sheet
     id)."""
-    s.seed_hosted()
+    # The scripted transport bills body size / 4 per pass, so the full C29
+    # package prefix outruns 1000 credits in the long rest-and-initiative plays
+    # (same budget as ``m1_owner_play``/``m2_owner_play``).
+    s.seed_hosted("100000")
     resp = s.client.post(
         "/api/stories",
         json={"title": "Fury", "mode": "rpg", "character_name": "Brakka"},

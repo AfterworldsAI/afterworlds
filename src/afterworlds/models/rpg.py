@@ -238,6 +238,14 @@ class WeaponAttackSelection(BaseModel):
     #: waypoint squares on the scene's map (as ``CreatureMoveSelection.route``);
     #: the Rogue's choice, stated with ``withdraw`` only. Null without a map.
     withdraw_route: tuple[str, ...] | None = Field(default=None, min_length=1)
+    #: #231 M2 Champion: Remarkable Athlete's move "immediately after you score
+    #: a Critical Hit", up to half Speed without provoking Opportunity Attacks
+    #: (:mod:`.pipeline.rpg.athlete`); offered only if this attack is one, the
+    #: attacker's choice then. On a mapped scene its waypoint squares
+    #: (``athlete_route``); off the map ``athlete_move`` true (where to is
+    #: narrated; offered there when null too). False: declined in advance.
+    athlete_route: tuple[str, ...] | None = Field(default=None, min_length=1)
+    athlete_move: StrictBool | None = None
     #: #231 M2 Paladin: Sacred Weapon, expending a Channel Divinity use to
     #: imbue this held Melee weapon as the Attack action is taken.
     sacred_weapon: bool = False
@@ -299,6 +307,11 @@ class WeaponAttackSelection(BaseModel):
             raise ValueError("only a Grapple or Shove names the target's save")
         if self.shove_outcome is not None and self.unarmed_strike != "shove_option":
             raise ValueError("only a Shove names an outcome")
+        if self.athlete_move is not None and self.athlete_route is not None:
+            raise ValueError(
+                "Remarkable Athlete's move is athlete_route on a map, athlete_move "
+                "off it (or false, declined), not both"
+            )
         return self
 
 
@@ -1306,6 +1319,11 @@ class RollProposal(BaseModel):
     #: rides it now (:class:`SteedRiding`); not needed while its creator is
     #: Incapacitated.
     riding: tuple[SteedRiding, ...] = ()
+    #: #231 M2 AC3: for ``second_wind``, Tactical Shift's half-Speed move
+    #: without provoking Opportunity Attacks (:mod:`.pipeline.rpg.athlete`),
+    #: as ``WeaponAttackSelection``'s ``athlete_route`` / ``athlete_move``.
+    tactical_route: tuple[str, ...] | None = Field(default=None, min_length=1)
+    tactical_move: StrictBool | None = None
 
     @field_validator("sunlight", "riding", "source_sight", mode="before")
     @classmethod
@@ -1320,6 +1338,15 @@ class RollProposal(BaseModel):
             raise ValueError(
                 "attestations times further conditions on an end_turn, beside "
                 "attestation"
+            )
+        if (
+            self.tactical_route is not None or self.tactical_move is not None
+        ) and self.operation != "second_wind":
+            raise ValueError("Tactical Shift's move is stated on a second_wind only")
+        if self.tactical_route is not None and self.tactical_move is not None:
+            raise ValueError(
+                "Tactical Shift's move is tactical_route on a map, tactical_move "
+                "off it (or false, declined), not both"
             )
         return self
 

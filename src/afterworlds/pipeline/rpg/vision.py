@@ -388,9 +388,10 @@ def prose_sight_hold(source: ProseSight) -> AdjudicationRefusal:
     )
 
 
-def _aspect(seen: Seen) -> tuple[bool, bool | None, bool]:
-    # What a roll or narration turns on; which sense sees is only the record.
-    return seen.sees, seen.lightly_obscured, seen.gray
+def _aspect(seen: Seen, perceiving: bool) -> tuple[bool, bool | None, bool]:
+    # What a roll or narration turns on (the obscurement only a Perception
+    # check reads); which sense sees is only the record.
+    return seen.sees, perceiving and seen.lightly_obscured, seen.gray
 
 
 def sees(
@@ -400,12 +401,13 @@ def sees(
     distance_ft: int | None,
     invisible: bool = False,
     total_cover: bool = False,
+    perceiving: bool = False,
 ) -> Seen:
     """Whether *observer* sees a target in *light* at *distance_ft*, or a
     typed refusal where the binding, a sense or the distance is unknown.
     Where a held prose sight source (:data:`PROSE_SIGHTS`) could change the
-    answer, it refuses by name (:func:`prose_sight_hold`) rather than answer
-    without it."""
+    answer (*perceiving*: including the obscurement), it refuses by name
+    (:func:`prose_sight_hold`) rather than answer without it."""
     seen = _sees(observer, light, distance_ft, invisible, total_cover)
     for source in prose_sight(observer, distance_ft):
         try:
@@ -427,7 +429,7 @@ def sees(
                     total_cover,
                     {source.sense: source.range_ft},
                 )
-            changed = _aspect(seen) != _aspect(other)
+            changed = _aspect(seen, perceiving) != _aspect(other, perceiving)
         except AdjudicationRefusal:
             changed = True  # its range needs the unstated distance
         if changed:
@@ -501,11 +503,19 @@ def _sees(
             return Seen(True, "sight", lightly_obscured=None)
         if within(DARKVISION):
             return Seen(True, DARKVISION)
+        # Blindsight sees in range without physical sight (rules-glossary
+        # Blindsight), so no obscurement. Unstated distance: seen either way;
+        # perception_sources asks for it where the Disadvantage turns on it.
+        if distance_ft is not None and within(BLINDSIGHT):
+            return Seen(True, BLINDSIGHT)
         return Seen(True, "sight", lightly_obscured=True)
     if light == "darkness":
         if within(TRUESIGHT):
             return Seen(True, TRUESIGHT)
         if within(DARKVISION):
+            if within(BLINDSIGHT):
+                # Unobscured by Blindsight; colors still only Darkvision's gray.
+                return Seen(True, BLINDSIGHT, gray=True)
             return Seen(True, DARKVISION, lightly_obscured=True, gray=True)
     if light == "magical_darkness":
         if within(TRUESIGHT):
@@ -597,6 +607,15 @@ def _lightly_typed(index: AuthorityIndex) -> bool:
     return False
 
 
+def _has_sense(observer: TurnSubject, sense: str) -> bool:
+    if isinstance(observer, TurnCharacter):
+        recorded = observer.stored.state.senses or ()
+        return any(g.sense_record_key == sense for g in recorded) or any(
+            s.sense == sense for s in prose_sight(observer, None)  # held, if stated
+        )
+    return any(s == sense for s, _ in creature_senses(observer) or ())
+
+
 def perception_sources(
     seeker: TurnSubject, sight: PerceptionSight | None
 ) -> tuple[str, ...]:
@@ -634,7 +653,9 @@ def perception_sources(
         "states perception_sight with a null light",
     )
     try:
-        seen = sees(seeker, light=sight.light, distance_ft=sight.distance_ft)
+        seen = sees(
+            seeker, light=sight.light, distance_ft=sight.distance_ft, perceiving=True
+        )
     except AdjudicationRefusal as refusal:
         if isinstance(seeker, TurnCharacter) or creature_senses(seeker) is not None:
             raise
@@ -649,6 +670,13 @@ def perception_sources(
         raise untyped
     if not seen.lightly_obscured:
         return ()
+    if sight.distance_ft is None and _has_sense(seeker, BLINDSIGHT):
+        # A Blindsight in range would lift the Disadvantage (sees() leaves
+        # the unstated distance unasked, as seeing is decided either way).
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            "the distance between them decides a sense's range; state it",
+        )
     if not _lightly_typed(index):
         raise _refuse(
             RefusalKind.MISSING_AUTHORITY,

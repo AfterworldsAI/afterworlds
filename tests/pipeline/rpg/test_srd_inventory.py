@@ -341,11 +341,13 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         "classes.monk.unarmored_defense/unarmored_defense",
         "classes.rogue.stroke_of_luck/stroke_of_luck",
         "classes.rogue.thief.thiefs_reflexes/thiefs_reflexes",
+        "feats.boon_of_the_night_spirit/shadowy_form",
         "glossary.falling/fall_damage",
         "magic_items.ring_of_feather_falling/ring_of_feather_falling",
         "character_origins.dragonborn/damage_resistance",
         "classes.barbarian.indomitable_might/indomitable_might",
         "classes.barbarian.path_of_the_berserker.mindless_rage/mindless_rage",
+        "classes.barbarian.path_of_the_berserker.retaliation/retaliation",
         "classes.bard.college_of_lore.cutting_words/cutting_words",
         "classes.bard.college_of_lore.peerless_skill/peerless_skill",
         "classes.bard.countercharm/countercharm",
@@ -380,9 +382,8 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         # Reopened on C26 (review-15d-m1/m1-styles-inventory/): Archery
         # (guarded on C24) and the Troll's traits (at M1 playtest readiness)
         # now execute where they apply, so each is open with a partial proof.
-        # Reopened on the C29 candidate (#231 M2; .claude-pr/m2-scratch/
-        # inventory29.md): 18 rows whose C28/C29 typed facts changed the digest
-        # or whose refusal witness no longer holds; open, proof kept pending.
+        # Reopened on the recorded C29 (#231 M2): 16 rows whose C28/C29 typed
+        # facts changed the digest; open, refusal proof kept pending.
     }
     # Nothing in 15d is closed yet.
     assert not [r for r in inventory["rows"] if r["disposition"] in inv.CLOSED]

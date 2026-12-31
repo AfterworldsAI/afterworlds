@@ -389,6 +389,72 @@ def test_slow_does_not_stack() -> None:
     assert _mastery(again)["result"] == "already_slowed"
 
 
+def test_two_wielders_slows_stand_apart_capped_and_end_on_their_own_edges() -> None:
+    """#231 M2 (equipment.md Slow): a second wielder's Slow is recorded with
+    its own expiry; the same wielder's again adds nothing (it ends at the same
+    edge). Priced, two Slows still cut only 10 ft; each wielder's turn start
+    ends only its own, so no duration is lost."""
+    from afterworlds.pipeline.rpg import mastery
+    from afterworlds.pipeline.rpg.creature_moves import price_creature
+    from afterworlds.services.dnd5e_state.turn import with_effects
+
+    wolf = _creature(hp=40)
+    a = _fighter("club", items=(CLUB,))
+    b = _fighter("club", items=(CLUB,))
+    assert a.subject_id != b.subject_id
+    full = price_creature(wolf)[0].walk_ft
+
+    def hit(by: Any, target: Any) -> tuple[Any, Any]:
+        record = _run(
+            by, target, _proposal(target, CLUB, mastery=True), _dice((15,), (3,))
+        )
+        mine = [e for e in record.sheet_effects if e.subject_id == target.subject_id]
+        return record, with_effects(target, mine)
+
+    first, wolf = hit(a, wolf)
+    second, wolf = hit(b, wolf)
+    again, wolf = hit(a, wolf)
+    assert [_mastery(r)["result"] for r in (first, second, again)] == [
+        "applied",
+        "applied",
+        "already_slowed",
+    ]
+
+    def owners(target: Any) -> list[Any]:
+        return [
+            e.ends.turn.of.subject_id
+            for e in target.stored.state.active_effects or ()
+            if e.source.record_key == "equipment.weapons.slow"
+        ]
+
+    assert owners(wolf) == [a.subject_id, b.subject_id]
+    assert mastery.slow_ft(wolf) == 10
+    assert price_creature(wolf)[0].walk_ft == full - 10
+
+    def begins(who: Any, target: Any) -> Any:
+        holders = {
+            ("character", str(a.subject_id)): a,
+            ("character", str(b.subject_id)): b,
+            ("creature", str(target.subject_id)): target,
+        }
+        edge = _edge(who, "begin", holders, TurnCoordination(next_instance=5))
+        mine = [e for e in edge.sheet_effects if e.subject_id == target.subject_id]
+        return with_effects(target, mine)
+
+    after_a = begins(a, wolf)  # A's Slow ends; B's still stands
+    assert owners(after_a) == [b.subject_id]
+    assert (mastery.slow_ft(after_a), price_creature(after_a)[0].walk_ft) == (
+        10,
+        full - 10,
+    )
+    after_b = begins(b, after_a)
+    assert owners(after_b) == []
+    assert (mastery.slow_ft(after_b), price_creature(after_b)[0].walk_ft) == (
+        0,
+        full,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Turn bounds (contract G2) and other rolls
 # ---------------------------------------------------------------------------

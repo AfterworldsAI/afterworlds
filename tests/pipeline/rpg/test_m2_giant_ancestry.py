@@ -30,7 +30,7 @@ from afterworlds.ingestion.mechanical.representation import (
     DamageType,
     RestKind,
 )
-from afterworlds.models.dnd5e_state import Dnd5eCharacterState
+from afterworlds.models.dnd5e_state import Dnd5eCharacterState, VocabularyChoice
 from afterworlds.models.enums import RollVisibility
 from afterworlds.models.rpg import RollProposal
 from afterworlds.pipeline.rpg import (
@@ -56,6 +56,7 @@ from tests.pipeline.rpg.test_m2_martial import Script, _resolve, _swing, _turn, 
 from tests.pipeline.rpg.test_rage import selected_index
 from tests.pipeline.rpg.test_retaliation import _play
 from tests.pipeline.rpg.test_weapon_attacks import _creature
+from tests.services.dnd5e_state import builders
 
 pytestmark = pytest.mark.skipif(
     not CANDIDATE.exists(), reason="the C28 candidate (review lane) is not here"
@@ -89,6 +90,24 @@ def typed() -> Any:
     return _typed()
 
 
+def ancestry(state: Dnd5eCharacterState, giant: str) -> Dnd5eCharacterState:
+    """*state* as a real Goliath sheet: nothing the builder's Elf granted kept,
+    the Goliath's own walk Speed, and its Giant Ancestry chosen under the
+    Goliath component that states it (``builders.choice``)."""
+    from tests.pipeline.orchestrator.test_m2_species_turns import _swapped
+
+    index = selected_index()
+    state = _swapped(index, state, species_traits.GOLIATH, None)
+    picked = builders.choice(
+        index,
+        "giant-ancestry",
+        species_traits.GOLIATH,
+        "giant_ancestry",
+        VocabularyChoice(vocabulary="giant_ancestry", value=giant),
+    )
+    return state.model_copy(update={"choices": (*(state.choices or ()), picked)})
+
+
 def _goliath(index: Any, giant: str, **spec: Any) -> TurnCharacter:
     made = _character(
         {
@@ -96,7 +115,6 @@ def _goliath(index: Any, giant: str, **spec: Any) -> TurnCharacter:
             "cls": "classes.fighter",
             "level": 2,
             "species": "goliath",
-            "choose": ["giant_ancestry", giant],
             "items": ["equipment.weapons.club"],
             **spec,
         }
@@ -104,14 +122,22 @@ def _goliath(index: Any, giant: str, **spec: Any) -> TurnCharacter:
     hp = made.stored.state.hit_points
     assert hp is not None
     fresh = hp.model_copy(update={"current": 60, "maximum": 60})
+    state = ancestry(made.stored.state, giant).model_copy(update={"hit_points": fresh})
     made = dataclasses.replace(
-        made,
-        stored=dataclasses.replace(
-            made.stored,
-            state=made.stored.state.model_copy(update={"hit_points": fresh}),
-        ),
+        made, stored=dataclasses.replace(made.stored, state=state)
     )
     return dataclasses.replace(made, index=index)
+
+
+@pytest.mark.parametrize(
+    "spec", [{}, {"level": 5, "sub": "classes.fighter.champion"}], ids=["2", "5"]
+)
+def test_the_goliath_sheets_are_legal(typed: Any, spec: dict[str, Any]) -> None:
+    """The sheets these tests play are ones the store admits: nothing
+    reported by validation or readiness."""
+    state = _goliath(typed, "frost_giant", **spec).stored.state
+    assert not validation.validate_character(typed, state)
+    assert not validation.character_readiness(typed, state)
 
 
 def _counter(effects: Any, subject: Any) -> Any:
@@ -199,9 +225,217 @@ def test_frosts_chill_slows_the_target_until_the_goliaths_next_turn(
     assert effect.ends is not None and effect.ends.turn is not None
     assert effect.ends.turn.boundary == "start"
     assert effect.ends.turn.of.subject_id == hero.subject_id
-    # Its Speed reduction is not executed by the mapper: the wolf's moves
-    # are held (as the Slow mastery's), never priced at full Speed.
     assert effect.source.record_key not in mastery.MASTERY_EFFECTS
+    # The wolf's move is priced 10 feet slower (each Speed), not held, until
+    # the start of the Goliath's next turn ends it.
+    from afterworlds.pipeline.rpg.creature_moves import price_creature
+
+    full, _ = price_creature(wolf)
+    slow, _ = price_creature(slowed)
+    assert (slow.walk_ft, slow.held) == (full.walk_ft - 10, None)
+    ended = with_effects(
+        slowed, mastery.expiring(slowed, "begin", mastery.reference(hero), 2)
+    )
+    assert price_creature(ended)[0].walk_ft == full.walk_ft
+    # Untyped reduction: the move stays held, never priced at full Speed.
+    assert species_traits.chill_ft(dataclasses.replace(slowed, index=_c27())) is None
+
+
+def _chill(holder: Any, goliath: TurnCharacter) -> Any:
+    """One expended Frost's Chill from *goliath* standing on *holder*."""
+    found = species_traits.benefit(goliath)
+    assert found is not None and found.option == "frosts_chill"
+    chill = species_traits._bounded_effect  # noqa: SLF001
+    return with_effects(holder, [chill(holder, goliath, None, found)])
+
+
+def test_two_real_hits_chill_twice_and_spend_both_uses(typed: Any) -> None:
+    """Two weapon hits, each answered with Frost's Chill, the second against
+    the already chilled wolf: -20 ft, uses 2 -> 0, and the stacked state
+    survives a round trip."""
+    from afterworlds.models.dnd5e_state import CreatureState
+    from afterworlds.pipeline.rpg.creature_moves import price_creature
+
+    hero, wolf, first, _ = _hit("frost_giant", ["use:frosts_chill"], typed)
+    full = price_creature(wolf)[0].walk_ft
+
+    def landed(subject: Any, record: Any) -> Any:
+        mine = [e for e in record.sheet_effects if e.subject_id == subject.subject_id]
+        return with_effects(subject, mine)
+
+    hero, wolf = landed(hero, first), landed(wolf, first)
+    dice = Script([18, 3, 5], ["use:frosts_chill"])
+    second = _resolve(hero, wolf, _swing(hero, wolf), dice)
+    assert json.loads(second.modifiers_json)["giant_ancestry"]["uses_after"] == 0
+    assert _counter(second.sheet_effects, hero)["expended"] == 2
+    wolf = landed(wolf, second)
+    assert species_traits.chill_ft(wolf) == 20
+    assert price_creature(wolf)[0].walk_ft == full - 20
+    again = CreatureState.model_validate_json(wolf.stored.state.model_dump_json())
+    assert again == wolf.stored.state
+    assert species_traits.hit_rider(landed(hero, second), wolf) is None  # none left
+
+
+@pytest.mark.parametrize(("chills", "zero"), [(3, False), (4, True)])
+def test_chills_that_reach_speed_0_lose_the_dodge_and_stop_a_move(
+    typed: Any, chills: int, zero: bool
+) -> None:
+    """The Speed-0 readers see the stacked chills: Dodge's benefit is lost
+    at Speed 0 (``dodge.lost``), and a mover with no Speed left can't keep
+    going after an Opportunity Attack (``service._can_continue``)."""
+    from afterworlds.pipeline.rpg import dodge
+    from afterworlds.pipeline.rpg.service import _can_continue
+
+    frost, held = _goliath(typed, "frost_giant"), _goliath(typed, "fire_giant")
+    walk = max(int(s.feet or 0) for s in held.stored.state.speeds or ())
+    assert walk == 35  # the Goliath's own Speed
+    for _ in range(chills):
+        held = _chill(held, frost)
+    assert dodge.lost(held) is zero
+    assert _can_continue(held) is not zero
+
+
+def test_each_frosts_chill_reduces_cumulatively_to_a_floor_of_0(typed: Any) -> None:
+    """Codex's SRD interpretation under standing guidance (not an Owner
+    ruling): Frost's Chill prints no limit on repeats (character-origins.md),
+    unlike the Slow mastery (equipment.md), and the no-combining rule is the
+    spells' (spells.md): each expended reduction counts, Speed floored at 0."""
+    from afterworlds.pipeline.rpg.creature_moves import price_creature
+
+    hero, wolf = _goliath(typed, "frost_giant"), _wolf()
+    full = price_creature(wolf)[0].walk_ft
+    assert full == 40
+    chilled = wolf
+    for n in range(1, 6):  # 30, 20, 10, 0, then still 0
+        chilled = _chill(chilled, hero)
+        assert species_traits.chill_ft(chilled) == 10 * n
+        slow = price_creature(chilled)[0]
+        assert (slow.walk_ft, slow.held) == (max(0, full - 10 * n), None)
+
+
+def test_two_goliaths_chills_each_end_on_their_own_goliaths_turn(typed: Any) -> None:
+    from afterworlds.pipeline.rpg.creature_moves import price_creature
+
+    a = _goliath(typed, "frost_giant")
+    b = _goliath(typed, "frost_giant")
+    wolf = _wolf()
+    full = price_creature(wolf)[0].walk_ft
+    both = _chill(_chill(wolf, a), b)
+    assert price_creature(both)[0].walk_ft == full - 20
+    # The start of A's next turn ends A's chill only; B's stands until B's.
+    after_a = with_effects(
+        both, mastery.expiring(both, "begin", mastery.reference(a), 2)
+    )
+    assert price_creature(after_a)[0].walk_ft == full - 10
+    after_b = with_effects(
+        after_a, mastery.expiring(after_a, "begin", mastery.reference(b), 2)
+    )
+    assert price_creature(after_b)[0].walk_ft == full
+    assert species_traits.chill_ft(after_b) == 0
+
+
+def _slow(holder: Any, wielder: Any) -> Any:
+    """The Slow mastery's standing effect from *wielder* on *holder*, as a
+    weapon hit records it (until the start of the wielder's next turn)."""
+    return with_effects(
+        holder, [mastery.new_effect(holder, "slow", wielder, "start", None)]
+    )
+
+
+def test_slow_and_each_chill_reduce_every_speed_and_recover_apart(
+    typed: Any,
+) -> None:
+    """rules-glossary.md "Changes to Your Speeds": each special Speed changes
+    equally (the Ape's Climb). Slow's typed 10 ft counts once, however many
+    Slows stand (equipment.md: it "doesn't exceed 10 feet"), on top of each
+    Frost's Chill (a separate reduction); each ends at its own source's turn."""
+    from afterworlds.pipeline.rpg.creature_moves import price_creature
+    from tests.pipeline.rpg.test_ac1_contributor_comparison import (
+        _creature as creature,
+    )
+
+    frost, a, b = (_goliath(typed, g) for g in ("frost_giant",) * 3)
+    ape = creature({"creature": "animals.ape", "hp": 60})
+    full = price_creature(ape)[0]
+    assert full.climb_ft > 0
+
+    def cut(subject: Any) -> tuple[int, int, Any]:
+        p = price_creature(subject)[0]
+        return full.walk_ft - p.walk_ft, full.climb_ft - p.climb_ft, p.held
+
+    chilled = _chill(ape, frost)
+    assert cut(chilled) == (10, 10, None)
+    merged = _slow(_slow(chilled, a), b)  # two wielders' Slows, one chill
+    assert mastery.slow_ft(merged) == 10
+    assert cut(merged) == (20, 20, None)
+    # A's turn starts: A's Slow ends, B's still caps the Slow at 10.
+    after_a = with_effects(
+        merged, mastery.expiring(merged, "begin", mastery.reference(a), 2)
+    )
+    assert cut(after_a) == (20, 20, None)
+    # B's turn starts: no Slow left; the chill stands until the Goliath's turn.
+    after_b = with_effects(
+        after_a, mastery.expiring(after_a, "begin", mastery.reference(b), 2)
+    )
+    assert (mastery.slow_ft(after_b), cut(after_b)) == (0, (10, 10, None))
+    recovered = with_effects(
+        after_b, mastery.expiring(after_b, "begin", mastery.reference(frost), 2)
+    )
+    assert cut(recovered) == (0, 0, None)
+
+
+def test_an_untyped_slow_keeps_the_move_held(typed: Any) -> None:
+    """A binding that types no Slow rule: the reduction is unknown, so the
+    move stays held rather than priced at full Speed."""
+    from afterworlds.pipeline.rpg.creature_moves import price_creature
+    from afterworlds.pipeline.rpg.movement import EFFECT_HELD
+    from tests.pipeline.rpg.c28_pending import without_families
+
+    untyped = dataclasses.replace(
+        _wolf(), index=without_families(selected_index(), "mastery_effect")
+    )
+    slowed = _slow(untyped, _goliath(typed, "frost_giant"))
+    assert mastery.slow_ft(slowed) is None
+    assert price_creature(slowed)[0].held == EFFECT_HELD
+
+
+def test_frosts_chill_slows_a_chilled_character_on_the_map(typed: Any) -> None:
+    from afterworlds.pipeline.rpg.spatial_turn import price_character
+
+    hero = _goliath(typed, "frost_giant")
+    other = _goliath(typed, "fire_giant")
+    found = species_traits.benefit(hero)
+    assert found is not None
+    chill = species_traits._bounded_effect(other, hero, None, found)  # noqa: SLF001
+    full, slow = price_character(other), price_character(with_effects(other, [chill]))
+    assert full is not None and slow is not None
+    assert (slow[0].walk_ft, slow[0].held) == (full[0].walk_ft - 10, full[0].held)
+
+
+def test_uses_follow_the_proficiency_bonus_and_return_on_a_long_rest(
+    typed: Any,
+) -> None:
+    hero = _goliath(typed, "fire_giant", level=5, sub="classes.fighter.champion")
+    found = species_traits.uses(typed, hero.stored.state, GA)
+    assert found is not None and found.maximum == 3  # Proficiency Bonus 3
+    spent = species_traits.counter(hero.stored.state, found).model_copy(
+        update={"expended": 3}
+    )
+    long = species_traits.rest_reset(typed, spent, RestKind.LONG_REST)
+    short = species_traits.rest_reset(typed, spent, RestKind.SHORT_REST)
+    assert long is not None and long[0] is not None and long[0].expended == 0
+    assert short is not None and short[0] is None
+
+
+def test_hills_tumble_is_not_offered_against_a_huge_target(typed: Any) -> None:
+    from tests.pipeline.rpg.test_ac1_contributor_comparison import (
+        _creature as creature,
+    )
+
+    hill = _goliath(typed, "hill_giant")
+    assert species_traits.hit_rider(hill, _wolf()) is not None  # Medium
+    elephant = creature({"creature": "animals.elephant", "hp": 60})
+    assert species_traits.hit_rider(hill, elephant) is None  # Huge
 
 
 def test_hills_tumble_knocks_a_large_or_smaller_target_prone(typed: Any) -> None:
@@ -267,6 +501,24 @@ def test_stones_endurance_reduces_a_creature_hit_and_spends_a_use(
     defense = json.loads(record.modifiers_json)["hit_defense"]
     assert defense["giant_ancestry"]["uses_after"] == 1
     assert record.reactions_taken[0].subject_id == hero.subject_id
+
+
+@pytest.mark.parametrize("spent", [False, True])
+def test_stones_endurance_is_not_offered_with_its_reaction_spent(
+    typed: Any, spent: bool
+) -> None:
+    hero, wolf = _goliath(typed, "stone_giant"), _creature()
+    attack = _attack(wolf, hero, sees=None)
+    with species_traits.hit_route(attack):
+        found = hit_defense.plan(
+            attack,
+            hero,
+            {},
+            melee=True,
+            reaction_spent=spent,
+            damage_types=[DamageType.PIERCING],
+        )
+    assert (found is None) is spent
 
 
 def test_stones_endurance_is_held_on_any_other_damage(typed: Any) -> None:

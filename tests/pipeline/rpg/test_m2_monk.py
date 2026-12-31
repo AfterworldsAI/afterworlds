@@ -265,6 +265,33 @@ def test_a_resisted_stun_halves_speed_and_gives_the_next_attack_advantage(
     assert halved.held is None and halved.walk_ft == plain.walk_ft // 2
 
 
+def test_a_resisted_stun_halves_before_a_flat_speed_reduction(selected: Any) -> None:
+    """The SRD states no order; Codex's player-favorable interpretation (not
+    an Owner ruling) halves the foe's Speed first, then takes the party's
+    flat reductions in full: a 40-ft wolf, stunned-resisted and Slowed, keeps
+    40 // 2 - 10 = 10 ft (the other order would leave 15)."""
+    from afterworlds.pipeline.rpg import mastery
+
+    monk, wolf = _monk(5, selected), _wolf()
+    record = _resolve(
+        monk, wolf, _punch(monk, wolf, stunning_strike=True), Script([15, 4, 19])
+    )
+    halved = next(
+        ActiveEffect.model_validate_json(e.value_json)
+        for e in record.sheet_effects
+        if e.operation == "apply_effect"
+        and martial.stun_part(ActiveEffect.model_validate_json(e.value_json))
+        == martial.SPEED_HALVED
+    )
+    slow = ActiveEffect.model_validate_json(
+        mastery.new_effect(wolf, "slow", monk, "start", None).value_json
+    )
+    plain, _ = creature_moves.price_creature(wolf)
+    both, _ = creature_moves.price_creature(_holding(wolf, halved, slow))
+    assert plain.walk_ft == 40
+    assert (both.walk_ft, both.held) == (plain.walk_ft // 2 - 10, None)
+
+
 def _holding(creature: Any, *effects: ActiveEffect) -> Any:
     return dataclasses.replace(
         creature,

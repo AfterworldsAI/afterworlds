@@ -24,10 +24,12 @@ from typing import Any
 import pytest
 
 from afterworlds.ingestion.mechanical.representation import (
+    AbilityScore,
     ConditionKind,
     SensoryCapabilityFact,
 )
 from afterworlds.models.dnd5e_state import (
+    AbilityAdjustment,
     FeatSelection,
     GrantSource,
     RecordChoice,
@@ -66,18 +68,50 @@ def _devils(picked: bool = True) -> TurnCharacter:
 
 
 def _ranger(level: int = 18) -> TurnCharacter:
-    return _character({"cls": "classes.ranger", "level": level, "items": CLUB})
+    # A legal sheet records its subclass from level 3 (the SRD's Hunter).
+    return _character(
+        {
+            "cls": "classes.ranger",
+            "level": level,
+            "sub": "classes.ranger.hunter",
+            "items": CLUB,
+        }
+    )
 
 
 def _boon(held: bool = True) -> TurnCharacter:
-    made = _character({"cls": "classes.fighter", "level": 19, "items": CLUB})
+    """A Fighter 19 (Champion), the Epic Boon taken through its level-19
+    Epic Boon feature."""
+    made = _character(
+        {
+            "cls": "classes.fighter",
+            "level": 19,
+            "sub": "classes.fighter.champion",
+            "items": CLUB,
+        }
+    )
     if not held:
         return made
+    state = made.stored.state
     feat = FeatSelection(
         feat_record_key=vision.BOON_OF_TRUESIGHT,
-        source=GrantSource(record_key="classes.fighter"),
+        source=GrantSource(
+            record_key="classes.fighter.epic_boon", component_key="epic_boon"
+        ),
     )
-    return _set(made, feats=(*(made.stored.state.feats or ()), feat))  # type: ignore[no-any-return]
+    # Its Ability Score Increase, recorded as the sheet must (+1 Strength).
+    increase = AbilityAdjustment(
+        ability=AbilityScore.STRENGTH,
+        amount=1,
+        source=GrantSource(
+            record_key=vision.BOON_OF_TRUESIGHT, component_key="ability_score_increase"
+        ),
+    )
+    return _set(  # type: ignore[no-any-return]
+        made,
+        feats=(*(state.feats or ()), feat),
+        ability_adjustments=(*(state.ability_adjustments or ()), increase),
+    )
 
 
 def _recorded(subject: TurnCharacter, sense: str, ft: int, source: str) -> Any:
@@ -173,41 +207,69 @@ def test_devils_sight_defending_against_a_creature_in_magical_darkness_is_held()
     )
 
 
-@pytest.mark.parametrize(
-    ("who", "record", "reach"),
-    [
-        (_ranger, vision.FERAL_SENSES, 30),
-        (_boon, vision.BOON_OF_TRUESIGHT, 60),
-    ],
-)
-def test_a_held_sense_of_the_invisible_is_held_both_ways_within_range_only(
-    who: Any, record: str, reach: int
-) -> None:
-    seer, hidden = who(), _invisible_wolf()
-    _held(record, lambda: _swing(seer, hidden, distance_ft=reach))
-    _held(record, lambda: _swing(seer, hidden))
-    _held(
-        record,
-        lambda: _resolve(
-            _bite(hidden, seer, distance_ft=5),
-            seer,
-            {_key(hidden): hidden},
-            _dice((19,), (3,)),
-        ),
+def test_boon_of_truesight_defending_against_an_invisible_creature_is_held() -> None:
+    """An Invisible creature attacking the holder, at 5 feet or unstated;
+    beyond 60 feet nothing of it is read (the reader matrix)."""
+    seer, hidden = _boon(), _invisible_wolf()
+    for facts in ({"distance_ft": 5}, {}):
+        _held(
+            vision.BOON_OF_TRUESIGHT,
+            lambda f=facts: _bite_at(hidden, seer, **f),  # type: ignore[misc]
+        )
+    assert vision.prose_sight(seer, 61, sees_invisible=True) == ()
+
+
+def test_attacks_existing_holds_already_answer_are_not_reheld() -> None:
+    """At these levels existing holds refuse before any sight is read: the
+    Ranger 18's Superior Hunter's Prey (attacking) and Defensive Tactics
+    (attacked), the Fighter 19's Superior Critical (attacking). Nothing is
+    computed, so Feral Senses and the Boon add no hold there."""
+    ranger, boon = _ranger(), _boon()
+    # Beyond the sources' ranges (sight unchanged): the existing holds answer.
+    far = {"distance_ft": 65, "target_at_aimed_location": True}
+    for call, held in (
+        (lambda: _swing(ranger, _invisible_wolf(), **far), "superior_hunters"),
+        (lambda: _swing(boon, _invisible_wolf(), **far), "superior_critical"),
+    ):
+        detail = _refused_any(call)
+        assert held in detail, detail
+        assert "feral_senses" not in detail and "boon_of_truesight" not in detail
+    # Within 30 feet the Ranger's sight is read first, and Feral Senses holds.
+    _held(vision.FERAL_SENSES, lambda: _swing(ranger, _invisible_wolf(), distance_ft=5))
+    detail = _refused_any(lambda: _bite_at(_invisible_wolf(), ranger, distance_ft=5))
+    assert "feral_senses" in detail or "defensive_tactics" in detail, detail
+
+
+def _bite_at(wolf: Any, seer: TurnCharacter, **facts: Any) -> Any:
+    return _resolve(
+        _bite(wolf, seer, **facts), seer, {_key(wolf): wolf}, _dice((19,), (3,))
     )
-    far = _swing(seer, hidden, distance_ft=reach + 1, target_at_aimed_location=True)
-    assert UNSEEN in _disadvantage(far)
+
+
+def _refused_any(call: Any) -> str:
+    with pytest.raises(AdjudicationRefusal) as caught:
+        call()
+    return caught.value.detail
+
+
+def _advantage(record: Any) -> list[str]:
+    return json.loads(record.modifiers_json)["advantage_sources"]  # type: ignore[no-any-return]
+
+
+UNSEEN_ATTACKER = "play.combat/unseen_attacker"
 
 
 def test_without_the_source_the_same_characters_play_as_before() -> None:
-    for plain in (_ranger(17), _boon(held=False)):
-        assert UNSEEN in _disadvantage(_swing(plain, _invisible_wolf(), distance_ft=5))
-        assert _swing(plain, _mob("animals.wolf"), distance_ft=5).total is not None
+    for plain in (_boon(held=False), _devils(False)):
+        record = _bite_at(_invisible_wolf(), plain, distance_ft=5)
+        assert UNSEEN_ATTACKER in _advantage(record)
 
 
 def test_ordinary_sight_of_a_visible_creature_is_never_held() -> None:
-    for seer in (_devils(), _ranger(), _boon()):
-        assert _swing(seer, _mob("animals.wolf"), distance_ft=5).total is not None
+    for seer in (_devils(), _boon()):
+        record = _bite_at(_mob("animals.wolf"), seer, distance_ft=5)
+        assert UNSEEN_ATTACKER not in _advantage(record)
+    assert _swing(_devils(), _mob("animals.wolf"), distance_ft=5).total is not None
 
 
 @pytest.mark.parametrize(
@@ -221,8 +283,12 @@ def test_a_grant_recorded_as_a_typed_sense_is_computed_not_held(
     who: Any, sense: str, ft: int, source: str
 ) -> None:
     seer = _recorded(who(), sense, ft, source)
-    record = _swing(seer, _invisible_wolf(), distance_ft=5)
-    assert UNSEEN not in _disadvantage(record)
+    assert vision.prose_sight(seer, None) == ()
+    seen = vision.sees(seer, light="bright", distance_ft=5, invisible=True)
+    assert seen == vision.Seen(True, sense)
+    if who is _boon:  # the Ranger's attacks stay held by Defensive Tactics
+        record = _bite_at(_invisible_wolf(), seer, distance_ft=5)
+        assert UNSEEN_ATTACKER not in _advantage(record)
 
 
 # --- the shared reader and checks ------------------------------------------
@@ -231,7 +297,8 @@ def test_a_grant_recorded_as_a_typed_sense_is_computed_not_held(
 @pytest.mark.parametrize(
     ("who", "record", "light", "invisible", "distance", "held"),
     [
-        (_devils, vision.DEVILS_SIGHT, "dim", False, 100, True),  # no Disadv.
+        # Seen either way: only a Perception check reads the obscurement.
+        (_devils, vision.DEVILS_SIGHT, "dim", False, 100, False),
         (_devils, vision.DEVILS_SIGHT, "darkness", False, 50, True),  # no gray
         (_devils, vision.DEVILS_SIGHT, "magical_darkness", False, 120, True),
         (_devils, vision.DEVILS_SIGHT, "magical_darkness", False, 121, False),
@@ -272,13 +339,17 @@ def test_the_shared_reader_holds_only_where_the_source_changes_it(
 
 
 def test_perception_relying_on_sight_is_held_where_it_could_change() -> None:
-    dark = PerceptionSight(light="darkness", distance_ft=20)
-    for seer, record in (
-        (_devils(), vision.DEVILS_SIGHT),
-        (_ranger(), vision.FERAL_SENSES),
-        (_boon(), vision.BOON_OF_TRUESIGHT),
+    # In range each lifts Darkvision's Darkness Disadvantage (Blindsight
+    # sees without physical sight); Devil's Sight lifts Dim Light's too.
+    for seer, record, light, ft in (
+        (_devils(), vision.DEVILS_SIGHT, "darkness", 20),
+        (_devils(), vision.DEVILS_SIGHT, "dim", 100),  # beyond Darkvision's 60
+        (_ranger(), vision.FERAL_SENSES, "darkness", 30),
+        (_ranger(), vision.FERAL_SENSES, "magical_darkness", 20),
+        (_boon(), vision.BOON_OF_TRUESIGHT, "darkness", 20),
     ):
-        _held(record, lambda s=seer: vision.perception_sources(s, dark))  # type: ignore[misc]
+        dark = PerceptionSight(light=light, distance_ft=ft)  # type: ignore[arg-type]
+        _held(record, lambda s=seer, d=dark: vision.perception_sources(s, d))  # type: ignore[misc]
         bright = PerceptionSight(light="bright", distance_ft=20)
         assert vision.perception_sources(seer, bright) == ()
     # Beyond Feral Senses' 30 feet: Darkvision's Disadvantage, as without it.
@@ -292,7 +363,6 @@ def test_perception_relying_on_sight_is_held_where_it_could_change() -> None:
     ("who", "record"),
     [
         (_devils, vision.DEVILS_SIGHT),
-        (_ranger, vision.FERAL_SENSES),
         (_boon, vision.BOON_OF_TRUESIGHT),
     ],
 )
@@ -303,6 +373,18 @@ def test_a_creature_hiding_from_the_holder_is_held_before_any_die(
     refused = _try(seer, _creature_hide(wolf, seer), wolf)
     assert isinstance(refused, AdjudicationRefusal)
     assert record in refused.detail
+
+
+def test_where_existing_sight_already_answers_feral_senses_is_not_held() -> None:
+    """The hide (Darkness, 30 feet): the Ranger's Elf Darkvision already sees
+    the hider, in gray either way, so whether Blindsight sees it changes
+    nothing a hide reads and it refuses as for any Darkvision observer."""
+    for seer in (_ranger(), _ranger(17)):
+        wolf = _mob("animals.wolf")
+        refused = _try(seer, _creature_hide(wolf, seer), wolf)
+        assert isinstance(refused, AdjudicationRefusal)
+        assert "an enemy can see the hider" in refused.detail
+        assert vision.FERAL_SENSES not in refused.detail
 
 
 def test_after_a_same_turn_hide_only_senses_of_the_invisible_are_held() -> None:

@@ -1,12 +1,22 @@
 # M2 Owner route: hands-on runner (#231)
 
-One story, **"M2 Ford"**, played on the **selected release** (`capability.CERTIFIED_RELEASE`, C29 once selected, projection `a79a4d5d-…`), following `../preparation/turns/owner-route.md`. That route document is read only; this runner does not change it.
+One story, **"M2 Ford"**, played on the **selected release** (`capability.CERTIFIED_RELEASE`, C29, projection `a79a4d5d-…`), following `../preparation/turns/owner-route.md`. That route document is read only; this runner does not change it.
 
 **This is not M2 acceptance.**
 * The runner reports what the selected release does today.
 * Each step the release refuses is marked **BLOCKED**, quoting the refusal word for word.
 * A run with any blocked step ends `ROUTE NOT COMPLETE` and exits 1.
-* M2 stays open through the real Duet flight, which is separate.
+* This route plays no flight. Flight is live on Duet's merged #267 geometry and covered by its own tests; it still needs the Owner's and the joint flight tests ([../README.md](../README.md)). M2 stays open through them.
+
+## Current evidence (local logs, not acceptance)
+
+Both runs used the integrated working tree on 31 Dec, 14:03–14:09, with the #267 integration, the Fighter's half-Speed moves, the Goliath work and the phase-4 flight edits present. Nobody on the route reaches Champion (Fighter 3) or Tactical Shift (Fighter 5), so the half-Speed moves are never offered here. Both logs are under `.claude-pr/m2-owner/`, not in the repo.
+
+* **Terminal:** `terminal-integration.log` reports 105 checks passed, none failed or unchecked, and 0 blocked steps.
+* **Browser:** `browser-integration.log` reports 126 checks passed in the built app, none failed or unchecked, and 0 blocked steps; the Playwright spec passed.
+* The one refusal in each log is E2-HOLD, the expected Goblin Boss refusal.
+* They supersede the earlier merged-#267 runs (`terminal267.log`, `browser267.log`).
+* **Still to run:** the full gates, CI and Codex review on the milestone PR's head, and the Owner's playtest.
 
 ## Running it
 
@@ -46,7 +56,7 @@ Double-click `play-m2.cmd`, or run:
 | E2-HOLD | Expected refusal, kept as a regression: the party attacks a lone Goblin Boss. | The attack is refused before any die. The precise cause is its Redirect Attack Reaction, an existing M4 creature-Reaction gap (#231 milestone 4). The GameMaster ends that encounter and no XP is awarded. |
 | POT | The GameMaster grants the camp's **Potion of Healing** to Brakka (`item_grant`). | Delivered; Brakka holds it (backend read). |
 | E2 | Goblin camp, **alternate roster**: six Goblin Warriors (6 × 50 = 300 XP), replacing the route's Goblin Boss (200) and 2 Warriors (Codex review, 31 Dec 03:21). **Wren Helps Oska** against a goblin, and Oska's attack uses it. Goblin F hits Brakka. Brakka then uses **Second Wind** (your d10; default 1) and, on a later turn, drinks the **Potion** as his Bonus Action. | +100 each, the same as the route's camp. The Help effect is held on the foe for Oska, then spent by his attack. Second Wind heals and spends its use. The Potion heals and is used up. The party, thresholds and order are unchanged. |
-| LR1 | Long Rest: Brakka (gains Heroic Inspiration), then Oska. | Delivered. Hit Points are restored and the Second Wind use returns. |
+| LR1 | Long Rest: Brakka (gains Heroic Inspiration), then Oska. | Delivered. Hit Points are restored and the Second Wind use returns. A Long Rest's other restorations (temporary Hit Points, a reduced maximum, spent Hit Point Dice, a reduced score) are proved in product tests, not on this route. |
 | E3, E4, E5 | Wolf pack, Goblin scouts, Frog in the reeds. | +100, +33 and +16: totals 266, 299 and 315. |
 | Q1 | At 299 XP, no level is offered and Level up is refused naming 300 and 299. | Delivered on C29. |
 | A2F, A2R/A2B | Level 2: Brakka (fixed, max 20), Wren (rolled, max 13), Oska (fixed, max 23). | Delivered on C29. |

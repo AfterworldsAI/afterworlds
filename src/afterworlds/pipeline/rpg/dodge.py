@@ -190,7 +190,17 @@ def lost(subject: TurnSubject) -> bool:
         raise _refuse(
             RefusalKind.MISSING_STATE, "the dodger's conditions can't be read"
         )
-    return moved.walk_ft == 0
+    from afterworlds.pipeline.rpg import species_traits
+
+    # #231 M2: Frost's Chills and Slow add up and can bring the Speed to 0.
+    cut = species_traits.speed_cut_ft(subject)
+    if cut is None:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            "a Speed reduction stands (Frost's Chill or Slow) that the release "
+            "doesn't type",
+        )
+    return moved.walk_ft - cut <= 0
 
 
 def _require_typed(subject: TurnSubject) -> None:

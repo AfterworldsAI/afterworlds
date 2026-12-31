@@ -153,6 +153,7 @@ from afterworlds.pipeline.rpg.capability import (
     RefusalKind,
 )
 from afterworlds.pipeline.rpg.config import (
+    ADJUDICATION_CLARIFICATION_MAX_TOKENS,
     ADJUDICATION_MAX_ROLLS_PER_TURN,
     ADJUDICATION_MAX_TOKENS,
     AdjudicationConfig,
@@ -1676,7 +1677,11 @@ def _can_continue(mover: TurnCharacter) -> bool:
         limited = under_conditions(profile, mover)
     except RulesChanged:
         return False
-    return limited is not None and limited.walk_ft > 0
+    from afterworlds.pipeline.rpg import species_traits
+
+    # #231 M2: Frost's Chills and Slow add up (None: untyped, unreadable).
+    cut = species_traits.speed_cut_ft(mover)
+    return limited is not None and cut is not None and limited.walk_ft > cut
 
 
 def _keep_going(
@@ -1890,6 +1895,16 @@ class _CountingDice:
             None if method is None else method(self._inner, contest_id)
         )
         return found
+
+
+def _refuse_cut_off(result: Any) -> None:
+    """#231 M2: an answer the provider stopped at its output limit may be a
+    prefix that still validates (a ``rolls`` array missing its last
+    proposals). Refused before it is read, so nothing it names is applied."""
+    if getattr(result, "truncated", False) is True:  # stand-ins may lack it
+        raise AdjudicationPassError(
+            "the GameMaster's answer was cut off at the output limit"
+        )
 
 
 def _summed(usage: AdjudicationPassResult, result: Any) -> AdjudicationPassResult:
@@ -2126,7 +2141,9 @@ def _decisions_offered(proposals: list[RollProposal]) -> None:
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,
                 "a hidden melee attack by the acting character could not offer its "
-                "knockout decision without revealing the hit",
+                "knockout decision (or Remarkable Athlete's move) without "
+                "revealing the hit: its own melee attacks are never hidden, so "
+                "propose it shown",
             )
 
 
@@ -2467,6 +2484,7 @@ class RpgAdjudicationPassService:
                     )
                 ],
                 "forced_tool_name": DETERMINE_REDUCTION_TOOL_NAME,
+                "max_output_tokens": ADJUDICATION_CLARIFICATION_MAX_TOKENS,
             }
         )
         try:
@@ -2477,6 +2495,7 @@ class RpgAdjudicationPassService:
             raise AdjudicationPassError(
                 f"Adjudication provider call failed: {exc}"
             ) from exc
+        _refuse_cut_off(result)
         part = next(
             (
                 p
@@ -2779,6 +2798,7 @@ class RpgAdjudicationPassService:
             raise AdjudicationPassError(
                 f"Adjudication provider call failed: {exc}"
             ) from exc
+        _refuse_cut_off(result)
 
         tool_parts = [
             p for p in result.content_parts if isinstance(p, ProviderToolCallPart)
@@ -3000,6 +3020,7 @@ class RpgAdjudicationPassService:
 
         moved_at: list[int] = []  # each creature_moves plan's operation
         pushes: grapple_moves.Pushes = {}  # #231 M2 P1-04, by operation
+        unpushable: dict[int, str] = {}  # grapple_moves.offer_gates
         withdraws: dict[int, Any] = {}  # #231 M2 party lane (.withdraw)
 
         def finished(done: AdjudicationPassResult) -> AdjudicationPassResult:
@@ -3033,6 +3054,14 @@ class RpgAdjudicationPassService:
                             *grapple_moves.kept(pushes, done.proposals),
                         ),
                         "proposals": grapple_moves.with_ends(done.proposals, pushes),
+                    }
+                )
+            if unpushable and done.sequence is not None:
+                done = done.model_copy(
+                    update={
+                        "sequence": replace(
+                            done.sequence, unpushable=tuple(sorted(unpushable.items()))
+                        )
                     }
                 )
             if withdraws and done.sequence is None:
@@ -3181,36 +3210,53 @@ class RpgAdjudicationPassService:
                 if hero_move is not None
                 else grapple_moves.intended_leg(base) if triggers else None
             )
+            legs = [
+                *((hero_leg,) if hero_leg is not None else ()),
+                *(
+                    grapple_moves.leg_of(
+                        prepared.moves[i].after, prepared.moves[i].outcome
+                    )
+                    for i in sorted(prepared.moves)
+                ),
+            ]
+            grapple_moves.check_drag_levels(legs)
             grapple_moves.check_ranges(
-                [
-                    *((hero_leg,) if hero_leg is not None else ()),
-                    *(
-                        grapple_moves.leg_of(
-                            prepared.moves[i].after, prepared.moves[i].outcome
-                        )
-                        for i in sorted(prepared.moves)
-                    ),
-                ],
+                legs,
                 sheet,
                 prepared.subjects,
                 read=grapple_moves.reader(self._subject_loader, story_id),
                 released=grapple_moves.released_in(prepared.proposals),
             )
         if any(grapple_moves.push_of(p) for p in prepared.proposals):
+            shovers = {
+                i: SubjectReference(
+                    kind="character",
+                    subject_id=_resolver_of(p, sheet, prepared.subjects)[0].subject_id,
+                )
+                for i, p in enumerate(prepared.proposals)
+                if grapple_moves.push_of(p) is not None
+            }
+            # #231 M2: a Retaliation way's push, judged as the Turn pauses and
+            # kept with its sequence; only a chosen one is ever made.
+            unpushable.update(
+                grapple_moves.offer_gates(
+                    prepared.proposals,
+                    0,
+                    shovers,
+                    creature_moves,
+                    prepared.moves,
+                    everyone={
+                        ("character", str(sheet.subject_id)): sheet,
+                        **prepared.subjects,
+                    },
+                    read=grapple_moves.reader(self._subject_loader, story_id),
+                )
+            )
             pushes.update(
                 grapple_moves.plan_pushes(
                     prepared.proposals,
                     0,
-                    {
-                        i: SubjectReference(
-                            kind="character",
-                            subject_id=_resolver_of(p, sheet, prepared.subjects)[
-                                0
-                            ].subject_id,
-                        )
-                        for i, p in enumerate(prepared.proposals)
-                        if grapple_moves.push_of(p) is not None
-                    },
+                    shovers,
                     creature_moves,
                     prepared.moves,
                     (
@@ -3235,8 +3281,9 @@ class RpgAdjudicationPassService:
             )
         from afterworlds.pipeline.rpg import withdraw
 
-        if any(withdraw.route_of(p) for p in prepared.proposals):
-            # #231 M2 party lane: each Withdraw planned before any die.
+        if any(withdraw.stated(p) or withdraw.may_offer(p) for p in prepared.proposals):
+            # #231 M2 party lane: each Withdraw (and AC3 Fighter half-Speed
+            # move) planned before any die; an unnamed one on a map refused.
             withdraws.update(
                 withdraw.plan_turn(
                     prepared.proposals,
@@ -3633,6 +3680,7 @@ class RpgAdjudicationPassService:
                 ],
                 "tool_definitions": [_SUNLIGHT_TOOL_DEF],
                 "forced_tool_name": DETERMINE_SUNLIGHT_TOOL_NAME,
+                "max_output_tokens": ADJUDICATION_CLARIFICATION_MAX_TOKENS,
             }
         )
         try:
@@ -3643,6 +3691,7 @@ class RpgAdjudicationPassService:
             raise AdjudicationPassError(
                 f"Adjudication provider call failed: {exc}"
             ) from exc
+        _refuse_cut_off(result)
         usage = _summed(usage, result)
         part = next(
             (
@@ -3705,6 +3754,7 @@ class RpgAdjudicationPassService:
                 ],
                 "tool_definitions": [_CHOICE_TOOL_DEF],
                 "forced_tool_name": DECIDE_CHOICE_TOOL_NAME,
+                "max_output_tokens": ADJUDICATION_CLARIFICATION_MAX_TOKENS,
             }
         )
         try:
@@ -3715,6 +3765,7 @@ class RpgAdjudicationPassService:
             raise AdjudicationPassError(
                 f"Adjudication provider call failed: {exc}"
             ) from exc
+        _refuse_cut_off(result)
         usage = _summed(usage, result)
         part = next(
             (
@@ -3881,6 +3932,7 @@ class RpgAdjudicationPassService:
                 ],
                 "tool_definitions": [_REACTION_TOOL_DEF],
                 "forced_tool_name": DECIDE_REACTION_TOOL_NAME,
+                "max_output_tokens": ADJUDICATION_CLARIFICATION_MAX_TOKENS,
             }
         )
         try:
@@ -3891,6 +3943,7 @@ class RpgAdjudicationPassService:
             raise AdjudicationPassError(
                 f"Adjudication provider call failed: {exc}"
             ) from exc
+        _refuse_cut_off(result)
         usage = _summed(usage, result)
         part = next(
             (
@@ -4681,11 +4734,14 @@ class RpgAdjudicationPassService:
         unreached: frozenset[str] = frozenset(),
         ends: frozenset[str] = frozenset(),
         barring: frozenset[str] = frozenset(),
+        unpushable: Mapping[int, str] | None = None,
     ) -> list[WriterAdjudicationView]:
         """Resolve the prepared operations in order; return their Writer
-        views. *records* holds what is already resolved: those operations are
-        folded from their records, never resolved again, and every newly
-        resolved one is appended. A sequence pause
+        views. *unpushable*: the Retaliation ways whose push couldn't be made
+        as the Turn paused (``SequenceStart.unpushable``); one chosen is
+        refused before its die. *records* holds what is already resolved:
+        those operations are folded from their records, never resolved
+        again, and every newly resolved one is appended. A sequence pause
         (:class:`~.models.PlayerInputRequired`) passes through, leaving
         *records* as resolved so far.
 
@@ -4820,6 +4876,7 @@ class RpgAdjudicationPassService:
                     gm_cheating,
                     dice_service,
                     operation,
+                    (unpushable or {}).get(index),
                 )
                 records.append(record)
             elif reactions.is_offer(proposal) and (
@@ -4945,6 +5002,18 @@ class RpgAdjudicationPassService:
                 record = records[index] = record.model_copy(
                     update={
                         "sheet_effects": grapple_ops.ended(
+                            record.sheet_effects, current, current_subjects
+                        )
+                    }
+                )
+                # #231 M2: a condition this operation applies that brings a
+                # standing trait's typed early end (Draconic Flight's
+                # Incapacitated) records that end with it, on every path.
+                from afterworlds.pipeline.rpg import species_traits
+
+                record = records[index] = record.model_copy(
+                    update={
+                        "sheet_effects": species_traits.ended_in(
                             record.sheet_effects, current, current_subjects
                         )
                     }
@@ -5212,6 +5281,7 @@ class RpgAdjudicationPassService:
         gm_cheating: bool,
         dice_service: DiceService,
         operation: Callable[[int, bool], AbstractContextManager[None]] | None,
+        unpushable: str | None = None,
     ) -> ResolvedAdjudicationRecord:
         """The Sojourner's Retaliation (CRD Issue 15d, #231 Owner choice A),
         judged on the state the creature's operation left: not triggered (no
@@ -5241,6 +5311,15 @@ class RpgAdjudicationPassService:
         def strike(
             scope: Callable[[int, bool], AbstractContextManager[None]] | None,
         ) -> ResolvedAdjudicationRecord:
+            if unpushable is not None:
+                # #231 M2: this way's push couldn't be made as the Turn paused
+                # (grapple_moves.offer_gates): refused before its die, so the
+                # whole answer rolls back and the Sojourner chooses again. The
+                # why stays in the sequence's plan: it may name what's hidden.
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    "that Shove can't push here now; choose another way",
+                )
             record, skipped = self._resolve_one(
                 proposal,
                 index,

@@ -338,22 +338,17 @@ def price_creature(creature: TurnCreature) -> tuple[MoverProfile, MovementRules]
     # #231 M2 martial: a resisted Stunning Strike's Advantage changes no
     # Speed, and its "Speed halved" halves each Speed until it ends.
     parts = [martial.stun_part(e) for e in state.active_effects or ()]
-    from afterworlds.pipeline.rpg import hazards
+    from afterworlds.pipeline.rpg import hazards, species_traits
     from afterworlds.pipeline.rpg.mastery import EXECUTED_INSTANCES
 
     if hazards.speed_zero(creature):
         # #231 M2 gear: Caltrops' typed Speed 0 until its typed turn edge.
         limited = replace(limited, walk_ft=0, swim_ft=0, climb_ft=0, fly_ft=0)
-    if any(
-        e.source.record_key not in _NOT_SPEED
-        and part not in (martial.SPEED_HALVED, martial.NEXT_ATTACK_ADVANTAGE)
-        # #231 M2 gear: carried light, coatings, Burning, hazards: no Speed.
-        and not e.instance_id.startswith(EXECUTED_INSTANCES)
-        for e, part in zip(state.active_effects or (), parts, strict=True)
-    ):
-        # A spell or feature in effect may change Speed and is not executed.
-        limited = replace(limited, held=EFFECT_HELD)
-    elif martial.SPEED_HALVED in parts:
+    if martial.SPEED_HALVED in parts:
+        # The SRD states no order for halving and flat reductions. Codex's
+        # interpretation (not an Owner ruling), the player-favorable default
+        # for a foe: halve first (round down), then subtract, so the party's
+        # flat reductions keep their full value (30 -> 15 -> 5 with 10 ft off).
         limited = replace(
             limited,
             walk_ft=limited.walk_ft // 2,
@@ -361,6 +356,25 @@ def price_creature(creature: TurnCreature) -> tuple[MoverProfile, MovementRules]
             climb_ft=limited.climb_ft // 2,
             fly_ft=limited.fly_ft // 2,
         )
+    # #231 M2: each typed Frost's Chill, and a typed Slow once, reduce each
+    # Speed by their feet.
+    cut = species_traits.speed_cut_ft(creature)
+    if cut:
+        limited = species_traits.chilled(limited, cut)
+    if any(
+        e.source.record_key not in _NOT_SPEED
+        and not (
+            cut is not None
+            and (e.source.record_key, e.source.component_key)
+            in species_traits.SPEED_CUTS
+        )
+        and part not in (martial.SPEED_HALVED, martial.NEXT_ATTACK_ADVANTAGE)
+        # #231 M2 gear: carried light, coatings, Burning, hazards: no Speed.
+        and not e.instance_id.startswith(EXECUTED_INSTANCES)
+        for e, part in zip(state.active_effects or (), parts, strict=True)
+    ):
+        # A spell or feature in effect may change Speed and is not executed.
+        limited = replace(limited, held=EFFECT_HELD)
     return limited, load_rules(lookup_from_index(creature.index))
 
 

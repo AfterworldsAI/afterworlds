@@ -17,7 +17,7 @@
 * **Comparison with the reviewed preview:** no differences outside acceptance. Only the four touched batches' rule (4), and records' and review-unit records' reviewer and time (7364 and 1121), differ. The 20 untouched batches equal C28's in batches, records, review-unit records and schema anchors. C28 is unchanged (`344bb8a8…`).
 * **Checked independently** by `check_followup.py` in this folder (store-free; see "Reproduce" below): all 18 checks are true, run by Codex and again by the recording session.
 * **Selection:** C28 was added to `SUPERSEDED_ORACLE_SHA256`; `oracle.py` is now `2d1bb89e1b7b417713dd121b72a5869ff94214d4ed0b3b5b3fe2be78f5454e35`. Packaging, README and pins moved, and the schema-41 controls and `tests/ingestion/mechanical/test_c29_schema41_facts.py` were added.
-* **Expected and owned elsewhere:** `capability.CERTIFIED_RELEASE` still names recorded C28 (`23788f18-…`), and the approval excludes the runtime adapter. So runtime suites gated on certification refuse with `incompatible_certification` until the certification lane moves it to `a79a4d5d-…` under its own authority.
+* **Expected and owned elsewhere (at the time of recording; historical):** `capability.CERTIFIED_RELEASE` still names recorded C28 (`23788f18-…`), and the approval excludes the runtime adapter. So runtime suites gated on certification refuse with `incompatible_certification` until the certification lane moves it to `a79a4d5d-…` under its own authority. *Since then, `CERTIFIED_RELEASE` names C29; for current status see [../README.md](../README.md).*
 
 ## Authority
 

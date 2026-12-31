@@ -2826,6 +2826,35 @@ def certify_grapple(index: AuthorityIndex) -> dict[str, str]:
     )
 
 
+#: #231 M2 (#267): a Sojourner's flight on the map (:mod:`.flight`). The
+#: Sojourner's own move is no manifest operation, and ``creature_move`` pins
+#: a GameMaster creature's walk alone, so a flight certifies this pinned set
+#: where it is consumed (priced, or fallen from): the walking procedure it
+#: rides on (:data:`.movement.CITATIONS`, the move's fingerprint) and every
+#: component of the three flight records (Flying, Fly Speed, Hover).
+#: Pinned on C29 (``.claude-pr/m2-hero/flightcert/``).
+FLIGHT_RECORDS: tuple[str, ...] = (
+    "glossary.flying",
+    "glossary.fly_speed",
+    "glossary.hover",
+)
+FLIGHT_FINGERPRINT = "5c9e7804fe1039a86bfdbffee2d1913fb8ec308bf2abcba3caa1697743f04e1b"  # noqa: E501  # pragma: allowlist secret
+
+
+def flight_governing(index: AuthorityIndex) -> Iterable[tuple[str, str]]:
+    """Every component governing a Sojourner's flight."""
+    yield from _movement_procedure()
+    yield from _every_component(index, FLIGHT_RECORDS)
+
+
+def certify_flight(index: AuthorityIndex) -> dict[str, str]:
+    """The provenance of a flight's rules under *index*, or a typed refusal
+    (another release, an absent rule, or one an override changed)."""
+    return _certify_pinned(
+        index, "a flight's rules", "flight", flight_governing(index), FLIGHT_FINGERPRINT
+    )
+
+
 def _certify_pinned(
     index: AuthorityIndex,
     what: str,

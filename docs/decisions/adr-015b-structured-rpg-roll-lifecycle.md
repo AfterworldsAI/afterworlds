@@ -1491,6 +1491,27 @@ that may be several Turns away. So, for a sequence that carries a move continuat
 A sequence with no continuation and no Reaction has no checkpoint before its final delivery, so every
 sequence Groups 1 to 17 describe behaves exactly as today.
 
+*Implementation note (#231 M2, flight loss at a checkpoint; engineering under 15b-50, not a new
+decision).* A flier that a hit at a move's pause knocks down (Prone, Incapacitated, death, or a lost Fly
+Speed) falls on that same checkpoint Turn, never the next. The fall is one more operation in the same
+sequence's ledger: the operation after the move's resolved proposals (`SequenceStart.landed`, stored as
+the plan's `landed` flag). Its die, if any, is drawn once, under that operation, when the pause is
+recorded. The checkpoint applies and audits it with the move's events, before the Writer narrates the
+hit, the fall and "Keep going?". No second sequence is opened and no Turn is charged. The rest of the
+move lapses: the resume it asks for delivers nothing further (no move while grounded), and a retry,
+reload or second resume finds the fall applied and draws no die again. A fall at the pause that would
+itself ask the Sojourner a question (their own die in player-rolls mode, or a reroll offer) refuses
+by name, because the pause already asks one.
+
+The same applies at every later delivery of the sequence. A later hit, on a resumed move's later
+pause or on its final delivery, that brings the flier down lands it on that Turn, as the same
+operation. Its die is put on the ledger in one intermediate transaction before narration
+(`ActionResolutionService.land`, compare-and-set on the sequence revision). A blocked or failed
+narration rolls back the Turn's effects but keeps the die, as an event outside any applied mark, and
+the retry serves it and draws nothing. The Turn's checkpoint (marking the plan `landed`) or the
+final delivery applies and audits it once. A fall with no die leaves no event; its Turn applies it,
+and the checkpoint's mark records that the flier is down.
+
 **Decision (15b-51): what a GameMaster-controlled creature knows when it moves (Owner, 2026-12-01).**
 A GameMaster-controlled creature moving on the map knows the terrain of its own domain: it plans its
 route with hidden pits and the like known to it. It does not know where the party's members are, or
@@ -1767,8 +1788,20 @@ projection `a79a4d5d-4490-53f1-8bd1-ae890ea198fa`). The single M2 bump moves bot
 grapple rule set, and the vision, hiding and Tremorsense rows on `contest`, `creature_attack`,
 `difficulty_check` and `weapon_attack`. The adapter moves for M2's runtime: classed companions and
 the martial features they execute. C29 itself moved no governing set: it types only creature Senses,
-which are certified per read. The prompt is v57 (v56, plus the engine-added Unarmed Strike ways of a
-Retaliation offer), which this branch changes from `main`. No 15b decision is amended by this note. The
+which are certified per read. The same `-25` / `-34` cover the hero's flight certificate, with no
+further bump. A hero's map move is no manifest operation, and `creature_move`'s pin names no flight
+record. So a pinned `flight` set outside the manifest, like the grapple and fall sets, governs it:
+`capability.certify_flight`, pinned on C29 (`5c9e7804…`). It covers 24 components: the walking
+procedure (`movement.CITATIONS`) plus every component of `glossary.flying`, `glossary.fly_speed` and
+`glossary.hover`. It is checked when a hero's Fly Speed is priced and before a flier's stays-up or
+falls decision. Its fingerprint is recorded on a fall from flight. The checkpoint change, where a
+flier knocked down at a move's pause falls on that same checkpoint Turn as one more operation of the
+sequence, is engineering under 15b-50; see the implementation note under 15b-50. It moves no version
+and amends no decision. The prompt is v58: the Fighter's
+half-Speed moves, Remarkable Athlete after a Critical Hit and Tactical Shift after Second Wind. On a
+map, the squares or an advance decline are given before any die; the move is asked at that moment. Its
+history keeps v57 (v56, plus the engine-added Unarmed Strike ways of a Retaliation offer). This branch
+changes the prompt from `main`. No 15b decision is amended by this note. The
 amendments M-2 above remain proposed pending Owner merge. See `issue-15d-srd-playability.md`, "M2
 (issue #231, milestone 2): martial party".
 

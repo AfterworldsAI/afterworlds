@@ -812,6 +812,23 @@ def _sees_in_gray(record: ResolvedAdjudicationRecord) -> bool:
     )
 
 
+def _off_map_move(record: ResolvedAdjudicationRecord) -> str:
+    """#231 M2 AC3: a Fighter's half-Speed move taken off the map, told to
+    the Writer (a mapped one is the movement ledger's); else ``""``."""
+    from afterworlds.pipeline.rpg import athlete
+
+    found = athlete.taken(record)
+    if found is None:
+        return ""
+    feature, moved = found
+    if moved.get("result") != "moved" or not moved.get("off_map"):
+        return ""
+    return (
+        f". {feature.name}: they move up to {moved['up_to_ft']} feet without "
+        "provoking Opportunity Attacks"
+    )
+
+
 def _with_damage(
     summary: str, record: ResolvedAdjudicationRecord, actor: UUID | None
 ) -> str:
@@ -2568,7 +2585,8 @@ class D20RulesSystemAdapter:
                 visibility=record.visibility,
                 player_facing_summary=_with_damage(
                     initiative_line(record, actor) or label, record, actor
-                ),
+                )
+                + _off_map_move(record),
                 total=None,
                 dc=None,
                 outcome=None,
@@ -2593,6 +2611,7 @@ class D20RulesSystemAdapter:
                 ". In the Darkness whoever sees by Darkvision sees only shades "
                 "of gray: describe no color they could tell apart"
             )
+        summary += _off_map_move(record)
 
         return WriterAdjudicationView(
             check_label=label,

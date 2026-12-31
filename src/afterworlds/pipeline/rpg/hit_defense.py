@@ -746,9 +746,11 @@ def _redirect(
         # (what it earned, and a waiting Uncanny Metabolism, count it).
         return (), {"offered": False, "focus_left": left, "rest_unsettled": True}
     secret = plan.hidden and plan.hero
-    # shortcut: a hidden hit's question names no damage type, so its redirect
-    # takes the attack's first type; offer each type there too once a hidden
-    # question can name one without revealing the roll.
+    # A hidden hit's question names no damage type (Owner ruling A), so the
+    # player picks only the creature; the type is then the attack's type that
+    # deals it the most (ties: first in order), as the reduction is spread
+    # where it saves the defender most: the source names no choice, and that
+    # one favours the redirecting Monk.
     pairs = [(c, t) for c in plan.redirect for t in (types[:1] if secret else types)]
     # Ids by position: no creature id or damage type in what the player sees.
     options = [
@@ -827,6 +829,17 @@ def _redirect(
         + _modifier(defender, AbilityScore(str(redirect.damage_plus_ability))),
     )
     relentless = plan.actor == sid and isinstance(creature, TurnCharacter)
+    if secret and len(types) > 1:
+        # Pure reads; each type was checked against this creature before any
+        # die (:func:`_redirect_check`).
+        damage_type = max(
+            types,
+            key=lambda t: take_damage(
+                creature, amount, t, critical=False, relentless=relentless
+            ).taken,
+        )
+        record["damage_type"] = damage_type.value
+        record["damage_type_chosen_by"] = "most_damage"
     taken = take_damage(
         creature, amount, damage_type, critical=False, relentless=relentless
     )

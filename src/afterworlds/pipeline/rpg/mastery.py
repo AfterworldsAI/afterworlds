@@ -94,6 +94,39 @@ EXECUTED_INSTANCES = (
 )
 
 
+#: The Slow mastery's standing effect, as :func:`new_effect` records it.
+SLOW_SOURCE = (_SLOW, "slow")
+
+
+def slow_ft(subject: TurnSubject) -> int | None:
+    """The Slow mastery's Speed reduction on *subject*: 0 when none stands;
+    its typed reduction per standing Slow, never past its typed maximum
+    (equipment.md: hit several times, the reduction doesn't exceed 10 ft);
+    ``None`` when one stands but the binding types neither."""
+    standing = sum(
+        (e.source.record_key, e.source.component_key) == SLOW_SOURCE
+        for e in subject.stored.state.active_effects or ()
+    )
+    if not standing:
+        return 0
+    if subject.index is None:
+        return None
+    from afterworlds.ingestion.mechanical.representation import MasteryEffectFact
+    from afterworlds.pipeline.rpg.defense import facts_of
+
+    rules = [
+        f
+        for f in facts_of(subject.index, *SLOW_SOURCE)
+        if isinstance(f, MasteryEffectFact)
+    ]
+    if len(rules) != 1:
+        return None
+    per, most = rules[0].speed_reduction_ft, rules[0].maximum_reduction_ft
+    if not (isinstance(per, int) and per > 0 and isinstance(most, int) and most > 0):
+        return None
+    return min(per * standing, most)
+
+
 def other_effects(subject: TurnSubject) -> tuple[ActiveEffect, ...]:
     """*subject*'s active effects that are not a reviewed mastery effect."""
     return tuple(

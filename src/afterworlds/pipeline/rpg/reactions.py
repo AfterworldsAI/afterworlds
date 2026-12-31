@@ -260,12 +260,18 @@ def along(
     mover: Token,
     travelled: Sequence[Square],
     surfaces: tuple[tuple[Square, int], ...] = (),
+    z_ft: Sequence[int] = (),
 ) -> list[Token]:
     """*mover* where it is at each square of *travelled*, as high as the move
     has it there: on the surface it stands on, or over a pit it jumps. The
-    party steps onto a pit it hasn't found as onto floor."""
+    party steps onto a pit it hasn't found as onto floor. A flight's heights
+    (*z_ft*, from its start: ``MoveIntent.z_ft``) are where it flies."""
     known = heights.as_told(snap) if mover.side == PARTY else snap
-    at = heights.crossing_heights(known, mover, travelled, dict(surfaces))
+    at = (
+        tuple(z_ft[: len(travelled)])
+        if z_ft
+        else heights.crossing_heights(known, mover, travelled, dict(surfaces))
+    )
     return [
         heights.at_height(snap, mover, s, z) for s, z in zip(travelled, at, strict=True)
     ]
@@ -550,6 +556,7 @@ def opportunity_triggers(
     creatures: dict[str, TurnCreature],
     opened: tuple[tuple[int, str], ...] = (),
     surfaces: tuple[tuple[Square, int], ...] = (),
+    z_ft: Sequence[int] = (),
 ) -> tuple[OpportunityTrigger, ...]:
     """Every Opportunity Attack the move along *travelled* (the squares it
     passes, in order, from where it starts) triggers, ordered by where it
@@ -558,7 +565,8 @@ def opportunity_triggers(
     creature was not read refuses. *opened* holds each door the move opens,
     with the travelled square from which it stands open: sight and light are
     judged as the scene stands when the attack happens. *surfaces* is the
-    move's own (``MoveIntent.surfaces``): reach and sight count height."""
+    move's own (``MoveIntent.surfaces``), *z_ft* a flight's heights: reach
+    and sight count height (R10: straight up out of reach provokes)."""
     encounter = document.encounter
     if encounter is None or disengage or len(travelled) < 2:
         return ()
@@ -568,7 +576,7 @@ def opportunity_triggers(
     order = [e.subject for e in encounter.order]
     if _has(mover, ConditionKind.INVISIBLE):
         return ()
-    path = along(snap, moving, travelled, surfaces)
+    path = along(snap, moving, travelled, surfaces, z_ft)
     found: list[tuple[int, int, OpportunityTrigger]] = []
     for token_id, subject in creature_tokens(snap).items():
         token = snap.token(token_id)
@@ -752,6 +760,7 @@ def ready_triggers(
     creatures: dict[str, TurnCreature],
     opened: tuple[tuple[int, str], ...] = (),
     surfaces: tuple[tuple[Square, int], ...] = (),
+    z_ft: Sequence[int] = (),
 ) -> tuple[OpportunityTrigger, ...]:
     """Every readied attack a GameMaster creature holds that the move along
     *travelled* sets off (ADR-015b 15b-43): each step at which the mover
@@ -773,7 +782,7 @@ def ready_triggers(
     if moving is None or _has(mover, ConditionKind.INVISIBLE):
         return ()  # the trigger is a circumstance the creature perceives
     order = [e.subject for e in encounter.order]
-    path = along(snap, moving, travelled, surfaces)
+    path = along(snap, moving, travelled, surfaces, z_ft)
     found: list[OpportunityTrigger] = []
     for token_id, subject in creature_tokens(snap).items():
         held = encounter.readied_by(subject)

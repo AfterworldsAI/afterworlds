@@ -14,15 +14,23 @@ Planned before any die, kept only when its operation's record moved the
 mover (``"result": "pushed"``). Every refusal comes before any die: no
 token, a square off the map, solid or walled, a hidden pit on the way (a
 fall is not rolled here), a larger footprint, or an end square another
-creature holds. A Turn whose push can't be kept atomically is refused: a
-``creature_move`` after it, or a pause at or before it (the resume path
-stages no new plan); without a map the push stays recorded feet.
+creature holds, or ground that isn't level (a push gives no heights, so it
+is never put on a roof or a raised level). A Turn whose push can't be kept
+atomically is refused: a ``creature_move`` after it, or a pause at or before
+it; without a map the push stays recorded feet.
+
+A Retaliation way's push is the one push after a pause (#231 M2): it is
+judged as the Turn pauses (:func:`offer_gates`) and never blocks the Turn,
+since only a chosen way is ever made; choosing one that couldn't be made is
+refused before its die. A chosen push that landed is planned again on
+delivery against the map's current revision and staged with that Turn, or
+fails it whole (:func:`push_rest`).
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
@@ -75,6 +83,50 @@ def _unseen() -> AdjudicationRefusal:
     return _refuse(RefusalKind.INVALID_SELECTION, "the push can't be resolved here yet")
 
 
+def _off_level(
+    scene: SceneTurn, token: Any, route: Sequence[Square], what: str
+) -> AdjudicationRefusal | None:
+    """Why *token* can't be moved along *route* by a move that gives no
+    heights (#267), or ``None``: a ``MoveToken`` without ``z_ft`` walks the
+    top surface of each square, so a token in the air, or a square with more
+    than one surface (under a roof, beside a raised level), would land it
+    somewhere the rules never moved it. Refused, never placed on top."""
+    from afterworlds.mapper import heights
+
+    def problem(snap: Any) -> str | None:
+        if heights.is_aloft(snap, token):
+            return f"{token.token_id} is in the air"
+        z = heights.z_of(snap, token)
+        for square in route:
+            if not snap.on_map(square) or heights.surface_ft(snap, square) is None:
+                continue  # rock or off the map: the mapper's refusal names it
+            if heights.surfaces(snap, square) != (z,):
+                return (
+                    f"{coords.label(square)} is not level ground at "
+                    f"{token.token_id}'s height"
+                )
+        return None
+
+    found = problem(scene.truth)
+    if found is None:
+        return None
+    precise = _refuse(
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        f"a {what} that changes level isn't executed here: {found}",
+    )
+    if problem(scene.player) != found:
+        return _unseen_of(what, precise)  # the truth's reason: not told
+    return precise
+
+
+def _unseen_of(what: str, precise: AdjudicationRefusal) -> AdjudicationRefusal:
+    out = _refuse(
+        RefusalKind.INVALID_SELECTION, f"the {what} can't be resolved here yet"
+    )
+    out.__cause__ = precise
+    return out
+
+
 def _party_reason(scene: SceneTurn, update: MoveToken) -> str | None:
     """Why the party's own view of the map would refuse *update*, or
     ``None`` where it would take it."""
@@ -118,7 +170,7 @@ def forced_plan(
     for _ in range(feet // _SQUARE_FT):
         here = route[-1]
         route = (*route, (here[0] + step[0], here[1] + step[1]))
-    for square in route[1:]:
+    for square in route[1:]:  # a pit first: its refusal names it
         pit = truth.pit_at(square)
         if pit is not None:
             precise = _refuse(
@@ -129,6 +181,9 @@ def forced_plan(
             if scene.player.pit_at(square) is None:
                 raise _unseen() from precise  # a hidden pit is not told
             raise precise
+    level = _off_level(scene, token, route, "push")
+    if level is not None:
+        raise level
     revision = scene.revision.revision
     update = MoveToken(base_revision=revision, token_id=token.token_id, route=route)
     try:
@@ -350,8 +405,8 @@ def plan_pushes(
         if index < delivered:
             continue
         pushed = push_of(proposal)
-        if pushed is None:
-            continue
+        if pushed is None or _offered(proposal):
+            continue  # a Retaliation way: offer_gates, then push_rest
         if base is None:
             # No map read this Turn: the push stays recorded feet, and a
             # grapple it touches (but the shover's own) can't be judged.
@@ -402,6 +457,120 @@ def plan_pushes(
     return out
 
 
+def _offered(proposal: RollProposal) -> bool:
+    """Whether *proposal* is a way of the Sojourner's Retaliation: one of
+    the ways they choose among after the Turn pauses, so its push is never
+    planned with the Turn (:func:`offer_gates`, :func:`push_rest`)."""
+    from afterworlds.pipeline.rpg import retaliation
+
+    return retaliation.is_offer(proposal)
+
+
+def offer_gates(
+    proposals: Sequence[RollProposal],
+    delivered: int,
+    actor_of: Mapping[int, SubjectReference],
+    planner: Any,
+    moves: Mapping[int, CreatureMovePlan],
+    *,
+    everyone: Mapping[Key, Any],
+    read: Any = None,
+) -> dict[int, str]:
+    """#231 M2: each Retaliation way that pushes and could not be made as
+    the Turn pauses, by index, with why (the party's wording, as
+    :func:`forced_plan` refuses). Dice-free and never a refusal of the Turn:
+    an unchosen way commits and blocks nothing. The sequence keeps these,
+    and choosing one refuses that choice before its die
+    (``service._retaliate``); the Sojourner chooses again. A way that can be
+    made now is planned again on delivery (:func:`push_rest`)."""
+    out: dict[int, str] = {}
+    base = getattr(planner, "base", None) if planner is not None else None
+    for index, proposal in enumerate(proposals):
+        pushed = push_of(proposal)
+        if index < delivered or pushed is None or not _offered(proposal):
+            continue
+        target, feet = pushed
+        try:
+            if base is None:
+                if _links(target, actor_of[index], everyone):
+                    raise _refuse(
+                        RefusalKind.MISSING_STATE,
+                        "whether the push carries a grapple it touches out of "
+                        "range is not established without the map",
+                    )
+                continue
+            if any(i > index for i in moves):
+                raise _refuse(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    "the push comes before a creature's move later in the Turn, "
+                    "planned without it",
+                )
+            earlier = [moves[i] for i in sorted(moves) if i < index]
+            scene = earlier[-1].after if earlier else base
+            plan = forced_plan(scene, target, feet, away_from=actor_of[index])
+            push_ends(plan, actor_of[index], everyone, read)
+        except AdjudicationRefusal as exc:
+            out[index] = str(exc)
+    return out
+
+
+def push_rest(
+    scene: SceneTurn,
+    proposals: Sequence[RollProposal],
+    records: Sequence[Any],
+    delivered: int,
+    shover_of: Callable[[RollProposal], SubjectReference],
+    everyone: Mapping[Key, Any],
+    read: Any = None,
+) -> tuple[int, CreatureMovePlan, tuple[SheetEffect, ...]] | None:
+    """The Retaliation push the delivered *records* made (``"pushed"``),
+    planned again on *scene*, the map's current revision, with the grapples
+    it ends: ``(index, plan, effects)``, or ``None`` when none landed (an
+    unchosen way, a saved push, a prone Shove). Raises where the push can no
+    longer be made as the map and creatures now stand: that delivery fails
+    whole, nothing applied (the stale-state rule of a paused Withdraw)."""
+    due = [
+        i
+        for i in range(delivered, min(len(records), len(proposals)))
+        if _offered(proposals[i])
+        and push_of(proposals[i]) is not None
+        and json.loads(records[i].modifiers_json or "{}").get("result") == "pushed"
+    ]
+    if not due:
+        return None
+    if len(due) > 1:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION, "one Turn delivers one Retaliation push"
+        )
+    pushed = push_of(proposals[due[0]])
+    assert pushed is not None  # noqa: S101 — filtered above
+    shover = shover_of(proposals[due[0]])
+    plan = forced_plan(scene, pushed[0], pushed[1], away_from=shover)
+    return due[0], plan, push_ends(plan, shover, everyone, read)
+
+
+def with_push_ends(
+    records: Sequence[Any], index: int, effects: Sequence[SheetEffect]
+) -> tuple[Any, ...]:
+    """*records* with the grapples a delivered push ends added to its own
+    record, applied with it (:func:`with_ends` for one push)."""
+    out = list(records)
+    if effects:
+        out[index] = _ended(out[index], effects)
+    return tuple(out)
+
+
+def _ended(record: Any, effects: Sequence[SheetEffect]) -> Any:
+    provenance = json.loads(record.modifiers_json or "{}")
+    provenance["ended_by_push_on_map"] = [json.loads(e.value_json) for e in effects]
+    return record.model_copy(
+        update={
+            "sheet_effects": (*record.sheet_effects, *effects),
+            "modifiers_json": json.dumps(provenance, sort_keys=True),
+        }
+    )
+
+
 #: A mapped push's plan and the grapples it ends, by its operation's index
 #: and whether each earlier mapped push in the Turn landed.
 Branch = tuple[bool, ...]
@@ -432,17 +601,8 @@ def with_ends(records: Sequence[Any], pushes: Pushes) -> tuple[Any, ...]:
     record (applied with it, atomically; a resisted push ends nothing)."""
     out = list(records)
     for index, _, effects in _taken(pushes, records):
-        if not effects:
-            continue
-        record = out[index]
-        provenance = json.loads(record.modifiers_json or "{}")
-        provenance["ended_by_push_on_map"] = [json.loads(e.value_json) for e in effects]
-        out[index] = record.model_copy(
-            update={
-                "sheet_effects": (*record.sheet_effects, *effects),
-                "modifiers_json": json.dumps(provenance, sort_keys=True),
-            }
-        )
+        if effects:
+            out[index] = _ended(out[index], effects)
     return tuple(out)
 
 
@@ -574,6 +734,40 @@ def intended_leg(scene: SceneTurn) -> Leg | None:
         scene.truth, scene.player, profile, scene.mover.rules, scene.intent
     )
     return scene, {profile.token_id: travelled}
+
+
+def check_drag_levels(legs: Sequence[Leg]) -> None:
+    """Before any die: refuse a drag (a leg moving the mover and the creature
+    it drags) over anything but level ground. The dragged token's
+    ``MoveToken`` gives no heights (#267), so on a square with more than one
+    surface (under a roof, onto a raised level) it would be put on top, a
+    place the drag never took it."""
+    from afterworlds.mapper import heights
+
+    for after, paths in legs:
+        if len(paths) < 2:
+            continue
+
+        def levels(snap: Any, paths: Mapping[str, Any] = paths) -> set[int]:
+            return {
+                h
+                for route in paths.values()
+                for square in route
+                if snap.on_map(square)
+                for h in heights.surfaces(snap, square)
+            }
+
+        if len(levels(after.truth)) <= 1:
+            continue
+        precise = _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            "a drag that changes level, or passes under or beside a raised "
+            "level, isn't executed here: drag over level ground, or release "
+            "the creature first",
+        )
+        if len(levels(after.player)) <= 1:
+            raise _unseen_of("drag", precise)  # the truth's level: not told
+        raise precise
 
 
 def check_ranges(
@@ -722,39 +916,56 @@ def drag_surcharge(grappler: Any, held: Any) -> int:
     ):
         raise unshaped
     when = cost.qualifier.applies_when if cost.qualifier is not None else None
-    sizes = tuple(grapple._SIZES)  # noqa: SLF001
-    if _fast_wrestler(grappler) and sizes.index(
-        grapple._size(held, "dragged creature")  # noqa: SLF001
-    ) <= sizes.index(
-        grapple._size(grappler, "grappler")  # noqa: SLF001
+    if when is not None and (
+        _value(when.kind) != "size_comparison"
+        or not when.any_of
+        or any(
+            _value(t.measured) != "subject"
+            or not (
+                (t.category is not None and t.relation is None)
+                or (
+                    _value(t.relation) == "smaller"
+                    and _value(t.reference) == "counterpart"
+                    and isinstance(t.at_least, int)
+                    and t.at_most is None
+                )
+            )
+            for t in when.any_of
+        )
     ):
-        # #231 M2 martial lane: Grappler's Fast Wrestler (feats.md:81), "You
-        # don't have to spend extra movement to move a creature Grappled by
-        # you if the creature is your size or smaller."
-        return 0
-    if when is None:
-        return int(cost.fact.feet)
-    if _value(when.kind) != "size_comparison" or not when.any_of:
         raise unshaped
-    mine = sizes.index(grapple._size(held, "dragged creature"))  # noqa: SLF001
-    theirs = sizes.index(grapple._size(grappler, "grappler"))  # noqa: SLF001
-    met = []
-    for term in when.any_of:
-        if _value(term.measured) != "subject":
-            raise unshaped
-        if term.category is not None and term.relation is None:
-            met.append(sizes[mine] == term.category)
-        elif (
-            _value(term.relation) == "smaller"
-            and _value(term.reference) == "counterpart"
-            and isinstance(term.at_least, int)
-            and term.at_most is None
-        ):
-            met.append(theirs - mine >= term.at_least)
-        else:
-            raise unshaped
-    applies = any(met) != bool(when.negated)
-    return int(cost.fact.feet) if applies else 0
+    sizes = tuple(grapple._SIZES)  # noqa: SLF001
+    # #231 M2 martial lane: Grappler's Fast Wrestler (feats.md:81), "You
+    # don't have to spend extra movement to move a creature Grappled by you
+    # if the creature is your size or smaller."
+    waived = _fast_wrestler(grappler)
+    if not waived and when is None:
+        return int(cost.fact.feet)  # no size is read
+
+    def surcharge(held_size: Any, grappler_size: Any) -> int:
+        mine, theirs = sizes.index(held_size), sizes.index(grappler_size)
+        if waived and mine <= theirs:
+            return 0
+        if when is None:
+            return int(cost.fact.feet)
+        met = [
+            (
+                held_size == t.category
+                if t.relation is None
+                else theirs - mine >= (t.at_least or 0)  # an int, checked above
+            )
+            for t in when.any_of
+        ]
+        return int(cost.fact.feet) if any(met) != bool(when.negated) else 0
+
+    # Each printed size of a stat block that prints several is read; a drag
+    # whose cost depends on which one refuses before any move (grapple.by_size).
+    return grapple.by_size(
+        "the drag's extra movement",
+        surcharge,
+        (held, "dragged creature"),
+        (grappler, "grappler"),
+    )
 
 
 def _fast_wrestler(grappler: Any) -> bool:
@@ -807,9 +1018,11 @@ def dragging(profile: Any, grappler: Any, held: Any, truth: Any) -> Any:
             "a drag by or of a creature filling more than one square isn't "
             "executed here",
         )
-    from afterworlds.mapper.geometry import chebyshev
+    from afterworlds.mapper import heights
 
-    if chebyshev(token.square, mine.square) > 1:
+    # #267: up and down included, so one held on a level above isn't beside.
+    gap = heights.distance_between_ft(truth, token, mine)
+    if gap is None or gap > _SQUARE_FT:
         # shortcut: a grapple held from beyond 5 feet; follow at its reach
         # when a creature's grappling reach is recorded with it.
         raise _refuse(

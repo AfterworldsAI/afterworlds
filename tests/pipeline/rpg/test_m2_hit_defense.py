@@ -656,6 +656,116 @@ def test_flurry_then_a_redirect_in_one_turn_spend_both_focus_points() -> None:
     assert focus.expended == 2
 
 
+SNAKE, RATS = "animals.venomous_snake", "animals.swarm_of_rats"
+
+
+def _snake_bite_redirected(hidden: bool, answer: str) -> tuple[Any, Any, Any, Any]:
+    """The Venomous Snake's Bite (Piercing plus Poison) on a Monk 3, deflected
+    to 0 (the d10 shows 10) and redirected onto a Swarm of Rats, which
+    resists Piercing and not Poison; the rats' save fails (2)."""
+    hero, snake, rats = _monk(), _creature(SNAKE, hp=30), _creature(RATS, hp=40)
+    table = _Table(
+        (f"take:{DA}", answer), (19, 2), damage=5, faces={"1d10": 10}
+    )  # every other die 5
+    proposal = _attack(snake, hero, redirect=(rats,), hidden=hidden)
+    [record] = _play(hero, [proposal], table, snake, rats)
+    return hero, rats, table, record
+
+
+def test_a_hidden_multi_type_redirect_takes_the_type_that_deals_most() -> None:
+    """Hidden, the questions name no damage type (Owner ruling A): one option
+    per creature. The redirect then takes the attack's type that deals the
+    rats most, Poison (whole), not the first in order, Piercing (halved)."""
+    hero, rats, table, record = _snake_bite_redirected(True, "redirect:0")
+    told = json.dumps(
+        [(a.prompt, [o.label for o in a.options]) for a in table.asked]
+    ).lower()
+    for secret in ("piercing", "poison"):
+        assert secret not in told, told
+    assert [o.option_id for o in table.asked[1].options] == [
+        "redirect:0",
+        hit_defense.NO_REDIRECT,
+    ]
+    redirect = json.loads(record.modifiers_json)["hit_defense"]["redirect"]
+    assert (redirect["damage_type"], redirect["damage_type_chosen_by"]) == (
+        "poison",
+        "most_damage",
+    )
+    assert _hp(record, rats) == 40 - (5 + DEX(hero))  # Poison: not resisted
+
+
+def test_a_shown_multi_type_redirect_is_the_players_type() -> None:
+    """Shown, the player is offered each type and their pick stands, even
+    the one the rats resist: Piercing, halved."""
+    hero, rats, table, record = _snake_bite_redirected(False, "redirect:0")
+    labels = [o.label for o in table.asked[1].options]
+    name = rats.stored.display_name
+    assert labels == [
+        f"Redirect onto {name} (piercing)",
+        f"Redirect onto {name} (poison)",
+        "Don't redirect",
+    ], labels
+    redirect = json.loads(record.modifiers_json)["hit_defense"]["redirect"]
+    assert redirect["damage_type"] == "piercing"
+    assert "damage_type_chosen_by" not in redirect
+    assert _hp(record, rats) == 40 - (5 + DEX(hero)) // 2
+
+
+def test_deflect_attacks_at_monk_5_adds_its_level_and_redirects_two_d8() -> None:
+    """Monk 5: the reduction is 1d10 + Dexterity + 5, and the redirect rolls
+    two Martial Arts dice, d8 at Monk 5 (classes.md:5105, 5064)."""
+    hero = _hero("classes.monk", 5, "classes.monk.warrior_of_the_open_hand")
+    wolf, other = _creature(hp=30), _creature(hp=30)
+    # The Bite 12 + 2 = 14; the d10 shows 1: short of it by 13 - Dex - 5.
+    short = _Table((f"take:{DA}",), (19,), damage=12, faces={"1d10": 1})
+    [record] = _play(hero, [_attack(wolf, hero)], short, wolf)
+    defense = json.loads(record.modifiers_json)["hit_defense"]
+    assert defense["reduction"] == 1 + DEX(hero) + 5
+    assert _hp(record, hero) == 60 - (14 - defense["reduction"])
+    # Covered (5 + 2 = 7), the redirect: two d8 (the table shows 5) + Dex.
+    full = _Table((f"take:{DA}", "redirect:0"), (19, 2), damage=5)
+    [record] = _play(hero, [_attack(wolf, hero, redirect=(other,))], full, wolf, other)
+    assert "2d8" in full.rolled and "2d6" not in full.rolled
+    assert _hp(record, other) == 30 - (5 + DEX(hero))
+
+
+def _shot(archer: TurnCreature, hero: TurnCharacter, **facts: Any) -> RollProposal:
+    return _attack(
+        archer,
+        hero,
+        entry="Shortbow",
+        range="within_normal_range",
+        target_within_5_feet=False,
+        hostiles_within_5_feet=(),
+        **facts,
+    )
+
+
+def test_a_ranged_hit_is_deflected_and_redirected_within_60_feet() -> None:
+    """A goblin's Shortbow (Piercing) hits the Monk: deflected to 0 and
+    redirected onto another goblin 30 feet away, which a ranged attack's
+    60 feet reaches and a melee attack's 5 would not (map); played, the
+    second goblin takes the redirect."""
+    from tests.pipeline.rpg.test_m1_protection_reach import _placement, _snap, _token
+
+    goblin = "monsters.goblins.goblin_warrior"
+    hero, archer, other = _monk(), _creature(goblin, hp=30), _creature(goblin, hp=30)
+    shot = _shot(archer, hero, redirect=(other,))
+    placed = _placement(
+        _snap(_token(hero, (0, 0)), _token(archer, (8, 0)), _token(other, (6, 0)))
+    )
+    hit_defense.check_map(shot, (hero, archer, other), placed)  # 30 <= 60
+    melee = _attack(archer, hero, redirect=(other,))
+    with pytest.raises(Exception, match="the redirect reaches 5"):
+        hit_defense.check_map(melee, (hero, archer, other), placed)
+    table = _Table((f"take:{DA}", "redirect:0"), (19, 2), damage=3)
+    [record] = _play(hero, [shot], table, archer, other)
+    defense = json.loads(record.modifiers_json)["hit_defense"]
+    assert defense["after"] == 0 and defense["redirect"]["decision"] == "redirect"
+    assert defense["redirect"]["damage_type"] == "piercing"
+    assert _hp(record, other) == 30 - (3 + DEX(hero))
+
+
 # ---------------------------------------------------------------------------
 # The map (#211) and the plan's role marker
 # ---------------------------------------------------------------------------

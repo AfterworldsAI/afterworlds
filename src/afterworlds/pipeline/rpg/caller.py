@@ -493,6 +493,28 @@ _WEAPON_ATTACK_SCHEMA: dict[str, Any] = {
                 " otherwise."
             ),
         },
+        "athlete_route": {
+            "oneOf": [
+                {"type": "array", "items": {"type": "string"}, "minItems": 1},
+                {"type": "null"},
+            ],
+            "description": (
+                "A Champion's Remarkable Athlete on a mapped scene: the squares"
+                " they would move through if this attack scores a Critical Hit"
+                " (up to half their Speed, provoking no Opportunity Attacks); they"
+                " choose to move or stay only then. Needed on a Champion's shown"
+                " attack on a map unless athlete_move is false. Null otherwise."
+            ),
+        },
+        "athlete_move": {
+            "oneOf": [{"type": "boolean"}, {"type": "null"}],
+            "description": (
+                "A Champion's Remarkable Athlete: false when the player declines"
+                " its move in advance; true in a scene without a map (the engine"
+                " offers it there on a Critical Hit even when null, up to half"
+                " their Speed, where they go narrated). Null otherwise."
+            ),
+        },
         "cleave_within_5_feet": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
         "target_is_enemy": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
         **_SIGHT_FIELDS,
@@ -1940,6 +1962,36 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                             " player takes it; bonus_action only for a"
                             " character with Fast Hands. Null: the action.",
                         ),
+                        "tactical_route": {
+                            "oneOf": [
+                                {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                    "minItems": 1,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For second_wind by a Fighter with Tactical"
+                                " Shift on a mapped scene: the squares they"
+                                " would move through after it (up to half"
+                                " their Speed, provoking no Opportunity"
+                                " Attacks); they choose to move or stay then."
+                                " Needed there unless tactical_move is false."
+                                " Null otherwise."
+                            ),
+                        },
+                        "tactical_move": {
+                            "oneOf": [{"type": "boolean"}, {"type": "null"}],
+                            "description": (
+                                "For second_wind by a Fighter with Tactical"
+                                " Shift: false when the player declines its"
+                                " move in advance; true in a scene without a"
+                                " map (the engine offers it there even when"
+                                " null, where they go narrated). Null"
+                                " otherwise."
+                            ),
+                        },
                         "hit_defense": {
                             "oneOf": [
                                 {
@@ -2221,7 +2273,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 "Who sees the result."
                                 " 'shown' — AI roll, result shown to player."
                                 " 'hidden' — backend only; result nulled in"
-                                " player-facing output."
+                                " player-facing output. Never for the"
+                                " Sojourner's character's own melee attack or"
+                                " Second Wind; their ranged attack only when"
+                                " its outcome is beyond their notice."
                                 " 'player' — the Sojourner rolls their own"
                                 " character's dice when the story's dice are"
                                 " player-rolled; the turn pauses for them."

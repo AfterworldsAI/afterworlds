@@ -63,7 +63,15 @@ CHAMPION_3 = {"cls": "classes.fighter", "level": 3, "sub": "classes.fighter.cham
 
 
 def _attack_turn(rig: spatial._Rig, adjudication: Any, foe: Any) -> Any:
-    adjudication.rolls = [_edge("begin_turn", _me(rig)), _club_attack(foe)]
+    swing = _club_attack(foe)
+    # #231 M2 AC3: on the map a Champion's attack names Remarkable Athlete's
+    # move or declines it in advance; these Turns decline it (a non-holder's
+    # decline is ignored).
+    swing = {
+        **swing,
+        "weapon_attack": {**swing["weapon_attack"], "athlete_move": False},
+    }
+    adjudication.rolls = [_edge("begin_turn", _me(rig)), swing]
     adjudication.raised.clear()
     return rig.turn("I swing my club.")
 

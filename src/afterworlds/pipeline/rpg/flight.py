@@ -7,9 +7,14 @@ Altitude lives only on the mapper's revision. A path is priced twice, as
 :func:`.movement.planned` walks a route: the player projection refuses, and
 the truth only reveals.
 
-No production code binds :class:`FlightGeometry` yet, so a spoken flight on
-the map is refused by name (:data:`FLIGHT_WAITS`) and never walked as if on
-flat ground. The rules marked R in the handoff are implementation readings
+The scene service binds Duet's ``MapFlight`` (``SpatialTurnService.
+flight_geometry``), and a Sojourner with a Fly Speed flies through the Turn
+as it walks: an intent with heights (``MoveIntent.z_ft``) is priced by
+:func:`flown` on Duet's typed steps (:func:`typed_steps`), and planned,
+paused, resumed and staged by the walking machinery. Unbound, or without a
+Fly Speed, a spoken flight is refused by name (:data:`FLIGHT_WAITS`,
+:data:`NO_FLY_SPEED`), never walked as if on flat ground. A creature's flight
+is not played yet. The rules marked R in the handoff are implementation readings
 (R1 and R7 as Codex's review resolved them, not Owner rulings). The
 contract's examples are the tests' fixtures
 (``review-15d-m2/flight/fixtures/flight-v1.json``).
@@ -22,25 +27,43 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
-from afterworlds.mapper import coords
-from afterworlds.mapper.models import FEET_PER_SQUARE, SIZES, Snapshot, Square
+from afterworlds.mapper import coords, heights
+from afterworlds.mapper.geometry import leaves_distance
+from afterworlds.mapper.models import (
+    FEET_PER_SQUARE,
+    SIZES,
+    MoveToken,
+    SetElevation,
+    SetHidden,
+    Snapshot,
+    Square,
+    Token,
+    door_size,
+)
 from afterworlds.pipeline.rpg.movement import (
     _FOOTPRINT_SIZE,
     CORNER,
     NOT_A_STEP,
+    NOT_AT_START,
+    NOT_YOURS,
     OCCUPIED_END,
     OFF_MAP,
     ONLY_CRAWLING,
     OVER_BUDGET,
     SOLID,
     THROUGH_CREATURE,
+    TOO_NARROW,
     WALL,
     FactLookup,
     FallRoll,
+    MoveIntent,
     MovementRules,
     MoverProfile,
     RulesChanged,
+    Walk,
+    squeezes_through,
 )
+from afterworlds.pipeline.rpg.movement import Step as WalkStep
 
 CONTRACT = "afterworlds.flight/1"
 
@@ -70,6 +93,13 @@ PROSE: dict[str, tuple[str, str, str]] = {
 #: Player-safe refusals (with :mod:`.movement`'s own).
 FLIGHT_WAITS = "moving through the air isn't on the map yet"
 NO_FLY_SPEED = "no Fly Speed"
+#: A spoken flight's questions (handoff §4): where to, and, where it
+#: matters, whether to climb at the start or the end.
+FLIGHT_WHERE = "the words don't say where on the map to fly"
+FLIGHT_CHOICE = (
+    "climbing at the start or at the end of this flight changes the move: say "
+    "which, or draw it with its heights"
+)
 CEILING_LOW = "ceiling too low"
 HEADROOM_UNKNOWN = "headroom not on the map"
 IN_THE_WAY = "something in the way at that height"
@@ -79,9 +109,12 @@ WRONG_CONTRACT = "the map answered another flight contract"
 #: A route without heights for a token aloft (handoff §2): never a landing.
 AIRBORNE = "a route without heights can't move a creature that is aloft"
 TOP_UNKNOWN = "how high that reaches isn't on the map"
+UNDERSIDE_UNKNOWN = "how high the space beneath that reaches isn't on the map"
+FIT_UNKNOWN = "whether that opening is big enough isn't on the map"
+DRAG_ALOFT = "dragging a creature through the air isn't priced here"
 #: Questions the map can't settle (status ``"ask"``): the GameMaster's
 #: clarification path decides, never a refusal or a guess.
-_ASKS = frozenset({HEADROOM_UNKNOWN, TOP_UNKNOWN})
+ASKS = frozenset({HEADROOM_UNKNOWN, TOP_UNKNOWN, UNDERSIDE_UNKNOWN, FIT_UNKNOWN})
 
 Cause = Literal["prone", "incapacitated", "speed_0", "flight_ended"]
 
@@ -198,6 +231,20 @@ class FlightStep:
     occupants: tuple[Occupant, ...]
     #: The crossed wall's top (handoff §3); absent on the wire, full height.
     wall_top_ft: Top = None
+    #: Duet's additions (``docs/architecture/mapper-flight.md``): the
+    #: obstacle's underside, the open doorway passed (``feature_id``, width,
+    #: height) and each height the map lacks, as ``(fact, thing)``.
+    obstacle_bottom_ft: int | None = None
+    door: tuple[str, int, int] | None = None
+    missing: tuple[tuple[str, str], ...] = ()
+    #: Read from Duet's typed step (:func:`typed_steps`), not the wire: the
+    #: map's own answer whether the wall crossed and the thing met are in
+    #: the way at this height (``None``: not known), and the size the
+    #: narrowest opening passed is built for (``movement._fits_on``).
+    typed: bool = False
+    wall_blocks: bool | None = False
+    obstacle_blocks: bool | None = False
+    fits: str | None = None
 
     @classmethod
     def from_json(cls, d: dict[str, Any]) -> FlightStep:
@@ -206,6 +253,8 @@ class FlightStep:
         if kind not in ("open", "ceiling", "unknown"):
             raise ValueError(f"headroom kind {kind!r}")
         obstacle = d.get("obstacle")
+        door = d.get("door")
+        bottom = None if obstacle is None else obstacle.get("bottom_ft")
         return cls(
             start=Point.from_json(d["from"]),
             end=Point.from_json(d["to"]),
@@ -229,7 +278,26 @@ class FlightStep:
                 for o in d.get("occupants", ())
             ),
             wall_top_ft=_top(d.get("wall_top_ft")),
+            obstacle_bottom_ft=None if bottom is None else _feet(bottom),
+            door=(
+                None
+                if door is None
+                else (
+                    str(door["feature_id"]),
+                    _feet(door["width_ft"]),
+                    _feet(door["height_ft"]),
+                )
+            ),
+            missing=tuple(
+                (str(m["fact"]), str(m["thing"])) for m in d.get("missing", ())
+            ),
         )
+
+
+def _feet(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"feet {value!r}")
+    return value
 
 
 #: A top: feet, ``None`` for full height (to the ceiling), or ``"unknown"``.
@@ -246,6 +314,62 @@ def _top(value: object) -> Top:
     return value
 
 
+def typed_steps(
+    snap: Snapshot, path: Sequence[Point], footprint: int, token_id: str
+) -> list[FlightStep]:
+    """Duet's typed step records for *path* on *snap*
+    (:func:`afterworlds.mapper.flight.flight_steps`), with what the wire
+    drops: whether each wall and thing is in the way at the step's height,
+    and the size each opening passed is built for. Play prices on these;
+    the wire reader stays for the contract's fixtures."""
+    from afterworlds.mapper import flight as mf
+    from afterworlds.pipeline.rpg.movement import _fits_on
+
+    found = mf.flight_steps(
+        snap, [mf.Point(p.square, p.z_ft) for p in path], footprint, token_id=token_id
+    )
+    out = []
+    for s in found:
+        o = s.obstacle
+        door = None
+        if s.door is not None:
+            width, height = door_size(s.door)
+            door = (s.door.feature_id, width, height)
+        out.append(
+            FlightStep(
+                start=Point(s.start.square, s.start.z_ft),
+                end=Point(s.end.square, s.end.z_ft),
+                on_map=s.on_map,
+                end_char=s.end_char,
+                wall_crossed=s.wall_crossed,
+                corner_blocked=s.corner_blocked,
+                surface_ft=s.surface_ft,
+                headroom=s.headroom.kind,
+                ceiling_ft=s.headroom.ceiling_ft,
+                obstacle=None if o is None else o.feature_id,
+                obstacle_top_ft=(None if o is None or o.top_ft == "full" else o.top_ft),
+                pit_id=s.pit_id,
+                occupants=tuple(
+                    Occupant(c.token_id, c.side, c.z_ft, c.footprint)
+                    for c in s.occupants
+                ),
+                wall_top_ft=None if s.wall_top_ft == "full" else s.wall_top_ft,
+                obstacle_bottom_ft=None if o is None else o.bottom_ft,
+                door=door,
+                missing=tuple((m.fact, m.thing) for m in s.missing),
+                typed=True,
+                wall_blocks=s.wall_blocks,
+                obstacle_blocks=False if o is None else o.blocks,
+                fits=(
+                    _fits_on(snap, s.start.square, s.end.square)
+                    if s.start.square != s.end.square
+                    else None
+                ),
+            )
+        )
+    return out
+
+
 def steps_from_json(contract: str, steps: Sequence[dict[str, Any]]) -> list[FlightStep]:
     """*steps* under *contract*, refusing any other version."""
     if contract != CONTRACT:
@@ -254,24 +378,88 @@ def steps_from_json(contract: str, steps: Sequence[dict[str, Any]]) -> list[Flig
 
 
 class FlightGeometry(Protocol):
-    """What Duet's mapper answers (handoff §3). Nothing binds it yet: the
-    tests feed :func:`price` the fixtures' step records directly."""
+    """What Duet's mapper answers (handoff §3), as
+    :class:`afterworlds.mapper.flight.MapFlight` does: one snapshot (the
+    truth, or the player projection) asked in its wire terms. The scene
+    service binds it (:attr:`.SpatialTurnService.flight_geometry`)."""
 
-    contract: str
+    @property
+    def contract(self) -> str: ...
 
-    def position(self, snap: Snapshot, token_id: str) -> tuple[Point, int] | None:
-        """The token's point and the surface under it."""
+    def position(self, token_id: str) -> dict[str, object] | None: ...
 
-    def surface_ft(self, snap: Snapshot, square: Square) -> int | None: ...
+    def surface_ft(self, square: str) -> int | None: ...
 
     def flight_steps(
-        self, snap: Snapshot, path: Sequence[Point], footprint: int
-    ) -> Sequence[FlightStep]: ...
+        self,
+        path: Sequence[dict[str, Any]],
+        footprint: int = 1,
+        *,
+        token_id: str | None = None,
+    ) -> list[dict[str, object]]: ...
+
+
+def position_on(geometry: FlightGeometry, token_id: str) -> tuple[Point, int] | None:
+    """The token's point and the surface beneath it (the one it would land
+    on: under a balcony, the floor), from the map's ``position``."""
+    found = geometry.position(token_id)
+    if found is None:
+        return None
+    return Point.from_json(found), _feet(found["surface_ft"])
+
+
+def steps_on(
+    geometry: FlightGeometry, path: Sequence[Point], footprint: int, token_id: str
+) -> list[FlightStep]:
+    """The map's step records for *path*, read under this contract only."""
+    wire = geometry.flight_steps(
+        [p.to_json() for p in path], footprint, token_id=token_id
+    )
+    return steps_from_json(geometry.contract, wire)
+
+
+def price_on(
+    known: FlightGeometry,
+    truth: FlightGeometry,
+    who: Flier,
+    path: Sequence[Point],
+    rules: MovementRules,
+    *,
+    dash_ft: int = 0,
+) -> FlightPlan:
+    """:func:`price` along *path*, asking the player projection (*known*)
+    and the truth the same question."""
+    return price(
+        steps_on(known, path, who.footprint, who.token_id),
+        steps_on(truth, path, who.footprint, who.token_id),
+        who,
+        rules,
+        dash_ft=dash_ft,
+    )
+
+
+def staged(
+    updates: Sequence[dict[str, object]], base_revision: int
+) -> list[MoveToken | SetElevation | SetHidden]:
+    """The contract updates as the mapper's typed updates, to stage with the
+    Turn. Never ``judged``: the record checks them again, on the truth."""
+    kinds: dict[object, type[MoveToken | SetElevation | SetHidden]] = {
+        "move_token": MoveToken,
+        "set_elevation": SetElevation,
+        "set_hidden": SetHidden,
+    }
+    out: list[MoveToken | SetElevation | SetHidden] = []
+    for u in updates:
+        data: dict[str, Any] = {**u, "base_revision": base_revision}
+        if "route" in data:
+            data["route"] = [coords.parse(str(s)) for s in data["route"]]
+        out.append(kinds[u["op"]].model_validate(data))
+    return out
 
 
 def bound(geometry: object | None) -> bool:
     """Whether *geometry* (the scene service's ``flight_geometry`` binding)
-    answers this contract: ``None``, as every scene has today, or another
+    answers this contract (``MapFlight`` by default): ``None`` or another
     contract is not, so nothing a flight would need is admitted."""
     return (
         geometry is not None
@@ -317,7 +505,7 @@ def flier(profile: MoverProfile, *, footprint: int, side: str) -> Flier:
         side=side,
         spent_ft=profile.spent_ft,
         crawling=profile.crawling,
-        held=profile.held,
+        held=profile.held or profile.flight_held,
         size=profile.size,
         through_footprint=profile.through_footprint,
         incapacitated=profile.incapacitated,
@@ -349,6 +537,12 @@ class FlightPlan:
     #: Whether the flier may end at each point of :attr:`points` (no
     #: creature but a body shares its space there, on the truth).
     ends: tuple[bool, ...] = ()
+    #: The bodies the flier's space overlaps at each point of :attr:`points`
+    #: (on the truth): the record lets the move end there only when told.
+    bodies: tuple[tuple[str, ...], ...] = ()
+    #: On an ``ask``, the facts the player's map lacks there, as
+    #: ``(fact, thing)``, so the GameMaster's answer can be saved.
+    missing: tuple[tuple[str, str], ...] = ()
 
     @property
     def end(self) -> Point:
@@ -379,6 +573,7 @@ class FlightPlan:
             costs=self.costs[:kept],
             dash_ft=self.dash_ft,
             ends=self.ends[:kept],
+            bodies=self.bodies[:kept],
         )
 
     def outcome(self) -> dict[str, object]:
@@ -425,14 +620,15 @@ class FlightPlan:
         path = (self.start, *self.points)
         out: list[dict[str, object]] = []
         if len(path) > 1:
-            out.append(
-                {
-                    "op": "move_token",
-                    "token_id": self.token_id,
-                    "route": [coords.label(p.square) for p in path],
-                    "z_ft": [p.z_ft for p in path],
-                }
-            )
+            move: dict[str, object] = {
+                "op": "move_token",
+                "token_id": self.token_id,
+                "route": [coords.label(p.square) for p in path],
+                "z_ft": [p.z_ft for p in path],
+            }
+            if self.bodies and self.bodies[-1]:
+                move["sharing"] = list(self.bodies[-1])
+            out.append(move)
         out.extend(
             {"op": "set_hidden", "thing_id": pit, "hidden": False}
             for pit in self.revealed
@@ -511,8 +707,8 @@ class FlightContinuation:
 
 
 def _overlaps(z: int, height: int, other: Occupant) -> bool:
-    top = other.z_ft + other.footprint * FEET_PER_SQUARE
-    return z < top and other.z_ft < z + height
+    theirs = (other.z_ft, other.z_ft + heights.body_ft(other.footprint))
+    return heights.overlaps((z, z + height), theirs)
 
 
 def _sizes_apart(size: str, footprint: int) -> bool:
@@ -548,13 +744,23 @@ def _problem(
         return OFF_MAP, False, None
     if step.end_char in "# " or step.surface_ft is None:
         return SOLID, False, None
-    if step.wall_crossed:
+    if step.wall_crossed and step.typed:
+        # The map's own answer at this height (review resolution 1).
+        if step.wall_blocks is None:
+            return TOP_UNKNOWN, False, None
+        if step.wall_blocks:
+            return WALL, False, None
+    elif step.wall_crossed:
         over = _top_blocks(step.wall_top_ft, min(a.z_ft, b.z_ft))
         if over is not None:
             return (WALL if over == IN_THE_WAY else over), False, None
     if step.corner_blocked:
         return CORNER, False, None
     if b.z_ft < step.surface_ft:
+        # Beneath a balcony whose underside the map lacks, it counts as solid
+        # until told: a question, at any height, never a guessed refusal.
+        if any(fact == "underside" for fact, _ in step.missing):
+            return UNDERSIDE_UNKNOWN, False, None
         return BELOW_GROUND, False, None
     aloft = b.z_ft > step.surface_ft
     # Headroom is asked about only above the surface the flier knows: over a
@@ -565,12 +771,37 @@ def _problem(
         return HEADROOM_UNKNOWN, False, None
     if step.ceiling_ft is not None and b.z_ft + who.height_ft > step.ceiling_ft:
         return CEILING_LOW, False, None
-    if step.obstacle is not None:
+    if step.obstacle is not None and step.typed:
+        if step.obstacle_blocks is None:
+            under = any(fact == "underside" for fact, _ in step.missing)
+            why = UNDERSIDE_UNKNOWN if under else TOP_UNKNOWN
+            return why, False, f"obstacle:{step.obstacle}"
+        if step.obstacle_blocks:
+            return IN_THE_WAY, False, f"obstacle:{step.obstacle}"
+    elif step.obstacle is not None:
         over = _top_blocks(step.obstacle_top_ft, b.z_ft)
-        if over is not None:
+        under_ft = step.obstacle_bottom_ft
+        # Wholly beneath its underside, the flier passes under it.
+        if over is not None and not (
+            under_ft is not None and b.z_ft + who.height_ft <= under_ft
+        ):
             return over, False, f"obstacle:{step.obstacle}"
     # R4: the surface's own terrain only where the step ends on it.
     difficult = not aloft and step.end_char in ",~"
+    # An opening built for a smaller creature is squeezed through, as walking
+    # does (``movement._enter_cost``); one the map gives no size for, too
+    # small for the flier's space, is asked about, never assumed (review
+    # resolution 2). The wire's ``door`` carries no ``fits``: on the wire an
+    # opening passes as walking passes an unsized door.
+    if step.fits is not None:
+        gap = SIZES.index(who.size) - SIZES.index(step.fits)
+        if gap > 1:
+            return TOO_NARROW, False, None
+        difficult = difficult or gap == 1
+    elif step.typed and step.door is not None:
+        _, width, height = step.door
+        if who.height_ft > width or who.height_ft > height:
+            return FIT_UNKNOWN, False, None
     if not aloft and step.end_char == "=":
         return INTO_WATER, False, None
     for o in step.occupants:
@@ -591,6 +822,14 @@ def _problem(
             continue
         return THROUGH_CREATURE, False, f"creature:{o.token_id}"
     return None, difficult, None
+
+
+def _bodies(step: FlightStep, who: Flier) -> tuple[str, ...]:
+    return tuple(
+        o.token_id
+        for o in step.occupants
+        if o.token_id in who.dead and _overlaps(step.end.z_ft, who.height_ft, o)
+    )
 
 
 def _sharer(step: FlightStep, who: Flier) -> str | None:
@@ -665,8 +904,12 @@ def price(
     start = truth[0].start
     reached, refused, at, _ = _walk(known, who, rules, dash_ft=dash_ft)
     if refused is not None:
-        status: Literal["refused", "ask"] = "ask" if refused in _ASKS else "refused"
-        return FlightPlan(who.token_id, status, start, (), 0, False, refused, at)
+        status: Literal["refused", "ask"] = "ask" if refused in ASKS else "refused"
+        # Named from what the player's map lacks, never from the truth.
+        missing = known[len(reached)].missing if status == "ask" else ()
+        return FlightPlan(
+            who.token_id, status, start, (), 0, False, refused, at, missing=missing
+        )
     reached, stopped, _, thing = _walk(truth, who, rules, dash_ft=dash_ft, seen=known)
     if stopped is not None:
         if thing is not None:
@@ -692,6 +935,7 @@ def price(
             costs=tuple(c for _, c in reached[:kept]),
             dash_ft=dash_ft,
             ends=tuple(_sharer(t, who) is None for t in truth[:kept]),
+            bodies=tuple(_bodies(t, who) for t in truth[:kept]),
         )
     last = truth[-1]
     # R6: a hidden pit under a planned landing: no ground, and nothing falls.
@@ -715,6 +959,94 @@ def price(
         costs=tuple(c for _, c in reached),
         dash_ft=dash_ft,
         ends=tuple(_sharer(t, who) is None for t in truth),
+        bodies=tuple(_bodies(t, who) for t in truth),
+    )
+
+
+def flown(
+    truth: Snapshot,
+    known: Snapshot,
+    profile: MoverProfile,
+    rules: MovementRules,
+    intent: MoveIntent,
+) -> Walk:
+    """A flight (an intent with heights, :attr:`.movement.MoveIntent.z_ft`)
+    as walking's :class:`.movement.Walk`, so the Turn plans, pauses, resumes
+    and stages it as it does a walk: priced (:func:`price`) on Duet's typed
+    steps over *known* (what the mover could know refuses or asks) and the
+    *truth* (a hidden thing only stops it). Each step is 5 ft, up, down or
+    across (R1, R3); a Dash adds the Fly Speed (R8) to what the turn has
+    left (R9). ``Walk.refused`` holds an ask (:data:`ASKS`) as a refusal the
+    GameMaster's clarification answers; ``Walk.revealed`` the pits found
+    under a landing (R6)."""
+    mover = truth.token(profile.token_id)
+    route, zs = intent.route, intent.z_ft
+    if mover is None or mover.square is None:
+        return Walk(steps=(), refused=NOT_YOURS)
+    seen = known.token(profile.token_id) or mover
+    if route[0] != mover.square or zs[0] != heights.z_of(known, seen):
+        return Walk(steps=(), refused=NOT_AT_START, refused_at=route[0])
+    if len(zs) != len(route):
+        return Walk(steps=(), refused=NOT_A_STEP, refused_at=route[0])
+    if profile.dragging is not None:
+        # The grapple lane's drag follows a walk's squares on the ground and
+        # surcharges walking feet; neither holds aloft.
+        return Walk(steps=(), refused=DRAG_ALOFT, refused_at=route[0])
+    path = tuple(Point(s, z) for s, z in zip(route, zs, strict=True))
+    who = flier(profile, footprint=mover.footprint, side=mover.side)
+    try:
+        on_known = typed_steps(known, path, who.footprint, who.token_id)
+        on_truth = typed_steps(truth, path, who.footprint, who.token_id)
+    except ValueError:  # two points more than a square apart
+        return Walk(steps=(), refused=NOT_A_STEP, refused_at=route[0])
+    dash_ft = profile.fly_ft if intent.dash else 0
+    plan = price(on_known, on_truth, who, rules, dash_ft=dash_ft)
+    if plan.status in ("refused", "ask"):
+        at = plan.refused_at
+        return Walk(
+            steps=(), refused=plan.refused, refused_at=None if at is None else at.square
+        )
+    left = who.fly_ft - who.spent_ft  # beyond it, the Dash's movement
+    steps, before = [], 0
+    for p, cost, t in zip(plan.points, plan.costs, on_truth, strict=False):
+        steps.append(
+            WalkStep(
+                square=p.square,
+                cost_ft=cost - before,
+                cumulative_ft=cost,
+                difficult=cost - before > rules.square_ft,
+                squeezing=squeezes_through(profile, t.fits),
+                uses_dash=cost > left,
+                z_ft=p.z_ft,
+            )
+        )
+        before = cost
+    stopped_at = plan.end.square if plan.status == "stopped" else None
+    by = plan.stopped_by
+    if by == "out_of_movement":
+        # As walking's (``Walk.spent_unseen``): the unseen creature whose
+        # space cost the extra movement stops it, and is revealed: one whose
+        # space the flight entered, up to the step it couldn't pay for.
+        reach = len(steps) + 1
+        unseen = next(
+            (
+                o.token_id
+                for k, t in zip(on_known[:reach], on_truth[:reach], strict=True)
+                for o in t.occupants
+                if o.token_id not in {c.token_id for c in k.occupants}
+                and _overlaps(t.end.z_ft, who.height_ft, o)
+            ),
+            None,
+        )
+        if unseen is None:
+            raise ValueError("the map's two answers disagree: no unseen creature")
+        by = f"creature:{unseen}"
+    return Walk(
+        steps=tuple(steps),
+        stopped_by=by,
+        stopped_at=stopped_at,
+        spent_unseen=plan.stopped_by == "out_of_movement",
+        revealed=plan.revealed if plan.status == "completed" else (),
     )
 
 
@@ -796,40 +1128,74 @@ def landed_update(token_id: str) -> dict[str, object]:
 # -- reach (R1, R10) -----------------------------------------------------------
 
 
-def _apart(a0: int, a_len: int, b0: int, b_len: int) -> int:
-    """The grid distance between two spans: 0 overlapping, 5 touching (as
-    adjacent squares are), else the space between them plus 5."""
-    space = max(b0 - (a0 + a_len), a0 - (b0 + b_len))
-    return 0 if space < 0 else space + FEET_PER_SQUARE
-
-
-def gap_ft(a: Point, a_fp: int, b: Point, b_fp: int) -> int:
-    """R1 (Codex's resolution: the one-square diagonal rule extended to
-    adjacent heights, Playing the Game lines 923-927, alike for cost and
-    range): the larger of the sideways and the vertical distance between two
-    cubes. Heights are exact, never rounded to a 5-ft cell."""
-    cell = FEET_PER_SQUARE
-    a_len, b_len = a_fp * cell, b_fp * cell
-    return max(
-        _apart(a.square[0] * cell, a_len, b.square[0] * cell, b_len),
-        _apart(a.square[1] * cell, a_len, b.square[1] * cell, b_len),
-        _apart(a.z_ft, a_len, b.z_ft, b_len),
+def leaves_reach_at(
+    snap: Snapshot,
+    mover: Token,
+    path: Sequence[Point],
+    other: Token,
+    reach_ft: int,
+) -> int | None:
+    """The index of the first point whose next step leaves *reach_ft* of
+    *other* (an Opportunity Attack's interruption point), or ``None``. R1
+    (Codex's resolution) is the map's own 3D distance between spaces
+    (:func:`afterworlds.mapper.geometry.leaves_distance`), as walking's
+    reach is: straight up out of reach counts."""
+    return leaves_distance(
+        snap, mover, [(p.square, p.z_ft) for p in path], other, reach_ft
     )
 
 
-def leaves_reach_at(
-    path: Sequence[Point], mover_fp: int, other: Point, other_fp: int, reach_ft: int
-) -> int | None:
-    """The index of the first point whose next step leaves *reach_ft* of
-    *other* (an Opportunity Attack's interruption point), or ``None``."""
-    for i, (a, b) in enumerate(zip(path, path[1:], strict=False)):
-        if (
-            gap_ft(a, mover_fp, other, other_fp)
-            <= reach_ft
-            < gap_ft(b, mover_fp, other, other_fp)
-        ):
-            return i
-    return None
+def fall_on(
+    known: FlightGeometry,
+    truth: FlightGeometry,
+    token_id: str,
+    footprint: int,
+    *,
+    cause: Cause,
+    fly_after: int,
+    hover_after: bool,
+    rules: MovementRules,
+    flight: FlightRules,
+) -> tuple[FallRoll | None, list[dict[str, object]]]:
+    """R7 at the flier's place on the map, when the trigger occurs: the fall
+    (:func:`flight_loss`) from the truth's height to the true surface beneath
+    it, straight down, and the updates landing it there, revealing a pit the
+    player's map didn't show. Nothing when it stays up. A fall is not willed:
+    any creature whose space it lands in is shared (``playing-the-game.md``
+    :1015, "If you somehow end a turn in a space with another creature"),
+    never moved aside, and takes nothing from it."""
+    here = position_on(truth, token_id)
+    if here is None:
+        raise ValueError(f"{token_id} has no place on the map")
+    point, surface = here
+    fall = flight_loss(
+        z_ft=point.z_ft,
+        surface_ft=surface,
+        cause=cause,
+        fly_after=fly_after,
+        hover_after=hover_after,
+        rules=rules,
+        flight=flight,
+    )
+    if fall is None:
+        return None, []
+    # The square's pit, asked of each map as a step that stays put.
+    seen, real = (
+        steps_on(g, (point, point), footprint, token_id)[0] for g in (known, truth)
+    )
+    landing: dict[str, object] = landed_update(token_id)
+    space = (surface, surface + heights.body_ft(footprint))
+    bodies = [
+        o.token_id
+        for o in real.occupants
+        if heights.overlaps(space, (o.z_ft, o.z_ft + heights.body_ft(o.footprint)))
+    ]
+    if bodies:
+        landing["sharing"] = bodies
+    out = [landing]
+    if real.pit_id is not None and seen.pit_id is None:
+        out.append({"op": "set_hidden", "thing_id": real.pit_id, "hidden": False})
+    return fall, out
 
 
 # -- spoken flight (handoff §4) ------------------------------------------------

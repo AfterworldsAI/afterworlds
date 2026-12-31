@@ -1509,13 +1509,18 @@
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "gnome"
      },
-     "ability": "intelligence"
+     "ability": "intelligence",
+     "shows": [
+      "\"advantage\": [\"character_origins.gnome/gnomish_cunning\"]",
+      "2d20kh1"
+     ],
+     "note": "#231 M2: the typed Advantage executes (it was refused by name before)"
     },
     {
      "role": "inapplicable",
@@ -6070,8 +6075,8 @@
    "cases": [
     {
      "role": "applicable",
-     "kind": "check",
-     "expect": "refused_naming",
+     "kind": "escape_check",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
@@ -6081,7 +6086,25 @@
       ]
      },
      "ability": "strength",
-     "note": "a Grappled Goliath's check may be the one that ends it"
+     "shows": [
+      "\"advantage\": [\"character_origins.goliath/powerful_build\"]"
+     ],
+     "note": "#231 M2: the escape's check is the one that ends Grappled; the typed Advantage executes"
+    },
+    {
+     "role": "inapplicable",
+     "kind": "check",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.wizard",
+      "level": 3,
+      "species": "goliath",
+      "conditions": [
+       "grappled"
+      ]
+     },
+     "ability": "strength",
+     "note": "#231 M2: a Grappled Goliath's other checks do not end the condition (only the escape does)"
     },
     {
      "role": "inapplicable",
@@ -6096,7 +6119,10 @@
      "note": "not Grappled, no check of it can end the condition"
     }
    ],
-   "guard": "A Grappled Goliath's checks refuse before any die (any of them may be the escape, which the check does not name); a Goliath not Grappled rolls. Before this batch every Goliath check refused (over-refusal removed, checks._beyond; #231 M1 guarded refusal)."
+   "evidence": [
+    "tests/pipeline/orchestrator/test_m2_species_turns.py"
+   ],
+   "guard": "#231 M2: the escape operation's check has Powerful Build's Advantage (grapple.escape_advantage); every other check rolls without it, Grappled or not (checks._beyond). M1: a Grappled Goliath's checks refused before any die; before that every Goliath check refused."
   },
   "heroic_warrior": {
    "source": "classes.md:4807",

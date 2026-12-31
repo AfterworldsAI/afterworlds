@@ -1,7 +1,9 @@
 """#231 M2 flight (Owner decision B, 30 December 2026): the map's heights are
-Claude Duet's (``afterworlds.flight/1``) and nothing binds them yet, so a
-spoken flight is never walked as if on flat ground. Here the straight line to
-E5 crosses the rig's unspotted pit: walked, it would fall in.
+Claude Duet's (``afterworlds.flight/1``). A spoken flight is never walked as
+if on flat ground: without a Fly Speed, or on a scene whose service binds no
+flight geometry, it is refused by name. Here the straight line to E5 crosses
+the rig's unspotted pit: walked, it would fall in. A bound flight is played
+in ``test_flight_play_turn.py``.
 """
 
 from __future__ import annotations
@@ -18,12 +20,14 @@ from tests.pipeline.orchestrator import test_spatial_turn as spatial
 from tests.pipeline.orchestrator.test_spatial_turn import BY_E3, _make_rig, _Rig
 
 
-@pytest.fixture(params=[30, 0], ids=["flier", "walker"])
+@pytest.fixture(params=[30, 0], ids=["unbound flier", "walker"])
 def rig(session_factory: Any, request: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(
         spatial, "HERO", dataclasses.replace(spatial.HERO, fly_ft=request.param)
     )
     r = _make_rig(session_factory)
+    if request.param:
+        r.spatial.flight_geometry = None  # type: ignore[assignment]
     r.why = FLIGHT_WAITS if request.param else NO_FLY_SPEED  # type: ignore[attr-defined]
     yield r
     r.orch.close()
@@ -90,14 +94,18 @@ class _Geometry:
 
 def test_the_pass_is_told_whether_the_map_binds_flight(session_factory: Any) -> None:
     """#231 M2: on a map scene the pass learns whether the scene's service
-    binds flight geometry (none does today), so a Draconic Flight start is
-    refused before it spends (``species_traits.refuse_on_map``)."""
+    binds flight geometry (Duet's ``MapFlight`` by default), so a Draconic
+    Flight start is refused before it spends where none is
+    (``species_traits.refuse_on_map``)."""
     pass_ = _Recording()
     r = _make_rig(session_factory, adjudication=pass_)
     try:
         r.turn("I wait.")
-        assert pass_.seen and pass_.seen[-1]["map_flight"] is False
-        r.spatial.flight_geometry = _Geometry()  # type: ignore[attr-defined]
+        assert pass_.seen and pass_.seen[-1]["map_flight"] is True
+        r.spatial.flight_geometry = None  # type: ignore[assignment]
+        r.turn("I wait.")
+        assert pass_.seen[-1]["map_flight"] is False
+        r.spatial.flight_geometry = _Geometry()  # type: ignore[assignment]
         r.turn("I wait.")
         assert pass_.seen[-1]["map_flight"] is True
     finally:

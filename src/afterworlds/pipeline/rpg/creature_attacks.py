@@ -614,14 +614,8 @@ def _require_rage_kept(rider: Rider | None, target: TurnSubject, where: str) -> 
             f"{where}'s hit effect ends the target's Rage, and that end is not "
             "recorded by applying a condition",
         )
-    from afterworlds.pipeline.rpg import species_traits
-
-    if imposed and not species_traits.kept_through(target, imposed):
-        raise _refuse(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            f"{where}'s hit effect ends the target's Draconic Flight, and that end "
-            "is not recorded by applying a condition",
-        )
+    # #231 M2: a hit effect ending Draconic Flight records the end with the
+    # operation (``species_traits.ended_in``, in ``resolve_turn``).
     from afterworlds.pipeline.rpg import channel_divinity
 
     if imposed and not channel_divinity.kept_through(target, imposed):

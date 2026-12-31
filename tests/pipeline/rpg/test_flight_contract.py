@@ -346,26 +346,7 @@ def test_nothing_falls_on_the_surface_and_a_short_drop_rolls_no_die() -> None:
     )
 
 
-# -- R1, R10: reach ------------------------------------------------------------
-
-
-def test_straight_up_out_of_reach_provokes() -> None:
-    case = CASES["F2-straight-up-leaves-reach"]
-    r = case["reactor"]
-    path = [Point.from_json(p) for p in case["path"]]
-    other = Point(coords.parse(r["square"]), r["z_ft"])
-    at = flight.leaves_reach_at(
-        path, case["mover"]["footprint"], other, r["footprint"], r["reach_ft"]
-    )
-    assert at == case["expect"]["leaves_reach_at_step"]
-
-
-def test_the_gap_is_the_larger_of_across_and_up() -> None:
-    a = Point(coords.parse("A1"), 0)
-    assert flight.gap_ft(a, 1, Point(coords.parse("C1"), 5), 1) == 10
-    assert flight.gap_ft(a, 1, Point(coords.parse("B1"), 15), 1) == 15
-    # A Large creature's cube reaches 10 ft up.
-    assert flight.gap_ft(a, 2, Point(coords.parse("A1"), 15), 1) == 10
+# R1, R10 reach is the map's own distance: ``test_flight_mapflight.py``.
 
 
 # -- spoken and drawn agree (handoff §4) -------------------------------------
@@ -487,12 +468,14 @@ def test_draconic_flight_gives_a_fly_speed_equal_to_speed_while_it_stands() -> N
     assert after[0].fly_ft == 0
 
 
-def test_the_prompt_says_moves_on_the_map_walk() -> None:
+def test_the_prompt_says_creatures_walk_and_the_engine_flies_the_sojourner() -> None:
     from afterworlds.pipeline.rpg.service import load_adjudication_prompt
 
     prompt = " ".join(load_adjudication_prompt().split())
-    assert "A `creature_move` walks: the map has no heights yet" in prompt
-    assert "The Sojourner's own flight on the map is refused the same way" in prompt
+    assert "A `creature_move` walks: a creature's flight isn't on the map yet" in prompt
+    assert "The Sojourner's own flight is the engine's" in prompt
+    assert "moved nothing; narrate nothing of it as having happened" in prompt
+    assert "narrate a fall only from that" in prompt
 
 
 # -- R11 forced movement and interruptions -----------------------------------
@@ -509,21 +492,14 @@ def test_a_creature_pushed_aloft_keeps_its_height(n: int) -> None:
 
 
 def test_a_hit_aloft_stops_the_flight_and_prone_brings_it_down() -> None:
-    """F14: the ogre's reach is left at point 1; the flight stops there; a
-    Prone hit then drops the flier 10 ft (1d6, Prone)."""
+    """F14: the ogre's reach is left at point 1 (measured on the map in
+    ``test_flight_mapflight.py``); the flight stops there; a Prone hit then
+    drops the flier 10 ft (1d6, Prone)."""
     case = CASES["F14-hit-aloft-and-knocked-down"]
     want = case["expect"]
     plan = _price(case)
     _check(plan, want)
-    r = case["reactor"]
-    at = flight.leaves_reach_at(
-        (plan.start, *plan.points),
-        1,
-        Point(coords.parse(r["square"]), r["z_ft"]),
-        r["footprint"],
-        r["reach_ft"],
-    )
-    assert at == want["leaves_reach_at_step"]
+    at = want["leaves_reach_at_step"]
     stopped = plan.interrupted(at, "opportunity_attack:ogre")
     assert stopped.end == Point.from_json(want["interrupted"]["end"])
     assert stopped.cost_ft == want["interrupted"]["cost_ft"]

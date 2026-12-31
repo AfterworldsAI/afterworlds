@@ -221,8 +221,8 @@ def _feral_instinct(
 #: Remarkable Athlete (``classes.md``:4797, Champion 3): Advantage on
 #: Initiative rolls and Strength (Athletics) checks, executed where its C24
 #: facts are typed (:func:`_remarkable_athlete`). Its Critical Hit move is
-#: prose; every Champion 3+ attack refuses on Improved Critical before a
-#: Critical Hit can be scored (:data:`.attacks.ATTACK_CONTRIBUTORS`).
+#: the attack's (#231 M2 AC3, :mod:`.athlete`): typed since C28, offered on
+#: a Critical Hit; untyped, every Champion 3+ attack refuses before any die.
 REMARKABLE_ATHLETE = "classes.fighter.champion.remarkable_athlete"
 #: The two rolls its typed Advantage must name, exactly.
 _ATHLETE_ROLLS = frozenset(
@@ -1435,10 +1435,12 @@ def contest_check(
     return _prepared(operation, spec, character, index, certificate, source_sight)
 
 
-def _beyond(spec: _Spec, initiative: bool, character: TurnCharacter) -> frozenset[str]:
+def _beyond(
+    spec: _Spec, initiative: bool, character: TurnCharacter, escaping: bool = False
+) -> frozenset[str]:
     """Held check contributors whose own source text cannot reach this check
     (CRD Issue 15d, #231 M1 over-refusals): refusing them blocked unrelated
-    play, Initiative above all."""
+    play, Initiative above all. *escaping*: the check is a grapple escape's."""
     out = set()
     if spec.skill is None and spec.tool is None:
         # "an ability check that uses one of your skill or tool proficiencies"
@@ -1451,9 +1453,8 @@ def _beyond(spec: _Spec, initiative: bool, character: TurnCharacter) -> frozense
         # "Advantage on Strength checks" (character-origins.md:275)
         out |= {"classes.barbarian.indomitable_might", _LARGE_FORM}
     # "an ability check you make to end the Grappled condition"
-    # (character-origins.md:277): only a Grappled character's check can be one.
-    conditions = character.stored.state.conditions or ()
-    if not any(c.condition is ConditionKind.GRAPPLED for c in conditions):
+    # (character-origins.md:277): only the escape's check ends it (#231 M2).
+    if not escaping:
         out.add("character_origins.goliath/powerful_build")
     if not initiative and spec.skill is not Skill.ATHLETICS:
         # "Initiative rolls and Strength (Athletics) checks" (classes.md:4797)
@@ -1517,6 +1518,16 @@ def _prepared(
     if tactical.executed(operation, character):
         executed |= {tactical.TACTICAL_MIND}
     raging = rage.for_check(character, index, ability, spec.contexts)
+    escaping = operation is Operation.ESCAPE_GRAPPLE
+    built: tuple[frozenset[str], tuple[str, ...], dict[str, str]] = (
+        frozenset(),
+        (),
+        {},
+    )
+    if escaping:
+        from afterworlds.pipeline.rpg import grapple  # it imports this module
+
+        built = grapple.escape_advantage(character)  # #231 M2: Powerful Build
     _refuse_contributors(
         character,
         state,
@@ -1524,7 +1535,7 @@ def _prepared(
         ability,
         extra,
         raging,
-        _beyond(spec, initiative, character) | executed,
+        _beyond(spec, initiative, character, escaping) | executed | built[0],
     )
     bonuses, authorities = _order_bonus(state, index, ability, skill)
     advantage, disadvantage, exhausted = _advantage(
@@ -1547,6 +1558,8 @@ def _prepared(
     if large is not None:
         advantage = (*advantage, large[0])
         authorities = {**authorities, **large[1]}
+    advantage = (*advantage, *built[1])
+    authorities = {**authorities, **built[2]}
     from afterworlds.pipeline.rpg import everyday
 
     helped = everyday.check_help(character, skill, spec.tool)

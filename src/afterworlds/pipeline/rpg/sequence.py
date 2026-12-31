@@ -239,6 +239,18 @@ class Delivery:
     #: The Turn of the pause the GameMaster's answer led to (15b-50): a
     #: checkpoint, not the final delivery, with no move of its own.
     narrate: bool = False
+    #: #231 M2: the paused move's flier fell, and a delivered checkpoint
+    #: applied the fall (``_Plan.landed``): the rest of the flight is not flown.
+    landed: bool = False
+    #: The fall's operation (the one after the proposals), its dice already
+    #: on the ledger but not yet applied (:meth:`ActionResolutionService.land`):
+    #: a retry of this Turn serves them, never draws again.
+    fall_op: int = 0
+    landing: tuple[AcceptedRoll, ...] = ()
+    player_rolls: bool = False
+    #: Set by the delivering Turn when it lands the fall itself (ADR-015b
+    #: 15b-50): its checkpoint marks the flier down.
+    fell: bool = False
 
     @property
     def checkpointed(self) -> bool:
@@ -292,12 +304,17 @@ class _Plan:
     #: The GameMaster answered and the sequence paused for the Sojourner
     #: again: that pause is delivered (15b-50) before they answer it.
     narrate: bool = False
+    #: #231 M2: ``SequenceStart.unpushable``, by operation index.
+    unpushable: dict[int, str] = field(default_factory=dict)
+    #: #231 M2: ``SequenceStart.landed``: the operation after the proposals is
+    #: a fall the announce Turn's checkpoint already resolved and applied.
+    landed: bool = False
 
     @property
     def operations(self) -> int:
         """How many records the sequence completes: one per proposal, and
-        the fall's."""
-        return len(self.proposals) + (self.fall is not None)
+        the fall's (a later one, or one already landed)."""
+        return len(self.proposals) + (self.fall is not None) + self.landed
 
     def dump(self) -> str:
         return _dump(
@@ -321,6 +338,13 @@ class _Plan:
                 "pending_decision": (
                     list(self.pending_decision) if self.pending_decision else None
                 ),
+                # Written only when held: an older plan reads the same.
+                **(
+                    {"unpushable": {str(i): w for i, w in self.unpushable.items()}}
+                    if self.unpushable
+                    else {}
+                ),
+                **({"landed": True} if self.landed else {}),
             }
         )
 
@@ -345,6 +369,8 @@ class _Plan:
             award_hidden=bool(data.get("award_hidden", False)),
             gamemaster=data.get("gamemaster"),
             narrate=bool(data.get("narrate", False)),
+            unpushable={int(i): str(w) for i, w in data.get("unpushable", {}).items()},
+            landed=bool(data.get("landed", False)),
         )
 
     @property
@@ -573,9 +599,17 @@ class ActionResolutionService:
             fall=start.fall,
             award=start.award,
             award_hidden=start.award_hidden,
+            unpushable=dict(start.unpushable),
+            landed=start.landed is not None,
         )
         if start.fall is not None and (start.proposals or start.route_choice):
             raise ActionSequenceIntegrityError("a fall's sequence holds the fall alone")
+        if start.landed is not None and (
+            start.continuation is None or not start.records
+        ):
+            raise ActionSequenceIntegrityError(
+                "a landed fall follows a paused move's resolved operations"
+            )
         row = ActionResolutionSequenceORM(
             sequence_id=str(start.sequence_id),
             story_id=str(story_id),
@@ -612,6 +646,9 @@ class ActionResolutionService:
             steps=list(start.steps),
             pause=start.pause,
             projected=None,
+            extra=(
+                () if start.landed is None else ((len(plan.proposals), start.landed),)
+            ),
         )
         return self._advance_result(session, row)
 
@@ -925,9 +962,25 @@ class ActionResolutionService:
             )
             delivered_through = row.delivered_through
         row_ready = not plan.deliverable
+        fall_op = len(plan.proposals)
+        # #231 M2: a landed fall's dice a checkpoint has not yet applied.
+        pending = tuple(
+            e
+            for e in events
+            if plan.landed
+            and _operation_of(e) == fall_op
+            and (delivered_through is None or e.event_order > delivered_through)
+        )
         if row_ready:
-            records = _ledger_records(events, plan.operations)
+            # A fall landed at a resumed checkpoint with no die has no event
+            # to carry its record: that Turn applied and narrated it.
+            dieless = plan.landed and not _covers(events, fall_op)
+            records = _ledger_records(events, plan.operations - dieless)
             _check_contests(events, records)
+            if plan.landed:
+                # #231 M2: the landed fall was applied and narrated by the
+                # announce Turn's checkpoint; the ledger holds it, once.
+                records = records[: len(plan.proposals)]
         else:
             # A pause's Turn (issue #211 M2b3): what resolved so far, some of
             # it not yet completed by an event (a declined Reaction draws no
@@ -1008,6 +1061,14 @@ class ActionResolutionService:
                 )
             ),
             narrate=plan.narrate,
+            landed=plan.landed and not pending,
+            fall_op=fall_op,
+            landing=tuple(
+                _accepted_roll(e)
+                for e in pending
+                if isinstance(e.payload, RollEventPayload)
+            ),
+            player_rolls=plan.player_rolls,
         )
 
     def checkpoint(
@@ -1019,6 +1080,7 @@ class ActionResolutionService:
         turn_id: UUID,
         continuation: MoveContinuation | None = None,
         unreached: tuple[str, ...] | None = None,
+        landed: bool = False,
     ) -> None:
         """Inside a delivered Turn's transaction, after it applied the
         effects, edges and Reactions of the sequence's first *delivered*
@@ -1039,7 +1101,8 @@ class ActionResolutionService:
         reach from there (*unreached*). The Turn of a resumed move's later
         pause may deliver only movement (a saving throw asked before
         anything else resolved); it clears the due narration, so the
-        Sojourner can answer."""
+        Sojourner can answer. *landed*: that Turn also landed the flier's
+        fall (#231 M2), so nothing more of the move is flown."""
         from afterworlds.persistence.orm.rpg import ActionResolutionSequenceORM
 
         row = session.get(ActionResolutionSequenceORM, str(sequence_id))
@@ -1065,16 +1128,21 @@ class ActionResolutionService:
                 f"not ahead of what was applied, or not resolved ({done} are)"
             )
         previous = row.delivered_through
+        # #231 M2: a landed fall (the operation after the proposals) is
+        # applied by the checkpoint of the Turn that landed it, with what
+        # caused it (events past the previous mark only: once).
+        fall_op = len(plan.proposals) if plan.landed else None
         applied = tuple(
             e
             for e in _events(session, row)
-            if _operation_of(e) < delivered
+            if (_operation_of(e) < delivered or _operation_of(e) == fall_op)
             and (previous is None or e.event_order > previous)
         )
         through = max((e.event_order for e in applied), default=previous)
         plan.delivered = delivered
         plan.due = None
         plan.narrate = False
+        plan.landed = plan.landed or landed
         if continuation is not None:
             plan.continuation = continuation
         if unreached is not None:
@@ -1112,6 +1180,89 @@ class ActionResolutionService:
         for audit in audit_rows(applied, turn_id):
             session.add(audit)
         session.flush()
+
+    def land(
+        self,
+        sequence_id: UUID,
+        revision: int,
+        record: ResolvedAdjudicationRecord,
+        steps: list[NewStep],
+    ) -> int:
+        """#231 M2 (ADR-015b 15b-50): a flier's fall at a resumed delivery,
+        whose die that Turn drew, put on the sequence's ledger as the
+        operation after its proposals, in one intermediate transaction
+        before anything is narrated, so a retry serves it and never draws
+        again. Its effects and audit row are applied, once, by the Turn that
+        delivers it (a checkpoint, or the final delivery). Compare-and-set on
+        *revision*; returns the new one."""
+        from afterworlds.persistence.orm.rpg import ActionResolutionSequenceORM
+
+        with self._factory() as session, session.begin():
+            row = session.get(ActionResolutionSequenceORM, str(sequence_id))
+            if row is None:
+                raise ActionSequenceNotFoundError(f"sequence {sequence_id} not found")
+            plan = _Plan.load(row.plan_json)
+            op = len(plan.proposals)
+            if (
+                plan.landed
+                or plan.fall is not None
+                or not steps
+                or any(s.roll is None or s.operation != op for s in steps)
+            ):
+                raise ActionSequenceIntegrityError(
+                    "a landed fall is one operation of dice after the proposals, once"
+                )
+            claimed = session.execute(
+                sa.update(ActionResolutionSequenceORM)
+                .where(
+                    ActionResolutionSequenceORM.sequence_id == str(sequence_id),
+                    ActionResolutionSequenceORM.revision == revision,
+                    ActionResolutionSequenceORM.status
+                    != ActionResolutionStatus.COMPLETED.value,
+                )
+                .values(revision=revision + 1, updated_at=_now())
+            )
+            if claimed.rowcount != 1:  # type: ignore[attr-defined]
+                raise ActionSequenceStateConflictError(
+                    f"sequence {sequence_id} advanced concurrently"
+                )
+            for k, step in enumerate(steps, start=1):
+                roll = step.roll
+                assert roll is not None  # noqa: S101 — checked above
+                mine = k == len(steps)  # the record rides its last die
+                _append(
+                    session,
+                    row,
+                    roll.kind,
+                    roll.snapshot.step_id,
+                    _roll_payload(roll, plan.gm_cheating),
+                    {
+                        "records": (
+                            [
+                                {
+                                    "operation_index": op,
+                                    "record": record.model_dump(mode="json"),
+                                }
+                            ]
+                            if mine
+                            else []
+                        ),
+                        "operation_index": roll.snapshot.operation_index,
+                        "die_index": roll.snapshot.die_index,
+                    },
+                    (
+                        [e.model_dump(mode="json") for e in record.sheet_effects]
+                        if mine
+                        else []
+                    ),
+                )
+            plan.landed = True
+            session.execute(
+                sa.update(ActionResolutionSequenceORM)
+                .where(ActionResolutionSequenceORM.sequence_id == str(sequence_id))
+                .values(plan_json=plan.dump())
+            )
+        return revision + 1
 
     def complete(self, session: Session, delivery: Delivery, turn_id: UUID) -> None:
         """Inside the delivery transaction: the final ``rpg_roll_audit`` rows
@@ -1320,6 +1471,7 @@ class ActionResolutionService:
                 delivered=plan.delivered,
                 unreached=frozenset(plan.unreached),
                 ends=_ends(plan.continuation),
+                unpushable=plan.unpushable,
             )
             if plan.fall is not None and len(records) == len(plan.proposals):
                 # CRD Issue 15d: the fall, on the mover as it now stands; its
@@ -1513,11 +1665,14 @@ class ActionResolutionService:
         adjusted: bool = False,
         claimed: bool = False,
         answered: bool = False,
+        extra: tuple[tuple[int, ResolvedAdjudicationRecord], ...] = (),
     ) -> None:
         """Write the run's steps as events (each carrying the records of the
         operations its acceptance completed) and advance the sequence.
         *answered*: the run took the GameMaster's answer, so a pause for the
-        Sojourner it reaches is delivered before they answer it (15b-50)."""
+        Sojourner it reaches is delivered before they answer it (15b-50).
+        *extra*: completed operations outside *records*' positions (#231 M2:
+        a landed fall, the operation after the proposals)."""
         from afterworlds.persistence.orm.rpg import PendingRollRequestORM
 
         done = _records(row.records_json)
@@ -1526,6 +1681,7 @@ class ActionResolutionService:
             for i, r in json.loads(row.unattached_json)
         ]
         queue += [(i, r) for i, r in enumerate(records) if i >= len(done)]
+        queue += list(extra)
         attached: list[list[tuple[int, ResolvedAdjudicationRecord]]] = [
             [] for _ in steps
         ]
@@ -2000,6 +2156,15 @@ def _append(
 def _operation_of(event: ActionResolutionEvent) -> int:
     """The operation an event belongs to, from its own provenance."""
     return int(json.loads(event.mechanical_provenance)["operation_index"])
+
+
+def _covers(events: tuple[ActionResolutionEvent, ...], op: int) -> bool:
+    """Whether an event carries operation *op*'s record."""
+    return any(
+        int(item["operation_index"]) == op
+        for e in events
+        for item in json.loads(e.mechanical_provenance).get("records", [])
+    )
 
 
 def _reads_now(

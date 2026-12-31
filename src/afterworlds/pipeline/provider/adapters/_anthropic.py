@@ -161,6 +161,12 @@ def _is_standalone_refusal(text: str) -> bool:
     return any(lower.startswith(phrase) for phrase in _REFUSAL_PHRASES)
 
 
+#: Stop reasons that end the output before the model finished it (the
+#: installed SDK's ``Message.stop_reason`` literals): the content may be a
+#: prefix, a tool's input included.
+_CUT_OFF = frozenset({"max_tokens", "model_context_window_exceeded"})
+
+
 def _classify_stop_reason_and_text(
     stop_reason: str | None,
     text_content: str,
@@ -322,6 +328,7 @@ class AnthropicDirectAdapter:
             latency_ms=latency_ms,
             sojourner_id=request.sojourner_id,
             turn_id=request.turn_id,
+            truncated=response.stop_reason in _CUT_OFF,
         )
 
     # -----------------------------------------------------------------------

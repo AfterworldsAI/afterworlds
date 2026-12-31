@@ -227,7 +227,8 @@ def test_a_stored_question_with_the_earlier_wording_still_replays() -> None:
 
 def test_the_prompt_contract_tells_the_gamemaster_the_engine_adds_the_ways() -> None:
     prompt = " ".join(load_adjudication_prompt().split())
-    assert "*Version: v57 (CRD Issue 15d, #231 M2 Retaliation offers" in prompt
+    # v57 stays in the version history under v58 (#231 M2 AC3).
+    assert "; v57 (CRD Issue 15d, #231 M2 Retaliation offers" in prompt
     for text in (
         "The engine adds every Unarmed Strike way you leave out",
         "they are not among your five proposals",

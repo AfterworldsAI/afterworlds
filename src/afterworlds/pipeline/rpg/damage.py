@@ -871,10 +871,13 @@ def _burning_oil[**P](
         more: Any = kwargs.get("more", ())
         light: Any = kwargs.get("light")
         fire = damage_responses(target, DamageType.FIRE, light)
-        if not any(
-            t is DamageType.FIRE and _modified(index, max(0, int(p)), fire) > 0
-            for p, t in ((amount, kind), *more)
-        ):
+        for p, t in ((amount, kind), *more):
+            # take_damage's amounts are ints; P.args erases that type.
+            if not isinstance(p, int):
+                raise TypeError(f"a damage amount is an int, not {p!r}")
+            if t is DamageType.FIRE and _modified(index, max(0, p), fire) > 0:
+                break
+        else:
             return resolve(target, *args, **kwargs)
         effect, extra = found
         widened: Any = {**kwargs, "more": (*more, (extra, DamageType.FIRE))}

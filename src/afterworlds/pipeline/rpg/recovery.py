@@ -983,7 +983,19 @@ def _run(
     if proposal.operation == Operation.SECOND_WIND.value:
         if target is not user:
             raise _refuse(RefusalKind.INVALID_SELECTION, "Second Wind heals its user")
+        from afterworlds.pipeline.rpg import athlete
+
+        # #231 M2 AC3: Tactical Shift's move, read before the die, asked after.
+        shift = athlete.prepare(proposal, user)
         effects, record = second_wind(index, user, dice)
+        moved = athlete.outcome(shift, dice, user)
+        if shift is not None and moved is not None:
+            authorities = record["authorities"]
+            assert isinstance(authorities, dict)  # noqa: S101 — second_wind's
+            record |= {
+                athlete.TACTICAL_SHIFT.key: moved,
+                "authorities": {**authorities, **shift.authorities},
+            }
     elif proposal.operation == Operation.LAY_ON_HANDS.value:
         effects, record = lay_on_hands(index, user, target, dice)
     else:

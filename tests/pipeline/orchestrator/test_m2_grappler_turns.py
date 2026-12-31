@@ -89,6 +89,9 @@ def _punch(world: Any, free_hands: int, **kw: Any) -> dict[str, Any]:
             "attacker_light": "bright",
             "target_light": "bright",
             "hands": {"held": [], "free_hands": free_hands},
+            # #231 M2 AC3: a Champion's attack on the map names Remarkable
+            # Athlete's move or declines it in advance; these Turns decline it.
+            "athlete_move": False,
             **kw,
         },
     }

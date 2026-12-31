@@ -1180,12 +1180,16 @@ class MoveContinuation:
     #: The surfaces the mover chose where there is more than one, as
     #: ``(square label, feet)`` (``MoveIntent.surfaces``).
     surfaces: tuple[tuple[str, int], ...] = ()
+    #: #231 M2: a flight's height at each of *travelled* (``MoveIntent.z_ft``),
+    #: as intent only; empty for a walk.
+    z_ft: tuple[int, ...] = ()
 
     def dump(self) -> dict[str, Any]:
         return {
             # Only when set, so a continuation saved before them reads the same.
             **({"bonus_action": True} if self.bonus_action else {}),
             **({"surfaces": [list(s) for s in self.surfaces]} if self.surfaces else {}),
+            **({"z_ft": list(self.z_ft)} if self.z_ft else {}),
             "hop": self.hop,
             "carried": list(self.carried),
             "paused_by": self.paused_by,
@@ -1213,7 +1217,14 @@ class MoveContinuation:
             hop=data.get("hop"),
             bonus_action=bool(data.get("bonus_action", False)),
             surfaces=tuple((str(s), int(z)) for s, z in data.get("surfaces", ())),
+            z_ft=tuple(int(z) for z in data.get("z_ft", ())),
         )
+
+    def rest_z(self) -> tuple[int, ...] | None:
+        """A flight's heights from the pause on, aligned with
+        :meth:`remaining`'s squares (a hidden thing may have cut *travelled*
+        short of the intent), or ``None`` for a walk."""
+        return self.z_ft[self.paused_at : len(self.travelled)] if self.z_ft else None
 
     def remaining(self, stopped_by: str | None) -> tuple[tuple[str, ...], int | None]:
         """The squares still to move, from the interruption point, and the
@@ -1268,6 +1279,15 @@ class SequenceStart:
     #: Whether a hidden roll the sequence does not hold (a fall's announce
     #: Turn's own) sits beside the award, so its final view stays neutral.
     award_hidden: bool = False
+    #: #231 M2: each Retaliation way whose push couldn't be made as the Turn
+    #: paused, ``(operation index, why)`` (``grapple_moves.offer_gates``);
+    #: choosing one is refused before its die.
+    unpushable: tuple[tuple[int, str], ...] = ()
+    #: #231 M2: the fall the operations resolved before the pause caused (a
+    #: flier they leave aloft without flight), resolved with the announce
+    #: Turn and applied by its delivery checkpoint (ADR-015b 15b-50) as the
+    #: operation after the proposals; its die, if any, is among *steps*.
+    landed: ResolvedAdjudicationRecord | None = None
 
     def announcement(self) -> WriterAdjudicationView:
         """The announce Turn's Writer view: what the Sojourner is asked for,

@@ -90,7 +90,9 @@ async function stories(page: Page) {
 
 async function reload(page: Page) {
   await stories(page);
-  await page.getByRole("button", { name: new RegExp(`^${TITLE} \\(rpg`) }).click();
+  await page
+    .getByRole("button", { name: new RegExp(`^${TITLE} \\(rpg`) })
+    .click();
   await expect(page.getByPlaceholder("What do you do?")).toBeVisible();
 }
 
@@ -364,16 +366,20 @@ test("M2 Owner route plays through the built app", async ({
         expect(JSON.parse(preview.request().postData() ?? "{}").confirm).toBe(
           false,
         );
-        const gain = ((await preview.json()) as {
-          level_gain?: { maximum_from: number; maximum_to: number | null };
-        }).level_gain;
+        const gain = (
+          (await preview.json()) as {
+            level_gain?: { maximum_from: number; maximum_to: number | null };
+          }
+        ).level_gain;
         expect(gain?.maximum_from).toBe(12);
         expect(gain?.maximum_to).toBe(20);
         await expect(sheet(page)).toContainText(
           "Hit Point maximum: 12 becomes 20.",
         );
         const confirmed = posted(page, /\/rpg\/sheet\/advance$/);
-        await sheet(page).getByRole("button", { name: "Confirm level" }).click();
+        await sheet(page)
+          .getByRole("button", { name: "Confirm level" })
+          .click();
         await ok(await confirmed, "level-up confirm");
         await expect(sheet(page)).toContainText("Level 2, 315 Experience");
         await expect(sidebar(page)).toContainText("/ 20");

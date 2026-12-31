@@ -32,7 +32,7 @@ from afterworlds.models.dnd5e_state import (
     SubjectReference,
     TurnUse,
 )
-from afterworlds.models.rpg import HandFacts, RollProposal, SubjectRef
+from afterworlds.models.rpg import HandFacts, HeldItem, RollProposal, SubjectRef
 from afterworlds.pipeline.rpg import (
     attacks,
     feat_legality,
@@ -329,6 +329,24 @@ def test_advantage_against_a_creature_the_grappler_holds(typed: Any) -> None:
     assert dice.calls[0] == "2d20kh1"
     sources = _provenance(record)["advantage_sources"]
     assert sources.count(riders.GRAPPLER_ADVANTAGE) == 1
+
+
+@pytest.mark.parametrize("held", [True, False])
+def test_a_weapon_attack_has_the_advantage_too(typed: Any, held: bool) -> None:
+    """The feat's Advantage is on any attack roll against the held creature,
+    a Club's as well as the Unarmed Strike's (#231 M2)."""
+    fighter = _gained(4, typed)
+    fighter = _on(srd_character(fighter.stored.state, items=(attacks_t.CLUB,)), typed)
+    wolf = _wolf(typed, *([_held_by(fighter)] if held else []))
+    dice = Script([3, 15, 4])
+    # The grapple holds the other hand (grapple_ops.check_hands).
+    hands = HandFacts(
+        held=(HeldItem(item_id=attacks_t.CLUB.item_id, hands=1),), free_hands=0
+    )
+    record = _resolve(fighter, wolf, attacks_t._proposal(wolf, hands=hands), dice)
+    assert dice.calls[0] == ("2d20kh1" if held else "1d20")
+    sources = _provenance(record)["advantage_sources"]
+    assert (riders.GRAPPLER_ADVANTAGE in sources) is held
 
 
 def test_no_advantage_against_another_grapplers_creature(typed: Any) -> None:

@@ -279,6 +279,78 @@ def test_large_form_needs_space_then_grows_speeds_and_strengthens(typed: Any) ->
     assert species_traits.size(hero) is None
 
 
+def _check(ability: str, skill: str | None) -> RollProposal:
+    return RollProposal(
+        check_label="check",
+        subsystem_tag="check",
+        visibility=RollVisibility.SHOWN,
+        operation="difficulty_check",
+        ability=ability,
+        skill=skill,
+        difficulty="easy",
+    )
+
+
+def test_large_form_on_a_real_check_and_move_then_its_end_and_reset(
+    typed: Any,
+) -> None:
+    """character-origins.md:275: Advantage on Strength checks and Speed +10
+    for 10 minutes or until ended (no action); one use per Long Rest."""
+    from afterworlds.pipeline.rpg.spatial_turn import price_character
+
+    # Level 5 records its subclass (the SRD's Champion). Its Remarkable
+    # Athlete covers Athletics, so the Strength check here is a plain one.
+    from tests.pipeline.rpg.test_m2_giant_ancestry import ancestry
+
+    made = _hero(typed, "goliath", sub="classes.fighter.champion")
+    goliath = ancestry(made.stored.state, "stone_giant")
+    hero = dataclasses.replace(
+        made, stored=dataclasses.replace(made.stored, state=goliath)
+    )
+    before = price_character(hero)
+    large = _after(hero, _resolve(hero, _trait("large_form", space_for_size=True)))
+    after = price_character(large)
+    assert before is not None and after is not None
+    assert (after[0].size, after[0].walk_ft, after[0].held) == (
+        "large",
+        before[0].walk_ft + 10,
+        before[0].held,
+    )
+    # A real Strength check: two d20s, the higher kept (3 then 18).
+    dice = Script([3, 18])
+    record = _resolve(large, _check("strength", None), dice)
+    assert "kh" in dice.calls[0] and record.outcome == "success"
+    plain = Script([18])  # no Advantage on another ability's check
+    _resolve(large, _check("dexterity", "acrobatics"), plain)
+    assert "kh" not in plain.calls[0]
+    # Ended at will, at no cost: size and Speed return.
+    assert _costs(large, _trait("large_form", "end")) == []
+    ended = _after(large, _resolve(large, _trait("large_form", "end")))
+    assert species_traits.size(ended) is None
+    assert price_character(ended)[0].walk_ft == before[0].walk_ft  # type: ignore[index]
+    # Its 10 minutes elapsed end it too.
+    effect = species_traits.standing(large, LARGE)
+    assert effect is not None
+    timed = LifecycleAttestation(instance_id=effect.instance_id, elapsed_seconds=600)
+    over = _resolve(large, _trait("large_form", "elapsed", attestation=timed))
+    assert species_traits.size(_after(large, over)) is None
+    # Once per Long Rest: spent until one, not restored by a Short Rest.
+    _refused(
+        lambda: _resolve(ended, _trait("large_form", space_for_size=True)),
+        RefusalKind.INVALID_SELECTION,
+        "no use of Large Form is left",
+    )
+    (counter,) = [
+        c
+        for c in ended.stored.state.usage_counters or ()
+        if c.counter_id.endswith("large_form")
+    ]
+    long = species_traits.rest_reset(typed, counter, RestKind.LONG_REST)
+    short = species_traits.rest_reset(typed, counter, RestKind.SHORT_REST)
+    assert long is not None and long[0] is not None and long[0].expended == 0
+    assert short is not None and short[0] is None
+
+
 # ---------------------------------------------------------------------------
 # Adrenaline Rush
 # ---------------------------------------------------------------------------

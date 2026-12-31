@@ -77,15 +77,23 @@ async function reload(page: Page) {
   await expect(page.getByPlaceholder("What do you do?")).toBeVisible();
 }
 
+// The first message of a cold server takes over a minute (the GameMaster's
+// first context build); every later one is quick. Bounded, not unlimited.
+const ANSWER_TIMEOUT = 300_000;
+
 async function say(page: Page, text: string, refused?: RegExp) {
   const count = await narration(page).count();
   await page.getByPlaceholder("What do you do?").fill(text);
   await page.getByRole("button", { name: "Submit", exact: true }).click();
   if (refused) {
-    await expect(page.getByRole("alert")).toContainText(refused);
+    await expect(page.getByRole("alert")).toContainText(refused, {
+      timeout: ANSWER_TIMEOUT,
+    });
     await expect(narration(page)).toHaveCount(count);
   } else {
-    await expect(narration(page)).toHaveCount(count + 1);
+    await expect(narration(page)).toHaveCount(count + 1, {
+      timeout: ANSWER_TIMEOUT,
+    });
   }
 }
 
