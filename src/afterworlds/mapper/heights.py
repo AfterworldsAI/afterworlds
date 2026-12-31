@@ -63,12 +63,17 @@ def floor_ft(snap: Snapshot, square: Square) -> int:
     """The lowest place to stand at *square*: a pit's floor, the top of
     whatever is solid from the floor up, or the floor. A level whose
     underside isn't known counts as solid until it is."""
-    pit = snap.pit_at(square) if snap.pits else None
-    base = -pit.depth_ft if pit is not None else 0
+    base = _ground_ft(snap, square)
     if not snap.levels:
         return base
     solid = [lv.height_ft for lv in levels_at(snap, square) if lv.underside_ft is None]
     return max([base, *solid])
+
+
+def _ground_ft(snap: Snapshot, square: Square) -> int:
+    """The floor itself at *square*, or a pit's, with nothing raised."""
+    pit = snap.pit_at(square) if snap.pits else None
+    return -pit.depth_ft if pit is not None else 0
 
 
 def slabs(snap: Snapshot, square: Square) -> list[tuple[int, int, Level]]:
@@ -214,7 +219,7 @@ def room_to_stand(
     rules or the story judge)."""
     if not clear_of_levels(snap, squares, z_ft, body):
         return False
-    if z_ft <= max(floor_ft(snap, s) for s in squares):
+    if z_ft <= max(_ground_ft(snap, s) for s in squares):
         return True
     areas = (snap.area_at(s) for s in squares)
     return not any(

@@ -513,13 +513,18 @@ function holds(squares: Square[], sq: Square): boolean {
   return squares.some((s) => sameSquare(s, sq));
 }
 
+/** The floor itself at *sq*, or a pit's, with nothing raised. */
+function groundAt(snap: MapSnapshot, sq: Square): number {
+  const pit = snap.pits.find((p) => holds(p.squares, sq));
+  return pit ? -pit.depth_ft : 0;
+}
+
 /** Every height someone can stand at on *sq*, lowest first. A raised level
  * whose underside isn't known counts as solid, as on the server. */
 export function surfacesAt(snap: MapSnapshot, sq: Square): number[] {
-  const pit = snap.pits.find((p) => holds(p.squares, sq));
   const levels = snap.levels.filter((lv) => holds(lv.squares, sq));
   const floor = Math.max(
-    pit ? -pit.depth_ft : 0,
+    groundAt(snap, sq),
     ...levels
       .filter((lv) => lv.underside_ft === undefined)
       .map((lv) => lv.height_ft),
@@ -579,7 +584,7 @@ export function footingsAt(
   const squares = squaresUnder(snap, sq, footprint);
   const each = squares.flatMap((s) => surfacesAt(snap, s));
   const body = footprint * FEET_PER_SQUARE;
-  const floor = Math.max(...squares.map((s) => surfacesAt(snap, s)[0] ?? 0));
+  const floor = Math.max(...squares.map((s) => groundAt(snap, s)));
   const ceiling = Math.min(
     ...squares.map((s) => ceilingOver(snap, s) ?? Infinity),
   );

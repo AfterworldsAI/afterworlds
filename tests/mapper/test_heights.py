@@ -476,6 +476,23 @@ def test_a_thing_beneath_two_balconies_ends_at_each() -> None:
     assert (line.clear, line.obstruction) == (True, "none")
 
 
+def test_a_solid_dais_under_a_low_ceiling_is_no_place_to_stand() -> None:
+    """Codex review of PR 267: only on the floor itself is it a crawl the
+    rules or the story judge."""
+    dais = Level(
+        level_id="dais", kind="dais", label="dais", squares=((5, 4),), height_ft=5
+    )
+    for ceiling, fits in ((8, False), (10, True)):
+        snap = put(ground(indoors=True, ceiling_ft=ceiling), HERO, levels=(dais,))
+        assert heights.room_to_stand(snap, [(5, 4)], 5, 5) is fits
+        if fits:
+            assert do(snap, move("E5 F5", 0, 5)).token("hero").square == (5, 4)  # type: ignore[union-attr]
+        else:
+            assert "height" in refused(snap, move("E5 F5", 0, 5))
+    crawl = put(ground(indoors=True, ceiling_ft=3), HERO)
+    assert heights.room_to_stand(crawl, [(4, 4)], 0, 5)
+
+
 def test_a_wall_beside_a_balcony_keeps_its_unknown_top() -> None:
     """How high the balcony is says nothing of the wall: a flight off it asks,
     a walk from the floor doesn't."""
