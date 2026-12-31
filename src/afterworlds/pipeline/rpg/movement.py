@@ -966,6 +966,10 @@ def walk(
                     return refuse(refusal, route[k + 1])
                 door_opened = door_opened or opened
             over = route[i + 1 : j]
+            for s in over:
+                way = [q for q in cover(s) if known.on_map(q)]
+                if not heights.room_to_stand(known, way, here_ft, body):
+                    return refuse(NO_ROOM, s)
             if not all(_passable(known, profile, s, here_ft) for s in over):
                 return refuse(THROUGH_CREATURE, over[0])
             jump_ft = (j - i - 1) * rules.square_ft

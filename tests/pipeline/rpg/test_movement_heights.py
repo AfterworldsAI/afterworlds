@@ -759,6 +759,24 @@ def test_a_jump_does_not_go_through_someone_in_the_air_over_the_pit() -> None:
     assert (met.stopped_by, met.travelled) == ("creature:bat", sq("A5"))
 
 
+@pytest.mark.parametrize(("under", "refused"), [(4, NO_ROOM), (5, None)])
+def test_a_jump_needs_the_height_over_every_square_of_the_pit(
+    under: int, refused: str | None
+) -> None:
+    """Codex review of PR 267: beneath a balcony over the pit."""
+    base = over_the_pit(5, 5).model_copy(update={"levels": ()})
+    balcony = Level(
+        level_id="low",
+        kind="balcony",
+        label="low",
+        squares=sq("B5"),
+        height_ft=under + 2,
+        underside_ft=under,
+    )
+    snap = base.model_copy(update={"levels": (balcony,)})
+    assert go(snap, "A5", "B5", "C5").refused == refused
+
+
 def test_a_climb_down_onto_a_hidden_pit_falls_into_it() -> None:
     """From 10 ft up on a gallery onto what looks like floor."""
     base = chasm("C5", top=10)

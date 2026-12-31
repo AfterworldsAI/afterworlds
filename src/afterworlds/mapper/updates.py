@@ -727,6 +727,8 @@ def _size_feature(snap: Snapshot, feature: Feature, u: SetExtent) -> Snapshot:
         update={
             "bottom_ft": bottom,
             "top_ft": top,
+            # Held up off the floor, it is in a flier's way.
+            "blocks_step": feature.blocks_step or (not door and bottom is not None),
             "height_ft": u.height_ft if u.height_ft is not None else feature.height_ft,
         }
     )

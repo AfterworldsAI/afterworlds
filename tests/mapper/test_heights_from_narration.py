@@ -139,6 +139,23 @@ def test_a_room_with_no_space_at_that_height_says_so() -> None:
     assert _up(told.snapshot, "bat") == 0
 
 
+@pytest.mark.parametrize("planned", [False, True])
+def test_a_thing_told_its_underside_later_is_in_a_fliers_way(planned: bool) -> None:
+    """Codex review of PR 267: as one told of with it from the start."""
+    cage = {"kind": "thing", "name": "cage", "room": "hall"}
+    sized = {**cage, "underside_ft": 10, "top_ft": 15}
+    first = _tell(HALL, sized).snapshot.features
+    before = _tell(HALL, cage).snapshot
+    assert not before.features[0].blocks_step
+    if planned:
+        plan = PlannedHeights(name="cage", underside_ft=10, top_ft=15)
+        later = _tell(on=before, planned=(plan,))
+    else:
+        later = _tell(sized, on=before)
+    assert later.snapshot.features == first
+    assert first[0].blocks_step
+
+
 def test_a_room_keeps_the_ceiling_the_story_gave_it() -> None:
     snap = _tell(HALL, {"kind": "room", "name": "yard", "open_above": True}).snapshot
     hall, yard = snap.area("hall"), snap.area("yard")
