@@ -654,7 +654,9 @@ def _fits_on(snap: Snapshot, a: Square, b: Square) -> str | None:
     return min(known, key=SIZES.index) if known else None
 
 
-def _corner_cut(snap: Snapshot, a: Square, b: Square, z_ft: int, body: int) -> bool:
+def _corner_cut(
+    snap: Snapshot, a: Square, b: Square, z_ft: int, body: int, from_ft: int
+) -> bool:
     n1, n2 = (b[0], a[1]), (a[0], b[1])
     lines = (
         edge_between(a, n1),
@@ -662,7 +664,11 @@ def _corner_cut(snap: Snapshot, a: Square, b: Square, z_ft: int, body: int) -> b
         edge_between(n1, b),
         edge_between(n2, b),
     )
-    if any(edge_fact(snap, e).wall or snap.door_at(e) is not None for e in lines):
+    if any(
+        (edge_fact(snap, e).wall or snap.door_at(e) is not None)
+        and not heights.passes_over(snap, e, from_ft, z_ft)
+        for e in lines
+    ):
         return True
     return any(snap.char(n) in "# " or _blocked(snap, n, z_ft, body) for n in (n1, n2))
 
@@ -756,8 +762,8 @@ def walk(
 
     def cross(a: Square, b: Square, z: int) -> tuple[str | None, str | None]:
         """``(refusal, closed door opened)`` for one step from *a* to *b*,
-        at height *z* there: the geometry the record itself checks, judged on
-        what is known."""
+        from where the mover is to height *z* there: the geometry the record
+        itself checks, judged on what is known."""
         nonlocal doors_opened
         if chebyshev(a, b) != 1:
             return NOT_A_STEP, None
@@ -766,8 +772,12 @@ def walk(
         if known.char(b) in "# " or _blocked(known, b, z, body):
             return SOLID, None
         if a[0] != b[0] and a[1] != b[1]:
-            return (CORNER if _corner_cut(known, a, b, z, body) else None), None
-        fact = edge_fact(known, edge_between(a, b))
+            cut = _corner_cut(known, a, b, z, body, here_ft)
+            return (CORNER if cut else None), None
+        edge = edge_between(a, b)
+        if heights.passes_over(known, edge, here_ft, z):
+            return None, None
+        fact = edge_fact(known, edge)
         door = fact.door if fact.door is not None and not fact.door.hidden else None
         if door is None:
             return (WALL if fact.wall else None), None

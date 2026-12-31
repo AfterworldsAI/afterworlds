@@ -874,6 +874,30 @@ def test_the_steps_on_foot_are_checked_whether_or_not_heights_are_drawn(
         assert caught.value.at == "D2"
 
 
+@pytest.mark.parametrize("z_ft", [None, (10, 10, 10, 10)])
+def test_a_bridge_over_a_low_wall_is_drawn_and_settled(
+    z_ft: tuple[int, ...] | None,
+) -> None:
+    from tests.pipeline.rpg.test_movement_heights import bridge_over_a_wall
+
+    low, high = bridge_over_a_wall(3), bridge_over_a_wall(12)
+    assert "E5" in judged_allowance(low, low.tokens[0]).routes
+    assert "E5" not in judged_allowance(high, high.tokens[0]).routes
+    for squares in (("B5", "C5", "D5", "E5"), ("B5", "C5", "D4", "E5")):
+        line = replace(_move(*squares), z_ft=z_ft, token_id="hero")
+        [ended] = _ends(low, line)
+        assert ended == "E5"
+        [stopped] = _ends(high, line)
+        assert stopped == "C5"
+
+
+def _ends(snap: Snapshot, line: BranchingMove) -> list[str]:
+    done = settle(snap, line, [], revision=0)
+    assert done.update is not None
+    moved = apply_all(snap, [done.update], current_revision=0, seed=1)
+    return [coords.label(t.square) for t in moved.tokens if t.square is not None]
+
+
 def test_a_way_on_top_is_offered_past_a_shorter_way_beneath() -> None:
     from tests.pipeline.rpg.test_movement_heights import over_the_crates
 

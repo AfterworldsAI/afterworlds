@@ -484,19 +484,21 @@ def _walked(snap: Snapshot, token: Token, route: tuple[Square, ...]) -> Token:
     as Sojourn walked them."""
     if heights.is_aloft(snap, token):
         raise UpdateRefused(f"{token.label or token.token_id}: {AIRBORNE}")
-    for a, b in zip(route, route[1:], strict=False):
+    at = heights.crossing_heights(snap, token, route)
+    for i, (a, b) in enumerate(zip(route, route[1:], strict=False)):
         if chebyshev(a, b) != 1:
             raise UpdateRefused(f"{coords.label(a)} to {coords.label(b)} is not a step")
-        _check_ground(snap, a, b)
+        _check_ground(snap, a, b, at[i : i + 2])
     return heights.walked_to(snap, token, route)
 
 
-def _check_ground(snap: Snapshot, a: Square, b: Square) -> None:
+def _check_ground(snap: Snapshot, a: Square, b: Square, z_ft: tuple[int, ...]) -> None:
     if snap.char(b) in "# ":
         raise UpdateRefused(f"{coords.label(b)} is solid")
     if a[0] != b[0] and a[1] != b[1]:
         return
-    if edge_fact(snap, edge_between(a, b)).blocks:
+    edge = edge_between(a, b)
+    if edge_fact(snap, edge).blocks and not heights.passes_over(snap, edge, *z_ft):
         raise UpdateRefused(f"a wall is in the way at {coords.label(b)}")
 
 
@@ -579,29 +581,57 @@ def _in_column(
 
 
 def _keep_heights(before: Snapshot, after: Snapshot) -> Snapshot:
-    """*after*, whose levels or pits changed from *before*, with every
+    """*after*, whose levels, pits or things changed from *before*, with every
     creature as high as it was where there is still space there: one on the
     floor stays on it when a balcony is raised overhead. One the change would
-    leave inside something solid stands on top of it."""
-    tokens = []
+    leave inside something goes to the nearest height that is clear."""
     for t in after.tokens:
         z = heights.z_of(before, t)
-        if t.square is None or z is None:
-            tokens.append(t)
-            continue
-        squares = token_squares(t)
-        stands = t.z_ft is None
-        inside = any(
-            z < heights.floor_ft(after, s)
-            or (stands and z not in heights.surfaces(after, s))
-            for s in squares
+        if t.square is not None and z is not None:
+            after = _replace_token(after, _clear_of(after, t, z))
+    return after
+
+
+def _clear_of(snap: Snapshot, token: Token, z_ft: int) -> Token:
+    """*token* at *z_ft* or the nearest height to it with the space for it:
+    on a surface, or in the air above or beneath what is in the way."""
+    assert token.square is not None  # noqa: S101 — the caller checked
+    here = token.square
+    squares = token_squares(token)
+    body = heights.body_ft(token.footprint)
+    stood = token.z_ft is None
+
+    def fits(z: int) -> bool:
+        placed = heights.at_height(snap, token, here, z)
+        if z != z_ft and (
+            heights.sharing_space(snap, placed)
+            or any(heights.thing_blocking(snap, s, (z, z + body)) for s in squares)
+        ):
+            return False
+        if heights.is_aloft(snap, placed):
+            return not stood and flight.held_at(snap, placed) is None
+        return z >= max(
+            heights.floor_ft(snap, s) for s in squares
+        ) and heights.clear_of_levels(snap, squares, z, body)
+
+    options = {z_ft}
+    for s in squares:
+        options.update(
+            heights._under(snap, squares, h) for h in heights.surfaces(snap, s)
         )
-        tokens.append(
-            t.model_copy(update={"z_ft": None})
-            if inside
-            else heights.at_height(after, t, t.square, z)
-        )
-    return after.model_copy(update={"tokens": tuple(tokens)})
+        for f in snap.features:
+            if f.blocks_step and s in f.squares:
+                if isinstance(f.top_ft, int):
+                    options.add(f.top_ft)
+                if f.bottom_ft is not None:
+                    options.add(f.bottom_ft - body)
+        for low, high, _ in heights.slabs(snap, s):
+            options.update((high, low - body))
+    clear = [z for z in options if fits(z)]
+    if not clear:
+        return token.model_copy(update={"z_ft": None})
+    nearest = min(clear, key=lambda z: (abs(z - z_ft), z))
+    return heights.at_height(snap, token, here, nearest)
 
 
 def _set_ceiling(snap: Snapshot, u: SetCeiling) -> Snapshot:
@@ -688,7 +718,7 @@ def _size_feature(snap: Snapshot, feature: Feature, u: SetExtent) -> Snapshot:
     )
     if u.width_ft is not None:
         sized = fit_door(snap, sized, u.width_ft)
-    return snap.model_copy(
+    after = snap.model_copy(
         update={
             "features": tuple(
                 sized if f.feature_id == feature.feature_id else f
@@ -696,6 +726,7 @@ def _size_feature(snap: Snapshot, feature: Feature, u: SetExtent) -> Snapshot:
             )
         }
     )
+    return _keep_heights(snap, after)
 
 
 def fit_door(snap: Snapshot, door: Feature, width_ft: int) -> Feature:
@@ -779,7 +810,8 @@ def _add_feature(snap: Snapshot, u: AddFeature) -> Snapshot:
         a, b = u.feature.edge.sides()
         if not (snap.on_map(a) or snap.on_map(b)):
             raise UpdateRefused("that line is off the map")
-    return snap.model_copy(update={"features": (*snap.features, u.feature)})
+    after = snap.model_copy(update={"features": (*snap.features, u.feature)})
+    return _keep_heights(snap, after)
 
 
 def _remove_feature(snap: Snapshot, u: RemoveFeature) -> Snapshot:

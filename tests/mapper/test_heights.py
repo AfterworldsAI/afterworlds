@@ -19,6 +19,7 @@ from afterworlds.mapper.geometry import (
     visible_squares,
 )
 from afterworlds.mapper.models import (
+    AddFeature,
     AddLevel,
     Edge,
     Feature,
@@ -583,6 +584,23 @@ def test_a_low_wall_screens_part_of_someone_behind_it() -> None:
     assert "wall" in line.passes_through
 
 
+@pytest.mark.parametrize(
+    ("top", "screens"), [(1, "none"), (3, "half"), (4, "three_quarters"), (9, "full")]
+)
+def test_a_thing_of_known_height_covers_what_it_screens(top: int, screens: str) -> None:
+    """Not its whole cover for hiding part of someone (Codex review of PR
+    267)."""
+    pillar = thing("pillar", "F5", top).model_copy(
+        update={"cover_geometry": "full", "blocks_sight": "full"}
+    )
+    snap = put(ground(), HERO, token("goblin", "G5", 0, "hostile"), features=(pillar,))
+    line = sight_between(snap, *snap.tokens)
+    assert line is not None
+    assert (line.obstruction, line.screened) == (screens, screens)
+    assert line.clear is (screens != "full")
+    assert "feature:pillar" in line.passes_through or top == 1
+
+
 def test_cover_on_the_ground_is_no_cover_from_above() -> None:
     barrels = thing("barrels", "E6", 4).model_copy(update={"cover_geometry": "half"})
     goblin = token("goblin", "E7", 0, "hostile")
@@ -756,6 +774,41 @@ def test_a_shut_door_is_in_the_way_as_high_as_its_opening() -> None:
 def _asked(snap: Snapshot, *path: tuple[str, int]) -> tuple[heights.Missing, ...]:
     points = [Point(coords.parse(s), z) for s, z in path]
     return tuple(m for step in flight_steps(snap, points) for m in step.missing)
+
+
+@pytest.mark.parametrize(
+    ("z", "bottom", "top", "ends"),
+    [
+        (9, 8, 10, 10),  # nearest above it
+        (4, 8, 10, 3),  # nearest beneath it
+        (4, 4, 10, 10),  # no space beneath: the floor is a foot too low
+        (15, 8, 10, 15),  # clear of it already
+    ],
+)
+def test_what_the_story_adds_where_someone_flies_is_flown_round(
+    z: int, bottom: int, top: int, ends: int
+) -> None:
+    snap = put(ground(), token("bat", "E6", z, "neutral"))
+    after = do(snap, AddFeature(base_revision=0, feature=beam(bottom, top)))
+    assert after.tokens[0].z_ft == ends
+    # The same for a beam already there whose height is told later.
+    untold = put(snap, *snap.tokens, features=(beam(30, 31),))
+    size = SetExtent(base_revision=0, thing_id="beam", bottom_ft=bottom, top_ft=top)
+    assert do(untold, size).tokens[0].z_ft == ends
+
+
+def test_a_balcony_told_of_where_someone_flies_is_flown_round() -> None:
+    snap = put(ground(), token("bat", "C3", 7, "neutral"))
+    deck = Level(
+        level_id="deck",
+        kind="balcony",
+        squares=(coords.parse("C3"),),
+        height_ft=10,
+        underside_ft=9,
+    )
+    after = do(snap, AddLevel(base_revision=0, level=deck))
+    # On top, 3 ft up, or beneath it, 3 ft down: the lower of two as near.
+    assert after.tokens[0].z_ft == 4
 
 
 def test_no_one_is_lowered_into_a_beam() -> None:

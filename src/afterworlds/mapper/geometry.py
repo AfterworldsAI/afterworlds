@@ -662,6 +662,8 @@ def sight_line(
                 elif low > heights.surfaces(snap, sq)[-1] + _STANDING_FT:
                     unknown.append(f"top:{f.feature_id}")
                 through.append(f"feature:{f.feature_id}")
+                if f.blocks_sight == "full" and _limited_thing(f):
+                    continue  # how much it screens is worked out below
                 worst = _worse(worst, f.cover_geometry)
             for t in snap.tokens:
                 if t.token_id in ignore or sq not in token_squares(t):

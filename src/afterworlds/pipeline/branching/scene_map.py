@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from afterworlds.mapper import coords, flight, heights, store
 from afterworlds.mapper.geometry import edge_between, edge_fact, is_door
 from afterworlds.mapper.models import (
+    Edge,
     MapRecord,
     MarkExplored,
     MoveToken,
@@ -149,16 +150,29 @@ def _solid(snap: Snapshot, square: Square, span: tuple[int, int] | None = None) 
 
 
 def _cuts_corner(
-    snap: Snapshot, a: Square, b: Square, span: tuple[int, int] | None = None
+    snap: Snapshot,
+    a: Square,
+    b: Square,
+    span: tuple[int, int] | None = None,
+    from_ft: int | None = None,
 ) -> bool:
-    """A diagonal step from *a* to *b* passes a wall or door on a corner
-    line, or a solid square beside it."""
+    """A diagonal step from *a* (*from_ft* up, or as *span*) to *b* passes a
+    wall or door on a corner line it isn't above, or a solid square beside
+    it."""
     n1, n2 = (b[0], a[1]), (a[0], b[1])
     for x, y in ((a, n1), (a, n2), (n1, b), (n2, b)):
-        fact = edge_fact(snap, edge_between(x, y))
+        edge = edge_between(x, y)
+        fact = edge_fact(snap, edge)
         if fact.wall or fact.door is not None:
+            if span is not None and _over(snap, edge, from_ft, span[0]):
+                continue
             return True
     return _solid(snap, n1, span) or _solid(snap, n2, span)
+
+
+def _over(snap: Snapshot, edge: Edge, from_ft: int | None, z_ft: int) -> bool:
+    """Whether a step on foot to *z_ft* walks above the wall on *edge*."""
+    return heights.passes_over(snap, edge, z_ft if from_ft is None else from_ft, z_ft)
 
 
 def step_refusal(
@@ -168,10 +182,11 @@ def step_refusal(
     *,
     floor: frozenset[Square],
     z_ft: int | None = None,
+    from_ft: int | None = None,
 ) -> str | None:
     """Why a step on foot from *a* to *b* can't be drawn on *snap* (a player
-    snapshot), or ``None``. It ends on the surface *z_ft* up, where there is
-    more than one. Doors are drawn through in any state: whether a
+    snapshot), or ``None``. It goes from *from_ft* up to the surface *z_ft*
+    up, where there is more than one. Doors are drawn through in any state: whether a
     shut one opens is the story's. A pit square is drawn onto only from the
     pit's own floor (*floor*, where the route starts)."""
     if max(abs(a[0] - b[0]), abs(a[1] - b[1])) != 1:
@@ -184,11 +199,13 @@ def step_refusal(
     if b in _pit_squares(snap) and b not in floor:
         return PIT_IN_WAY
     if a[0] == b[0] or a[1] == b[1]:
-        fact = edge_fact(snap, edge_between(a, b))
+        edge = edge_between(a, b)
+        fact = edge_fact(snap, edge)
         if fact.wall and (fact.door is None or fact.door.hidden):
-            return WALL
+            over = z_ft is not None and _over(snap, edge, from_ft, z_ft)
+            return None if over else WALL
         return None
-    return CORNER if _cuts_corner(snap, a, b, span) else None
+    return CORNER if _cuts_corner(snap, a, b, span, from_ft) else None
 
 
 def _step_heights(
@@ -240,7 +257,9 @@ def _air_refusal(
             flight.stands(snap, token, a) and flight.stands(snap, token, b)
         ):
             continue
-        reason = step_refusal(snap, a.square, b.square, floor=floor, z_ft=b.z_ft)
+        reason = step_refusal(
+            snap, a.square, b.square, floor=floor, z_ft=b.z_ft, from_ft=a.z_ft
+        )
         if reason is None and not heights.room_to_stand(
             snap, [b.square], b.z_ft, heights.body_ft(1)
         ):
@@ -295,7 +314,7 @@ def judged_allowance(player: Snapshot, token: Token) -> Allowance:
                 z = heights.footing(player, (nxt,), high, heights.body_ft(1))
                 if (nxt, z) in routes:
                     continue
-                if step_refusal(player, here, nxt, floor=floor, z_ft=z):
+                if step_refusal(player, here, nxt, floor=floor, z_ft=z, from_ft=high):
                     continue
             routes[(nxt, z)] = (*route, nxt)
             queue.append((nxt, z))
@@ -557,7 +576,7 @@ def settle(
     pits = _pit_squares(truth)
     at = heights.crossing_heights(truth, token, route)
     kept = [route[0]]
-    for a, b, z in zip(route, route[1:], at[1:], strict=False):
+    for a, b, was, z in zip(route, route[1:], at, at[1:], strict=False):
         span = (z, z + heights.body_ft(1))
         if (
             not truth.on_map(b)
@@ -566,9 +585,10 @@ def settle(
         ):
             break
         if a[0] == b[0] or a[1] == b[1]:
-            if edge_fact(truth, edge_between(a, b)).blocks:
+            edge = edge_between(a, b)
+            if edge_fact(truth, edge).blocks and not _over(truth, edge, was, z):
                 break
-        elif _cuts_corner(truth, a, b, span):
+        elif _cuts_corner(truth, a, b, span, was):
             break  # the same corner rule as drawing, on what the story left
         kept.append(b)
     while (
@@ -773,8 +793,8 @@ class BranchingSceneService:
             if stopped is not None:
                 raise RouteRefused(stopped[1], coords.label(route[stopped[0]]))
         else:
-            for a, b, z in zip(route, route[1:], at[1:], strict=False):
-                reason = step_refusal(player, a, b, floor=floor, z_ft=z)
+            for a, b, was, z in zip(route, route[1:], at, at[1:], strict=False):
+                reason = step_refusal(player, a, b, floor=floor, z_ft=z, from_ft=was)
                 if reason is not None:
                     raise RouteRefused(reason, coords.label(b))
         if footprint_free(player, token, route[-1], z_ft=at[-1]) is not None:

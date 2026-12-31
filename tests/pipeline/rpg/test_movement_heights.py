@@ -9,7 +9,15 @@ from typing import Any
 import pytest
 
 from afterworlds.mapper import coords, heights
-from afterworlds.mapper.models import Feature, Level, MoveToken, Snapshot, Token
+from afterworlds.mapper.models import (
+    Edge,
+    Feature,
+    Level,
+    MoveToken,
+    Snapshot,
+    Token,
+    WallTop,
+)
 from afterworlds.mapper.updates import apply_all
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.movement import (
@@ -19,6 +27,7 @@ from afterworlds.pipeline.rpg.movement import (
     OVER_BUDGET,
     SOLID,
     THROUGH_CREATURE,
+    WALL,
     MoveIntent,
     MoveOutcome,
     MoverProfile,
@@ -265,6 +274,45 @@ def test_a_way_on_top_is_found_past_a_cheaper_way_beneath() -> None:
     done = go(snap, *seen.routes["E5"])
     assert done.refused is None
     assert done.movement_spent_ft == seen.costs["E5"]
+
+
+def bridge_over_a_wall(top: int) -> Snapshot:
+    """A 10 ft deck from B to E over a wall *top* ft high between C and D."""
+    edges = tuple(Edge(orient="v", col=3, row=r) for r in range(len(ground().vwalls)))
+    deck = Level(
+        level_id="deck",
+        kind="balcony",
+        label="deck",
+        squares=sq(*(f"{c}{r}" for c in "BCDE" for r in (4, 5))),
+        height_ft=10,
+        underside_ft=9,
+    )
+    return ground().model_copy(
+        update={
+            "vwalls": tuple(r[:3] + "|" + r[4:] for r in ground().vwalls),
+            "wall_tops": tuple(WallTop(edge=e, top_ft=top) for e in edges),
+            "levels": (deck,),
+            "tokens": (
+                token("hero", "B5", 10, "party").model_copy(update={"z_ft": None}),
+            ),
+        }
+    )
+
+
+def test_a_bridge_is_walked_over_a_low_wall() -> None:
+    """Straight and across its corners; one that reaches the deck still
+    stops the walk (Codex review of PR 267)."""
+    low, high = bridge_over_a_wall(3), bridge_over_a_wall(12)
+    for route in (("B5", "C5", "D5", "E5"), ("B5", "C5", "D4", "E5")):
+        done = go(low, *route)
+        assert done.refused is None
+        assert z(after(low, done)) == 10
+        assert go(high, *route).refused is not None
+    assert "E5" in allowance(low, HERO, rules()).costs
+    # Beneath the deck the same wall is a wall.
+    [hero] = low.tokens
+    under = low.model_copy(update={"tokens": (hero.model_copy(update={"z_ft": 0}),)})
+    assert go(under, "B5", "C5", "D5").refused == WALL
 
 
 def test_a_chosen_top_needs_the_height_to_stand() -> None:

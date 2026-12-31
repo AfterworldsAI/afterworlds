@@ -471,6 +471,14 @@ def wall_top(snap: Snapshot, edge: Edge) -> Top | None:
     return None
 
 
+def passes_over(snap: Snapshot, edge: Edge, *z_ft: int) -> bool:
+    """Whether someone going across *edge* on foot, with their feet at
+    *z_ft* on either side, walks above the wall there: only one known to end
+    below them both."""
+    top = wall_top(snap, edge) if snap.wall_tops else None
+    return isinstance(top, int) and min(z_ft) >= top
+
+
 def sill_ft(snap: Snapshot, door: Feature) -> int:
     """The bottom of a door's opening: its raised sill, or the floor it
     opens on (the higher of its two sides')."""

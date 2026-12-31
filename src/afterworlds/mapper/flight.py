@@ -345,7 +345,7 @@ def path_refusal(
             return i, SOLID
         found = step(snap, a, b, token.footprint, token.token_id)
         if (dc or dr) and stands(snap, token, a) and stands(snap, token, b):
-            ground = _on_foot(snap, a.square, b.square)
+            ground = _on_foot(snap, a, b)
             if ground is not None:
                 return i, ground
             # A judged walk was already checked by whoever judged it, on
@@ -390,11 +390,17 @@ def raised(snap: Snapshot, token: Token, up_ft: int) -> Token:
     return token if held_at(snap, up) is not None else up
 
 
-def _on_foot(snap: Snapshot, a: Square, b: Square) -> str | None:
-    """What stops a step on foot, across only, as the record checks one."""
-    if snap.char(b) in "# ":
+def _on_foot(snap: Snapshot, a: Point, b: Point) -> str | None:
+    """What stops a step on foot, as the record checks one."""
+    here, nxt = a.square, b.square
+    if snap.char(nxt) in "# ":
         return SOLID
-    if (a[0] == b[0] or a[1] == b[1]) and edge_fact(snap, edge_between(a, b)).blocks:
+    if here[0] != nxt[0] and here[1] != nxt[1]:
+        return None
+    edge = edge_between(here, nxt)
+    if edge_fact(snap, edge).blocks and not heights.passes_over(
+        snap, edge, a.z_ft, b.z_ft
+    ):
         return WALL
     return None
 
