@@ -955,25 +955,30 @@ def walk(
                 return refuse(TOO_FAR_TO_JUMP, a)
             # Every step of the jump crosses the same geometry as a walk, so
             # a wall or a door between the pit squares or at the landing
-            # counts too (the record refuses any it would not save).
+            # counts too (the record refuses any it would not save): as high
+            # as the take-off, and into the landing down or up to it.
+            landing = route[j]
+            lands = surface(landing)
             for k in range(i + 1, j):
-                refusal, opened = cross(route[k], route[k + 1], here_ft)
+                into = lands if k + 1 == j and lands is not None else here_ft
+                refusal, opened = cross(route[k], route[k + 1], into)
                 if refusal is not None:
                     return refuse(refusal, route[k + 1])
                 door_opened = door_opened or opened
+            over = route[i + 1 : j]
+            if not all(_passable(known, profile, s, here_ft) for s in over):
+                return refuse(THROUGH_CREATURE, over[0])
             jump_ft = (j - i - 1) * rules.square_ft
             running = on_foot * rules.square_ft >= rules.jump_run_up_ft
             reach = profile.strength if running else profile.strength // 2
             if jump_ft > reach:
                 return refuse(TOO_FAR_TO_JUMP, a)
-            landing = route[j]
-            lands = surface(landing)
             if lands is None or not room(route[j - 1], landing):
                 return refuse(NO_ROOM, landing)
             if abs(lands - here_ft) > rules.square_ft:
                 return refuse(TOO_FAR_TO_JUMP, landing)  # across, not up
             enter, rough, squeeze = _enter_cost(
-                known, profile, rules, landing, route[j - 1]
+                known, profile, rules, landing, route[j - 1], z_ft=lands
             )
             if squeeze is None:
                 return refuse(TOO_NARROW, landing)
@@ -983,10 +988,14 @@ def walk(
                 # capability roster with the effect it carries, so the
                 # landing is refused rather than delivered without it.
                 return refuse(DIFFICULT_LANDING, landing)
-            if truth is not known and unseen_at(landing, lands):
-                # Something unseen holds the landing: the mover stops before
-                # the take-off, as before any unseen creature.
-                return stop_for(unseen_at(landing, lands)[0])
+            if truth is not known:
+                # Something unseen holds the landing, or is in the air on the
+                # way: the mover stops before the take-off, as before any
+                # unseen creature.
+                met = [t for s in over for t in unseen_at(s, here_ft)]
+                met += unseen_at(landing, lands)
+                if met:
+                    return stop_for(met[0])
             landed_in = hidden_pit_at(landing, lands) if truth is not known else None
             if landed_in is not None and not fits_at(landing, lands):
                 return stop_short(f"pit:{landed_in.pit_id}")
@@ -1004,7 +1013,7 @@ def walk(
                     jump_ft=jump_ft,
                     door_opened=door_opened,
                     uses_dash=spent + total > profile.walk_ft,
-                    through=tuple(route[i + 1 : j]),
+                    through=over,
                     z_ft=lands,
                 )
             )

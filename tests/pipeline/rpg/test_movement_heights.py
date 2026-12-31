@@ -26,6 +26,7 @@ from afterworlds.mapper.updates import UpdateRefused, apply_all
 from afterworlds.mapper.views import player_snapshot
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.movement import (
+    DIFFICULT_LANDING,
     IN_THE_AIR,
     NO_ROOM,
     OCCUPIED_END,
@@ -669,6 +670,92 @@ def test_a_jump_does_not_land_up_on_a_balcony() -> None:
     assert jump().refused is None
     assert z(after(snap, jump())) == 0
     assert jump((coords.parse("G6"), 10)).refused == TOO_FAR_TO_JUMP
+
+
+def over_the_pit(
+    first: int, far: int, *others: Token, top: int | None = None, under: bool = False
+) -> Snapshot:
+    """A pit at B5 between a dais *first* ft up at A5 and one *far* ft up at
+    C5 (a balcony, open beneath, when *under*), with a wall *top* ft high
+    before the second."""
+    base = ground()
+    rows = [list(r) for r in base.terrain]
+    [(c, r)] = sq("B5")
+    rows[r][c] = "_"
+    line = Edge(orient="v", col=2, row=4)
+    walls = [list(w) for w in base.vwalls]
+    if top is not None:
+        walls[4][2] = "|"
+
+    def raised(name: str, at: str, height: int, *, hollow: bool = False) -> Level:
+        return Level(
+            level_id=name,
+            kind="balcony" if hollow else "dais",
+            label=name,
+            squares=sq(at),
+            height_ft=height,
+            underside_ft=height - 1 if hollow else None,
+        )
+
+    return base.model_copy(
+        update={
+            "terrain": tuple("".join(x) for x in rows),
+            "vwalls": tuple("".join(w) for w in walls),
+            "wall_tops": (WallTop(edge=line, top_ft=top),) if top is not None else (),
+            "pits": (Pit(pit_id="p", squares=sq("B5"), depth_ft=10),),
+            "levels": (
+                raised("near", "A5", first),
+                raised("far", "C5", far, hollow=under),
+            ),
+            "tokens": (token("hero", "A5", 0, "party"), *others),
+        }
+    )
+
+
+@pytest.mark.parametrize(("top", "refused"), [(5, None), (8, WALL)])
+def test_a_jump_down_clears_only_a_wall_below_where_it_lands(
+    top: int, refused: str | None
+) -> None:
+    """Codex review of PR 267: from 10 ft to 5 ft, as the record checks it."""
+    snap = over_the_pit(10, 5, top=top)
+    done = go(snap, "A5", "B5", "C5")
+    assert done.refused == refused
+    if refused is None:
+        assert z(after(snap, done)) == 5
+
+
+def test_a_jump_onto_a_balcony_is_priced_on_top_of_it() -> None:
+    """Whoever is beneath it makes no difficult landing (Codex review of PR
+    267); whoever is on it does."""
+    onto = ((coords.parse("C5"), 10),)
+    guard = token("guard", "C5", 0, "hostile")
+    beneath = over_the_pit(5, 10, guard.model_copy(update={"z_ft": 0}), under=True)
+    done = go(beneath, "A5", "B5", "C5", surfaces=onto)
+    assert (done.refused, done.movement_spent_ft) == (None, 10)
+    on_it = over_the_pit(5, 10, guard, under=True)
+    assert go(on_it, "A5", "B5", "C5", surfaces=onto).refused == DIFFICULT_LANDING
+
+
+def test_a_jump_does_not_go_through_someone_in_the_air_over_the_pit() -> None:
+    down = over_the_pit(5, 5, token("bat", "B5", -10, "hostile"))
+    assert go(down, "A5", "B5", "C5").refused is None
+    level = over_the_pit(5, 5, token("bat", "B5", 5, "hostile"))
+    assert go(level, "A5", "B5", "C5").refused == THROUGH_CREATURE
+    [hero, bat] = level.tokens
+    truth = level.model_copy(
+        update={"tokens": (hero, bat.model_copy(update={"hidden": True}))}
+    )
+    met = resolve(
+        truth,
+        level.model_copy(update={"tokens": (hero,)}),
+        HERO,
+        rules(),
+        MoveIntent(route=sq("A5", "B5", "C5")),
+        dice=SystemRandomDiceService(1),
+        roller=("character", "hero"),
+        revision=0,
+    )
+    assert (met.stopped_by, met.travelled) == ("creature:bat", sq("A5"))
 
 
 def test_a_climb_down_onto_a_hidden_pit_falls_into_it() -> None:
