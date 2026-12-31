@@ -739,6 +739,8 @@ def walk(
     # are walked as its floor, and the step out climbs or jumps its depth
     # (glossary.climbing, glossary.high_jump). Once out, a pit is a pit again.
     in_pit = known.pit_at(route[0])
+    if not heights.over_pit(known, route[0], heights.z_of(known, standing) or 0):
+        in_pit = None  # on a level that crosses it
     body = heights.body_ft(mover.footprint)
     chosen = dict(intent.surfaces)
     #: The surface the mover stands on where the walk has got to.
@@ -756,6 +758,17 @@ def walk(
             if z not in heights.footholds(known, squares):
                 return None
         return z if heights.room_to_stand(known, squares, z, body) else None
+
+    def pit_to_jump(square: Square) -> Pit | None:
+        """The known pit at *square*, unless the walk crosses it on a level."""
+        pit = known.pit_at(square)
+        if pit is None:
+            return None
+        squares = [s for s in cover(square) if known.on_map(s)]
+        on = heights.bridge_ft(
+            known, square, squares, here_ft, body, chosen.get(square)
+        )
+        return pit if on is None else None
 
     def refuse(reason: str, at: Square) -> Walk:
         return Walk(
@@ -779,6 +792,8 @@ def walk(
         edge = edge_between(a, b)
         if heights.passes_over(known, edge, here_ft, z):
             return None, None
+        if heights.above_doorway(known, edge, body, here_ft, z):
+            return WALL, None
         fact = edge_fact(known, edge)
         door = fact.door if fact.door is not None and not fact.door.hidden else None
         if door is None:
@@ -848,13 +863,21 @@ def walk(
         out = stop_for(surcharged_by)
         return replace(out, spent_unseen=True)
 
-    def fits_at(square: Square) -> bool:
+    def fits_at(square: Square, z: int) -> bool:
+        """Whether the mover fits in the pit it falls into from *z* ft up."""
         assert mover is not None  # noqa: S101 — checked above
-        return footprint_free(truth, mover, square, sharing=profile.dead) is None
+        fallen = heights.at_height(truth, mover, square, z)
+        lands = heights.surface_under(truth, fallen)
+        return (
+            footprint_free(truth, mover, square, sharing=profile.dead, z_ft=lands)
+            is None
+        )
 
-    def hidden_pit_at(square: Square) -> Pit | None:
+    def hidden_pit_at(square: Square, z: int) -> Pit | None:
         pit = truth.pit_at(square)
-        return pit if pit is not None and known.pit_at(square) is None else None
+        if pit is None or known.pit_at(square) is not None:
+            return None
+        return pit if heights.over_pit(truth, square, z) else None
 
     while i + 1 < len(route):
         a, b = route[i], route[i + 1]
@@ -863,17 +886,15 @@ def walk(
         if not known.on_map(b):
             return refuse(OFF_MAP, b)
         # Over a pit not yet in, the step is taken from where the mover is.
-        jumps = known.pit_at(b) is not None and not (
-            in_pit is not None and b in in_pit.squares
-        )
+        on_floor = in_pit is not None and b in in_pit.squares
+        open_pit = None if on_floor else pit_to_jump(b)
+        jumps = open_pit is not None
         stands = here_ft if jumps else surface(b)
         if stands is None:
             return refuse(NO_ROOM, b)
         refusal, door_opened = cross(a, b, stands)
         if refusal is not None:
             return refuse(refusal, b)
-        on_floor = in_pit is not None and b in in_pit.squares
-        open_pit = None if on_floor else known.pit_at(b)
         if open_pit is None and not room(a, b):
             # A footprint can't pass through rock, so wherever the move is
             # cut short the record can hold the mover there.
@@ -894,8 +915,8 @@ def walk(
             ]
             if unseen:
                 return stop_for(unseen[0])
-            hidden_pit = hidden_pit_at(b)
-            if hidden_pit is not None and not fits_at(b):
+            hidden_pit = hidden_pit_at(b, stands)
+            if hidden_pit is not None and not fits_at(b, stands):
                 # Another creature shares the space, which the record can't
                 # hold the mover in: the pit is found there, before the
                 # mover steps in, and the move ends where it last fitted.
@@ -928,7 +949,7 @@ def walk(
             return refuse(PIT_JUMP, b)
         if pit is not None:
             j = i + 1
-            while j < len(route) and known.pit_at(route[j]) is not None:
+            while j < len(route) and pit_to_jump(route[j]) is not None:
                 j += 1
             if j >= len(route):
                 return refuse(TOO_FAR_TO_JUMP, a)
@@ -964,8 +985,8 @@ def walk(
                 # Something unseen holds the landing: the mover stops before
                 # the take-off, as before any unseen creature.
                 return stop_for(unseen_at(landing, lands)[0])
-            landed_in = hidden_pit_at(landing) if truth is not known else None
-            if landed_in is not None and not fits_at(landing):
+            landed_in = hidden_pit_at(landing, lands) if truth is not known else None
+            if landed_in is not None and not fits_at(landing, lands):
                 return stop_short(f"pit:{landed_in.pit_id}")
             cost = jump_ft + enter
             total += cost
@@ -1080,7 +1101,7 @@ def walk(
         )
         here_ft = stands
         on_foot = 0 if water or climb_ft or jumped_up else on_foot + 1
-        if not on_floor:
+        if not on_floor or not heights.over_pit(known, b, stands):
             in_pit = None
         i += 1
 
@@ -1376,8 +1397,8 @@ def _search(
     def closed(route: tuple[Square, ...], nxt: Square) -> bool:
         if nxt in route:
             return True
-        if snap.pit_at(nxt) is None:
-            return False
+        if snap.pit_at(nxt) is None or heights.levels_at(snap, nxt):
+            return False  # a level may cross the pit: the walk says
         return nxt not in floor or not floor.issuperset(route)
 
     best: dict[State, tuple[int, tuple[Square, ...], bool]] = {

@@ -239,22 +239,58 @@ def crossing_heights(
     surfaces_: Mapping[Square, int] | None = None,
 ) -> tuple[int, ...]:
     """As :func:`walked_heights`, for a mover that jumps the pits on its way:
-    over one it doesn't start in, it is as high as before it."""
+    over one it doesn't start in, it is as high as before it, unless it walks
+    a level that crosses the pit (:func:`bridge_ft`)."""
+    chosen = surfaces_ or {}
+    body = body_ft(token.footprint)
     out: list[int] = []
     start = snap.pit_at(route[0]) if route else None
-    inside = start is not None
+    inside = False
     here = token
     for i, square in enumerate(route):
         pit = snap.pit_at(square)
-        inside = inside and pit is not None and pit == start
-        if i and pit is not None and not inside:
-            out.append(out[-1])
+        if i and pit is not None and not (inside and pit == start):
+            under = token_squares(token.model_copy(update={"square": square}))
+            way = [s for s in under if snap.on_map(s)]
+            on = bridge_ft(snap, square, way, out[-1], body, chosen.get(square))
+            out.append(out[-1] if on is None else on)
+            inside = False
             continue
         if i:
             here = at_height(snap, token, route[i - 1], out[-1])
         step = route[max(0, i - 1) : i + 1]
-        out.append(walked_heights(snap, here, step, surfaces_)[-1])
+        out.append(walked_heights(snap, here, step, chosen)[-1])
+        inside = (inside or not i) and over_pit(snap, square, out[-1])
     return tuple(out)
+
+
+def over_pit(snap: Snapshot, square: Square, z_ft: int) -> bool:
+    """Whether what is beneath someone *z_ft* up at *square* is a pit's floor,
+    with no level across the pit to hold them."""
+    pit = snap.pit_at(square) if snap.pits else None
+    return pit is not None and surface_ft(snap, square, z_ft) == -pit.depth_ft
+
+
+def bridge_ft(
+    snap: Snapshot,
+    square: Square,
+    squares: Sequence[Square],
+    near_ft: int,
+    body: int,
+    chosen: int | None = None,
+) -> int | None:
+    """How high the level is that carries a walker *near_ft* up across the pit
+    at *square* (their space covers *squares*): the one *chosen*, or one no
+    more than a step up or down. ``None`` when the pit has none, so it is
+    jumped."""
+    if chosen is not None:
+        return None if over_pit(snap, square, chosen) else chosen
+    if not levels_at(snap, square):
+        return None
+    z = footing(snap, squares, near_ft, body)
+    if over_pit(snap, square, z) or abs(z - near_ft) > FEET_PER_SQUARE:
+        return None
+    return z
 
 
 def walked_heights(
@@ -291,11 +327,14 @@ def walked_to(
     route: Sequence[Square],
     surfaces_: Mapping[Square, int] | None = None,
 ) -> Token:
-    """*token* at the end of *route* walked from where it is."""
+    """*token* at the end of *route* walked from where it is; in the pit, when
+    the route ends over one."""
     if not route:
         return token
-    z = walked_heights(snap, token, route, surfaces_)[-1]
-    return at_height(snap, token, route[-1], z)
+    z = crossing_heights(snap, token, route, surfaces_)[-1]
+    there = at_height(snap, token, route[-1], z)
+    under = surface_under(snap, there)
+    return there if under in (None, z) else at_height(snap, token, route[-1], under)
 
 
 def overlaps(a: tuple[int, int], b: tuple[int, int]) -> bool:
@@ -494,6 +533,20 @@ def passes_over(snap: Snapshot, edge: Edge, *z_ft: int) -> bool:
     below them both."""
     top = wall_top(snap, edge) if snap.wall_tops else None
     return isinstance(top, int) and min(z_ft) >= top
+
+
+def above_doorway(snap: Snapshot, edge: Edge, body: int, *z_ft: int) -> bool:
+    """Whether someone *body* feet high going across *edge* on foot, with
+    their feet at *z_ft* on either side, meets the wall over the door there
+    and not its opening. On the threshold no one does: whether they fit
+    through is Sojourn's."""
+    door = snap.door_at(edge)
+    if door is None or door.hidden:
+        return False
+    low, sill = min(z_ft), sill_ft(snap, door)
+    if low <= sill or low + body <= sill + door_size(door)[1]:
+        return False
+    return not passes_over(snap, edge, *z_ft)
 
 
 def sill_ft(snap: Snapshot, door: Feature) -> int:

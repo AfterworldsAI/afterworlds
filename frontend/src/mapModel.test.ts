@@ -199,6 +199,39 @@ describe("heights on the map (issue #211, flight)", () => {
     expect(needsHeights(withGallery, over)).toBe(true);
   });
 
+  it("walks a bridge across a pit, and jumps a pit beneath a balcony", () => {
+    const pit = { pit_id: "p", squares: [sq("C1"), sq("D1")], depth_ft: 20 };
+    const walk = (height_ft: number, z: number, onTop?: boolean) => {
+      const levels = [{ ...gallery, height_ft, underside_ft: height_ft - 1 }];
+      const chasm: MapSnapshot = { ...FLAT, levels, pits: [pit] };
+      const squares = ["C1", "D1"].map(sq);
+      const path = pathOf(chasm, sq("B1"), z, [
+        { squares, flyAt: null, ...(onTop === undefined ? {} : { onTop }) },
+      ]);
+      return said(path);
+    };
+    expect(walk(10, 10)).toBe("B1@10 C1@10 D1@10");
+    expect(walk(2, 0)).toBe("B1@0 C1@2 D1@2");
+    expect(walk(10, 0)).toBe("B1@0 C1@0 D1@0");
+    expect(walk(10, 0, true)).toBe("B1@0 C1@10 D1@10");
+    expect(walk(10, 0, false)).toBe("B1@0 C1@0 D1@0");
+  });
+
+  it("draws no step on foot through the wall above a door", () => {
+    const edge = { orient: "v" as const, col: 1, row: 0 };
+    const door = { feature_id: "d", kind: "door", squares: [], edge };
+    const at = (height_ft?: number, top_ft?: number): MapSnapshot => ({
+      ...FLAT,
+      vwalls: Array.from({ length: 12 }, () => " |" + " ".repeat(11)),
+      features: [height_ft === undefined ? door : { ...door, height_ft }],
+      ...(top_ft === undefined ? {} : { wall_tops: [{ edge, top_ft }] }),
+    });
+    expect(stepAllowed(at(), sq("A1"), sq("B1"), 0)).toBe(true);
+    expect(stepAllowed(at(), sq("A1"), sq("B1"), 10)).toBe(false);
+    expect(stepAllowed(at(15), sq("A1"), sq("B1"), 10)).toBe(true);
+    expect(stepAllowed(at(7, 8), sq("A1"), sq("B1"), 10)).toBe(true);
+  });
+
   it("doesn't walk beneath what is too low (Codex review of PR 267)", () => {
     const [gallery] = withGallery.levels;
     const low: MapSnapshot = {

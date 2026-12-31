@@ -906,6 +906,58 @@ def test_a_way_on_top_is_offered_past_a_shorter_way_beneath() -> None:
     assert offered.routes["E9"][-4:] == ("B9", "C9", "D9", "E9")
 
 
+@pytest.mark.parametrize("z_ft", [None, (10, 10)])
+def test_no_line_goes_on_foot_through_the_wall_above_a_door(
+    db: tuple[Session, BranchingSceneService], z_ft: tuple[int, int] | None
+) -> None:
+    """Open or shut (Codex review of PR 267)."""
+    from tests.pipeline.rpg.test_movement_heights import over_a_doorway
+
+    line = replace(_move("E5", "F5"), z_ft=z_ft, token_id="hero")
+    for state in ("open", "closed"):
+        blocked, over = (
+            snap.model_copy(
+                update={
+                    "features": tuple(
+                        f.model_copy(update={"state": state}) for f in snap.features
+                    )
+                }
+            )
+            for snap in (over_a_doorway(), over_a_doorway(8))
+        )
+        offered = judged_allowance(blocked, blocked.tokens[0]).routes
+        assert offered.get("F5") != ("E5", "F5")
+        assert settle(blocked, line, [], revision=0).update is None
+        offered = judged_allowance(over, over.tokens[0]).routes
+        assert offered["F5"] == ("E5", "F5")
+        assert _ends(over, line) == ["F5"]
+    you = blocked.tokens[0].model_copy(
+        update={"token_id": YOU, "ref": party_ref(STORY)}
+    )
+    drawn = DrawnRoute(squares=("E5", "F5"), z_ft=z_ft)
+    with pytest.raises(RouteRefused) as caught:
+        seen = tuple("1" * blocked.width for _ in range(blocked.height))
+        lit = blocked.model_copy(update={"tokens": (you,), "explored": seen})
+        _checked(db, lit, drawn)
+    assert (caught.value.reason, caught.value.at) == (WALL, "F5")
+
+
+def test_a_bridge_carries_the_line_across_a_pit() -> None:
+    from tests.pipeline.rpg.test_movement_heights import ACROSS, chasm
+
+    snap = chasm("C5")
+    offered = judged_allowance(snap, snap.tokens[0]).routes
+    assert offered["E5"] == ACROSS[:3]
+    for z_ft in (None, (10,) * 5):
+        line = replace(_move(*ACROSS), z_ft=z_ft, token_id="hero")
+        assert _ends(snap, line) == ["G5"]
+    # From the edge of the pit, 10 ft below the bridge, it is the pit.
+    edge = chasm("C6")
+    assert "E5" not in judged_allowance(edge, edge.tokens[0]).routes
+    line = replace(_move("C6", "D5"), token_id="hero")
+    assert settle(edge, line, [], revision=0).update is None
+
+
 def test_no_line_is_drawn_where_there_is_no_height_to_stand() -> None:
     from tests.pipeline.rpg.test_movement_heights import under_a_ceiling
 

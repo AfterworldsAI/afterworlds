@@ -362,8 +362,8 @@ export function doorSquares(f: MapFeature): number {
   return Math.max(1, Math.floor((2 * feet + 5) / 10));
 }
 
-function isDoorEdge(snap: MapSnapshot, edge: MapEdge): boolean {
-  return snap.features.some((f) => {
+function doorOn(snap: MapSnapshot, edge: MapEdge): MapFeature | undefined {
+  return snap.features.find((f) => {
     if (f.edge === null || f.edge.orient !== edge.orient) return false;
     const along = edge.orient === "h" ? "col" : "row";
     const across = edge.orient === "h" ? "row" : "col";
@@ -392,7 +392,24 @@ function walled(snap: MapSnapshot, a: Square, b: Square, low: number): boolean {
       w.edge.row === edge.row,
   )?.top_ft;
   if (typeof top === "number" && low >= top) return false;
-  return !isDoorEdge(snap, edge);
+  const door = doorOn(snap, edge);
+  return door === undefined || aboveDoor(snap, door, low);
+}
+
+/** Whether someone walking *low* ft up over *door* meets the wall above its
+ * opening. */
+function aboveDoor(snap: MapSnapshot, door: MapFeature, low: number): boolean {
+  const edge = door.edge;
+  if (edge === null) return false;
+  const sides: Square[] = [
+    [edge.col, edge.row],
+    edge.orient === "v" ? [edge.col - 1, edge.row] : [edge.col, edge.row - 1],
+  ];
+  const sill =
+    door.bottom_ft ??
+    Math.max(0, ...sides.map((s) => surfacesAt(snap, s)[0] ?? 0));
+  const opening = sill + (door.height_ft ?? DOOR_HEIGHT_FT);
+  return low > sill && low + FEET_PER_SQUARE > opening;
 }
 
 /** A single step the drawing allows (the server checks it again), by someone
@@ -663,7 +680,8 @@ export function pathOf(
 }
 
 /** How high a walker steps onto *square* from *from*: the nearest surface,
- * or the one chosen; over a pit it isn't in, it jumps from where it is. */
+ * or the one chosen; over a pit it isn't in, it jumps from where it is,
+ * unless a level crosses the pit there. */
 function walkedHeight(
   snap: MapSnapshot,
   from: Point,
@@ -671,11 +689,19 @@ function walkedHeight(
   footprint: number,
   onTop?: boolean,
 ): number {
-  const pit = snap.pits.find((p) => holds(p.squares, square));
-  if (pit && !(from.z < 0 && holds(pit.squares, from.square))) return from.z;
   const found = footingsAt(snap, square, footprint);
-  if (onTop === undefined || found.length === 1) return nearest(found, from.z);
-  return (onTop ? found[found.length - 1] : found[0]) ?? 0;
+  const picked =
+    onTop === undefined || found.length === 1
+      ? nearest(found, from.z)
+      : ((onTop ? found[found.length - 1] : found[0]) ?? 0);
+  const pit = snap.pits.find((p) => holds(p.squares, square));
+  if (!pit || (from.z === -pit.depth_ft && holds(pit.squares, from.square)))
+    return picked;
+  if (picked === -pit.depth_ft) return from.z;
+  // Only a step up or down leads onto a bridge no one chose.
+  return onTop || Math.abs(picked - from.z) <= FEET_PER_SQUARE
+    ? picked
+    : from.z;
 }
 
 function nearest(found: number[], z: number): number {

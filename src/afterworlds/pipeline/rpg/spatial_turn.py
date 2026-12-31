@@ -1002,7 +1002,7 @@ class SpatialTurnService:
                     w.cost_ft,
                     dash=scene.intent.dash,
                 )
-                if kept_by and last > 0 and not _holds(scene, travelled[-1]):
+                if kept_by and last > 0 and not _holds(scene, travelled):
                     # Its last square was only passed on the way through (an
                     # ally's): kept from the way, the mover stops on the last
                     # square before it where it fits, as on the grid.
@@ -1048,7 +1048,7 @@ class SpatialTurnService:
         if k >= stop or route[k] != outcome.final_square:
             return None
         here = self.scene_after(leg, outcome)
-        if _holds(here, route[stop]):
+        if _holds(here, route[k : stop + 1]):
             return None  # it could have waited there: something else kept it
         mover = leg.mover
         profile = replace(
@@ -1260,7 +1260,7 @@ class SpatialTurnService:
                 not hop_last
                 and outcome is not None
                 and outcome.status == "completed"
-                and not _holds(leg, outcome.final_square)
+                and not _holds(leg, outcome.travelled)
             ):
                 # A leg to the route's last square, passed only on the way
                 # through the way (an ally's), ends on the last square before
@@ -1354,7 +1354,7 @@ class SpatialTurnService:
                 last = legs[-1][0]
                 out[-1] = (leg, self._through(at_the_way(last), outcome))
                 kept = out[-1][1]
-                if kept.status != "completed" and not _holds(leg, kept.final_square):
+                if kept.status != "completed" and not _holds(leg, kept.travelled):
                     # Kept from the way on a square it only passed (an
                     # ally's): it ends on the last square before it where it
                     # fits. It entered that square, so what came there came.
@@ -2424,14 +2424,24 @@ class _NoFallDice:
         raise _FallAhead(expression)
 
 
-def _holds(scene: SceneTurn, square: Square) -> bool:
-    """Whether the mover's whole footprint can end at *square* in the true
-    scene, with no other creature there (an ally's space is only passed)."""
+def _holds(scene: SceneTurn, way: tuple[Square, ...]) -> bool:
+    """Whether the mover's whole footprint can end where walking *way* leaves
+    it in the true scene, on the surfaces the move takes, with no other
+    creature there (an ally's space is only passed)."""
     assert scene.mover is not None  # noqa: S101 — a move's scene
     token = scene.truth.token(scene.mover.profile.token_id)
+    if token is None:
+        return True
+    chosen = dict(scene.intent.surfaces) if scene.intent is not None else {}
+    z_ft = heights.crossing_heights(scene.player, token, way, chosen)[-1]
     return (
-        token is None
-        or footprint_free(scene.truth, token, square, sharing=scene.mover.profile.dead)
+        footprint_free(
+            scene.truth,
+            token,
+            way[-1],
+            sharing=scene.mover.profile.dead,
+            z_ft=z_ft,
+        )
         is None
     )
 

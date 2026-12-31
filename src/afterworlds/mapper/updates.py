@@ -490,17 +490,20 @@ def _walked(snap: Snapshot, token: Token, route: tuple[Square, ...]) -> Token:
     for i, (a, b) in enumerate(zip(route, route[1:], strict=False)):
         if chebyshev(a, b) != 1:
             raise UpdateRefused(f"{coords.label(a)} to {coords.label(b)} is not a step")
-        _check_ground(snap, a, b, at[i : i + 2])
+        _check_ground(snap, a, b, at[i : i + 2], heights.body_ft(token.footprint))
     return heights.walked_to(snap, token, route)
 
 
-def _check_ground(snap: Snapshot, a: Square, b: Square, z_ft: tuple[int, ...]) -> None:
+def _check_ground(
+    snap: Snapshot, a: Square, b: Square, z_ft: tuple[int, ...], body: int
+) -> None:
     if snap.char(b) in "# ":
         raise UpdateRefused(f"{coords.label(b)} is solid")
     if a[0] != b[0] and a[1] != b[1]:
         return
     edge = edge_between(a, b)
-    if edge_fact(snap, edge).blocks and not heights.passes_over(snap, edge, *z_ft):
+    walled = edge_fact(snap, edge).blocks and not heights.passes_over(snap, edge, *z_ft)
+    if walled or heights.above_doorway(snap, edge, body, *z_ft):
         raise UpdateRefused(f"a wall is in the way at {coords.label(b)}")
 
 

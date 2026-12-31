@@ -44,6 +44,17 @@ Unknown stays unknown until one of these gives it. The map never guesses a heigh
 - **Walking** goes to the surface nearest the last, so a walker passes beneath a balcony. Climbing onto
   it is chosen: with the map's "On top of" choice, or by saying so ("I climb onto the gallery"). RPG
   Mode prices the climb by the existing rule.
+- **Standing** takes the whole height of a body above the surface: a balcony overhead, a beam, and above
+  the floor the ceiling. A walk goes beneath a balcony with no room on top of it, and is refused where
+  neither has it. A creature wider than a square stands on the highest surface under any of its squares.
+- **A low wall** whose top is known is walked over by someone above it on both sides (a bridge), straight
+  or at its corner. A wall of unknown height stops a walk.
+- **Above a doorway** is wall: someone on a balcony at that height doesn't walk through it, open door or
+  not, unless the opening reaches up to them. Whoever is on its threshold passes, however tall: squeezing
+  is the rules'.
+- **A bridge across a pit** is walked like any floor. It is stepped onto from no more than 5 ft above or
+  below, or when chosen; otherwise a walker meets the pit beneath it, to jump (RPG Mode) or to say how
+  they cross it (Branching Mode).
 - **Flying** steps rise or sink at most 5 ft for each square, or straight up and down. Each step is
   checked at its height against walls, corners, things, ceilings and doorways.
 - **Distance** between two creatures is between their spaces: the larger of the grid distance and the
@@ -52,8 +63,11 @@ Unknown stays unknown until one of these gives it. The map never guesses a heigh
   measured with it (the Owner: "Reach should apply in 3 dimensions"): so are range claims, Opportunity
   Attacks, a Ready's reach, and auras.
 - **Sight and cover** follow lines from the viewer's eyes to four heights on the target. What a wall, a
-  ledge or a thing of known height stops of the four gives none, half, three-quarters or full. With no
-  heights on the map, sight is computed exactly as before.
+  ledge or a thing of known height stops of the four gives none, half, three-quarters or full, in place
+  of the thing's stated cover. With no heights on the map, sight is computed exactly as before, and a wall
+  told to be very high hides exactly what one of unknown height does.
+- **A height told later** never leaves someone inside what it changes. Whoever it would cut through goes
+  to the nearest place they fit; where there is none the change is refused and noted.
 
 ## What the player is shown
 
@@ -96,6 +110,9 @@ Also to match:
 - Whoever walks into something of unknown height is blocked by it whatever its height is, so nothing is
   asked. Only a creature above floor level raises the question.
 - A thing's top is not a place to stand: landing on a table is not offered. Raised *levels* are.
+- The record checks the steps on foot of a move with heights that isn't `judged`: walls, corners, things
+  and the height to stand. Mark a move `judged` only when its walk was already checked on what the mover
+  knew, so that something unseen doesn't fail the Turn.
 - A walk with no heights is refused for a creature in the air (`AIRBORNE`), as the handoff asks. A
   Branching line drawn without heights keeps the height the Sojourner is at.
 

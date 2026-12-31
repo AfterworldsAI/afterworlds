@@ -4,7 +4,9 @@ sight that count up and down. No one flies in RPG Mode yet."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
@@ -14,11 +16,14 @@ from afterworlds.mapper.models import (
     Feature,
     Level,
     MoveToken,
+    Pit,
+    Revision,
     Snapshot,
     Token,
     WallTop,
 )
-from afterworlds.mapper.updates import apply_all
+from afterworlds.mapper.updates import UpdateRefused, apply_all
+from afterworlds.mapper.views import player_snapshot
 from afterworlds.pipeline.rpg.dice import SystemRandomDiceService
 from afterworlds.pipeline.rpg.movement import (
     IN_THE_AIR,
@@ -42,8 +47,15 @@ from afterworlds.pipeline.rpg.spatial_claims import (
     SpatialClaim,
     check_claim,
 )
-from afterworlds.pipeline.rpg.spatial_turn import RouteRefused, _surfaces
+from afterworlds.pipeline.rpg.spatial_turn import (
+    Mover,
+    RouteRefused,
+    SceneTurn,
+    SpatialTurnService,
+    _surfaces,
+)
 from tests.mapper.test_flight_contract import ground, thing, token
+from tests.mapper.test_heights import doorway
 from tests.pipeline.rpg.movement_support import rules
 
 HERO = MoverProfile(token_id="hero", walk_ft=60, strength=10)
@@ -464,6 +476,201 @@ def test_whoever_is_in_the_air_does_not_walk() -> None:
     aloft = scene(token("hero", "F5", 20, "party"))
     done = go(aloft, "F5", "G5")
     assert (done.refused, done.updates) == (IN_THE_AIR, ())
+
+
+def test_a_resumed_climb_ends_on_top_of_whoever_is_beneath() -> None:
+    """Going on after a pause ends where the whole move would have (Codex
+    review of PR 267)."""
+    snap = scene(
+        WALKER, token("guard", "H5", 0, "hostile").model_copy(update={"z_ft": 0})
+    )
+    onto = ((coords.parse("H5"), 10),)
+    whole = go(snap, "F5", "G5", "H5", surfaces=onto)
+    assert (whole.status, whole.movement_spent_ft) == ("completed", 30)
+    turn = SceneTurn(
+        record=None,  # type: ignore[arg-type]
+        revision=Revision(
+            map_id=uuid4(),
+            revision=0,
+            parent_revision=None,
+            turn_id=None,
+            snapshot=snap,
+            content_hash="",
+        ),
+        player=snap,
+        scene_text="",
+        mover=Mover(profile=HERO, rules=rules(), roller=("character", "hero")),
+        intent=MoveIntent(route=sq("F5", "G5", "H5"), surfaces=onto),
+    )
+    service = object.__new__(SpatialTurnService)  # walk_on reads only the scene
+    assert turn.mover is not None
+    [(_, rest)] = service.walk_on(turn, ((turn.mover, None, ""),))[0]
+    assert (rest.travelled, rest.movement_spent_ft) == (whole.travelled, 30)
+    # Beneath, the guard is in the way of ending there.
+    below = replace(turn, intent=replace(turn.intent, surfaces=()))  # type: ignore[type-var]
+    [(_, kept)] = service.walk_on(below, ((turn.mover, None, ""),))[0]
+    assert kept.travelled == sq("F5", "G5")
+
+
+def over_a_doorway(top: int | None = None, **size: Any) -> Snapshot:
+    """A deck 10 ft up on both sides of a wall, with an open door below."""
+    base = doorway(**size)
+    line = Edge(orient="v", col=5, row=4)
+    deck = Level(
+        level_id="deck",
+        kind="balcony",
+        label="deck",
+        squares=sq("E5", "F5"),
+        height_ft=10,
+        underside_ft=9,
+    )
+    return base.model_copy(
+        update={
+            "tokens": (token("hero", "E5", 0, "party"),),
+            "levels": (deck,),
+            "wall_tops": (WallTop(edge=line, top_ft=top),) if top is not None else (),
+        }
+    )
+
+
+def test_no_one_walks_through_the_wall_above_an_open_door() -> None:
+    """Codex review of PR 267: from balcony to balcony, over the doorway."""
+    move = MoveToken(base_revision=0, token_id="hero", route=sq("E5", "F5"))
+    snap = over_a_doorway()
+    assert go(snap, "E5", "F5").refused == WALL
+    assert allowance(snap, HERO, rules()).routes.get("F5") != ("E5", "F5")
+    for z_ft in (None, (10, 10)):
+        for judged in (False, True):
+            said = move.model_copy(
+                update={"z_ft": z_ft, "judged": judged and z_ft is not None}
+            )
+            with pytest.raises(UpdateRefused, match="wall"):
+                apply_all(snap, [said], current_revision=0, seed=1)
+
+
+@pytest.mark.parametrize("snap", [over_a_doorway(8), over_a_doorway(height_ft=15)])
+def test_a_deck_over_a_low_wall_or_at_a_tall_doorway_is_walked(snap: Snapshot) -> None:
+    done = go(snap, "E5", "F5")
+    assert done.refused is None
+    assert z(after(snap, done)) == 10
+
+
+def test_beneath_the_deck_the_doorway_is_walked_through() -> None:
+    snap = over_a_doorway()
+    [hero] = snap.tokens
+    below = snap.model_copy(update={"tokens": (hero.model_copy(update={"z_ft": 0}),)})
+    done = go(below, "E5", "F5")
+    assert done.refused is None
+    assert z(after(below, done)) == 0
+
+
+# -- a bridge over a pit -----------------------------------------------------------
+
+
+def chasm(at: str = "B5", *, top: int = 10, depth: int = 20) -> Snapshot:
+    """A pit across D to F, with a bridge *top* ft up from C to G over it."""
+    base = ground()
+    squares = sq("D5", "E5", "F5", "D6", "E6", "F6")
+    rows = [list(r) for r in base.terrain]
+    for c, r in squares:
+        rows[r][c] = "_"
+    bridge = Level(
+        level_id="bridge",
+        kind="platform",
+        label="bridge",
+        squares=sq("C5", "D5", "E5", "F5", "G5"),
+        height_ft=top,
+        underside_ft=top - 1,
+    )
+    return base.model_copy(
+        update={
+            "terrain": tuple("".join(r) for r in rows),
+            "pits": (Pit(pit_id="chasm", squares=squares, depth_ft=depth),),
+            "levels": (bridge,),
+            "tokens": (token("hero", at, 0, "party"),),
+        }
+    )
+
+
+ACROSS = ("C5", "D5", "E5", "F5", "G5")
+
+
+def test_a_bridge_carries_a_walker_across_a_pit() -> None:
+    """On top they walk it square by square; no jump, and no fall."""
+    snap = chasm("C5")
+    done = go(snap, *ACROSS)
+    assert (done.status, done.movement_spent_ft) == ("completed", 20)
+    assert z(after(snap, done)) == 10
+    offered = allowance(snap, HERO, rules())
+    assert offered.costs["G5"] == 20
+    halfway = go(snap, *ACROSS[:3])
+    assert halfway.refused is None
+    moved = after(snap, halfway)
+    assert z(moved) == 10
+    # And from the middle of it, on.
+    assert go(moved, *ACROSS[2:]).refused is None
+
+
+def test_a_low_bridge_is_stepped_onto_and_a_high_one_is_not() -> None:
+    low = chasm("C6", top=2)
+    done = go(low, "C6", "D5", "E5")
+    assert done.refused is None
+    assert z(after(low, done)) == 2
+    # 10 ft up, the pit beneath is what the walk meets, unless they climb.
+    high = chasm("C6")
+    assert go(high, "C6", "D5", "E5").refused is not None
+    climbed = go(high, "C6", "D5", surfaces=((coords.parse("D5"), 10),))
+    assert climbed.refused is None
+    assert z(after(high, climbed)) == 10
+
+
+def test_a_pit_beneath_a_high_balcony_is_still_jumped() -> None:
+    """The far side is reached at the floor, never up on the balcony."""
+    snap = chasm("C6")
+    strong = replace(HERO, strength=40)
+    route = sq("C6", "D5", "E5", "F5", "G6")
+    done = resolve(
+        snap,
+        snap,
+        strong,
+        rules(),
+        MoveIntent(route=route),
+        dice=SystemRandomDiceService(1),
+        roller=("character", "hero"),
+        revision=0,
+    )
+    assert done.refused is None
+    assert z(after(snap, done)) == 0
+    assert heights.crossing_heights(snap, snap.tokens[0], route) == (0,) * 5
+
+
+def test_a_pit_no_one_sees_opens_only_beneath_the_bridge() -> None:
+    hidden = chasm("C5")
+    [pit] = hidden.pits
+    truth = hidden.model_copy(
+        update={"pits": (pit.model_copy(update={"hidden": True, "disguise": "."}),)}
+    )
+    known = player_snapshot(truth)
+    assert not known.pits
+
+    def walk(truth: Snapshot, known: Snapshot, *route: str) -> MoveOutcome:
+        return resolve(
+            truth,
+            known,
+            HERO,
+            rules(),
+            MoveIntent(route=sq(*route)),
+            dice=SystemRandomDiceService(1),
+            roller=("character", "hero"),
+            revision=0,
+        )
+
+    assert walk(truth, known, *ACROSS).status == "completed"
+    [hero] = truth.tokens
+    low = truth.model_copy(update={"tokens": (hero.model_copy(update={"z_ft": 0}),)})
+    fell = walk(low, player_snapshot(low), *ACROSS)
+    assert fell.stopped_by == "pit:chasm"
+    assert z(after(low, fell)) == -20
 
 
 # -- reach, distance and cover -------------------------------------------------
