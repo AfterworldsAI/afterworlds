@@ -5,6 +5,7 @@ import scene from "./fixtures/millYardScene.json";
 import cave from "./fixtures/sunkenCaveScene.json";
 import {
   asSnapshot,
+  chooseSide,
   doorSquares,
   extendLegs,
   extendRoute,
@@ -23,7 +24,7 @@ import {
   tokenHeight,
   traceRoute,
 } from "./mapModel";
-import type { MapSnapshot, MapToken, Square } from "./mapModel";
+import type { Leg, MapSnapshot, MapToken, Square } from "./mapModel";
 
 const view = scene as unknown as SceneView;
 const snap = asSnapshot(view.snapshot);
@@ -215,6 +216,41 @@ describe("heights on the map (issue #211, flight)", () => {
     expect(walk(10, 0)).toBe("B1@0 C1@0 D1@0");
     expect(walk(10, 0, true)).toBe("B1@0 C1@10 D1@10");
     expect(walk(10, 0, false)).toBe("B1@0 C1@0 D1@0");
+  });
+
+  it("changes only the squares not yet chosen when a side is chosen", () => {
+    const wide: MapSnapshot = {
+      ...FLAT,
+      levels: [{ ...gallery, squares: ["B1", "C1", "D1"].map(sq) }],
+    };
+    const heights = (from: number, legs: Leg[]) =>
+      pathOf(wide, sq("A1"), from, legs)
+        .map((p) => p.z)
+        .join(" ");
+    const more = (legs: Leg[], ...labels: string[]): Leg[] => {
+      const last = legs[legs.length - 1]!;
+      const squares = [...last.squares, ...labels.map(sq)];
+      return [...legs.slice(0, -1), { ...last, squares }];
+    };
+    const side = (from: number, legs: Leg[], onTop: boolean) =>
+      chooseSide(wide, sq("A1"), from, legs, onTop);
+    // Nothing chosen yet: the whole line goes up, and comes back down.
+    const drawn: Leg[] = [{ squares: ["B1", "C1", "D1"].map(sq), flyAt: null }];
+    const up = side(0, drawn, true);
+    expect(heights(0, up)).toBe("0 10 10 10");
+    expect(heights(0, side(0, up, false))).toBe("0 0 0 0");
+    // Chosen at B1 and drawn on: only the end changes.
+    const first: Leg[] = [{ squares: [sq("B1")], flyAt: null }];
+    const on = more(side(0, first, true), "C1", "D1");
+    const under = side(0, on, false);
+    expect(heights(0, under)).toBe("0 10 10 0");
+    expect(heights(0, side(0, under, true))).toBe("0 10 10 10");
+    const allowance = { ...view.allowance!, routes: {} };
+    const cut = extendLegs(wide, allowance, sq("A1"), on, sq("B1"));
+    // Cut back to where it was chosen, the choice is that square's again.
+    expect(heights(0, side(0, cut, false))).toBe("0 0");
+    // A walk that is on top without choosing it stays there till the end.
+    expect(heights(10, side(10, drawn, false))).toBe("10 10 10 0");
   });
 
   it("draws no step on foot through the wall above a door", () => {

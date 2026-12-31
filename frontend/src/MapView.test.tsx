@@ -829,6 +829,40 @@ describe("heights on the map (issue #211, flight)", () => {
     expect(onSendMove.mock.calls[0]?.[0]).not.toHaveProperty("z_ft");
   });
 
+  it("keeps the squares already drawn on top when a later one goes beneath", async () => {
+    // Codex review of PR 267: the backend accepts 0, 0, 10, 10, 0.
+    const long = {
+      level_id: "gallery",
+      kind: "balcony",
+      label: "gallery",
+      squares: [
+        [2, 0],
+        [3, 0],
+        [4, 0],
+      ],
+      height_ft: 10,
+      underside_ft: 9,
+    };
+    const { container, onSendMove } = await show(
+      yard({ levels: [long] }, { judged: false, flying: false }),
+    );
+    for (const at of ["B1", "C1"]) tapSquare(container, at);
+    fireEvent.click(screen.getByRole("radio", { name: "On top of gallery" }));
+    for (const at of ["D1", "E1"]) tapSquare(container, at);
+    const sends = async (z_ft: number[]) => {
+      onSendMove.mockClear();
+      onSendMove.mockResolvedValueOnce(false);
+      fireEvent.click(screen.getByRole("button", { name: "Send move" }));
+      await waitFor(() => expect(onSendMove).toHaveBeenCalled());
+      expect(onSendMove.mock.calls[0]?.[0]).toMatchObject({ z_ft });
+    };
+    fireEvent.click(screen.getByRole("radio", { name: "Beneath it" }));
+    await sends([0, 0, 10, 10, 0]);
+    // And back again.
+    fireEvent.click(screen.getByRole("radio", { name: "On top of gallery" }));
+    await sends([0, 0, 10, 10, 10]);
+  });
+
   it("offers no flight where no rule plays it (RPG Mode)", async () => {
     await show(yard({}, { judged: false, flying: false }));
     expect(screen.queryByRole("checkbox", { name: "Fly" })).toBeNull();

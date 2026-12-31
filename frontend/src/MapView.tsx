@@ -27,6 +27,7 @@ import { localStorageState } from "./localStorage";
 import {
   asSnapshot,
   doorSquares,
+  chooseSide,
   extendLegs,
   feetInTheAir,
   footingsAt,
@@ -835,6 +836,11 @@ export default function MapView({
     });
   }
 
+  /** Change which side of a balcony the drawn move ends on. */
+  function changeSide(onTop: boolean) {
+    if (start) setLegs(chooseSide(snap, start, startZ, legs, onTop, wide));
+  }
+
   /** The height controls, where the story lets a move be drawn through the
    * air; and on foot, which side of a balcony the move goes. */
   function heightControls() {
@@ -855,6 +861,7 @@ export default function MapView({
                   changeLeg({
                     flyAt: e.target.checked ? here.z + TAKE_OFF_FT : null,
                     onTop: undefined,
+                    chosenAt: undefined,
                   })
                 }
               />{" "}
@@ -922,7 +929,7 @@ export default function MapView({
                   name={`${view?.map_id ?? "map"}-side`}
                   checked={(at.z === topAtEnd) === onTop}
                   disabled={disabled}
-                  onChange={() => changeLeg({ onTop })}
+                  onChange={() => changeSide(onTop)}
                 />{" "}
                 {says}{" "}
               </label>

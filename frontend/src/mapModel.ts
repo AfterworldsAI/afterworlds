@@ -643,6 +643,8 @@ export interface Leg {
   /** On foot, where there is a choice: on top of what is raised, or beneath
    * it. Left out, the surface nearest the last. */
   onTop?: boolean;
+  /** How many of its squares were drawn when that was chosen. */
+  chosenAt?: number;
 }
 
 export interface Point {
@@ -795,6 +797,38 @@ export function extendLegs(
 }
 
 /** *legs* cut back to the *count*-th square after the start. */
+/** The legs once the player says which side of a balcony the drawn move ends
+ * on. A choice covers the line back to the last one: later choices never
+ * change squares already chosen, and a walk that was on top by itself stays
+ * there until the end. */
+export function chooseSide(
+  snap: MapSnapshot,
+  start: Square,
+  startZ: number,
+  legs: Leg[],
+  onTop: boolean,
+  footprint = 1,
+): Leg[] {
+  const last = legs[legs.length - 1];
+  if (last === undefined) return legs;
+  const { squares } = last;
+  const chosen = { flyAt: null, onTop, chosenAt: squares.length };
+  const path = pathOf(snap, start, startZ, legs, footprint);
+  const at = path[path.length - 1] ?? { square: start, z: startZ };
+  const tops = footingsAt(snap, at.square, footprint);
+  const open =
+    last.onTop === undefined
+      ? onTop || at.z !== tops[tops.length - 1]
+      : squares.length <= (last.chosenAt ?? 0);
+  if (open || squares.length < 2)
+    return [...legs.slice(0, -1), { ...last, ...chosen }];
+  return [
+    ...legs.slice(0, -1),
+    { ...last, squares: squares.slice(0, -1) },
+    { squares: squares.slice(-1), ...chosen, chosenAt: 1 },
+  ];
+}
+
 function cutLegs(legs: Leg[], count: number): Leg[] {
   const out: Leg[] = [];
   let left = count;
