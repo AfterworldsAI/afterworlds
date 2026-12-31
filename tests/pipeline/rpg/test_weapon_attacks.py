@@ -361,7 +361,9 @@ def test_an_unrecorded_zero_hp_treatment_refuses_before_rolling() -> None:
     [
         (RefusalKind.INVALID_SELECTION, {"range": "within_normal_range"}),
         (RefusalKind.INVALID_SELECTION, {"cover": "total"}),
-        (RefusalKind.UNSUPPORTED_CAPABILITY, {"target_light": "darkness"}),
+        # Typed vision (C28+): the attacker's Darkvision range decides, so the
+        # unstated distance is missing (untyped, the sight guard refused).
+        (RefusalKind.MISSING_STATE, {"target_light": "darkness"}),
         (RefusalKind.INVALID_SELECTION, {"two_handed": True}),
         (RefusalKind.INVALID_SELECTION, {"thrown": True}),
     ],
@@ -883,7 +885,10 @@ def test_the_turn_cannot_fire_more_than_it_holds_and_the_last_is_removed() -> No
 
 
 def test_an_attack_contributor_refuses() -> None:
-    """Savage Attacker (Soldier's Origin feat) rerolls weapon damage."""
+    """Savage Attacker (Soldier's Origin feat) rerolls weapon damage once per
+    turn: typed on the selected release, a hit outside a turn the
+    coordination records refuses before any die (its untyped C27 hold is in
+    ``test_m2_savage_attacker``)."""
     feat = FeatSelection(
         feat_record_key="feats.savage_attacker",
         source=GrantSource(
@@ -892,12 +897,12 @@ def test_an_attack_contributor_refuses() -> None:
     )
     wolf = _creature()
     refusal = _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY,
+        RefusalKind.MISSING_STATE,
         _attacker(CLUB, feats=(feat,)),
         wolf,
         _proposal(wolf),
     )
-    assert "feats.savage_attacker" in refusal.detail
+    assert "feats.savage_attacker is once per turn" in refusal.detail
 
 
 def test_a_weapon_not_held_or_not_in_hand_refuses() -> None:

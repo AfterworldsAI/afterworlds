@@ -269,12 +269,14 @@ def _bite(world: _World, visibility: str) -> dict[str, Any]:
 
 
 def _offers(world: _World) -> list[dict[str, Any]]:
-    """Every way to strike back: the club in hand, then the Unarmed Strike's
-    Damage option, one judgment and scene."""
+    """The GameMaster's Retaliation offer: the club in hand, with one
+    judgment and scene. The engine adds every Unarmed Strike way
+    (``retaliation.expand``): on the selected release its Damage option,
+    Shove's push and prone and, the club leaving a hand free, Grapple, the
+    wolf saving with ``target_save`` against a Shove or Grapple."""
     [club] = world.adjudication.character().items
-
-    def offer(weapon: str | None) -> dict[str, Any]:
-        return {
+    return [
+        {
             "check_label": "Strike back",
             "subsystem_tag": "attack",
             "visibility": "shown",
@@ -284,10 +286,10 @@ def _offers(world: _World) -> list[dict[str, Any]]:
                 "source_remains_hidden": False,
                 "unseen_by_source": False,
                 "basis": "it bit from beside them in the open",
+                "target_save": "strength",
             },
             "weapon_attack": {
-                "weapon_item_id": weapon,
-                "unarmed_strike": None if weapon else "damage_option",
+                "weapon_item_id": str(club.item_id),
                 "target": _ref("creature", world.wolf),
                 "range": "within_reach",
                 "cover": "none",
@@ -299,8 +301,18 @@ def _offers(world: _World) -> list[dict[str, Any]]:
                 },
             },
         }
+    ]
 
-    return [offer(str(club.item_id)), offer(None)]
+
+#: The ways the player is offered on the selected release: the club, then
+#: the added Unarmed Strike's Damage, Shove push, Shove prone and Grapple.
+WAYS = 5
+TAKE_PRONE = f"{retaliation.TAKE}:3"
+
+
+def _options(ways: int = WAYS) -> list[str]:
+    """The player's question: one Take per way, in order, then Let it go."""
+    return [*(f"{retaliation.TAKE}:{i}" for i in range(ways)), LET_GO]
 
 
 def _views(result: Any) -> list[Any]:
@@ -332,6 +344,7 @@ def test_the_bite_pauses_for_the_player_and_the_resume_delivers_their_choice(
     sequences = world.sequences
     assert sequences is not None
     before = world.hp()
+    # Four proposals: the bound counts the GameMaster's, never an added way.
     world.adjudication.rolls = [
         _edge("begin_turn", world.wolf),
         _bite(world, visibility),
@@ -350,7 +363,7 @@ def test_the_bite_pauses_for_the_player_and_the_resume_delivers_their_choice(
     assert view is not None and view.pending_decision is not None
     assert view.interaction_phase is RpgInteractionPhase.PENDING_MECHANICAL_DECISION
     decision = view.pending_decision
-    assert [o.option_id for o in decision.options] == [TAKE, TAKE_UNARMED, LET_GO]
+    assert [o.option_id for o in decision.options] == _options()
     asked = decision.model_dump_json().lower()
     for secret in (*SECRETS, str(world.wolf)):
         assert secret not in asked, secret
@@ -387,6 +400,10 @@ def test_the_bite_pauses_for_the_player_and_the_resume_delivers_their_choice(
     assert bite["operation"] == "creature_attack" and bite["hit"] is True
     assert offer["retaliation"]["choice"] == answer
     assert other["retaliation"] == "not_chosen" and other["choice"] == answer
+    # The added Shove and Grapple ways, never chosen here, apply nothing.
+    assert len(records) == 2 + WAYS + 1  # begin, Bite, the ways, end
+    for unchosen in records[4 : 2 + WAYS]:
+        assert unchosen["retaliation"] == "not_chosen", unchosen
     if taken:
         assert offer["operation"] == "weapon_attack" and offer["hit"] is True
         assert offer["retaliation"]["judgment"]["source_remains_hidden"] is False
@@ -419,3 +436,124 @@ def test_the_bite_pauses_for_the_player_and_the_resume_delivers_their_choice(
         ).lower()
         for secret in (*SECRETS, str(world.wolf)):
             assert secret not in told, secret
+
+
+def _explicit(world: _World) -> list[dict[str, Any]]:
+    """Every way written out by the GameMaster: the club and four Unarmed
+    Strike ways, accepted where they fit the bound."""
+    [club] = _offers(world)
+    ways: list[dict[str, Any]] = [club]
+    for option, outcome in (
+        ("damage_option", None),
+        ("shove_option", "push"),
+        ("shove_option", "prone"),
+        ("grapple_option", None),
+    ):
+        attack = {**club["weapon_attack"], "weapon_item_id": None}
+        attack["unarmed_strike"] = option
+        if option != "damage_option":
+            attack |= {
+                "save_ability": "strength",
+                "shove_outcome": outcome,
+                "push_ft": 5 if outcome == "push" else None,
+            }
+        ways.append({**club, "weapon_attack": attack})
+    return ways
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        pytest.param("explicit", id="every-way-written-is-eight"),
+        pytest.param("unrelated", id="two-more-proposals-is-six"),
+    ],
+)
+def test_the_raw_bound_counts_what_the_gamemaster_wrote(
+    world: _World, rolled: list[str], shape: str
+) -> None:
+    """The five-proposal bound is unchanged and counts the GameMaster's
+    proposals before any way is added: every way written out with the turn's
+    edges (8), or the four-proposal offer with two more (6), is refused
+    before any die, with nothing applied."""
+    offers = _explicit(world) if shape == "explicit" else _offers(world)
+    extra = [] if shape == "explicit" else [_edge("end_turn", world.wolf)] * 2
+    before = world.hp()
+    world.adjudication.rolls = [
+        _edge("begin_turn", world.wolf),
+        _bite(world, "shown"),
+        *offers,
+        _edge("end_turn", world.wolf),
+        *extra,
+    ]
+    result = world.rig.turn("I brace as the wolf lunges.")
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    raw = 8 if shape == "explicit" else 6
+    assert f"{raw} roll proposals exceed the per-turn bound of 5" in str(
+        result.pipeline_error_summary
+    )
+    assert rolled == [] and world.hp() == before and world.wolf_hp() == 40
+    assert world.spent() is False and spatial._audit_rows(world.rig) == []
+
+
+def test_an_added_shove_can_be_the_retaliation(
+    world: _World, rolled: list[str]
+) -> None:
+    """An Unarmed Strike way the engine added (Shove, knocking Prone) is
+    offered and taken like the club: it alone resolves, against the wolf's
+    stated Strength save (15 + 1 against DC 8 - 1 + 4: saved, so not Prone),
+    spending the Reaction once; every other way records ``not_chosen``."""
+    sequences = world.sequences
+    assert sequences is not None
+    world.adjudication.rolls = [
+        _edge("begin_turn", world.wolf),
+        _bite(world, "shown"),
+        *_offers(world),
+        _edge("end_turn", world.wolf),
+    ]
+    announce = world.rig.turn("I brace as the wolf lunges.")
+    assert (
+        announce.disposition is PipelineDisposition.DELIVERED
+    ), announce.pipeline_error_summary
+    view = sequences.current(world.rig.story_id)
+    assert view is not None and view.pending_decision is not None
+    decision = view.pending_decision
+    labels = {o.option_id: o.player_visible_label for o in decision.options}
+    assert list(labels) == _options()
+    assert labels[TAKE_PRONE] == "Strike back with an Unarmed Strike (Shove: prone)"
+    assert "can't be resolved" not in decision.prompt
+    ready = sequences.submit_decision(
+        MechanicalDecisionSubmission(
+            decision_request_id=decision.decision_request_id,
+            expected_decision_revision=decision.decision_revision,
+            option_id=TAKE_PRONE,
+        )
+    )
+    resumed = world.rig.orch.orchestrate_rpg_resume(
+        world.rig.story_id,
+        world.rig.node_id,
+        ready.sequence_id,
+        access_path=RuntimeAccessPath.HOSTED,
+        sojourner_id=spatial.SOJOURNER,
+    )
+    assert (
+        resumed.disposition is PipelineDisposition.DELIVERED
+    ), resumed.pipeline_error_summary
+    assert rolled[2:] == ["1d20"], rolled  # the wolf's save alone
+    assert world.spent() is True and world.wolf_hp() == 40
+    records = _records(world, ready.sequence_id)
+    ways = records[2 : 2 + WAYS]
+    shove = ways[3]
+    assert shove["retaliation"]["choice"] == TAKE_PRONE
+    assert shove["weapon"] == retaliation.UNARMED_STRIKE
+    assert [w["retaliation"] for i, w in enumerate(ways) if i != 3] == [
+        "not_chosen"
+    ] * (WAYS - 1)
+    again = world.rig.orch.orchestrate_rpg_resume(
+        world.rig.story_id,
+        world.rig.node_id,
+        ready.sequence_id,
+        access_path=RuntimeAccessPath.HOSTED,
+        sojourner_id=spatial.SOJOURNER,
+    )
+    assert again.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert world.spent() is True

@@ -192,6 +192,9 @@ def compose(texts: list[str], index: Any) -> tuple[dict[str, Any] | None, list[s
     character = base.model_copy(
         update={
             "alignment": alignment,
+            # The method the Sojourner named ("ability scores: standard
+            # array ..."), recorded as stated (setup prompt v5).
+            "ability_score_method": "standard_array",
             "ability_scores": Dnd5eAbilityScores(
                 strength=scores["str"],
                 dexterity=scores["dex"],

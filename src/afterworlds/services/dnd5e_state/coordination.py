@@ -844,13 +844,35 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
     return document
 
 
+#: Once-per-turn uses counted on every creature's turn, not only the user's:
+#: Sneak Attack's "Once per turn" (classes.md, Rogue: Sneak Attack) and
+#: Stunning Strike's (Monk; #231 M2).
+ANY_TURN_USES = frozenset(
+    {
+        "classes.rogue.sneak_attack/sneak_attack",
+        "classes.monk.stunning_strike/stunning_strike",
+        # Colossus Slayer's "only once per turn" (Hunter's Prey; #231 M2).
+        "classes.ranger.hunter.hunters_prey/colossus_slayer",
+        # Savage Attacker's "Once per turn" (feats.md:49; #231 M2).
+        "feats.savage_attacker/savage_attacker",
+    }
+)
+#: #231 M2 gear: a hazard's "first time on a turn" / "once per turn", per
+#: placed instance (``hazard:<instance>``), on any creature's turn.
+ANY_TURN_PREFIXES = ("hazard:",)
+
+
 def take_use(
     document: TurnCoordination, subject: SubjectReference, key: str
 ) -> TurnCoordination:
     """*document* after *subject* takes its once-per-turn *key* use, or
-    :class:`EdgeRefused`: it must be *subject*'s active turn, and unused."""
+    :class:`EdgeRefused`: it must be *subject*'s active turn, and unused.
+    A use in :data:`ANY_TURN_USES` is once per turn of any creature (#231
+    M2: Sneak Attack on an Opportunity Attack), so it needs only an active
+    turn."""
     active = document.active
-    if active is None or active.subject != subject:
+    any_turn = key in ANY_TURN_USES or key.startswith(ANY_TURN_PREFIXES)
+    if active is None or (active.subject != subject and not any_turn):
         raise EdgeRefused(
             f"{key} is once per turn, and it is not {subject.kind} "
             f"{subject.subject_id}'s turn"

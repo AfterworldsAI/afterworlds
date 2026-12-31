@@ -89,6 +89,7 @@ from afterworlds.pipeline.branching.models import (
     BranchingPassResult as _BranchingPassResult,
 )
 from afterworlds.pipeline.rpg import aura_reach, encounters, troll_limbs
+from afterworlds.pipeline.rpg import flight as rpg_flight
 from afterworlds.pipeline.rpg.models import (
     ActionResolutionError,
     AdjudicationPassError,
@@ -1522,6 +1523,7 @@ class OrchestratorService:
         rpg_session_state: RpgSessionState | None = None
         # Issue #211: whether the move's fall reached the record path below.
         fall_recorded = False
+        focus_recorded = False
 
         if story_mode == StoryMode.RPG and self._rpg_adjudication_service is not None:
             if (
@@ -1606,6 +1608,7 @@ class OrchestratorService:
                 _charge_read: ChargeReader | None = None
                 _map_tokens: encounters.MapTokens | None = None
                 _placement: aura_reach.Placement | None = None
+                _map_flight: bool | None = None
                 if _scene is not None:
                     assert self._spatial is not None  # noqa: S101 — set with _scene
                     _base = (
@@ -1628,6 +1631,12 @@ class OrchestratorService:
                     )
                     # #231 M1: stated ranges are checked on the landed map.
                     _placement = aura_reach.Placement(_base.truth, _base.player)
+                    # #231 M2: whether this scene's service binds flight
+                    # geometry (Duet's, unbound today), so a Draconic Flight
+                    # start never spends for a flight the map can't carry.
+                    _map_flight = rpg_flight.bound(
+                        getattr(self._spatial, "flight_geometry", None)
+                    )
                 _route = _scene.route_choice if _scene is not None else None
                 # CRD Issue 15d (Owner ruling of 2026-12-07): a sheet
                 # correction held for the GameMaster is settled first, in a
@@ -1670,6 +1679,29 @@ class OrchestratorService:
                         planner_result=planner_result,
                     )
 
+                # #231 M2: a paid Step of the Wind's Focus Point is spent as
+                # the move resolved, before the Turn's operations: they read
+                # the pool after it, so their own Focus writes compose with
+                # its record (``_with_focus_step``). None left: no die rolls.
+                _adj_sheet = sheet
+                if (
+                    movement is not None
+                    and movement.focus_step
+                    and movement.movement_spent_ft
+                    and not (_scene is not None and _scene.stepped)
+                ):
+                    _stepped_sheet = _focus_spent(sheet)
+                    if isinstance(_stepped_sheet, str):
+                        return self._pipeline_error(
+                            intent_result,
+                            latency,
+                            turn_start,
+                            f"movement resolution failed: {_stepped_sheet}",
+                            input_safety_result=input_safety,
+                            planner_result=planner_result,
+                        )
+                    _adj_sheet = _stepped_sheet
+
                 def _adjudicate() -> AdjudicationPassResult:
                     if _held is not None:
                         return _adj_svc.settle_correction(
@@ -1692,7 +1724,7 @@ class OrchestratorService:
                     return _adj_svc.adjudicate(
                         ctx,
                         session_state,
-                        sheet,
+                        _adj_sheet,
                         _dice_svc,
                         provider=ScopedProviderAdapter(
                             binding.adapter,  # type: ignore[arg-type]
@@ -1709,6 +1741,9 @@ class OrchestratorService:
                         map_tokens=_map_tokens,
                         placement=_placement,
                         fell=movement is not None and movement.fall is not None,
+                        # #231 M2-DSH-01: its Dash checked before any die.
+                        hero_move=movement,
+                        map_flight=_map_flight,
                     )
 
                 if _route is not None and self._rpg_sequence_service is None:
@@ -1848,6 +1883,31 @@ class OrchestratorService:
                                 )
                             }
                         )
+                if (
+                    movement is not None
+                    and movement.focus_step
+                    and movement.movement_spent_ft
+                ):
+                    # #231 M2: Step of the Wind's Focus Point, written with
+                    # the Turn as its own record, before any fall's; only for
+                    # a move that spent feet, as STEPPED is (``_moved_on``).
+                    stepped = _with_focus_step(
+                        adj_result,
+                        sheet,
+                        paid=_scene is not None and _scene.stepped,
+                        gm_cheating=session_state.gm_cheating,
+                    )
+                    if isinstance(stepped, str):
+                        return self._pipeline_error(
+                            intent_result,
+                            latency,
+                            turn_start,
+                            f"movement resolution failed: {stepped}",
+                            input_safety_result=input_safety,
+                            planner_result=planner_result,
+                        )
+                    adj_result = stepped
+                    focus_recorded = True
                 if movement is not None and movement.fall is not None:
                     # Issue #211: the fall's damage and Prone are Sojourn's,
                     # audited and applied with the Turn like any roll.
@@ -2059,6 +2119,23 @@ class OrchestratorService:
                 turn_start,
                 "a chosen route needs an in-play character with RPG adjudication"
                 " wired to resolve it",
+                input_safety_result=input_safety,
+                planner_result=planner_result,
+            )
+        if (
+            movement is not None
+            and movement.focus_step
+            and movement.movement_spent_ft
+            and not focus_recorded
+        ):
+            # #231 M2: the Focus Point is a sheet write; with no adjudication
+            # to carry it, nothing moves.
+            return self._pipeline_error(
+                intent_result,
+                latency,
+                turn_start,
+                "Step of the Wind for Focus needs an in-play character with RPG "
+                "adjudication wired to spend its Focus Point",
                 input_safety_result=input_safety,
                 planner_result=planner_result,
             )
@@ -3416,6 +3493,75 @@ class OrchestratorService:
                         rpg_adjudication_result=adj_result,
                         branching_pass_result=branching_pass_result,
                     )
+            if (
+                adj_result.companion_bind is not None
+                or adj_result.companion_release is not None
+                or adj_result.companion_resume is not None
+                or adj_result.companion_advance is not None
+            ):
+                # #231 M2 (OD-M2-1): the GameMaster's classed companion is
+                # created and registered, or its registration ended, with
+                # the Turn; judged again against this transaction's store.
+                from datetime import UTC, datetime
+
+                from afterworlds.services import companions as _companions
+
+                try:
+                    now = datetime.now(tz=UTC).isoformat()
+                    if adj_result.companion_advance is not None:
+                        # K-10: on the revision the Turn read; a server die
+                        # only after validation.
+                        from afterworlds.pipeline.rpg.dice import (
+                            SystemRandomDiceService,
+                        )
+
+                        leveled, revision = adj_result.companion_advance
+                        _companions.advance(
+                            session,
+                            story_id,
+                            leveled,
+                            expected_revision=revision,
+                            turn_id=writer_result.turn_id,
+                            dice=SystemRandomDiceService(),
+                            now=now,
+                        )
+                    elif adj_result.companion_bind is not None:
+                        _companions.bind(
+                            session,
+                            story_id,
+                            rpg_sheet.stored.binding.package_uuid,
+                            adj_result.companion_bind,
+                            turn_id=writer_result.turn_id,
+                            now=now,
+                        )
+                    elif adj_result.companion_release is not None:
+                        _companions.release(
+                            session,
+                            story_id,
+                            adj_result.companion_release,
+                            turn_id=writer_result.turn_id,
+                            now=now,
+                        )
+                    else:
+                        _companions.resume(
+                            session,
+                            story_id,
+                            adj_result.companion_resume,
+                            turn_id=writer_result.turn_id,
+                            now=now,
+                        )
+                except Exception as exc:  # noqa: BLE001
+                    return _error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        f"the companion could not be registered: {exc}",
+                        input_safety_result=input_safety,
+                        planner_result=planner_result,
+                        writer_result=writer_result,
+                        rpg_adjudication_result=adj_result,
+                        branching_pass_result=branching_pass_result,
+                    )
             if item_effects:
                 try:
                     self._apply_item_effects(
@@ -4401,6 +4547,19 @@ class OrchestratorService:
             )
         if creature_rest is not None and creature_rest.text is not None:
             ctx.pass_forward_ledger.add("rpg_creature_movement", creature_rest.text)
+        # #231 M2 party lane: a paid Withdraw this resume delivers, planned
+        # again on the map as it stands; one it can't make fails the resume.
+        try:
+            withdrawn = self._withdraw_rest(story_id, delivery)
+        except Exception as exc:  # noqa: BLE001
+            return failed(_moved(exc, "Cunning Strike's Withdraw can't be made now"))
+        if withdrawn is not None and (legs or creature_rest is not None):
+            return failed("a sequence paused a move and holds a Withdraw")
+        if withdrawn is not None:
+            assert self._spatial is not None  # noqa: S101 — planned with it
+            text = self._spatial.creature_moves_text((withdrawn,))
+            if text is not None:
+                ctx.pass_forward_ledger.add("rpg_creature_movement", text)
         if delivery.due is not None:
             # Issue #211 M2b3: the Turn of a resumed move's later pause, a
             # delivery checkpoint (ADR-015b 15b-50). It narrates what resolved
@@ -4574,6 +4733,20 @@ class OrchestratorService:
                 except Exception as exc:  # noqa: BLE001
                     return failed(f"spatial record update failed: {exc}")
                 return _narrate()
+            if withdrawn is not None:
+                assert self._spatial is not None  # noqa: S101 — planned with it
+                try:  # #231 M2: no turn movement; staged with the Turn
+                    self._spatial.stage(
+                        session,
+                        withdrawn.scene,
+                        withdrawn.outcome,
+                        turn_id=writer_turn_id,
+                        node_id=node_id,
+                        sequence_id=sequence_id,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    return failed(f"spatial record update failed: {exc}")
+                return _narrate()
             if movement is None or scene is None:
                 return _narrate()
             assert self._spatial is not None  # noqa: S101 — set with scene
@@ -4675,6 +4848,47 @@ class OrchestratorService:
             StoryMode.RPG,
             _scene=scene,
             _route_resume=delivery,
+        )
+
+    def _withdraw_rest(self, story_id: UUID, delivery: Any) -> Any:
+        """The paid Cunning Strike Withdraw whose record this resume delivers
+        (#231 M2 party lane, :mod:`.rpg.withdraw`), planned again against the
+        current map revision with the Rogue as the delivered records leave
+        it: ``None`` when none. Raises when it can't be made now (the map
+        changed while the Turn waited): the resume fails, nothing applied."""
+        from afterworlds.pipeline.rpg import withdraw
+        from afterworlds.pipeline.rpg.service import _resolver_of
+        from afterworlds.services.dnd5e_state.turn import advanced
+
+        records, prepared = delivery.records, delivery.prepared
+        due = [
+            i
+            for i in range(delivery.delivered, len(records))
+            if withdraw.withdrew(records[i])
+        ]
+        if not due:
+            return None
+        if len(due) > 1:
+            raise RuntimeError("one Turn holds more than one Withdraw")
+        route = withdraw.route_of(prepared.proposals[due[0]])
+        if route is None:
+            raise RuntimeError("the Withdraw's operation names no route")
+        if self._spatial is None:
+            raise RuntimeError("no map is wired for the Withdraw")
+        base = self._spatial.prepare(story_id, "")
+        if base is None or prepared.coordination is None:
+            raise RuntimeError("the Withdraw's scene or encounter is gone")
+        hero, subjects = advanced(
+            prepared.sheet,
+            dict(prepared.subjects),
+            tuple(e for r in records[delivery.delivered :] for e in r.sheet_effects),
+        )
+        rogue, _ = _resolver_of(prepared.proposals[due[0]], hero, subjects)
+        return withdraw.plan(
+            self._spatial.creature_planner(base),
+            rogue,
+            route,
+            prepared.coordination.document,
         )
 
     def _creature_rest(self, story_id: UUID, delivery: Any) -> _CreatureRest | None:
@@ -4797,6 +5011,19 @@ class OrchestratorService:
         reactor = SubjectReference(
             kind="character", subject_id=prepared.sheet.subject_id
         )
+        # #231 M2 (A-44): the companions that answered this leg's start were
+        # judged on the whole declared route, the rest included.
+        answered: set[SubjectReference] = set()
+        at = moved_at - 1
+        while at >= 0 and (gone := records[at].reaction) is not None:
+            if gone.trigger_id != f"opportunity_attack:{moved.token_id}":
+                break
+            answered.add(
+                SubjectReference(
+                    kind=gone.reactor.kind, subject_id=gone.reactor.subject_id
+                )
+            )
+            at -= 1
         try:
             plan = self._spatial.creature_planner(base)(
                 selection,
@@ -4804,7 +5031,7 @@ class OrchestratorService:
                 own,
                 read.document,
                 (),
-                exempt=frozenset({reactor}),
+                exempt=frozenset({reactor, *answered}),
                 carried=(moved.doors_opened, 0),
             )
         except AdjudicationRefusal:
@@ -4906,6 +5133,12 @@ class OrchestratorService:
             )
         if scene is None or scene.mover is None or scene.intent is None:
             raise RuntimeError("the paused move's map or mover is gone")
+        # #231 M2-DSH-01: the rest keeps how its Dash or Disengage was paid.
+        scene = replace(
+            scene,
+            intent=replace(scene.intent, bonus_action=continuation.bonus_action),
+        )
+        assert scene.mover is not None and scene.intent is not None  # noqa: S101
         base_mover = scene.mover
         # The rest goes on through the way only when the Sojourner keeps
         # going (``hop``), but every walk of it passes the route's last square
@@ -6293,13 +6526,12 @@ class OrchestratorService:
         if read is None:
             return  # a move's spend, if any, commits on its own (_commit_move)
         document = read.document
-        edges = []
+        edges: list[AppliedEdge] = []
         begun = False
         if moved is not None:
             # The move resolved before adjudication, so it comes first.
-            document, event = _moved_on(document, moved)
-            if event is not None:
-                edges.append(event)
+            document, moved_events = _moved_on(document, moved)
+            edges.extend(moved_events)
         for record in adj_result.proposals:
             for use in record.turn_uses:
                 document, used = coordination.use_event(
@@ -6491,14 +6723,14 @@ class OrchestratorService:
         from afterworlds.services.dnd5e_state import coordination
 
         read = coordination.read(session, story_id)
-        document, event = _moved_on(read.document, moved)
-        if event is None:
+        document, events = _moved_on(read.document, moved)
+        if not events:
             return
         coordination.commit(
             session,
             read,
             document,
-            (event,),
+            events,
             turn_id=turn_id,
             now=datetime.now(tz=UTC).isoformat(),
         )
@@ -6514,7 +6746,17 @@ class OrchestratorService:
         15c), each by compare-and-swap against the revision the turn read it
         at; the last one removes the holding. Raises on an item the turn did
         not read or a moved revision, so the outer transaction rolls back."""
-        from afterworlds.services.dnd5e_state.holdings import spend_item
+        from datetime import UTC, datetime
+
+        from afterworlds.ingestion.mechanical.representation import ToolVariant
+        from afterworlds.services.dnd5e_state.holdings import (
+            Holder,
+            HolderKind,
+            create_item,
+            spend_item,
+            update_item_use,
+        )
+        from afterworlds.services.dnd5e_state.turn import TurnCharacter
 
         read = {
             str(i.item_id): i
@@ -6522,10 +6764,69 @@ class OrchestratorService:
             for i in getattr(holder, "items", ())
         }
         spend: dict[str, int] = {}
+        # #231 M2 D4: a kit's use, the charges left (absolute; the last
+        # wins); #231 M2 gear: armor or a Shield donned or doffed
+        # (:mod:`.don_doff`). Merged per item into one CAS at the revision read.
+        uses: dict[str, dict[str, object]] = {}
         for effect in effects:
             value = json.loads(effect.value_json)
+            if "create" in value:
+                # #231 M2 gear (:mod:`.item_grant`): a new item, with the id
+                # the Turn gave it; the recipient's sheet write (its grant
+                # record, by CAS) commits with it or not at all.
+                made = value["create"]
+                holder = next(
+                    (
+                        h
+                        for h in (actor, *subjects)
+                        if isinstance(h, TurnCharacter)
+                        and str(h.subject_id) == str(effect.subject_id)
+                    ),
+                    None,
+                )
+                if holder is None or holder.index is None:
+                    raise ValueError(f"{effect.subject_id} was not read by this turn")
+                create_item(
+                    session,
+                    holder.index,
+                    Holder(HolderKind.CHARACTER, holder.subject_id),
+                    made["record_key"],
+                    component_key=made.get("component_key"),
+                    quantity=int(made["quantity"]),
+                    tool_variant=(
+                        ToolVariant(made["tool_variant"])
+                        if made.get("tool_variant")
+                        else None
+                    ),
+                    item_id=UUID(value["item_id"]),
+                    now=datetime.now(tz=UTC).isoformat(),
+                )
+                continue
+            if "charges" in value or "equipped" in value:
+                uses.setdefault(value["item_id"], {}).update(value)
+                continue
             spend[value["item_id"]] = spend.get(value["item_id"], 0) + int(
                 value["spend"]
+            )
+        if set(spend) & set(uses):
+            raise ValueError("an item is both spent and used in one Turn")
+        for item_id, value in uses.items():
+            used = read.get(item_id)
+            if used is None:
+                raise ValueError(f"item {item_id} was not read by this turn")
+            update_item_use(
+                session,
+                used.item_id,
+                expected_revision=used.revision,
+                equipped=bool(value.get("equipped", used.equipped)),
+                attuned=used.attuned_subject_id is not None,
+                charges_remaining=(
+                    int(str(value["charges"]))
+                    if "charges" in value
+                    else used.charges_remaining
+                ),
+                applied_poison_record_key=used.applied_poison_record_key,
+                now=datetime.now(tz=UTC).isoformat(),
             )
         for item_id, count in spend.items():
             item = read.get(item_id)
@@ -7044,6 +7345,14 @@ class EncounterMove:
     #: The squares it travelled on the map, from where it set out (issue
     #: #211 M2c3); none for a move whose squares the encounter doesn't keep.
     squares: tuple[str, ...] = ()
+    #: #231 M2-DSH-01: the Sojourner's move took the Dash or Disengage action,
+    #: or with *bonus_action* took it as a Bonus Action (its grant checked
+    #: lawful before any die: ``SpatialTurnService.resolve``).
+    dash: bool = False
+    disengage: bool = False
+    bonus_action: bool = False
+    #: #231 M2: both as Step of the Wind for a Focus Point (one Bonus Action).
+    focus_step: bool = False
 
 
 def _encounter_move(
@@ -7054,7 +7363,15 @@ def _encounter_move(
     subject = scene.mover_subject
     if subject is None:
         return None
-    return EncounterMove(subject, movement.movement_spent_ft, scene.spent_ft)
+    return EncounterMove(
+        subject,
+        movement.movement_spent_ft,
+        scene.spent_ft,
+        dash=movement.dash,
+        disengage=movement.disengage,
+        bonus_action=movement.bonus_action,
+        focus_step=movement.focus_step,
+    )
 
 
 class _CreatureRest(NamedTuple):
@@ -7245,8 +7562,8 @@ def _start_after_move(
     read = adj_result.coordination
     if moved is None or read is None or adj_result.proposals:
         return start
-    document, event = _moved_on(read.document, moved)
-    if event is None:
+    document, events = _moved_on(read.document, moved)
+    if not events:
         return start
     from dataclasses import replace
 
@@ -7262,8 +7579,8 @@ def _start_after_move(
 
 def _moved_on(
     document: TurnCoordination, moved: EncounterMove
-) -> tuple[TurnCoordination, AppliedEdge | None]:
-    """*document* after the Turn's move, and its event (``None`` outside an
+) -> tuple[TurnCoordination, tuple[AppliedEdge, ...]]:
+    """*document* after the Turn's move, and its events (none outside an
     encounter). Raises when the encounter state moved since the move was
     priced, so the outer transaction rolls back."""
     from afterworlds.services.dnd5e_state import coordination
@@ -7271,10 +7588,32 @@ def _moved_on(
     if moved.spent_at_pricing is None:
         if document.encounter is not None:
             raise RuntimeError("combat started after the move was priced")
-        return document, None
+        return document, ()
     if coordination.spent_ft(document, moved.subject) != moved.spent_at_pricing:
         raise RuntimeError("the movement spent this turn moved after pricing")
-    return coordination.record_move(document, moved.subject, moved.feet, moved.squares)
+    document, step = coordination.record_move(
+        document, moved.subject, moved.feet, moved.squares
+    )
+    events = [step]
+    # #231 M2-DSH-01: the Dash and Disengage the Sojourner's move took, each
+    # the action (or the surged one), once a turn, as use events after the
+    # move. One the turn can't pay raises, so the transaction rolls back.
+    from afterworlds.pipeline.rpg.economy import _used, movement_actions
+
+    by = moved.subject
+    for use in movement_actions(
+        by,
+        _used(document, by),
+        moved.dash,
+        moved.disengage,
+        bonus=moved.bonus_action,
+        # Its grant was found lawful when the move was priced.
+        grants=frozenset({"glossary.dash", "glossary.disengage"}),
+        package=moved.focus_step,
+    ):
+        document, used = coordination.use_event(document, use.by, use.key)
+        events.append(used)
+    return document, tuple(events)
 
 
 def _timed[T](fn: Callable[[], T]) -> tuple[T, int]:
@@ -7664,6 +8003,105 @@ def _moved(exc: Exception, failed: str = "movement resolution failed") -> str:
         return f"{failed}: {exc}"
     # One tag for every such refusal (spatial_turn's unseen reactor too).
     return f"{failed}: [unsupported_capability] {MOVE_REFUSED}"
+
+
+def _focus_spent(sheet: TurnCharacter) -> TurnCharacter | str:
+    """*sheet* as the Turn's operations read it once the Sojourner's paid
+    Step of the Wind took its Focus Point (#231 M2), or why it can't."""
+    from dataclasses import replace
+
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+    from afterworlds.pipeline.rpg.economy import step_for_focus
+
+    try:
+        spend = step_for_focus(sheet)
+    except AdjudicationRefusal as exc:
+        return str(exc)
+    wrote = json.loads(spend.value_json)
+    state = sheet.stored.state
+    counters = tuple(
+        (
+            c.model_copy(update={"expended": wrote["expended"]})
+            if c.counter_id == wrote["counter_id"]
+            else c
+        )
+        for c in state.usage_counters or ()
+    )
+    stored = replace(
+        sheet.stored, state=state.model_copy(update={"usage_counters": counters})
+    )
+    return replace(sheet, stored=stored)
+
+
+def _with_focus_step(
+    adj_result: AdjudicationPassResult,
+    sheet: TurnCharacter,
+    *,
+    paid: bool,
+    gm_cheating: bool,
+) -> AdjudicationPassResult | str:
+    """*adj_result* with the Focus Point of the Sojourner's Step of the Wind
+    as one more record (#231 M2), or why the Turn refuses it. A later leg of
+    a turn that already took it (*paid*: :data:`.economy.STEPPED` on the
+    coordination the move was priced on, ``SceneTurn.stepped``) spends
+    nothing again. The spend is an absolute counter
+    write from the sheet as read, first in the Turn: the operations read the
+    pool after it (:func:`_focus_spent`), so their own Focus writes come
+    later and hold it. A Turn that starts or completes a sequence (whose
+    ledger a sheet-only record doesn't join) is refused."""
+    from afterworlds.models.enums import RollVisibility
+    from afterworlds.models.rpg import (
+        ResolvedAdjudicationRecord,
+        WriterAdjudicationView,
+    )
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+    from afterworlds.pipeline.rpg.economy import step_for_focus
+
+    if paid:
+        return adj_result
+    if adj_result.sequence is not None or adj_result.completed_sequence is not None:
+        return (
+            "Step of the Wind for Focus in a Turn that starts or completes an "
+            "action sequence is not recorded yet"
+        )
+    try:
+        spend = step_for_focus(sheet)
+    except AdjudicationRefusal as exc:
+        return str(exc)
+    record = ResolvedAdjudicationRecord(
+        check_label="Step of the Wind (Focus)",
+        visibility=RollVisibility.SHOWN,
+        expression="",
+        raw_rolls=(),
+        modifiers_json=json.dumps(
+            {
+                "operation": "step_of_the_wind",
+                "focus_spent": 1,
+                "takes": ["glossary.dash", "glossary.disengage"],
+                "source_refs": ["classes.monk.monks_focus/step_of_the_wind"],
+            },
+            sort_keys=True,
+        ),
+        total=0,
+        outcome="undetermined",
+        sheet_effects=(spend,),
+        source="ai",
+        gm_cheating_at_roll=gm_cheating,
+    )
+    view = WriterAdjudicationView(
+        check_label=record.check_label,
+        visibility=RollVisibility.SHOWN,
+        player_facing_summary=(
+            "Step of the Wind: 1 Focus Point spent to take the Disengage and "
+            "Dash actions as one Bonus Action; jump distance doubled this turn."
+        ),
+    )
+    return adj_result.model_copy(
+        update={
+            "proposals": (record, *adj_result.proposals),
+            "writer_views": (view, *adj_result.writer_views),
+        }
+    )
 
 
 def _with_fall(

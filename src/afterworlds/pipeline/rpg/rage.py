@@ -257,6 +257,20 @@ _OTHER_SELECTIONS = (
     "rest_interruption",
     "rest_options",
     "rest_activity",
+    "healing_item_id",
+    "recipient_within",
+    "utilize_as",
+    "hit_defense",
+    "grapple_end",
+    # #231 M2 (:mod:`.species_traits`).
+    "species_trait",
+    "species_trait_step",
+    "space_for_size",
+    "jaunt_destination",
+    "jaunt_out_of_reach",
+    "breath_weapon",
+    # #231 M2 Paladin (:mod:`.channel_divinity`).
+    "channel_divinity",
 )
 
 #: The turn edge Rage's duration and each extension last to.
@@ -1484,7 +1498,8 @@ def regain_waits(character: TurnCharacter, hidden: bool) -> WaitMark | None:
     running rest that roll stops, settled after any benefits that
     interruption earned, for the uses still expended (the engine's
     application of the Owner's player-favourable rule, #231): ``ask`` for a
-    shown roll, the standing preference for a hidden one. ``None`` when
+    shown roll or a classed companion's (the GameMaster's question), the
+    standing preference for the hero's hidden one. ``None`` when
     nothing waits: nothing due, no running rest, or a hidden roll whose
     preference saves the regain."""
     if _regain_due(character) is None:
@@ -1493,8 +1508,8 @@ def regain_waits(character: TurnCharacter, hidden: bool) -> WaitMark | None:
     episode = anchors.episode if anchors is not None else None
     if episode is None or episode.status != "running":
         return None
-    if not hidden:
-        return "ask"
+    if not hidden or character.zero_hit_point_treatment is not None:
+        return "ask"  # a companion's is the GameMaster's, hidden or not (A-41)
     return _REGAIN if _prefers_regain(character) else None
 
 
@@ -1504,9 +1519,11 @@ def initiative_regain(
     """When *character* rolls Initiative: regaining every expended use of
     Rage, spending the regain until its typed rest (``classes.md``:329), and
     its record. A shown roll asks the player; declining, or no decision
-    source, changes nothing and spends nothing. A hidden roll never asks or
-    reveals itself: the standing preference decides, and absent it saves
-    the regain for later. Over a running rest the regain waits on that
+    source, changes nothing and spends nothing. A hidden roll never asks the
+    player or reveals itself: the standing preference decides, and absent it
+    saves the regain for later. A classed companion holds no preference, so
+    its regain is the GameMaster's to decide, hidden or not (#231 M2, A-41;
+    no player is ever asked). Over a running rest the regain waits on that
     rest's settlement (:func:`regain_waits`)."""
     due = _regain_due(character)
     if due is None:
@@ -1515,7 +1532,9 @@ def initiative_regain(
     if regain_waits(character, hidden) is not None:
         record["result"] = "after_rest_settlement"
         return (), record
-    if hidden:
+    # #231 M2 (A-41): a classed companion holds no standing preference; the
+    # GameMaster decides its regain, hidden or not, and no player is asked.
+    if hidden and character.zero_hit_point_treatment is None:
         if _prefers_regain(character):
             return _take(character, due, record)
         record["result"] = "saved_for_later"

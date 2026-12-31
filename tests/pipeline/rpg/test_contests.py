@@ -573,3 +573,45 @@ def test_the_hidden_counterpart_purpose_is_an_ordinary_check() -> None:
     assert mine.purpose is RollPurpose.SKILL_CHECK and mine.label.endswith("check")
     assert mine.counterpart is not None  # the counterpart is frozen with it
     assert theirs.purpose is RollPurpose.CONTESTED and theirs.hidden
+
+
+def test_a_perception_participant_reads_the_light_it_looks_at() -> None:
+    """#231 M2 everyday: with vision typed (C28), a Wisdom (Perception)
+    participant states perception_sight; Dim Light gives it Lightly Obscured's
+    Disadvantage, a null light (not by sight) nothing."""
+    from afterworlds.models.rpg import PerceptionSight
+    from afterworlds.pipeline.rpg import vision
+
+    index = s1_index()
+    wizard, ape = _wizard(index), _creature(APE, index)
+    base = _contest(wizard, ape, i=("wisdom", "perception"), r=("dexterity", None))
+    assert "perception_sight" in _refused(RefusalKind.MISSING_STATE, wizard, ape, base)
+    unlit = _resolve(
+        wizard,
+        ape,
+        base.model_copy(update={"perception_sight": PerceptionSight(light=None)}),
+        10,
+        10,
+    )
+    assert vision.LIGHTLY_OBSCURED not in unlit.modifiers_json
+    dim = _resolve(
+        wizard,
+        ape,
+        # The C28 elf wizard's Darkvision (60 ft) needs the distance; beyond
+        # it Dim Light stays Lightly Obscured.
+        base.model_copy(
+            update={"perception_sight": PerceptionSight(light="dim", distance_ft=90)}
+        ),
+        10,
+        10,
+        10,
+    )
+    assert vision.LIGHTLY_OBSCURED in dim.modifiers_json
+    # Two Perception participants: one perception_sight can't be both views.
+    both = _contest(wizard, ape, i=("wisdom", "perception"), r=("wisdom", "perception"))
+    looking = both.model_copy(update={"perception_sight": PerceptionSight(light="dim")})
+    assert "one observer" in _refused(
+        RefusalKind.INVALID_SELECTION, wizard, ape, looking
+    )
+    blind = both.model_copy(update={"perception_sight": PerceptionSight(light=None)})
+    _resolve(wizard, ape, blind, 10, 10)

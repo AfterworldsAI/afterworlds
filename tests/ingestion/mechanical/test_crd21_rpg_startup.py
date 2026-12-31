@@ -193,9 +193,21 @@ def test_fresh_story_completes_setup_and_plays_through_both_paths(
     _propose(s, path, omitted)
     s.turn(story, "Ability scores: 8, 14, 13, 15, 12, 10.")
     candidate = _view(s, story)["candidate"]
+    # #231 M2 (setup prompt v5): a GM-led build asks for the method until the
+    # Sojourner names it; a completed sheet that states none is not asked.
+    asked = (
+        [
+            "ability_score_method: ask the Sojourner which method generated "
+            "these ability scores (the Standard Array, Point Cost, or scores "
+            "they rolled) and record their answer; it is never inferred"
+        ]
+        if path == "gm_led"
+        else []
+    )
     assert candidate["problems"] == [
+        *asked,
         "missing_state at saving_throw_proficiencies: classes.wizard/core_traits "
-        "grants wisdom saving throw proficiency, which is not recorded"
+        "grants wisdom saving throw proficiency, which is not recorded",
     ]
     refused = _op(
         s, story, "accept-character",
@@ -203,13 +215,15 @@ def test_fresh_story_completes_setup_and_plays_through_both_paths(
     )  # fmt: skip
     assert refused.status_code == 422
 
-    _propose(s, path, _character())
-    s.turn(story, "That's the wisdom save as well.")
+    # The GM records the method only as the Sojourner names it (27 points).
+    stated = {"ability_score_method": "point_cost"} if path == "gm_led" else {}
+    _propose(s, path, {**_character(), **stated})
+    s.turn(story, "Point cost. That's the wisdom save as well.")
     candidate = _view(s, story)["candidate"]
     assert candidate["problems"] == [], candidate
     # Every populated proposed value is reviewable in full before acceptance:
     # formerly omitted fields too, and values longer than 300 characters.
-    proposed = {k: v for k, v in _character().items() if v is not None}
+    proposed = {k: v for k, v in {**_character(), **stated}.items() if v is not None}
     shown = {r["label"]: r["value"] for r in candidate["sheet"]}
     assert len(candidate["sheet"]) == len(proposed)
     assert sorted(shown.values()) == sorted(
@@ -249,7 +263,9 @@ def test_fresh_story_completes_setup_and_plays_through_both_paths(
         assert stored is not None
         assert stored.binding == current_binding(session, PACKAGE, now=rpg_setup_now())
         # Exactly the reviewed candidate, under the binding it was validated in.
-        assert stored.state == Dnd5eCharacterState.model_validate(_character())
+        assert stored.state == Dnd5eCharacterState.model_validate(
+            {**_character(), **stated}
+        )
         setup = rpg_setup.load_setup(
             session, rpg_setup.anchor_node_id(session, UUID(story))
         )

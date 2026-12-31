@@ -136,11 +136,30 @@ def test_exhaustion_reduces_the_save_and_unrecorded_conditions_are_missing_state
     assert _refused(unknown, AbilityScore.WISDOM).kind is RefusalKind.MISSING_STATE
 
 
-def test_a_condition_limited_trait_refuses_only_against_that_condition() -> None:
+def test_a_condition_limited_trait_applies_only_against_that_condition() -> None:
+    """Fey Ancestry (Advantage on saves to avoid or end Charmed), typed as
+    ``condition_save_advantage`` on the selected release: Advantage against
+    Charmed only. Untyped (as C27), it is held and refuses only there."""
+    from tests.pipeline.rpg.c28_pending import without_families
+
     elf = _wizard(species=OriginSelection(record_key="character_origins.elf"))
-    assert saves.prepare(elf, AbilityScore.WISDOM, 12, "x").modifier is not None
+    fey = "character_origins.elf/fey_ancestry"
+    charmed = frozenset({ConditionKind.CHARMED})
+    plain = saves.prepare(elf, AbilityScore.WISDOM, 12, "x")
+    assert fey not in plain.advantage_sources
+    frightened = frozenset({ConditionKind.FRIGHTENED})
+    assert (
+        fey
+        not in saves.prepare(
+            elf, AbilityScore.WISDOM, 12, "x", frightened
+        ).advantage_sources
+    )
+    aided = saves.prepare(elf, AbilityScore.WISDOM, 12, "x", charmed)
+    assert aided.advantage_sources == (fey,) and aided.modifier == plain.modifier
+    untyped = dataclasses.replace(
+        elf, index=without_families(elf.index, "condition_save_advantage")
+    )
+    assert saves.prepare(untyped, AbilityScore.WISDOM, 12, "x").modifier is not None
     with pytest.raises(AdjudicationRefusal) as caught:
-        saves.prepare(
-            elf, AbilityScore.WISDOM, 12, "x", frozenset({ConditionKind.CHARMED})
-        )
+        saves.prepare(untyped, AbilityScore.WISDOM, 12, "x", charmed)
     assert "fey_ancestry" in caught.value.detail

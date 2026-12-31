@@ -18,7 +18,7 @@ from tests.services.dnd5e_state.builders import real_index
 
 def test_the_setup_prompt_v4_asks_for_the_background_increase_once() -> None:
     prompt = RpgSetupWriterService()._system_prompt
-    assert "*Version: v4*" in prompt
+    assert "*Version: v7*" in prompt and "v4 (26 December 2026" in prompt
     assert "before any increase" in prompt
     assert "+2 to one and +1 to a different one of those three, or +1 to all three" in (
         prompt
@@ -52,3 +52,20 @@ def test_the_setup_prompt_v4_leaves_a_feats_increase_to_the_setup_screen() -> No
         "Apart from an origin choice or a feat's own ability score increase "
         "(the setup screen offers both)"
     ) in prompt
+
+
+def test_the_setup_prompt_v5_asks_for_the_method_and_never_infers_it() -> None:
+    """#231 M2: a GM-led build asks which ability-generation method the
+    Sojourner used and records their answer; code names it until then."""
+    prompt = RpgSetupWriterService()._system_prompt
+    assert "*Version: v7*" in prompt and "v5 (30 December 2026" in prompt
+    assert "record their answer as `ability_score_method`" in prompt.replace(
+        "Record their answer", "record their answer"
+    )
+    assert "Never work the method out from the scores, and never roll for them" in (
+        prompt
+    )
+    assert "leave `ability_score_method` out: code names it in `candidate_problem`" in (
+        prompt
+    )
+    assert "A `completed_sheet` records `ability_score_method` only if" in prompt

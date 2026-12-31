@@ -387,9 +387,10 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
     state: Dnd5eCharacterState = character.stored.state
     recorded = state.base_armor_class  # the sheet's Only One Base AC choice
     chosen = recorded.source if recorded is not None else None
-    from afterworlds.pipeline.rpg import rage
+    from afterworlds.pipeline.rpg import dodge, rage
 
-    done = rage.executed(character)  # Rage types nothing about Armor Class
+    # Rage and Dodge (#231 M2) type nothing about Armor Class.
+    done = rage.executed(character) | dodge.ids(character)
     unexecuted = [e for e in other_effects(character) if e.instance_id not in done]
     if unexecuted:
         raise _refuse(
@@ -409,8 +410,13 @@ def _character_ac(character: TurnCharacter, index: AuthorityIndex) -> ArmorClass
     refuse_unchosen_subclass(
         index, character.stored.state, ARMOR_CLASS_CONTRIBUTORS.__contains__
     )
-    # Defense is read below, only where armor is worn.
-    held = _held_features(character, index) & ARMOR_CLASS_CONTRIBUTORS - {DEFENSE}
+    # Defense is read below, only where armor is worn. A typed defensive
+    # Reaction is answered after the hit (#231 M2, :mod:`.hit_defense`).
+    from afterworlds.pipeline.rpg import hit_defense
+
+    held = _held_features(character, index) & ARMOR_CLASS_CONTRIBUTORS - {
+        DEFENSE
+    } - hit_defense.executable_features(character)
     armored = bool(_worn_armor(character, index))
     shielded = any(
         i.equipped and i.record_key == "equipment.armor.shield" for i in character.items
@@ -635,8 +641,12 @@ def refuse_damage_contributors(
             "takes and is not executable here",
         )
 
+    from afterworlds.pipeline.rpg import species_traits
+
     trait, types = _species_damage(state)
-    if damage_type in types:
+    # #231 M2: typed, Stone's Endurance is offered on a creature attack's hit
+    # (:func:`.species_traits.hit_route`); every other damage keeps the hold.
+    if damage_type in types and not species_traits.stone_answered(character):
         raise unsupported(f"species trait {trait}")
     refuse_unchosen_subclass(
         index, state, lambda k: damage_type in DAMAGE_CONTRIBUTORS.get(k, ())

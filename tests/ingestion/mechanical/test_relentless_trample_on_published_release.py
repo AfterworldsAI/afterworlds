@@ -142,7 +142,6 @@ def _centaur_first_at_one(
 
 
 TAKE, LET_GO = f"{retaliation.TAKE}:0", retaliation.LET_GO
-TAKE_UNARMED = f"{retaliation.TAKE}:1"
 
 
 def _typed_or_skip() -> None:
@@ -187,11 +186,13 @@ def _handaxe(s: Spine, sheet: str) -> str:
 
 
 def _offers(centaur: str, axe: str) -> list[dict[str, Any]]:
-    """The Barbarian's Retaliation against the centaur: every way to strike
-    back, their Handaxe then an Unarmed Strike, one judgment and scene."""
-
-    def offer(weapon: str | None) -> dict[str, Any]:
-        return {
+    """The Barbarian's Retaliation against the centaur as the GameMaster
+    offers it: their Handaxe, with one judgment and scene. The engine adds
+    every Unarmed Strike way (``retaliation.expand``): on the selected
+    release its Damage option, Shove's push and prone and, the Handaxe
+    leaving a hand free, Grapple, the centaur saving with ``target_save``."""
+    return [
+        {
             "check_label": "Strike back",
             "subsystem_tag": "attack",
             "visibility": "shown",
@@ -201,10 +202,10 @@ def _offers(centaur: str, axe: str) -> list[dict[str, Any]]:
                 "source_remains_hidden": False,
                 "unseen_by_source": False,
                 "basis": "it trampled through them and stands in reach",
+                "target_save": "strength",
             },
             "weapon_attack": {
-                "weapon_item_id": weapon,
-                "unarmed_strike": None if weapon else "damage_option",
+                "weapon_item_id": axe,
                 "target": _ref(centaur),
                 "range": "within_reach",
                 "cover": "none",
@@ -213,8 +214,11 @@ def _offers(centaur: str, axe: str) -> list[dict[str, Any]]:
                 "hands": {"held": [{"item_id": axe, "hands": 1}], "free_hands": 1},
             },
         }
+    ]
 
-    return [offer(axe), offer(None)]
+
+#: The Handaxe, then the added Unarmed Strike's Damage, push, prone, Grapple.
+WAYS = 5
 
 
 def _submit(s: Spine, story: str, option: str) -> dict[str, Any]:
@@ -350,8 +354,7 @@ def test_a_trampling_charge_asks_relentless_after_its_dice(
         assert submitted["interaction_phase"] == "pending_mechanical_decision"
         retaliated = _decision(s, story)
         assert [o["option_id"] for o in retaliated["options"]] == [
-            TAKE,
-            TAKE_UNARMED,
+            *(f"{retaliation.TAKE}:{i}" for i in range(WAYS)),
             LET_GO,
         ]
         for secret in _secrets(centaur):
@@ -380,7 +383,9 @@ def test_a_trampling_charge_asks_relentless_after_its_dice(
     [target] = audit["targets"]
     assert target["damage"]["relentless_rage"]["result"] == result
     # Retaliation: taken only when the save left them standing.
-    [offer, unarmed] = _audits(s, story, "weapon_attack")
+    # The Handaxe's offer, then every other way to strike back, unanswered.
+    [offer, *others] = _audits(s, story, "weapon_attack")
+    assert len(others) == WAYS - 1  # the added ways, each answered once
     with s.session_factory() as session:
         document = coordination.read(session, UUID(story)).document
         hit = store.get_creature(session, UUID(centaur))
@@ -390,11 +395,13 @@ def test_a_trampling_charge_asks_relentless_after_its_dice(
     if standing:
         assert offer["retaliation"]["choice"] == TAKE
         assert offer["hit"] is True
-        assert (unarmed["retaliation"], unarmed["choice"]) == ("not_chosen", TAKE)
+        for other in others:
+            assert (other["retaliation"], other["choice"]) == ("not_chosen", TAKE)
         assert hit.state.hit_points.current < centaur_hp
     else:
         assert (offer["retaliation"], offer["reason"]) == ("not_triggered", "down")
-        assert (unarmed["retaliation"], unarmed["reason"]) == ("not_triggered", "down")
+        for other in others:
+            assert (other["retaliation"], other["reason"]) == ("not_triggered", "down")
         assert hit.state.hit_points.current == centaur_hp
     replay = s.client.post(
         f"/api/stories/{story}/rpg/sequences/{delivered['_sequence_id']}/resume"

@@ -77,6 +77,22 @@ _TOOL_DEF = ProviderToolDefinition(
                         ),
                     },
                     "unresolved": {"type": "array", "items": {"type": "string"}},
+                    "starting_equipment": {
+                        "type": "object",
+                        "description": (
+                            "The Sojourner's starting equipment, as described in"
+                            " your instructions; omit it until they choose."
+                        ),
+                    },
+                    "gamemaster_grants": {
+                        "type": "array",
+                        "items": {"type": "object"},
+                        "description": (
+                            "Only when you, the GM, give more than the standard"
+                            " starting equipment: each grant's reason, items and"
+                            " gold_pieces, as described in your instructions."
+                        ),
+                    },
                     "questions": {"type": "array", "items": {"type": "string"}},
                 },
                 "required": ["kind"],
@@ -99,6 +115,12 @@ class CharacterProposalResult(BaseModel):
     path: Literal["gm_led", "completed_sheet"]
     character: dict[str, Any]
     unresolved: list[str] = Field(default_factory=list)
+    #: The starting-equipment options, purchases and equipped items the
+    #: Sojourner chose (#231 M2), judged by ``starting_equipment``.
+    starting_equipment: dict[str, Any] | None = None
+    #: The GameMaster's own grants beyond the standard equipment, each with
+    #: its reason (#231 M2); the recipient is stamped by code.
+    gamemaster_grants: list[Any] | None = None
 
 
 class ConfigurationSummaryResult(BaseModel):

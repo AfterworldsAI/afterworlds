@@ -218,17 +218,13 @@ test("M1 Owner playtest plays through the built app", async ({
         break;
       case "browser-turn":
         turns += 1;
-        // Turn 6 is the Fighter 2 check Tactical Mind would change, turn 9
-        // the Intelligence check the unrecorded Sage increase may raise:
-        // both refused.
+        // Turn 9 is the Intelligence check the unrecorded Sage increase may
+        // raise: refused. Turn 6, the Fighter 2 check, was refused naming
+        // Tactical Mind in M1; since C28 it plays (browser-tactical-mind).
         await say(
           page,
           said,
-          turns === 6
-            ? /classes\.fighter\.tactical_mind/
-            : turns === 9
-              ? /make the choice on the sheet first/
-              : undefined,
+          turns === 9 ? /make the choice on the sheet first/ : undefined,
         );
         if (turns === 11)
           await expect(narration(page).last()).toContainText(
@@ -245,6 +241,25 @@ test("M1 Owner playtest plays through the built app", async ({
           await expect(sidebar(page)).toContainText("HP 7 / 12");
         }
         break;
+      case "browser-tactical-mind": {
+        // Step 8: the failed check offers Tactical Mind in the roll panel,
+        // never the total or the DC; Use resumes, and the runner's d10 (4)
+        // makes 11 into 15.
+        const panel = page.getByLabel("Pending action");
+        await expect(panel).toContainText(
+          "The check fails. Expend a use of Second Wind for Tactical Mind",
+        );
+        await expect(panel).not.toContainText("DC");
+        const count = await narration(page).count();
+        await panel.getByRole("button", { name: "Use Tactical Mind" }).click();
+        await expect(narration(page)).toHaveCount(count + 1);
+        await expect(narration(page).last()).toContainText(
+          "rolled 15, vs DC 15, — success",
+        );
+        await expect(panel).toHaveCount(0);
+        await expect(sidebar(page)).toContainText("HP 7 / 20");
+        break;
+      }
       case "browser-repair-grant":
         await expect(sheet(page)).toContainText(
           "dwarven_resilience grants resistance to poison damage",

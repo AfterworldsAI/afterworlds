@@ -1358,7 +1358,22 @@ def revision_failures(
     if all(getattr(stored, f) == getattr(proposed, f) for f in fields):
         return ()
     before = set(grant_failures(index, stored))
-    return tuple(f for f in grant_failures(index, proposed) if f not in before)
+    # A feat taken in this revision offers its own picks next (Skilled's
+    # three), as feat_legality offers its increase: a choice still to make,
+    # not a failure (#231 M2 owner route).
+    taken = [f.feat_record_key for f in proposed.feats or ()]
+    held = [f.feat_record_key for f in stored.feats or ()]
+    opened = tuple(f"{k}/" for k in set(taken) if taken.count(k) > held.count(k))
+    return tuple(
+        f
+        for f in grant_failures(index, proposed)
+        if f not in before
+        and not (
+            f.code is FailureCode.MISSING_STATE
+            and f.detail.startswith(opened)
+            and "recorded, choose" in f.detail
+        )
+    )
 
 
 # ---------------------------------------------------------------------------

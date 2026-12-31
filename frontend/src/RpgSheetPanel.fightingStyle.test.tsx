@@ -135,6 +135,8 @@ describe("Fighting Style at a Fighter level (#231)", () => {
     primal_knowledge_fallback: false,
     heroic_inspiration_preference_offered: false,
     heroic_warrior_preference_offered: false,
+    uncanny_metabolism_preference_offered: false,
+    tactical_mind_preference_offered: false,
     fighting_style_options: ["feats.archery", "feats.great_weapon_fighting"],
     fighting_style_replacing: "feats.defense",
     schema_version: 1,

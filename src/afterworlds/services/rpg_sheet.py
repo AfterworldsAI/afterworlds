@@ -73,6 +73,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Literal, get_args
 from uuid import UUID, uuid4
@@ -102,6 +103,7 @@ from afterworlds.pipeline.rpg import (
     armor_class_legality,
     encounter_rewards,
     feat_legality,
+    feature_options,
     fighting_style,
     mastery_legality,
     open_maximum,
@@ -357,11 +359,24 @@ class LevelOffer:
     #: The level gains Heroic Warrior: its standing hidden-turn preference,
     #: sent as ``heroic_warrior_hidden_turn``; unset gains it (#231).
     heroic_warrior_preference_offered: bool = False
+    #: The level gains Uncanny Metabolism: its standing hidden-Initiative
+    #: preference, sent as ``uncanny_metabolism_hidden_initiative``; unset
+    #: saves it for later (#231 M2).
+    uncanny_metabolism_preference_offered: bool = False
+    #: The level gains Tactical Mind: its standing hidden failed-check
+    #: preference, sent as ``tactical_mind_hidden_fail``; unset keeps Second
+    #: Wind (#231 M2).
+    tactical_mind_preference_offered: bool = False
     #: Fighting Style feats the level may take, sent as ``fighting_style``
     #: (optional: unmade, the sheet asks afterwards); and the feat a Fighter
     #: level would replace (``None``: a style the level newly brings).
     fighting_style_options: tuple[str, ...] = ()
     fighting_style_replacing: str | None = None
+    #: What the level newly leaves to choose that the sheet's revision gate
+    #: requires made with it (#231 M2): a further Weapon Mastery kind
+    #: (Barbarian and Fighter 4), Deft Explorer's Expertise (Ranger 2). Each
+    #: option's key is sent in ``choose``, as the sheet repair takes it.
+    gain_choices: tuple[mastery_legality.Choice, ...] = ()
 
 
 #: The picks of :class:`advancement.LevelPicks`, as stored and returned.
@@ -377,6 +392,8 @@ _PICKS = (
     "primal_strength",
     "heroic_inspiration_hidden_reroll",
     "heroic_warrior_hidden_turn",
+    "uncanny_metabolism_hidden_initiative",
+    "tactical_mind_hidden_fail",
     "fighting_style",
 )
 #: Removal keys :mod:`trait_legality` owns (``trait_legality.key``).
@@ -416,7 +433,11 @@ class DieRequest:
     primal_strength: tuple[str, ...] = ()
     heroic_inspiration_hidden_reroll: str | None = None
     heroic_warrior_hidden_turn: str | None = None
+    uncanny_metabolism_hidden_initiative: str | None = None
+    tactical_mind_hidden_fail: str | None = None
     fighting_style: str | None = None
+    #: The ``gain_choices`` keys chosen with the request, gained with its result.
+    choose: tuple[str, ...] = ()
     #: What those picks record, in words, as reviewed when the request was made.
     grants: tuple[str, ...] = ()
 
@@ -454,8 +475,12 @@ class LevelGain:
     primal_strength: tuple[str, ...] = ()
     heroic_inspiration_hidden_reroll: str | None = None
     heroic_warrior_hidden_turn: str | None = None
+    uncanny_metabolism_hidden_initiative: str | None = None
+    tactical_mind_hidden_fail: str | None = None
     #: The Fighting Style feat chosen with the level (new, or replacing).
     fighting_style: str | None = None
+    #: The offer's ``gain_choices`` keys chosen with the level.
+    choose: tuple[str, ...] = ()
     grants: tuple[str, ...] = ()
 
 
@@ -472,6 +497,10 @@ class ExperienceAward:
     #: An encounter's creature rewards, pooled and shared (CRD Issue 15d,
     #: #231 policy B); ``None`` for a challenge award.
     settlement: encounter_rewards.EncounterSettlement | None = None
+    #: #231 M2 (A-28): each open companion among the settlement's character
+    #: helpers, with the sheet revision the Turn read; its share is credited
+    #: by compare-and-swap on that revision.
+    companions: tuple[tuple[UUID, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -537,6 +566,9 @@ class SheetReview:
     #: (repair ``remove``), by ``feat_legality`` key.
     build_choices: tuple[mastery_legality.Choice, ...] = ()
     build_findings: tuple[mastery_legality.Finding, ...] = ()
+    #: A gained feature's standing option still to choose (Hunter's Prey;
+    #: repair ``choose`` by ``feature_options`` key).
+    option_choices: tuple[mastery_legality.Choice, ...] = ()
     #: Recorded subclasses not gained yet or not the class's: the player
     #: removes each (repair ``remove`` by ``SubclassFinding.key``) or keeps it.
     subclass_findings: tuple[advancement.SubclassFinding, ...] = ()
@@ -567,6 +599,9 @@ class SheetReview:
     #: that got Heroic Inspiration from the GameMaster and was never offered
     #: it at gain (:func:`heroic_preference_offered`).
     heroic_preference_offered: bool = False
+    #: The feats whose pick here opens a hidden-roll preference the pick
+    #: carries (:func:`validation.feat_preference_offers`, #231 M2).
+    feat_preference_offers: tuple[str, ...] = ()
     #: A sheet recording no level order: the classes and levels the order
     #: must name (the repair's ``level_order``). For a multiclass sheet
     #: nothing judged by the order is offered until it is recorded.
@@ -819,11 +854,74 @@ def _offers(
                 primal_strength_options=picks.strength_options,
                 heroic_inspiration_preference_offered=picks.heroic_preference,
                 heroic_warrior_preference_offered=picks.warrior_preference,
+                uncanny_metabolism_preference_offered=picks.metabolism_preference,
+                tactical_mind_preference_offered=picks.tactical_preference,
                 fighting_style_options=picks.fighting_style,
                 fighting_style_replacing=picks.fighting_style_replacing,
+                gain_choices=(
+                    _gain_choices(index, state, key)
+                    if level and advancement.gain_refusal(index, state, key) is None
+                    else ()
+                ),
             )
         )
     return tuple(offers)
+
+
+def _gain_choices(
+    index: AuthorityIndex, state: Dnd5eCharacterState, class_key: str
+) -> tuple[mastery_legality.Choice, ...]:
+    """The choices the next level in held *class_key* newly opens that
+    :func:`_judge_revision` counts as missing, so they are made with the
+    gain: a Weapon Mastery count that grows, a proficiency or Expertise
+    choice (Deft Explorer). A choice already open on *state* is the sheet
+    repair's, as before; a feat or Ability Score Improvement is not judged
+    missing and is chosen on the sheet afterwards (``_blocking``). Primal
+    Knowledge is the level's own pick (``LevelPicks``), never asked here."""
+    raised = advancement._raised(state, class_key)
+    mastered = {c.source for c in mastery_legality.choices(index, state)}
+    proficient = {c.source for c in proficiency_legality.open_choices(index, state)}
+    proficient.add(proficiency_legality.PRIMAL_KNOWLEDGE)
+    return tuple(
+        c for c in mastery_legality.choices(index, raised) if c.source not in mastered
+    ) + tuple(
+        mastery_legality.Choice(
+            source=proficiency_legality.where(c.source),
+            kind=c.kind,
+            remaining=c.remaining,
+            options=tuple(
+                mastery_legality.Option(
+                    proficiency_legality.grant_key(o.grant),
+                    proficiency_legality.describe(o.grant),
+                )
+                for o in c.options
+            ),
+        )
+        for c in proficiency_legality.open_choices(index, raised)
+        if c.source not in proficient
+    )
+
+
+#: The key vocabularies :func:`_gain_choices` offers in (the hero's *choose*).
+_GAIN_KEYS = (
+    mastery_legality.PREFIX,
+    *(f"{field}:" for field in proficiency_legality.GRANT_FIELDS),
+)
+
+
+def _gain_picked(
+    index: AuthorityIndex, state: Dnd5eCharacterState, choose: tuple[str, ...]
+) -> tuple[Dnd5eCharacterState, tuple[str, ...]]:
+    """*state*, one level gained, with the hero's *choose* (keys of the
+    offer's ``gain_choices``) made by the sheet repair's own modules, each
+    refusing a key not offered on *state*; and what they record."""
+    masteries = tuple(k for k in choose if k.startswith(mastery_legality.PREFIX))
+    state, told = mastery_legality.edited(index, state, masteries, ())
+    rest = tuple(k for k in choose if k not in masteries)
+    if rest:
+        state, more, _ = proficiency_legality.edited(index, state, rest, ())
+        told += more
+    return state, told
 
 
 def _request_picks(request: DieRequest) -> advancement.LevelPicks:
@@ -833,12 +931,15 @@ def _request_picks(request: DieRequest) -> advancement.LevelPicks:
 def _open_die_request(
     session: Session, story_id: UUID, stored: StoredCharacter
 ) -> DieRequest | None:
-    """The story's open :class:`DieRequest`: its last ``pending`` or
-    ``advanced`` event is a ``pending`` one, for this sheet's next level."""
+    """The sheet's open :class:`DieRequest`: its last ``pending`` or
+    ``advanced`` event is a ``pending`` one, for this sheet's next level.
+    Read by sheet (#231 M2, A-43): a companion's ``advanced`` after it does
+    not hide the hero's request."""
     last = session.execute(
         sa.select(RpgSheetAdvancementORM)
         .where(
             RpgSheetAdvancementORM.story_id == str(story_id),
+            RpgSheetAdvancementORM.sheet_id == str(stored.sheet_id),
             RpgSheetAdvancementORM.kind.in_(("pending", "advanced")),
         )
         .order_by(RpgSheetAdvancementORM.sequence.desc())
@@ -851,6 +952,7 @@ def _open_die_request(
     payload["grants"] = tuple(payload.get("grants", ()))
     payload["chain"] = tuple(payload.get("chain", ()))
     payload["primal_strength"] = tuple(payload.get("primal_strength", ()))
+    payload["choose"] = tuple(payload.get("choose", ()))
     request = DieRequest(**payload, event_id=last.event_id)
     if request.level != len(stored.state.level_history or ()) + 1:
         return None
@@ -1046,6 +1148,12 @@ def _full_repair(
     picks = tuple(k for k in choose if k.startswith(advancement.SUBCLASS_PREFIXES))
     choose = tuple(k for k in choose if k not in picks)
     subclassed, chose, _ = advancement.subclass_chosen(index, stored, picks)
+    # A gained feature's standing option, after the subclass that may bring it.
+    options = tuple(k for k in choose if k.startswith(feature_options.PREFIX))
+    choose = tuple(k for k in choose if k not in options)
+    subclassed, opted = feature_options.chosen(index, subclassed, options)
+    chose += opted
+    picks += options
     # Feats and ability score increases, before the maximum is put right: a
     # Constitution increase changes it (``feat_legality``).
     built_picks = tuple(k for k in choose if k.startswith(feat_legality.PREFIX))
@@ -1124,6 +1232,21 @@ def _full_repair(
     if unestablished is not None and not removed + changes + edits:
         raise unestablished
     return state, held, removed + changes + edits, warnings
+
+
+#: A feat's hidden-roll preference set by the pick that gains it (#231 M2):
+#: the field, the feat's name and what the set value means.
+_FEAT_PREFERENCES = {
+    "savage_attacker_hidden_hit": (
+        "Savage Attacker",
+        "on a hidden weapon hit, roll the damage dice twice and use the higher roll",
+    ),
+    "alert_hidden_initiative": (
+        "Alert",
+        "on a hidden Initiative, swap to the highest willing ally's Initiative, "
+        "and agree to any swap that raises yours",
+    ),
+}
 
 
 def _proposal(
@@ -1541,6 +1664,7 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         style_findings=() if closed else fighting_style.findings(index, state),
         build_choices=() if closed else feat_legality.choices(index, state),
         build_findings=() if closed else feat_legality.findings(index, state),
+        option_choices=() if closed else feature_options.choices(index, state),
         subclass_findings=(
             () if closed else advancement.subclass_findings(index, state)
         ),
@@ -1557,6 +1681,7 @@ def review(session: Session, story_id: UUID, *, now: str) -> SheetReview:
         heroic_preference_offered=heroic_preference_offered(
             session, story_id, index, stored
         ),
+        feat_preference_offers=validation.feat_preference_offers(index),
         # A single class's only order, for the player to confirm (#231 AC2).
         order_ask=() if waiting else asked,
         overlaps=(
@@ -1605,6 +1730,9 @@ def award_experience(
     or a share of 0, leaves the sheet as it is. The ``awarded`` event names
     only the character's own amount and the settlement's id; the encounter,
     its pool, helpers and rationale stay on the private settlement row."""
+    from afterworlds.services import companions as companions_service
+
+    companions = dict(award.companions)
     stored, _ = _load(session, story_id, now=now)
     if stored.revision != expected_revision:
         raise StaleRevisionError(
@@ -1612,6 +1740,7 @@ def award_experience(
         )
     settlement = award.settlement
     settlement_id = str(uuid4())
+    events: dict[UUID, str] = {}
     if settlement is not None:
         proved = encounter_rewards.encounter_settlement(
             session, story_id, stored.sheet_id, settlement.claim, now=now
@@ -1620,14 +1749,67 @@ def award_experience(
             proved, stored.sheet_id
         ):
             raise StaleRevisionError("the encounter settlement's evidence changed")
+        # #231 M2 (A-24, A-25, A-28): every other character helper is an open
+        # classed companion the Turn read; each is credited its share here,
+        # by its own compare-and-swap, with its own ``awarded`` event.
+        open_now = companions_service.open_companions(session, story_id)
+        for kind, helper in proved.helpers:
+            if kind != "character" or helper == stored.sheet_id:
+                continue
+            if helper not in open_now or helper not in companions:
+                raise StaleRevisionError(
+                    "a character helper is not an open companion this Turn read"
+                )
+            if proved.share:
+                _, events[helper] = _credit(
+                    session,
+                    story_id,
+                    character_service.read_character(session, helper),
+                    proved.share,
+                    award.reason,
+                    settlement_id,
+                    turn_id=turn_id,
+                    expected_revision=companions[helper],
+                    now=now,
+                )
         if award.amount == 0:
-            _settle(session, story_id, settlement, settlement_id, turn_id, None, now)
+            _settle(session, story_id, settlement, settlement_id, turn_id, events, now)
             return stored
+    revised, events[stored.sheet_id] = _credit(
+        session,
+        story_id,
+        stored,
+        award.amount,
+        award.reason,
+        None if settlement is None else settlement_id,
+        turn_id=turn_id,
+        expected_revision=expected_revision,
+        now=now,
+    )
+    if settlement is not None:
+        _settle(session, story_id, settlement, settlement_id, turn_id, events, now)
+    return revised
+
+
+def _credit(
+    session: Session,
+    story_id: UUID,
+    stored: StoredCharacter,
+    amount: int,
+    reason: str,
+    settlement_id: str | None,
+    *,
+    turn_id: UUID,
+    expected_revision: int,
+    now: str,
+) -> tuple[StoredCharacter, str]:
+    """*amount* added to *stored*'s total by compare-and-swap, with its own
+    ``awarded`` event naming the Turn; the revised sheet and the event id."""
     before = stored.state.experience_points
     if (
-        isinstance(award.amount, bool)
-        or not isinstance(award.amount, int)
-        or award.amount < 1
+        isinstance(amount, bool)
+        or not isinstance(amount, int)
+        or amount < 1
         or before is None
     ):
         raise InvalidStateError(
@@ -1640,7 +1822,11 @@ def award_experience(
                 ),
             )
         )
-    after = stored.state.model_copy(update={"experience_points": before + award.amount})
+    if stored.revision != expected_revision:
+        raise StaleRevisionError(
+            f"the sheet is at revision {stored.revision}, not {expected_revision}"
+        )
+    after = stored.state.model_copy(update={"experience_points": before + amount})
     revised = revise_character(
         session, stored.sheet_id, after, expected_revision=expected_revision, now=now
     )
@@ -1650,15 +1836,15 @@ def award_experience(
         stored,
         "awarded",
         {
-            "basis": "challenge" if settlement is None else "creatures",
-            "amount": award.amount,
-            "reason": award.reason,
+            "basis": "challenge" if settlement_id is None else "creatures",
+            "amount": amount,
+            "reason": reason,
             "decided": "gamemaster",
             "experience_points_before": before,
-            "experience_points_after": before + award.amount,
+            "experience_points_after": before + amount,
             **(
                 {}
-                if settlement is None
+                if settlement_id is None
                 else {
                     "amount_from": "encounter_share",
                     "settlement_id": settlement_id,
@@ -1669,9 +1855,7 @@ def award_experience(
         now=now,
         log=RpgSheetAdvancementORM,
     )
-    if settlement is not None:
-        _settle(session, story_id, settlement, settlement_id, turn_id, event_id, now)
-    return revised
+    return revised, event_id
 
 
 def character_share(
@@ -1687,12 +1871,12 @@ def _settle(
     settlement: encounter_rewards.EncounterSettlement,
     settlement_id: str,
     turn_id: UUID,
-    event_id: str | None,
+    events: Mapping[UUID, str],
     now: str,
 ) -> None:
     """Write *settlement*: its row with the private record as its payload,
-    each creature paid for, and every helper's share by identity (the
-    character's naming its *event_id*)."""
+    each creature paid for, and every helper's share by identity (each
+    character's naming its own ``awarded`` event in *events*, if paid)."""
     session.add(
         RpgXpSettlementORM(
             settlement_id=settlement_id,
@@ -1735,7 +1919,7 @@ def _settle(
                 sheet_id=str(subject) if kind == "character" else None,
                 creature_id=str(subject) if kind == "creature" else None,
                 experience_points=settlement.share,
-                event_id=event_id if kind == "character" else None,
+                event_id=events.get(subject) if kind == "character" else None,
             )
         )
     try:
@@ -1744,6 +1928,25 @@ def _settle(
         raise StaleRevisionError(
             "this encounter or a creature in it was already paid"
         ) from exc
+
+
+def _unresolved_sequences(session: Session, story_id: UUID) -> int:
+    """The story's action-resolution sequences still open (a pending roll
+    always belongs to one): :func:`blocking_events` without the turn lease."""
+    from afterworlds.persistence.orm.rpg import ActionResolutionSequenceORM
+
+    return int(
+        session.execute(
+            sa.select(sa.func.count())
+            .select_from(ActionResolutionSequenceORM)
+            .where(
+                ActionResolutionSequenceORM.story_id == str(story_id),
+                ActionResolutionSequenceORM.status.in_(
+                    ("active", "ready_for_narration")
+                ),
+            )
+        ).scalar_one()
+    )
 
 
 def advance(
@@ -1759,6 +1962,9 @@ def advance(
     roll: int | None = None,
     weapon_mastery: tuple[str, ...] = (),
     picks: advancement.LevelPicks = advancement.LevelPicks(),  # noqa: B008
+    companion: UUID | None = None,
+    choose: tuple[str, ...] = (),
+    turn_id: UUID | None = None,
 ) -> LevelGain:
     """Gain the next level in *class_record_key* (``character-creation.md``
     "Gaining a Level"), one level per confirmed request. With *confirm*
@@ -1799,13 +2005,74 @@ def advance(
     does not take, or one other than the open request's; anything the open
     request excludes; a *roll* with no open request, in a preview, or
     outside the die; or a level the 2b validator would refuse.
+
+    #231 M2 (K-10, A-26, A-27): with *companion*, the GameMaster's level for
+    that open classed companion of the story, on its own sheet, by the same
+    validation. Its die is the server's whatever the story's dice (never the
+    Sojourner's, so no request is stored), and its ``advanced`` event names
+    the delivered Turn (*turn_id*). A hidden-roll preference is never
+    recorded on it. The GameMaster's *choose* keys make, with the level,
+    what the hero's sheet would ask afterwards
+    (:func:`companions.level_picked`), before validation and any die; a
+    choice left open refuses the level.
+
+    #231 M2: the hero's *choose* keys are only those of the offer's
+    ``gain_choices`` (what the level newly opens and the revision gate
+    requires made with it, :func:`_gain_choices`), made before validation
+    and any die and stored with a player's die request like every other
+    pick. One left unmade refuses the level by the unchanged gate; a feat
+    or other sheet choice is made on the sheet.
     """
-    stored, index = _load(session, story_id, now=now)
+    if companion is None:
+        if any(not k.startswith(_GAIN_KEYS) for k in choose):
+            raise InvalidStateError(
+                (
+                    StateFailure(
+                        FailureCode.INCONSISTENT,
+                        "level_history",
+                        "the hero's feats and other sheet choices are made on "
+                        "the sheet",
+                    ),
+                )
+            )
+        stored, index = _load(session, story_id, now=now)
+        handling = _dice_handling(session, story_id)
+    else:
+        from afterworlds.services import companions as companions_service
+
+        companions_service.require_companion(session, story_id, companion)
+        if (
+            picks.primal_strength
+            or picks.heroic_inspiration_hidden_reroll is not None
+            or picks.heroic_warrior_hidden_turn is not None
+            or picks.uncanny_metabolism_hidden_initiative is not None
+            or picks.tactical_mind_hidden_fail is not None
+        ):
+            raise InvalidStateError(
+                (
+                    StateFailure(
+                        FailureCode.INCONSISTENT,
+                        "level_history",
+                        "a hidden-roll preference is the Sojourner's alone and "
+                        "is never set on a companion's sheet",
+                    ),
+                )
+            )
+        stored = character_service.read_character(session, companion)
+        require_current(session, stored.binding, now=now)
+        index = authority_index(session, stored.binding, now=now)
+        handling = DiceHandling.AI_ROLLS
     if stored.revision != expected_revision:
         raise StaleRevisionError(
             f"the sheet is at revision {stored.revision}, not {expected_revision}"
         )
-    if blocking_events(session, {str(story_id)}):
+    if (
+        blocking_events(session, {str(story_id)})
+        if companion is None
+        # A companion's level is the GameMaster's Turn's own operation, made
+        # under that Turn's lease; an unresolved roll of the story still waits.
+        else _unresolved_sequences(session, story_id)
+    ):
         raise AffectedEventsPendingError(
             "finish the roll or turn in progress before changing the sheet"
         )
@@ -1818,7 +2085,7 @@ def advance(
     offer = next(
         (
             o
-            for o in _offers(index, state, _dice_handling(session, story_id))
+            for o in _offers(index, state, handling)
             if o.class_record_key == class_record_key
         ),
         None,
@@ -1859,10 +2126,24 @@ def advance(
                 "The subclass and Primal Knowledge choices were made with the "
                 "roll request and cannot be changed now."
             )
+        elif request is not None and choose not in ((), request.choose):
+            refusal = (
+                "This level's choices were made with the roll request and "
+                "cannot be changed now."
+            )
+        elif companion is None and (
+            len(set(choose)) != len(choose)
+            or not set(choose) <= {o.key for c in offer.gain_choices for o in c.options}
+        ):
+            refusal = (
+                "Choose only what this level offers, each once; make the "
+                "sheet's other choices on the sheet."
+            )
         else:
             if request is not None:
                 weapon_mastery = request.weapon_mastery
                 picks = _request_picks(request)
+                choose = request.choose
             # Judged before any die and before a request is stored, and again
             # at the result: a stored pick the sheet no longer offers refuses.
             refusal = advancement.mastery_refusal(
@@ -1894,6 +2175,7 @@ def advance(
         maximum_to=None,
         current_hp=state.hit_points.current,
         weapon_mastery=weapon_mastery,
+        choose=choose,
         **{k: getattr(picks, k) for k in _PICKS},
     )
     # What the level records does not depend on its die but for the maximum,
@@ -1904,6 +2186,16 @@ def advance(
     granted_state, told = advancement.gained(
         index, state, class_record_key, FIXED_GAIN, weapon_mastery, picks
     )
+    if companion is not None:
+        # The GameMaster's picks before the maximum: an increase may be to
+        # Constitution.
+        granted_state, chosen = companions_service.level_picked(
+            index, granted_state, choose
+        )
+        told += chosen
+    else:
+        granted_state, chosen = _gain_picked(index, granted_state, choose)
+        told += chosen
     fixed_maximum, _ = sheet_legality.stated_maximum(index, granted_state)
     if fixed_maximum is None:
         failures = proficiency_legality.revision_failures(index, state, granted_state)
@@ -1947,6 +2239,7 @@ def advance(
                         else {}
                     ),
                     **stored_picks,
+                    **({"choose": list(choose)} if choose else {}),
                     **({"grants": list(told)} if told else {}),
                 },
                 now=now,
@@ -1973,6 +2266,17 @@ def advance(
     after = advancement.gained_state(
         index, state, class_record_key, gain, weapon_mastery, picks
     )
+    if companion is not None:
+        after, _ = companions_service.level_picked(index, after, choose)
+        if held_preferences := companions_service.preference_problems(after):
+            raise InvalidStateError(
+                tuple(
+                    StateFailure(FailureCode.INCONSISTENT, "level_history", p)
+                    for p in held_preferences
+                )
+            )
+    else:
+        after, _ = _gain_picked(index, after, choose)
     maximum, failures = sheet_legality.stated_maximum(index, after)
     if maximum is None:
         raise InvalidStateError(failures)
@@ -2008,6 +2312,9 @@ def advance(
             "primal_strength_skills",
             "choices",
             "classes",
+            # A companion's level may take a feat and its increases (*choose*).
+            "feats",
+            "ability_adjustments",
         )
         if getattr(state, k) != getattr(after, k)
         and (k != "classes" or picks.subclass is not None)
@@ -2015,7 +2322,12 @@ def advance(
     # Scalars, so kept apart from ``_dump``'s tuples.
     moved = [
         p
-        for p in ("heroic_inspiration_hidden_reroll", "heroic_warrior_hidden_turn")
+        for p in (
+            "heroic_inspiration_hidden_reroll",
+            "heroic_warrior_hidden_turn",
+            "uncanny_metabolism_hidden_initiative",
+            "tactical_mind_hidden_fail",
+        )
         if getattr(state, p) != getattr(after, p)
     ]
     _append(
@@ -2045,7 +2357,18 @@ def advance(
                 **{k: _dump(getattr(after, k)) for k in granted},
                 **{p: getattr(after, p) for p in moved},
             },
+            **({} if companion is None else {"decided": "gamemaster"}),
+            **(
+                {}
+                if not choose
+                else (
+                    {"choose": list(choose)}
+                    if companion is None
+                    else {"gamemaster_picks": list(choose)}
+                )
+            ),
         },
+        turn_id=turn_id,
         now=now,
         log=RpgSheetAdvancementORM,
     )
@@ -2077,6 +2400,8 @@ def repair(
     exchange: tuple[str, ...] | None = None,
     specialization: SkillSpecialization | None = None,
     level_order: tuple[str, ...] | None = None,
+    savage_attacker_hidden_hit: Literal["use"] | None = None,
+    alert_hidden_initiative: Literal["take_higher"] | None = None,
 ) -> RepairProposal:
     """Record the *level_order* a multiclass sheet lacks (class record keys,
     character level 1 first; :attr:`SheetReview.order_ask` asks for it),
@@ -2097,6 +2422,12 @@ def repair(
     using the sheet, when a correction already waits for the GameMaster, when
     evidence is offered for levels that already record it, when the maximum
     cannot be established, or when nothing would change.
+
+    *savage_attacker_hidden_hit* is Savage Attacker's hidden-hit preference
+    (#231 M2), set as a pick gains the feat (a level's feat choice) and
+    refused on any other repair; absent, a hidden hit does not use it.
+    *alert_hidden_initiative* is Alert's hidden-Initiative swap preference,
+    set the same way; absent, a hidden Initiative neither swaps nor agrees.
 
     When a recorded reduction would leave the corrected maximum at 0 or less
     (``held`` on the proposal), confirming changes no field of the sheet: it
@@ -2124,6 +2455,58 @@ def repair(
         specialization,
         level_order,
     )
+    if savage_attacker_hidden_hit is not None:
+        if validation.savage_attacker_preference_offered(
+            index, stored.state
+        ) or not validation.savage_attacker_preference_offered(index, state):
+            raise InvalidStateError(
+                (
+                    StateFailure(
+                        FailureCode.INCONSISTENT,
+                        "savage_attacker_hidden_hit",
+                        "This change gains no Savage Attacker, so it has no "
+                        "hidden-hit preference to set.",
+                    ),
+                )
+            )
+        state = state.model_copy(
+            update={"savage_attacker_hidden_hit": savage_attacker_hidden_hit}
+        )
+    elif state.savage_attacker_hidden_hit is not None and not (
+        validation.savage_attacker_preference_offered(index, state)
+    ):
+        # The feat removed or replaced: its preference goes with it.
+        state = state.model_copy(update={"savage_attacker_hidden_hit": None})
+    # #231 M2: Alert's hidden-Initiative swap preference, the same way.
+    if alert_hidden_initiative is not None:
+        if validation.alert_preference_offered(
+            index, stored.state
+        ) or not validation.alert_preference_offered(index, state):
+            raise InvalidStateError(
+                (
+                    StateFailure(
+                        FailureCode.INCONSISTENT,
+                        "alert_hidden_initiative",
+                        "This change gains no Alert, so it has no hidden-Initiative "
+                        "swap preference to set.",
+                    ),
+                )
+            )
+        state = state.model_copy(
+            update={"alert_hidden_initiative": alert_hidden_initiative}
+        )
+    elif state.alert_hidden_initiative is not None and not (
+        validation.alert_preference_offered(index, state)
+    ):
+        state = state.model_copy(update={"alert_hidden_initiative": None})
+    # The preview names a feat's preference set with the pick, or cleared.
+    for field, (feat, chosen) in _FEAT_PREFERENCES.items():
+        if getattr(state, field) != getattr(stored.state, field):
+            changes += (
+                (f"{feat}: {chosen}",)
+                if getattr(state, field) is not None
+                else (f"{feat}'s hidden-roll preference cleared: the feat is gone",)
+            )
     # Judged by ``_full_repair`` already; read again only to name them.
     unrecorded = advancement.subclass_chosen(
         index,

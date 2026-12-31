@@ -795,7 +795,7 @@ Built in local commits on top of #245's head (`638d2266`); in no PR, not run in 
 
 *A choice repeating another source's grant (Owner Decision A, built).* A Sage Fighter may choose History. The choice is spent (it counts toward the list's number and no further pick is owed), both grants stay recorded with their own sources, and the bonus applies once: the play readers answer a boolean or a multiplier, never a count (`grants.skill_proficiency`, `tool_proficiency`). It is not a failure anywhere. The player sees it before confirming: setup's candidate carries `notes` (`RpgCharacterCandidate`, `RpgCharacterCandidateDTO`), one line per overlapping choice in SRD skill names ("Sage already gives History. Choosing History for Fighter spends that choice and adds no second Proficiency Bonus. Keep it, or choose another option for Fighter."), shown by `RpgSetupPanel` above an Accept that stays enabled; the GM's setup block lists them as `candidate_note:` so a request to choose again reaches the GM, and a new proposal recomputes them. Only the choice is offered for change; a fixed grant never is, and fixed/fixed overlaps produce no note. The surface is the setup candidate review: no pick-list UI exists, so choosing again means a new GM proposal or pasted sheet. A tool's name in a note is its record key titled ("Calligraphers Supplies"), since the package types no printed tool name. The setup Writer's `[RPG Setup]` block gains `candidate_note:` lines; no prompt contract document was changed for it. Unchanged and still refused: a pick-list naming one value twice, an option the list does not offer, more picks than its count, and a choice not made. Where the choice is available: setup (GM-led or pasted sheet, then Accept). Advancement takes no selection (an entry needing a choice is still refused by name), and repair never makes a choice, so for them the proof is that a stored overlap is not named as a grant problem, gets no repair, and is kept through a level gain. Proved: `test_proficiency_legality.py` (skill and tool overlaps legal and read once, the note text, choosing again clears it, genuine illegal choices still refused; the tool overlap is proved at the judge and play reader only, not through setup) and `test_sheet_proficiencies.py` on a real database (the setup candidate's note through `apply_envelope` and the view seam, the GM block line, choosing again, Accept storing both History grants, and a stored overlap reviewed, unrepaired and advanced). The panel test (`RpgSetupPanel.test.tsx`) was added but not run (no `node_modules` in the worktree); the HTTP setup flow (`tests/api`) was not run (`httpx2` is not installed).
 
-*Rolls certify the sources they use (adapter `15b-d20-11`).* Which record grants a proficiency (a background, a class's Core Traits or multiclass traits, a subclass feature) and which feature's Weapon Mastery choice covers a weapon are subject-specific authority outside every operation's fingerprint, as the Divine/Primal Order was. A check (and each contest side) using a skill or tool proficiency, a save using a saving-throw proficiency, and a weapon attack using a weapon proficiency certify the deciding grant's source record per subject (`certify_template`; `source:<record>` in a check's or save's `authorities`, an attack's `templates`). Checks and saves certify every recorded grant of the skill, tool or ability (so under Decision A an override of either of two overlapping sources refuses); attacks and armor certify the first covering grant, the one the reader admits. A Strength or Dexterity attack or save made in worn armor certifies the training that spares it the untrained-armor Disadvantage, and a character target's Shield bonus certifies its Shield training (`target_source:<record>` in a weapon or creature attack's `templates`). An attack that uses a mastery property, Cleave or Nick's extra attack also certifies the Weapon Mastery feature (`feature:<record>`). Any override of such a record refuses as an incompatible certification before any die; rolls that use no such grant are unaffected. A PROSE REPLACE of a single-component Weapon Mastery feature is caught first by the choice's schema (invalid selection); the certification itself is shown for that feature only on a constructed index marking the record overridden. Runtime behaviour changed with no governing set or fingerprint moved, so only the adapter moves (`15b-d20-10` → `15b-d20-11`, manifest `15b-manifest-10` unchanged; precedent `1d0f5569`), and the inventory header and the Thaumaturge/Magician proofs are re-bound. Proved by `tests/pipeline/rpg/test_roll_source_certification.py` (a Sage History check, a Thieves' Tools check, a contest side, a Rogue's Dexterity save against a creature effect, a Fighter's Sap mace attack and Nick extra attack, a Wizard/Fighter's Longsword, Leather armor and Shield by the Fighter's multiclass traits; real PROSE REPLACE overrides of the background, class Core Traits and multiclass record) and one delivered Turn, for the check only (`tests/pipeline/orchestrator/test_roll_source_turn.py`). Initiative and death saves read no proficiency or training. A Lore Bard's Bonus Proficiencies are admitted but no check rests on them yet: a Lore Bard 3's checks still refuse on unexecuted contributors (Jack of All Trades, Peerless Skill). Combined with Barbarian 1 entry, `grants.weapon_mastery` executes Barbarian's Melee restriction, and an entered Barbarian's Flail (Sap) attack through the adjudication turn service certifies `feature:classes.barbarian.weapon_mastery` and the multiclass traits' `source:` digest; an override of either refuses before any die, and a Fighter's and Barbarian's overlapping Flail choices stay separate, apply Sap once and certify both features (`test_roll_source_certification.py`). No orchestrator rig delivers an ordinary character weapon attack yet, so the delivered-Turn proof remains the check's.
+*Rolls certify the sources they use (adapter `15b-d20-11`).* Which record grants a proficiency (a background, a class's Core Traits or multiclass traits, a subclass feature) and which feature's Weapon Mastery choice covers a weapon are subject-specific authority outside every operation's fingerprint, as the Divine/Primal Order was. A check (and each contest side) using a skill or tool proficiency, a save using a saving-throw proficiency, and a weapon attack using a weapon proficiency certify the deciding grant's source record per subject (`certify_template`; `source:<record>` in a check's or save's `authorities`, an attack's `templates`). Checks and saves certify every recorded grant of the skill, tool or ability (so under Decision A an override of either of two overlapping sources refuses); attacks and armor certify the first covering grant, the one the reader admits. A Strength or Dexterity attack, save or ability check (Initiative included; #231 M2 R-ARMOR) made in worn armor certifies the worn row and the training that spares it the untrained-armor Disadvantage, or, untrained, `equipment.armor` for that Disadvantage; a row's typed Stealth Disadvantage reaches only Dexterity (Stealth) checks, a Shield changes no check, and no other check reads armor, and a character target's Shield bonus certifies its Shield training (`target_source:<record>` in a weapon or creature attack's `templates`). An attack that uses a mastery property, Cleave or Nick's extra attack also certifies the Weapon Mastery feature (`feature:<record>`). Any override of such a record refuses as an incompatible certification before any die; rolls that use no such grant are unaffected. A PROSE REPLACE of a single-component Weapon Mastery feature is caught first by the choice's schema (invalid selection); the certification itself is shown for that feature only on a constructed index marking the record overridden. Runtime behaviour changed with no governing set or fingerprint moved, so only the adapter moves (`15b-d20-10` → `15b-d20-11`, manifest `15b-manifest-10` unchanged; precedent `1d0f5569`), and the inventory header and the Thaumaturge/Magician proofs are re-bound. Proved by `tests/pipeline/rpg/test_roll_source_certification.py` (a Sage History check, a Thieves' Tools check, a contest side, a Rogue's Dexterity save against a creature effect, a Fighter's Sap mace attack and Nick extra attack, a Wizard/Fighter's Longsword, Leather armor and Shield by the Fighter's multiclass traits; real PROSE REPLACE overrides of the background, class Core Traits and multiclass record) and one delivered Turn, for the check only (`tests/pipeline/orchestrator/test_roll_source_turn.py`). Death saves read no proficiency or training; Initiative reads armor training only when armor is worn. A Lore Bard's Bonus Proficiencies are admitted but no check rests on them yet: a Lore Bard 3's checks still refuse on unexecuted contributors (Jack of All Trades, Peerless Skill). Combined with Barbarian 1 entry, `grants.weapon_mastery` executes Barbarian's Melee restriction, and an entered Barbarian's Flail (Sap) attack through the adjudication turn service certifies `feature:classes.barbarian.weapon_mastery` and the multiclass traits' `source:` digest; an override of either refuses before any die, and a Fighter's and Barbarian's overlapping Flail choices stay separate, apply Sap once and certify both features (`test_roll_source_certification.py`). No orchestrator rig delivers an ordinary character weapon attack yet, so the delivered-Turn proof remains the check's.
 
 *Held, not decided in code.*
 * Grants from chosen options (Divine Order Protector, Primal Order Warden, `WeaponAndArmorGrantFact`): not judged, since the sheet does not record the option chosen.
@@ -1728,7 +1728,8 @@ C23.
   melee weapon in hand and one Unarmed Strike Damage option. Code checks the
   offer before any die, and the player chooses after qualifying damage. A
   hidden roll no longer holds a Berserker 10+. Still held before any die: an
-  Unarmed Strike's Grapple or Shove, a creature's Opportunity Attack on the
+  Unarmed Strike's Grapple or Shove (on C28 and later, typed and added by
+  the engine; see "Retaliation offers within the Turn bound"), a creature's Opportunity Attack on the
   moving character, a committed move's own effect (`follows_move`), and any
   creature damage that does not carry the offer.
 * *Orc Relentless Endurance* is not refused on all damage. Damage to an Orc
@@ -5400,6 +5401,129 @@ How this PR bears on each clause:
   and accepting M1 are the Owner's.
 
 Graphify was not run for this update.
+
+### M2 (issue #231, milestone 2): martial party
+
+*Status: proposed, pending Owner merge (amendments M-4 and M-5 of the M2
+candidate). The Owner accepted M1 on 29 December 2026
+([#231 comment](https://github.com/AfterworldsAI/afterworlds/issues/231#issuecomment-8210087565))
+and authorized M2. This section records rulings the Owner already made; it
+grants no new approval.*
+
+* **OD-M2-1 (Owner, 27 December 2026):** "One Sojourner directs one hero.
+  The GM runs classed companions with their own persistent sheets, XP and
+  advancement." The M2 martial party is the hero plus GameMaster-run classed
+  companions; there is no multiplayer and no other control model.
+* **Lay on Hands (Owner, 27 December 2026):** "Use the existing choices in
+  M2. Let the player select any legal amount, with a separate 5-point cost
+  to cure Poisoned." Each legal amount is a fixed option on the existing
+  decision protocol; the cure costs 5 points that restore no Hit Points. The
+  general numeric-entry protocol stays the Known Unknown *Parameterized
+  adjustments*.
+* **SRD readings, not Owner decisions:** a companion's zero-Hit-Point
+  treatment is the GameMaster's per individual (`playing-the-game.md`:1215),
+  recorded at bind with no default ("like a character" recommended); a
+  companion's Heroic Inspiration grant is recorded, only the hero expends
+  it, and a companion's duplicate may go to the hero by the GameMaster's
+  choice (`rules-glossary.md`:867, :869).
+* **Ability-generation method (#231 AC2, setup prompt v5):** a GM-led build
+  asks the Sojourner which method they used (Standard Array, Point Cost, or
+  scores they rolled) and records it as `ability_score_method`; it is never
+  inferred and never rolled for them. Until it is recorded, setup lists it
+  as a candidate problem and Accept waits. A recorded method is judged
+  whole (array permutation; Point Cost 8–15 within 27 points; rolled 3–18
+  only). An imported completed sheet, a bound companion and an existing
+  sheet without a method stay playable and are never asked or re-judged.
+* **Owner route:** the hero plus GM-run companions through creation, combat,
+  an exploration or social check, recovery and advancement, then reload.
+* **#211 boundary (M-4, resolved as consumption):** companion tokens
+  (`character:<companion id>`, placed by narration like the hero's), the
+  GameMaster's companion move (the `creature_move` pattern, priced by
+  `price_character` on the companion's own sheet and holdings), the reactor
+  partition by controller, and the companion Opportunity Attack through the
+  hero's existing weapon Opportunity Attack path with the GameMaster as
+  chooser, consume #211's existing scene and route queries. The RPG callers
+  (`spatial_turn.py`, `creature_moves.py`, `movement.py`) change; no mapper
+  app or query changes. A companion is visible to the player only as far as
+  a seen token and the narration show it.
+* **Who resolves a roll (K-04, built):** each roll resolves on its `actor`.
+  This applies both before any die and in `resolve_turn`: an open companion's
+  sheet, with the hero among the other subjects, or the hero's
+  (`service._resolver_of`). The sequence's character, the Writer's "you" and
+  the visible state stay the hero's. A durable replay prepared on the hero
+  therefore resolves a companion's roll on the companion, and an effect the
+  adapter leaves unaddressed is addressed to it. A companion's rest is the
+  exception: rest.py takes the hero as the Turn's character and the
+  companion as the rest's `subject` (A-20).
+* **Companion choices (Owner companion policy, 30 December 2026):** the
+  GameMaster answers every choice a companion's features offer, privately,
+  in the same adjudication (`decide_companion_choice`), and the Sojourner is
+  never prompted for one. This includes Persistent Rage at a *hidden*
+  Initiative. The Owner's 12 December ruling ("hidden Initiative never
+  asks") concerns the Sojourner and their standing preference. A companion
+  holds no standing preference (the one shared list,
+  `rpg_setup.PLAYER_PREFERENCES`, is refused at bind and at
+  `companion_advance`), so the GameMaster decides each time.
+* **Pauses (K-06, built):** a companion's own operations never pause. The
+  hero's own die or Reaction may pause a Turn that carries them. The
+  companion's operations before the pause are recorded at the checkpoint and
+  folded from their records on resume, never run again. "A delivered Turn
+  begins at most one actor turn" stands (U-1 is not lifted): the companion's
+  turn begins in an earlier Turn when a creature's turn begins after it.
+* **Companion Opportunity Attack (split at the exit, Owner-accepted 30
+  December 2026):** the companion's Reaction is the GameMaster's, so nothing
+  waits for an answer. The GameMaster states it in the Turn: the creature's
+  move ends at the edge of the companion's reach, the companion's
+  `weapon_attack` (or a `decline_reaction` naming it) follows with its
+  `actor` and `reaction_to`, and the rest of the move follows that. Code
+  validates the split before any die: the rest leaves the companion's reach
+  at its first step, where it sees the mover and can react. This replaces
+  M-4's "through the hero's Opportunity Attack path": that path's
+  continuation walks the rest of a route only on the Sojourner's resume.
+* **Companions persist and advance (OD-M2-1, built; not Owner-accepted).**
+  - A companion is bound, released and resumed by the GameMaster's `companion_bind`, `companion_release` and `companion_resume` in delivered Turns. Its sheet, holdings and history outlive a release.
+  - An encounter's XP is pooled and split equally among the helpers the GameMaster names, a companion included (`encounter_rewards`, policy B). Only the hero's share reaches the player.
+  - A companion advances by the GameMaster's `companion_advance`, under the same legality as the hero's gain, with the GameMaster answering its choices.
+* **Grappled with several grapples (Owner decision A, 30 December 2026; `review-15d-m2/grapple/decision.md`):**
+  - Each active grapple is judged separately: it imposes Disadvantage on an attack whose target is not its own grappler, and the roll has Disadvantage once however many impose it.
+  - This executes only where the release types the C28 qualifier (`condition_qualifiers.py`).
+* **Flight (Owner decision B, 30 December 2026): the mapper geometry is exclusively Claude Duet's (#211).**
+  - #231 owns the flight rules and the consumer (`pipeline/rpg/flight.py`, `FlightGeometry`). The interface is `review-15d-m2/flight/duet-interface.md` (`afterworlds.flight/1`, draft revision 2, with the Codex review); its fixtures are `fixtures/flight-v1.json`.
+  - This narrows M-4's "no mapper query changes": flight needs mapper storage, updates and queries, all of them Duet's.
+  - **Not built in production:** no geometry is bound. A spoken flight on the map is refused by name before anything moves or is charged, and starting Draconic Flight on a map scene refuses before any spend.
+  - **Acceptance:** fixture and module tests are diagnostics only. Acceptance needs live delivered Turns with Duet's geometry bound.
+  - The drag, sight, hazard and teleport handoffs sit beside it in `review-15d-m2/flight/`.
+* **Worn armor on checks (R-ARMOR, 31 December 2026).** Checks apply worn armor's typed training penalty and Stealth column. The paragraph "Rolls certify the sources they use" above has the details.
+* **Retaliation offers within the Turn bound (31 December 2026; prompt contract v57).**
+  - **Defect.** Once Shove and Grapple were typed (C28), every Retaliation needed up to five offers plus the attack that triggered it. That is over the five-proposal bound (`ADJUDICATION_MAX_ROLLS_PER_TURN`), so no legal Retaliation could be proposed with a weapon and a free hand.
+  - **Representation.** The GameMaster offers each melee weapon in hand, or one Unarmed Strike when holding none. `retaliation.expand` adds every Unarmed Strike way left out from the typed binding, after the unchanged raw bound check and before any check or die.
+  - **Derived ways.** Damage, Shove push (the typed `push_ft`), Shove prone, and Grapple with a free hand. Shove and Grapple are added only against a target within their typed size limit (`target_max_sizes_larger`); the completeness check requires the same set.
+  - **The creature's save.** It is the GameMaster's `RetaliationJudgment.target_save`, in both the model and the provider tool schema (`caller.py`). Missing where Shove or Grapple is typed, the Turn is refused by name before any die.
+  - **What stays the same.**
+    - The expanded group is checked as before.
+    - The player chooses one way and only that offer resolves.
+    - The Reaction is spent once.
+    - Option IDs keep their order. A sequence stores the expanded list, so a resume never re-derives.
+    - Offering every way explicitly is still accepted.
+  - **Bound.** The raw bound is still five. Expansion adds at most four ways to a group (fewer where the GameMaster named some), and a Turn has at most two groups, since each needs its own trigger among the five.
+  - **Question text.** "An Unarmed Strike's Grapple and Shove can't be resolved here yet" is now said only where they are untyped. A question stored with it still replays (`retaliation.reproduces`).
+  - **Live output budget (not resolved here).**
+    - The provider's 512 output tokens (`ADJUDICATION_MAX_TOKENS`) are unchanged.
+    - By a character estimate, turn edges, the Bite and one weapon offer are about 1,500 characters (roughly 380-500 tokens). That is marginal.
+    - The pre-C28 shape with a separate Damage offer was over the budget already.
+    - The adapter does not check a `max_tokens` stop; only schema validation stands between a cut-off and the proposals.
+    - Two weapons, or a Multiattack answered twice, do not fit. A Multiattack with two triggers is six raw proposals even compact, so it is refused before any die, as before.
+  - **Open: Retaliation still refused on two routes (production gaps the bound had masked).**
+    - **On a map.** `grapple_moves.plan_pushes` refuses a mapped Shove push at or after the Turn's first pause, and a Retaliation offer is a pause. On any map scene since C28, every Retaliation is refused before any die. Options: stage the push to resume after the pause, or a ruling on offering a way that can't execute in this Turn.
+    - **Against a multi-size creature.** `grapple._size` cannot pick one size from a stat block printing several (37 of 336, such as Knight, Bandit, Cultist and Commoner). Once Shove or Grapple is typed, every Retaliation against them is refused. Options: a stored creature size, or legality checked across every printed size.
+* **Binding and versions (local, 31 December 2026).** The selected and certified release is C29 (schema 41, `a79a4d5d-…`), and the single M2 bump is `15b-manifest-25` / `15b-d20-34` (ADR-015b version note).
+  - C29 moved no governing set.
+  - The inventory is not yet regenerated for C29.
+* **M2 stays open.** Closing it needs both of these; nothing here claims acceptance:
+  - the integrated merge candidate;
+  - the Owner's playtest of the route.
+
+  Current implementation, gaps and dependencies are in `review-15d-m2/README.md`.
 
 ## Surfaced for the Owner
 

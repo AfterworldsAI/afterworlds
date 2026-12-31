@@ -18,9 +18,14 @@ required.
 The GameMaster offers it right after that operation (after an attack's
 follow-up), as consecutive ``weapon_attack`` proposals by the character
 against that creature, each with ``reaction_to`` ``retaliation:`` and the
-creature's subject id: one per melee weapon in their hands and one Unarmed
-Strike (its typed Damage option, ``glossary.unarmed_strike``), so every way
-to strike back is the player's to choose, never narrowed. The offers of one
+creature's subject id: one per melee weapon in their hands (or, holding
+none, one Unarmed Strike). The engine adds each Unarmed Strike way the
+group leaves out (:func:`expand`, #231 M2): its typed Damage option and,
+where the binding types them, Shove's push and prone and Grapple with a
+free hand, so every way to strike back is the player's to choose, never
+narrowed, and no derived way counts toward the per-Turn proposal bound. The
+creature's own save against a Shove or Grapple is the judgment's
+``target_save``. The GameMaster may still state every way. The offers of one
 trigger are one choice: they carry one
 :class:`~afterworlds.models.rpg.RetaliationJudgment`, one visibility and one
 scene, and leave optional mastery to the player. Code checks the offer before
@@ -56,15 +61,16 @@ Four distinct things, kept apart:
 * *Identity*: the question never names the source, and every record this
   module writes carries the code label :data:`LABEL`.
 
-An Unarmed Strike's Grapple and Shove options are still prose (C23): offering
-either refuses, held, before any die; Rage Damage, conditions and the
-knockout choice apply to its Damage option as to a weapon's attack.
+Where the binding leaves an Unarmed Strike's Grapple and Shove options prose
+(C23-C27), offering either refuses, held, before any die, and none is added;
+Rage Damage, conditions and the knockout choice apply to its Damage option
+as to a weapon's attack.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -124,6 +130,7 @@ __all__ = [
     "check_turn",
     "chosen",
     "declined",
+    "expand",
     "group",
     "holds",
     "is_offer",
@@ -131,6 +138,7 @@ __all__ = [
     "not_chosen",
     "not_triggered",
     "offer_for",
+    "reproduces",
     "request",
     "rule",
     "taken",
@@ -478,8 +486,8 @@ def check_turn(
                 RefusalKind.INVALID_SELECTION,
                 f"{where}: offer it right after it (and any follow-up) as "
                 "weapon_attack offers by their character against it, one per "
-                "melee weapon in their hands and one Unarmed Strike "
-                f"(damage_option), each with reaction_to {wanted!r} and the "
+                "melee weapon in their hands (holding none, one Unarmed Strike "
+                f"damage_option), each with reaction_to {wanted!r} and the "
                 "same retaliation judgment and scene",
             )
 
@@ -503,10 +511,19 @@ def _check_offer(
     if holds(actor):
         assert actor.index is not None  # noqa: S101 — holds
         rule(actor.index)  # untyped (C22): refused by name before the rest
-        if sel.unarmed_strike is not None:
-            from afterworlds.pipeline.rpg.attacks import _unarmed
+        from afterworlds.pipeline.rpg import grapple_ops
+        from afterworlds.pipeline.rpg.attacks import _unarmed
 
-            _unarmed(offer, actor.index)  # untyped, or a held Grapple or Shove
+        # Untyped, or a held Grapple or Shove, in any offer of the choice; a
+        # typed one is the Unarmed Strike's too (classes.md:365, #231 M2).
+        for each in proposals[first:end]:
+            w = each.weapon_attack
+            if (
+                w is not None
+                and w.unarmed_strike is not None
+                and not grapple_ops.live(each, actor.index)
+            ):
+                _unarmed(each, actor.index)
     problem = None
     if (
         answered is None
@@ -531,7 +548,7 @@ def _check_offer(
         problem = "is made against a creature within 5 feet"
     elif sel.extra is not None or sel.cleave:
         problem = "is one attack, with no Light, Nick or Cleave extra attack"
-    elif sel.mastery or sel.push_ft is not None:
+    elif sel.mastery or (sel.push_ft is not None and sel.shove_outcome != "push"):
         # shortcut: using a weapon's optional mastery is the player's choice,
         # which the question can't offer yet; offered plain until it can.
         problem = "leaves mastery to the player, who can't be asked it here yet"
@@ -550,7 +567,9 @@ def _check_offer(
         for w in weapons
     ):
         problem = "states the same scene (target, range, cover, light, hands) as each"
-    elif (missing := _incomplete(actor, weapons)) is not None:
+    elif (
+        missing := _incomplete(actor, weapons, subjects.get(("creature", str(source))))
+    ) is not None:
         problem = missing
     elif not _in_encounter(actor, document):
         problem = "is taken in an encounter, where Reactions are spent"
@@ -570,6 +589,7 @@ _SCENE = {
     "cover",
     "attacker_light",
     "target_light",
+    "distance_ft",  # #231 M2 everyday vision
     "hostiles_within_5_feet",
     "auras_in_range",
     "target_within_5_feet",
@@ -580,7 +600,9 @@ _SCENE = {
 
 
 def _incomplete(
-    actor: TurnCharacter, offered: Sequence[WeaponAttackSelection | None]
+    actor: TurnCharacter,
+    offered: Sequence[WeaponAttackSelection | None],
+    target: TurnSubject | None = None,
 ) -> str | None:
     """Why the offers don't name every way the character could strike back
     once: each melee weapon in their hands (the hand facts) and the Unarmed
@@ -609,17 +631,161 @@ def _incomplete(
             continue  # not a melee weapon they could attack with as held
         eligible[item.item_id] = item.record_key
     ids = [w.weapon_item_id for w in offered if w is not None and w.weapon_item_id]
-    unarmed = [w for w in offered if w is not None and w.unarmed_strike is not None]
-    if len(set(ids)) != len(ids) or len(unarmed) > 1:
+    unarmed = [
+        (w.unarmed_strike, w.shove_outcome)
+        for w in offered
+        if w is not None and w.unarmed_strike is not None
+    ]
+    if len(set(ids)) != len(ids) or len(set(unarmed)) != len(unarmed):
         return "offers each way to strike back once"
     if any(i not in eligible for i in ids):
         return "is made with a melee weapon in their hands"
     missing = sorted(eligible[i] for i in eligible if i not in ids)
-    if not unarmed:
-        missing.append(f"{UNARMED_STRIKE} (damage_option)")
+    ways = _ways(actor.index, first.hands.free_hands, _larger(actor, target))
+    if any(u not in ways for u in unarmed):
+        return "offers an Unarmed Strike option the binding types"
+    missing += [
+        f"{UNARMED_STRIKE} ({o}{f', {s}' if s else ''})"
+        for o, s in ways
+        if (o, s) not in unarmed
+    ]
     if missing:
         return f"offers every way they could strike back, also {', '.join(missing)}"
     return None
+
+
+def _ways(
+    index: AuthorityIndex, free_hands: int, larger: int | None = None
+) -> list[tuple[str, str | None]]:
+    """The Unarmed Strike's options (rules-glossary.md:1493), in order:
+    Damage; once the binding types them, Shove's two outcomes and Grapple
+    (with a free hand), each only against a target its typed size limit
+    allows (*larger*: how many sizes larger the target is; ``None``: a size
+    unknown, so its own preflight decides)."""
+    from afterworlds.pipeline.rpg import grapple, grapple_ops
+
+    def allowed(option: str) -> bool:
+        if not grapple_ops._typed_option(index, option):  # noqa: SLF001
+            return False
+        limit = grapple.option_rule(index, option).target_max_sizes_larger
+        return larger is None or larger <= limit
+
+    ways: list[tuple[str, str | None]] = [("damage_option", None)]
+    if allowed(grapple.SHOVE):
+        ways += [(grapple.SHOVE, "push"), (grapple.SHOVE, "prone")]
+    if free_hands and allowed(grapple.GRAPPLE):
+        ways.append((grapple.GRAPPLE, None))
+    return ways
+
+
+def _larger(actor: TurnCharacter, target: TurnSubject | None) -> int | None:
+    """How many sizes larger *target* is than *actor*, or ``None`` where
+    either size is unknown."""
+    from afterworlds.ingestion.mechanical.representation import CreatureSize
+    from afterworlds.pipeline.rpg.attacks import _size
+
+    mine = _size(actor)
+    theirs = None if target is None else _size(target)
+    if mine is None or theirs is None:
+        return None
+    sizes = list(CreatureSize)
+    return sizes.index(theirs) - sizes.index(mine)
+
+
+#: What an added Unarmed Strike way copies from the group's first offer:
+#: the scene and the stated sight, never a means-specific selection.
+_COPIED = _SCENE | {
+    "target_sees_attacker",
+    "attacker_sees_target",
+    "target_at_aimed_location",
+    "through_heavily_obscured",
+    "target_on_shared_surface",
+}
+
+
+def expand(
+    proposals: Sequence[RollProposal],
+    actor: TurnCharacter,
+    target_of: Callable[[SubjectRef], TurnSubject | None] = lambda _ref: None,
+) -> list[RollProposal]:
+    """#231 M2: the Unarmed Strike ways each offer group of *actor* (the
+    Sojourner's hero) leaves out, added after its last offer from the typed
+    binding, so the GameMaster states only its weapons (or one Unarmed
+    Strike) and the per-Turn proposal bound counts no derived way. The added
+    offers copy the first offer's scene, judgment and visibility; a Shove or
+    Grapple uses the judgment's ``target_save``. Run once, as the proposals
+    are read (a sequence stores the expanded list, so a resume never
+    re-derives); a complete group is returned unchanged. A way the typed
+    size limit forbids against the target (*target_of* reads it) is not
+    added, as the group's check does not require it. Every group is then
+    checked as before (:func:`check_turn`): the player chooses one way, and
+    only that offer resolves."""
+    index = actor.index
+    if index is None or not typed(index) or not holds(actor):
+        return list(proposals)
+    out: list[RollProposal] = []
+    at = 0
+    while at < len(proposals):
+        if not is_offer(proposals[at]) or proposals[at].actor is not None:
+            out.append(proposals[at])
+            at += 1
+            continue
+        # From here on only: an offer before it was already copied out.
+        _, end = group(proposals, at)
+        offers = proposals[at:end]
+        out += [*offers, *_derived(offers, actor, target_of)]
+        at = end
+    return out
+
+
+def _derived(
+    offers: Sequence[RollProposal],
+    actor: TurnCharacter,
+    target_of: Callable[[SubjectRef], TurnSubject | None],
+) -> list[RollProposal]:
+    from afterworlds.pipeline.rpg import grapple
+
+    index = actor.index
+    assert index is not None  # noqa: S101 — expand
+    seed = offers[0]
+    sel = seed.weapon_attack
+    if sel is None or sel.hands is None:
+        return []  # the group's own check refuses it
+    named = {
+        (w.unarmed_strike, w.shove_outcome)
+        for w in (o.weapon_attack for o in offers)
+        if w is not None and w.unarmed_strike is not None
+    }
+    larger = _larger(actor, target_of(sel.target))
+    ways = _ways(index, sel.hands.free_hands, larger)
+    missing = [w for w in ways if w not in named]
+    saving = [o for o, _ in missing if o != "damage_option"]
+    save = None if seed.retaliation is None else seed.retaliation.target_save
+    if saving and save is None:
+        raise _refuse(
+            RefusalKind.MISSING_STATE,
+            f"{seed.check_label!r}: a Retaliation's judgment states target_save, "
+            "the creature's own save if they Shove or Grapple it instead",
+        )
+    push = grapple.option_rule(index, grapple.SHOVE).push_ft if saving else None
+    scene = sel.model_dump(include=_COPIED)
+    return [
+        seed.model_copy(
+            update={
+                "weapon_attack": WeaponAttackSelection.model_validate(
+                    {
+                        **scene,
+                        "weapon_item_id": None,
+                        "unarmed_strike": option,
+                        "shove_outcome": outcome,
+                        "push_ft": push if outcome == "push" else None,
+                        "save_ability": None if option == "damage_option" else save,
+                    }
+                )
+            }
+        )
+        for option, outcome in missing
+    ]
 
 
 def _unseen(index: AuthorityIndex, component: str, state: AdvantageState) -> str:
@@ -722,17 +888,30 @@ def trigger(
     return Trigger(trigger_id=f"{PREFIX}{source}:{start}")
 
 
+ASKED = (
+    "You took damage from a creature within 5 feet of you. Use your "
+    "Reaction to make one melee attack against it (Retaliation)?"
+)
+#: Said only where the binding leaves the Unarmed Strike's Grapple and Shove
+#: untyped; a question stored with it on a typed binding still replays.
+UNTYPED_WAYS = " An Unarmed Strike's Grapple and Shove can't be resolved here yet."
+
+
+def reproduces(stored: str, built: str) -> bool:
+    """Whether a stored Retaliation question's *stored* prompt is *built*,
+    as asked now or as asked before the typed Grapple and Shove dropped
+    :data:`UNTYPED_WAYS`."""
+    return stored == built or (built == ASKED and stored == ASKED + UNTYPED_WAYS)
+
+
 def request(actor: TurnCharacter, weapons: Sequence[str]) -> DecisionRequest:
     """The player's question: one option per offered means (their own
     weapon, or an Unarmed Strike), and letting it go. It never names the
     source or carries the GameMaster's judgment."""
+    typed_ways = actor.index is not None and len(_ways(actor.index, 1)) > 1
     return DecisionRequest(
         decider=("character", str(actor.subject_id)),
-        prompt=(
-            "You took damage from a creature within 5 feet of you. Use your "
-            "Reaction to make one melee attack against it (Retaliation)? An "
-            "Unarmed Strike's Grapple and Shove can't be resolved here yet."
-        ),
+        prompt=ASKED + ("" if typed_ways else UNTYPED_WAYS),
         options=(
             *(
                 DecisionOption(f"{TAKE}:{k}", f"Strike back with {weapon}", ())
@@ -751,7 +930,12 @@ def weapons(actor: TurnCharacter, offers: Sequence[RollProposal]) -> list[str]:
     for offer in offers:
         sel = offer.weapon_attack
         if sel is not None and sel.unarmed_strike is not None:
-            names.append("an Unarmed Strike (damage)")
+            names.append(
+                {
+                    "grapple_option": "an Unarmed Strike (Grapple)",
+                    "shove_option": f"an Unarmed Strike (Shove: {sel.shove_outcome})",
+                }.get(sel.unarmed_strike, "an Unarmed Strike (damage)")
+            )
             continue
         key = "weapon"
         if sel is not None and sel.weapon_item_id is not None:

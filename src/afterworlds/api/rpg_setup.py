@@ -39,11 +39,14 @@ _SHEET_LABELS = (
     ("background", "Background"),
     ("classes", "Classes"),
     ("ability_scores", "Ability scores"),
+    ("ability_score_method", "Ability score method"),
     ("hit_points", "Hit points"),
     ("alignment", "Alignment"),
     ("skill_proficiencies", "Skills"),
     ("languages", "Languages"),
     ("feats", "Feats"),
+    ("starting_equipment", "Starting equipment"),
+    ("gamemaster_grants", "Granted by the GM"),
     ("currency", "Currency"),
 )
 
@@ -137,7 +140,13 @@ def build_setup_view(session: Session, story_id: UUID) -> RpgSetupViewDTO:
             RpgCharacterCandidateDTO(
                 revision=candidate.revision,
                 path=candidate.path,
-                sheet=_sheet_rows(candidate.proposal),
+                sheet=_sheet_rows(
+                    {
+                        **candidate.proposal,
+                        "starting_equipment": candidate.starting_equipment,
+                        "gamemaster_grants": candidate.gamemaster_grants,
+                    }
+                ),
                 unresolved=candidate.unresolved,
                 problems=candidate.problems,
                 notes=candidate.notes,
@@ -146,6 +155,26 @@ def build_setup_view(session: Session, story_id: UUID) -> RpgSetupViewDTO:
                 heroic_inspiration_preference_offered=heroic,
                 relentless_endurance_preference_offered=endurance,
                 heroic_warrior_preference_offered=warrior,
+                sneak_attack_preference_offered=creating
+                and rpg_setup.sneak_attack_offered(
+                    session, setup.selected_package_uuid, candidate.proposal, now=now()
+                ),
+                uncanny_metabolism_preference_offered=creating
+                and rpg_setup.metabolism_offered(
+                    session, setup.selected_package_uuid, candidate.proposal, now=now()
+                ),
+                alert_preference_offered=creating
+                and rpg_setup.alert_offered(
+                    session, setup.selected_package_uuid, candidate.proposal, now=now()
+                ),
+                savage_attacker_preference_offered=creating
+                and rpg_setup.savage_offered(
+                    session, setup.selected_package_uuid, candidate.proposal, now=now()
+                ),
+                tactical_mind_preference_offered=creating
+                and rpg_setup.tactical_offered(
+                    session, setup.selected_package_uuid, candidate.proposal, now=now()
+                ),
                 base_armor_class_options=list(bases),
                 origin_choices=[
                     RpgGrantChoiceDTO(

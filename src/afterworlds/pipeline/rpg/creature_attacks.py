@@ -28,6 +28,8 @@ import json
 from collections import Counter
 from dataclasses import dataclass, field
 from itertools import product
+from typing import TYPE_CHECKING
+from uuid import UUID
 
 from afterworlds.ingestion.mechanical.representation import (
     AdvantageFact,
@@ -55,25 +57,32 @@ from afterworlds.ingestion.mechanical.representation import (
     TurnOwner,
     TurnWhich,
 )
-from afterworlds.models.dnd5e_state import TurnCoordination
+from afterworlds.models.dnd5e_state import GraspingPart, TurnCoordination
 from afterworlds.models.enums import ConditionVisibility, RollPurpose, RollVisibility
-from afterworlds.models.rpg import CreatureAttackSelection, RollProposal, SheetEffect
+from afterworlds.models.rpg import (
+    CreatureAttackSelection,
+    RollProposal,
+    SheetEffect,
+    SubjectRef,
+)
 from afterworlds.pipeline.rpg import (
     bystanders,
     creature_clauses,
     creature_effects,
     creature_types,
     familiars,
+    grasp,
+    hit_defense,
     hit_reactions,
     open_maximum,
     prose_holds,
     roster,
 )
 from afterworlds.pipeline.rpg.attacks import (
-    _SIGHT_LIGHT,
     _SIZES_UP_TO,
     _conditions,
     _Modifiers,
+    _sight,
     _size,
     creature_traits,
     subject_key,
@@ -113,6 +122,9 @@ from afterworlds.pipeline.rpg.reaction_choices import Answering
 from afterworlds.pipeline.rpg.saves import PreparedSave, RolledSave
 from afterworlds.pipeline.rpg.saves import prepare as prepare_save
 from afterworlds.pipeline.rpg.saves import roll as roll_save
+
+if TYPE_CHECKING:
+    from afterworlds.pipeline.rpg.species_traits import Benefit
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
     TurnCreature,
@@ -175,6 +187,15 @@ class PreparedCreatureAttack:
     exhaustion: int = 0
     #: The target's Parry, asked after the die (:func:`.hit_reactions.parried`).
     parry: Answering | None = None
+    #: A character target's defensive Reaction, asked after the damage dice
+    #: (#231 M2, :func:`.hit_defense.answer`).
+    defense: hit_defense.Plan | None = None
+    #: A Goliath target's Storm's Thunder, offered after the hit (#231 M2).
+    storm: Benefit | None = None
+    #: The grasping part a grappling entry holds with (#231 M2, :mod:`.grasp`).
+    grasping_part: GraspingPart | None = None
+    #: #231 M2 everyday: the attack's sight both ways (:mod:`.vision`).
+    sight: dict[str, object] | None = None
 
     @property
     def advantaged(self) -> bool:
@@ -205,6 +226,13 @@ class RolledCreatureAttack:
     #: Bystanders' Dark One's Blessing at the target's drop (#231 M1).
     blessing_effects: tuple[SheetEffect, ...] = ()
     blessings: tuple[dict[str, object], ...] = ()
+    #: The target's defensive Reaction answer (#231 M2, :mod:`.hit_defense`).
+    defense: hit_defense.Answered | None = None
+    #: The target's Storm's Thunder answer: its effects (the use and the
+    #: attacker's damage), record, and whether its Reaction was taken.
+    storm_effects: tuple[SheetEffect, ...] = ()
+    storm: dict[str, object] | None = None
+    storm_reacted: bool = False
 
     @property
     def total(self) -> int:
@@ -222,7 +250,20 @@ class RolledCreatureAttack:
             *(e for d in self.damage for e in d.effects),
             *self.rider_effects,
             *self.blessing_effects,
+            *(self.defense.effects if self.defense else ()),
+            *self.storm_effects,
         )
+
+    @property
+    def reactions_taken(self) -> tuple[SubjectRef, ...]:
+        """The defender whose Reaction its answer took (#231 M2)."""
+        if self.storm_reacted:
+            me = UUID(str(self.prepared.target.subject_id))
+            return (SubjectRef(kind="character", subject_id=me),)
+        if self.defense is None or self.defense.reacted is None:
+            return ()
+        kind, sid = self.defense.reacted
+        return (SubjectRef(kind=kind, subject_id=UUID(sid)),)  # type: ignore[arg-type]
 
     def provenance_json(self) -> str:
         p = self.prepared
@@ -249,6 +290,7 @@ class RolledCreatureAttack:
                 "advantage_sources": list(p.advantage_sources),
                 "disadvantage_sources": list(p.disadvantage_sources),
                 "automatic_critical": list(p.automatic_critical),
+                **({"sight": p.sight} if p.sight else {}),
                 "hit": self.hit,
                 "critical": self.critical,
                 "damage_rolls": list(self.damage_rolls),
@@ -262,6 +304,12 @@ class RolledCreatureAttack:
                     if self.blessings
                     else {}
                 ),
+                **(
+                    {"hit_defense": self.defense.record}
+                    if self.defense is not None and self.defense.record is not None
+                    else {}
+                ),
+                **({"storms_thunder": self.storm} if self.storm is not None else {}),
             },
             sort_keys=True,
         )
@@ -566,6 +614,22 @@ def _require_rage_kept(rider: Rider | None, target: TurnSubject, where: str) -> 
             f"{where}'s hit effect ends the target's Rage, and that end is not "
             "recorded by applying a condition",
         )
+    from afterworlds.pipeline.rpg import species_traits
+
+    if imposed and not species_traits.kept_through(target, imposed):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{where}'s hit effect ends the target's Draconic Flight, and that end "
+            "is not recorded by applying a condition",
+        )
+    from afterworlds.pipeline.rpg import channel_divinity
+
+    if imposed and not channel_divinity.kept_through(target, imposed):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{where}'s hit effect ends the target's Divine Sense, and that end "
+            "is not recorded by applying a condition",
+        )
 
 
 def _check_rider(
@@ -709,17 +773,12 @@ def prepare(
             f"active effect {unexecuted[0].source.record_key} can change this attack "
             "and is not executable here",
         )
-    if sel.attacker_light not in _SIGHT_LIGHT or sel.target_light not in _SIGHT_LIGHT:
-        raise _refuse(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            "sight in darkness or heavy obscurement depends on a sense's range and "
-            "is not executable here",
-        )
     if sel.cover == "total":
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
             "a target behind Total Cover can't be targeted",
         )
+    sight = _sight(attacker, target, sel)  # #231 M2 everyday: both ways
     fact = _attack_fact(attacker, sel.entry)
     index = attacker.index
 
@@ -768,9 +827,41 @@ def prepare(
         if close:
             mods.disadvantage.append("play.combat/close_combat")
 
-    _conditions(attacker, RollActor.SUBJECT, target, within_5_feet, mods)
-    _conditions(target, RollActor.AGAINST_SUBJECT, attacker, within_5_feet, mods)
+    _conditions(
+        attacker,
+        RollActor.SUBJECT,
+        target,
+        within_5_feet,
+        mods,
+        source_sight=proposal.source_sight,
+        # #231 M2 everyday: a hidden attacker
+        target_sees=sight.target_sees if sight else sel.target_sees_attacker,
+    )
+    _conditions(
+        target,
+        RollActor.AGAINST_SUBJECT,
+        attacker,
+        within_5_feet,
+        mods,
+        # #231 M2 everyday: a hidden target
+        target_sees=sight.attacker_sees if sight else sel.attacker_sees_target,
+    )
+    if sight is not None:
+        mods.advantage += sight.advantage
+        mods.disadvantage += sight.disadvantage
     _standing_traits(attacker, target, sel, mods, actor, subjects, melee)
+    from afterworlds.pipeline.rpg import riders
+
+    if riders.holds(target.stored.state, riders.RECKLESS) is not None:
+        # #231 M2: attack rolls against a reckless Barbarian have Advantage
+        # until the start of its next turn (the effect's end).
+        mods.advantage.append(f"{riders.RECKLESS}/reckless_attack")
+    from afterworlds.pipeline.rpg import dodge
+
+    # #231 M2 everyday: a Dodging target that sees the attacker.
+    dodged = dodge.against(target, attacker, proposal.hit_defense)
+    if dodged is not None:
+        mods.disadvantage.append(dodged)
     # Prose holds (#231 M1, WS-D); another holder's is the Turn's question.
     prose_holds.refuse_authority(attacker)
     prose_holds.refuse_contact(target, melee)
@@ -866,6 +957,7 @@ def prepare(
             within_5_feet=within_5_feet,
             retaliation=offered,
             kills_at_zero=hit_clauses.dies_at_zero,
+            hit_types=[t.damage_type for t in terms],
         )
 
     for term in terms:
@@ -903,6 +995,25 @@ def prepare(
         in_range=sel.auras_in_range,
         actor_id=actor.subject_id,
     )
+    # A character target's Uncanny Dodge or Deflect Attacks (#231 M2), asked
+    # after the damage dice; settled now, before any die.
+    defense = hit_defense.plan(
+        proposal,
+        target,
+        subjects,
+        melee=melee,
+        reaction_spent=gone,
+        damage_types=[t.damage_type for t in dealt if t.damage_type is not None],
+        attacker=attacker,
+        actor=actor,
+    )
+    from afterworlds.pipeline.rpg import species_traits
+
+    # A Goliath target's Storm's Thunder, asked after the hit (#231 M2);
+    # one Reaction: a planned defensive Reaction takes precedence at roll.
+    storm = species_traits.storm_plan(
+        target, attacker, fact, sel, subjects, actor, reaction_spent=gone
+    )
     rider_save = _check_rider(
         fact.hit_effect, attacker, target, fact.entry, fact.hit_damage, excluded
     )
@@ -916,6 +1027,8 @@ def prepare(
         damage_type = conditional.term.damage_type
         assert damage_type is not None
         check(damage_type)
+    everyone = {subject_key(s): s for s in (actor, *subjects.values())}
+    grasping = grasp.check(attacker, target, fact, sel, everyone.values())
     assert fact.attack_bonus is not None
     return PreparedCreatureAttack(
         selection=sel,
@@ -946,6 +1059,10 @@ def prepare(
         hidden=proposal.visibility is RollVisibility.HIDDEN,
         exhaustion=mods.exhaustion,
         parry=parry,
+        defense=defense,
+        storm=storm,
+        grasping_part=grasping,
+        sight=sight.record if sight else None,
     )
 
 
@@ -1108,6 +1225,8 @@ def _condition_effect(
         coordination,
         rider.escape_dc if rider is not None else None,
     )
+    if condition is ConditionKind.GRAPPLED and prepared.grasping_part is not None:
+        value["grasping_part"] = prepared.grasping_part.model_dump(mode="json")
     return SheetEffect(
         target=condition.value,
         operation="apply_condition",
@@ -1332,6 +1451,17 @@ def roll(
             amount += drawn.chosen + term.dice.modifier
         assert term.damage_type is not None
         parts.append((max(0, amount), term.damage_type))
+    # The target's Uncanny Dodge or Deflect Attacks, on the damage as rolled
+    # (#231 M2): its reduction comes before each part's responses.
+    answered = hit_defense.answer(
+        prepared.defense,
+        target,
+        dice,
+        parts,
+        label=f"{entry} attack",
+        light=prepared.selection.target_light,
+    )
+    parts = list(answered.parts)
     # One hit, one damage: every term together (responses per type).
     (first, first_type), *rest = parts
     result = take_damage(
@@ -1376,6 +1506,33 @@ def roll(
     effects, rider = _rider(prepared, target, dice, coordination)
     more, clauses = _clause_effects(prepared, target, result, coordination)
     effects += more
+    storm: tuple[tuple[SheetEffect, ...], dict[str, object] | None, bool] = (
+        (),
+        None,
+        False,
+    )
+    if prepared.storm is not None and isinstance(target, TurnCharacter):
+        from afterworlds.pipeline.rpg import species_traits
+
+        # After the hit's damage and its effect; not when its defensive
+        # Reaction was already taken on this hit (one Reaction).
+        storm = (
+            species_traits.storm_answer(
+                prepared.storm,
+                # As the hit effect left it (a rider can end its Reaction).
+                with_effects(
+                    target, [e for e in effects if e.subject_id == target.subject_id]
+                ),
+                prepared.attacker,
+                result,
+                dice,
+                reacted=hit_defense._taken_in_run(
+                    dice, ("character", str(target.subject_id))
+                ),
+            )
+            if answered.reacted is None
+            else ((), {"benefit": "storms_thunder", "result": "reaction_used"}, False)
+        )
     return RolledCreatureAttack(
         prepared,
         attack.raw_rolls,
@@ -1388,6 +1545,10 @@ def roll(
         rider,
         clauses,
         *blessing,
+        defense=answered,
+        storm_effects=storm[0],
+        storm=storm[1],
+        storm_reacted=storm[2],
     )
 
 

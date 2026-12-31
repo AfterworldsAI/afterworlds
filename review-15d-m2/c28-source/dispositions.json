@@ -1,0 +1,1319 @@
+{
+ "about": "Hand-reviewed disposition of each in-scope C27 component that has no extraction row, is not structured and carries no judgment code. Exact keys only (no wildcards), so a missing member stays visible. 'typed_mixed' is admitted only when every bound span longer than a heading is claimed by a C27 fact (checked).",
+ "components": {
+  "character_creation.level_advancement/ability_modifiers": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_creation.level_advancement/character_advancement": {
+   "disposition": "runtime_only",
+   "why": "P0-02: the subclass and level gains are admitted in advancement.py (REVIEWED_LEVELS/REVIEWED_SUBCLASSES) over typed progression entries; no C28 fact"
+  },
+  "character_creation.level_advancement/choose_class": {
+   "disposition": "runtime_only",
+   "why": "P0-02: the subclass and level gains are admitted in advancement.py (REVIEWED_LEVELS/REVIEWED_SUBCLASSES) over typed progression entries; no C28 fact"
+  },
+  "character_creation.level_advancement/class_features": {
+   "disposition": "runtime_only",
+   "why": "P0-02: the subclass and level gains are admitted in advancement.py (REVIEWED_LEVELS/REVIEWED_SUBCLASSES) over typed progression entries; no C28 fact"
+  },
+  "character_creation.level_advancement/hit_points_and_hit_point_dice": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_creation.level_advancement/proficiency_bonus": {
+   "disposition": "runtime_only",
+   "why": "P0-02: the subclass and level gains are admitted in advancement.py (REVIEWED_LEVELS/REVIEWED_SUBCLASSES) over typed progression entries; no C28 fact"
+  },
+  "character_creation.level_advancement/tiers_of_play": {
+   "disposition": "no_mechanical_clause",
+   "why": "subclass flavour or an intro sentence ('granting you these benefits', 'it follows these rules', 'Instead of using a weapon ...'); the mechanics sit in sibling components"
+  },
+  "character_creation.multiclassing/armor_class": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "character_creation.multiclassing/class_features": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "character_creation.multiclassing/experience_points": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "character_creation.multiclassing/extra_attack": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "character_creation.multiclassing/hit_point_dice": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "character_creation.multiclassing/hit_points": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "character_creation.multiclassing/multiclassing": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "character_creation.multiclassing/pact_magic": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "character_creation.multiclassing/prerequisites": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "character_creation.multiclassing/proficiencies": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "character_creation.multiclassing/proficiency_bonus": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "character_creation.multiclassing/spellcasting": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "character_creation.starting_at_higher_levels/creating_your_character": {
+   "disposition": "open_not_proposed",
+   "why": "runtime-status 'unknown': starting above level 1 was not traced; M2's playtest creates at level 1 and advances"
+  },
+  "character_origins.acolyte/ability_scores": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.acolyte/equipment": {
+   "disposition": "open_not_proposed",
+   "why": "background starting equipment is prose (m2-plan: 'Background starting equipment is prose'); creation loadout is M2 (inventory gear.loadout) and no C28 proposal types it"
+  },
+  "character_origins.acolyte/feat": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.acolyte/skill_proficiencies": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.acolyte/tool_proficiency": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.criminal/ability_scores": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.criminal/equipment": {
+   "disposition": "open_not_proposed",
+   "why": "background starting equipment is prose (m2-plan: 'Background starting equipment is prose'); creation loadout is M2 (inventory gear.loadout) and no C28 proposal types it"
+  },
+  "character_origins.criminal/feat": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.criminal/skill_proficiencies": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.criminal/tool_proficiency": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.dragonborn/creature_type": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.dragonborn/damage_resistance": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.dragonborn/draconic_ancestry": {
+   "disposition": "open_not_proposed",
+   "why": "the ancestry table fixes Breath Weapon's and Damage Resistance's damage type (P2-06 dependency); prose, not in P2-06's components"
+  },
+  "character_origins.dragonborn/speed": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.dwarf/creature_type": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.dwarf/dwarven_resilience": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.dwarf/dwarven_toughness": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.dwarf/speed": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.elf/creature_type": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.elf/elven_lineage": {
+   "disposition": "m3_casting",
+   "why": "P3-03: the lineage/legacy spells at 3 and 5 are cast in M3; their typed speed/resistance facts are C27's. M2 admits the levels and records the grant (P0-02 runtime, no new fact)"
+  },
+  "character_origins.elf/keen_senses": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.elf/speed": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.elf/trance": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.gnome/creature_type": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.gnome/gnomish_lineage": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "character_origins.gnome/speed": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.goliath/creature_type": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.goliath/speed": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.halfling/creature_type": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.halfling/luck": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.halfling/speed": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.human/creature_type": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.human/resourceful": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.human/skillful": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.human/speed": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.human/versatile": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.orc/creature_type": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.orc/relentless_endurance": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.orc/speed": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.sage/ability_scores": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.sage/equipment": {
+   "disposition": "open_not_proposed",
+   "why": "background starting equipment is prose (m2-plan: 'Background starting equipment is prose'); creation loadout is M2 (inventory gear.loadout) and no C28 proposal types it"
+  },
+  "character_origins.sage/feat": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.sage/skill_proficiencies": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.sage/tool_proficiency": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.soldier/ability_scores": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.soldier/equipment": {
+   "disposition": "open_not_proposed",
+   "why": "background starting equipment is prose (m2-plan: 'Background starting equipment is prose'); creation loadout is M2 (inventory gear.loadout) and no C28 proposal types it"
+  },
+  "character_origins.soldier/feat": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.soldier/skill_proficiencies": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.soldier/tool_proficiency": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.tiefling/creature_type": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "character_origins.tiefling/fiendish_legacy": {
+   "disposition": "m3_casting",
+   "why": "P3-03: the lineage/legacy spells at 3 and 5 are cast in M3; their typed speed/resistance facts are C27's. M2 admits the levels and records the grant (P0-02 runtime, no new fact)"
+  },
+  "character_origins.tiefling/otherworldly_presence": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "character_origins.tiefling/speed": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.barbarian.ability_score_improvement/ability_score_improvement": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.barbarian.barbarian_subclass/barbarian_subclass": {
+   "disposition": "runtime_only",
+   "why": "P0-02: the subclass and level gains are admitted in advancement.py (REVIEWED_LEVELS/REVIEWED_SUBCLASSES) over typed progression entries; no C28 fact"
+  },
+  "classes.barbarian.danger_sense/danger_sense": {
+   "disposition": "executes_today",
+   "runtime_status": "barbarian.danger_sense",
+   "why": "authority lane runtime-status: executes; C27 facts claim every non-heading bound span"
+  },
+  "classes.barbarian.fast_movement/fast_movement": {
+   "disposition": "executes_today",
+   "runtime_status": "speed_features",
+   "why": "authority lane runtime-status: executes; C27 facts claim every non-heading bound span"
+  },
+  "classes.barbarian.path_of_the_berserker/path_of_the_berserker": {
+   "disposition": "no_mechanical_clause",
+   "why": "subclass flavour or an intro sentence ('granting you these benefits', 'it follows these rules', 'Instead of using a weapon ...'); the mechanics sit in sibling components"
+  },
+  "classes.barbarian.primal_knowledge/primal_knowledge": {
+   "disposition": "executes_today",
+   "runtime_status": "barbarian.primal_knowledge",
+   "why": "authority lane runtime-status: executes; C27 facts claim every non-heading bound span"
+  },
+  "classes.barbarian.rage/damage_resistance": {
+   "disposition": "executes_today",
+   "runtime_status": "barbarian.rage",
+   "why": "authority lane runtime-status: executes; C27 facts claim every non-heading bound span"
+  },
+  "classes.barbarian.rage/duration": {
+   "disposition": "executes_today",
+   "runtime_status": "barbarian.rage",
+   "why": "authority lane runtime-status: executes; C27 facts claim every non-heading bound span"
+  },
+  "classes.barbarian.rage/no_concentration_or_spells": {
+   "disposition": "executes_today",
+   "runtime_status": "barbarian.rage",
+   "why": "authority lane runtime-status: executes; C27 facts claim every non-heading bound span"
+  },
+  "classes.barbarian.rage/rage": {
+   "disposition": "executes_today",
+   "runtime_status": "barbarian.rage",
+   "why": "Operation.RAGE executes; the one unclaimed span (48) is the intro 'While active, your Rage follows the rules below.'"
+  },
+  "classes.barbarian.rage/rage_damage": {
+   "disposition": "executes_today",
+   "runtime_status": "barbarian.rage",
+   "why": "authority lane runtime-status: executes; C27 facts claim every non-heading bound span"
+  },
+  "classes.barbarian.rage/strength_advantage": {
+   "disposition": "executes_today",
+   "runtime_status": "barbarian.rage",
+   "why": "authority lane runtime-status: executes; C27 facts claim every non-heading bound span"
+  },
+  "classes.barbarian.unarmored_defense/unarmored_defense": {
+   "disposition": "executes_today",
+   "runtime_status": "unarmored_defense",
+   "why": "authority lane runtime-status: executes; C27 facts claim every non-heading bound span"
+  },
+  "classes.barbarian.weapon_mastery/weapon_mastery": {
+   "disposition": "open_not_proposed",
+   "why": "weapon_mastery_choice is typed and the masteries execute, but the 'whenever you finish a Long Rest ... change' paragraph is an unclaimed bound span: the rest-time swap has no C28 proposal (P1-07 lists no rest-benefit choice)"
+  },
+  "classes.barbarian/as_a_level_1_character": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "classes.barbarian/class_features": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "classes.barbarian/core_traits": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.barbarian/progression": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.fighter.ability_score_improvement/ability_score_improvement": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.fighter.champion/champion": {
+   "disposition": "no_mechanical_clause",
+   "why": "subclass flavour or an intro sentence ('granting you these benefits', 'it follows these rules', 'Instead of using a weapon ...'); the mechanics sit in sibling components"
+  },
+  "classes.fighter.fighter_subclass/fighter_subclass": {
+   "disposition": "runtime_only",
+   "why": "P0-02: the subclass and level gains are admitted in advancement.py (REVIEWED_LEVELS/REVIEWED_SUBCLASSES) over typed progression entries; no C28 fact"
+  },
+  "classes.fighter.fighting_style/fighting_style": {
+   "disposition": "executes_today",
+   "runtime_status": "fighting_style_feats",
+   "why": "authority lane runtime-status: executes; C27 facts claim every non-heading bound span"
+  },
+  "classes.fighter.weapon_mastery/weapon_mastery": {
+   "disposition": "open_not_proposed",
+   "why": "weapon_mastery_choice is typed and the masteries execute, but the 'whenever you finish a Long Rest ... change' paragraph is an unclaimed bound span: the rest-time swap has no C28 proposal (P1-07 lists no rest-benefit choice)"
+  },
+  "classes.fighter/as_a_level_1_character": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "classes.fighter/class_features": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "classes.fighter/core_traits": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.fighter/progression": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.monk.ability_score_improvement/ability_score_improvement": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.monk.monk_subclass/monk_subclass": {
+   "disposition": "runtime_only",
+   "why": "P0-02: the subclass and level gains are admitted in advancement.py (REVIEWED_LEVELS/REVIEWED_SUBCLASSES) over typed progression entries; no C28 fact"
+  },
+  "classes.monk.slow_fall/slow_fall": {
+   "disposition": "executes_today",
+   "runtime_status": "monk.slow_fall",
+   "why": "authority lane runtime-status: executes; C27 facts claim every non-heading bound span"
+  },
+  "classes.monk.unarmored_defense/unarmored_defense": {
+   "disposition": "executes_today",
+   "runtime_status": "unarmored_defense",
+   "why": "authority lane runtime-status: executes (entry lists the record)"
+  },
+  "classes.monk.unarmored_movement/unarmored_movement": {
+   "disposition": "executes_today",
+   "runtime_status": "speed_features",
+   "why": "authority lane runtime-status: executes; C27 facts claim every non-heading bound span"
+  },
+  "classes.monk.warrior_of_the_open_hand/warrior_of_the_open_hand": {
+   "disposition": "no_mechanical_clause",
+   "why": "subclass flavour or an intro sentence ('granting you these benefits', 'it follows these rules', 'Instead of using a weapon ...'); the mechanics sit in sibling components"
+  },
+  "classes.monk/as_a_level_1_character": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "classes.monk/class_features": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "classes.monk/core_traits": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.paladin.ability_score_improvement/ability_score_improvement": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.paladin.faithful_steed/faithful_steed": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin.fighting_style/blessed_warrior": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin.fighting_style/fighting_style": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.paladin.oath_of_devotion.oath_of_devotion_spells/oath_of_devotion_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin.oath_of_devotion/oath_of_devotion": {
+   "disposition": "no_mechanical_clause",
+   "why": "subclass flavour or an intro sentence ('granting you these benefits', 'it follows these rules', 'Instead of using a weapon ...'); the mechanics sit in sibling components"
+  },
+  "classes.paladin.paladin_subclass/paladin_subclass": {
+   "disposition": "runtime_only",
+   "why": "P0-02: the subclass and level gains are admitted in advancement.py (REVIEWED_LEVELS/REVIEWED_SUBCLASSES) over typed progression entries; no C28 fact"
+  },
+  "classes.paladin.paladins_smite/paladins_smite": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin.spellcasting/changing_your_prepared_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin.spellcasting/prepared_spells_of_level_1": {
+   "disposition": "open_not_proposed",
+   "why": "inventory lane split (m2-scope-findings.md:127): the sheet half is M2 (count by level, list membership, always-prepared grants not counted). The count is typed in progression; list-membership authority was not traced here and no C28 proposal covers it"
+  },
+  "classes.paladin.spellcasting/spell_slots": {
+   "disposition": "typed_elsewhere",
+   "why": "the slot levels that exist are typed as spell_slot_progression on classes.{paladin,ranger}/progression; casting with them is M3"
+  },
+  "classes.paladin.spellcasting/spellcasting": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin.spellcasting/spellcasting_ability": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin.spellcasting/spellcasting_focus": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin.weapon_mastery/weapon_mastery": {
+   "disposition": "open_not_proposed",
+   "why": "weapon_mastery_choice is typed and the masteries execute, but the 'whenever you finish a Long Rest ... change' paragraph is an unclaimed bound span: the rest-time swap has no C28 proposal (P1-07 lists no rest-benefit choice)"
+  },
+  "classes.paladin/as_a_level_1_character": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "classes.paladin/class_features": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "classes.paladin/core_traits": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.paladin/level_1_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin/level_2_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin/level_3_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin/level_4_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin/level_5_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.paladin/progression": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.paladin/spell_list": {
+   "disposition": "open_not_proposed",
+   "why": "inventory lane split (m2-scope-findings.md:127): the sheet half is M2 (count by level, list membership, always-prepared grants not counted). The count is typed in progression; list-membership authority was not traced here and no C28 proposal covers it"
+  },
+  "classes.ranger.ability_score_improvement/ability_score_improvement": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.ranger.deft_explorer/deft_explorer": {
+   "disposition": "no_mechanical_clause",
+   "why": "subclass flavour or an intro sentence ('granting you these benefits', 'it follows these rules', 'Instead of using a weapon ...'); the mechanics sit in sibling components"
+  },
+  "classes.ranger.deft_explorer/expertise": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.ranger.deft_explorer/languages": {
+   "disposition": "open_not_proposed",
+   "why": "a language grant and choice recorded at the gain; no typed language vocabulary in C27 and no C28 proposal. Play use is the GameMaster's (communication)"
+  },
+  "classes.ranger.favored_enemy/favored_enemy": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.ranger.fighting_style/druidic_warrior": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.ranger.fighting_style/fighting_style": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.ranger.hunter.hunters_lore/hunters_lore": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.ranger.hunter/hunter": {
+   "disposition": "no_mechanical_clause",
+   "why": "subclass flavour or an intro sentence ('granting you these benefits', 'it follows these rules', 'Instead of using a weapon ...'); the mechanics sit in sibling components"
+  },
+  "classes.ranger.ranger_subclass/ranger_subclass": {
+   "disposition": "runtime_only",
+   "why": "P0-02: the subclass and level gains are admitted in advancement.py (REVIEWED_LEVELS/REVIEWED_SUBCLASSES) over typed progression entries; no C28 fact"
+  },
+  "classes.ranger.spellcasting/changing_your_prepared_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.ranger.spellcasting/prepared_spells_of_level_1": {
+   "disposition": "open_not_proposed",
+   "why": "inventory lane split (m2-scope-findings.md:127): the sheet half is M2 (count by level, list membership, always-prepared grants not counted). The count is typed in progression; list-membership authority was not traced here and no C28 proposal covers it"
+  },
+  "classes.ranger.spellcasting/spell_slots": {
+   "disposition": "typed_elsewhere",
+   "why": "the slot levels that exist are typed as spell_slot_progression on classes.{paladin,ranger}/progression; casting with them is M3"
+  },
+  "classes.ranger.spellcasting/spellcasting": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.ranger.spellcasting/spellcasting_ability": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.ranger.spellcasting/spellcasting_focus": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.ranger.weapon_mastery/weapon_mastery": {
+   "disposition": "open_not_proposed",
+   "why": "weapon_mastery_choice is typed and the masteries execute, but the 'whenever you finish a Long Rest ... change' paragraph is an unclaimed bound span: the rest-time swap has no C28 proposal (P1-07 lists no rest-benefit choice)"
+  },
+  "classes.ranger/as_a_level_1_character": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "classes.ranger/class_features": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "classes.ranger/core_traits": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.ranger/level_1_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.ranger/level_2_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.ranger/level_3_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.ranger/level_4_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.ranger/level_5_spells": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "classes.ranger/progression": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.ranger/spell_list": {
+   "disposition": "open_not_proposed",
+   "why": "inventory lane split (m2-scope-findings.md:127): the sheet half is M2 (count by level, list membership, always-prepared grants not counted). The count is typed in progression; list-membership authority was not traced here and no C28 proposal covers it"
+  },
+  "classes.rogue.ability_score_improvement/ability_score_improvement": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.rogue.expertise/expertise": {
+   "disposition": "m4_or_later",
+   "why": "multiclassing is M4 (#231 milestone 4); Rogue's level-6 Expertise is the only unclaimed span of classes.rogue.expertise"
+  },
+  "classes.rogue.rogue_subclass/rogue_subclass": {
+   "disposition": "runtime_only",
+   "why": "P0-02: the subclass and level gains are admitted in advancement.py (REVIEWED_LEVELS/REVIEWED_SUBCLASSES) over typed progression entries; no C28 fact"
+  },
+  "classes.rogue.thief.second_story_work/climber": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "classes.rogue.thief.second_story_work/second_story_work": {
+   "disposition": "no_mechanical_clause",
+   "why": "subclass flavour or an intro sentence ('granting you these benefits', 'it follows these rules', 'Instead of using a weapon ...'); the mechanics sit in sibling components"
+  },
+  "classes.rogue.thief/thief": {
+   "disposition": "no_mechanical_clause",
+   "why": "subclass flavour or an intro sentence ('granting you these benefits', 'it follows these rules', 'Instead of using a weapon ...'); the mechanics sit in sibling components"
+  },
+  "classes.rogue.thieves_cant/thieves_cant": {
+   "disposition": "open_not_proposed",
+   "why": "a language grant and choice recorded at the gain; no typed language vocabulary in C27 and no C28 proposal. Play use is the GameMaster's (communication)"
+  },
+  "classes.rogue.weapon_mastery/weapon_mastery": {
+   "disposition": "open_not_proposed",
+   "why": "weapon_mastery_choice is typed and the masteries execute, but the 'whenever you finish a Long Rest ... change' paragraph is an unclaimed bound span: the rest-time swap has no C28 proposal (P1-07 lists no rest-benefit choice)"
+  },
+  "classes.rogue/as_a_level_1_character": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "classes.rogue/class_features": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "classes.rogue/core_traits": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "equipment.adventuring_gear.acid/acid": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.alchemists_fire/alchemists_fire": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.antitoxin/antitoxin": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.arcane_focus/arcane_focus": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "equipment.adventuring_gear.arrows/arrows": {
+   "disposition": "reference_only",
+   "why": "ammunition_supply is typed and expenditure executes; the two unclaimed shared spans are the Ammunition entry's description and storage (equipment.md:778), not a rule. Recovery after a fight stays the existing manifest exclusion"
+  },
+  "equipment.adventuring_gear.backpack/backpack": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.ball_bearings/ball_bearings": {
+   "disposition": "open_not_proposed",
+   "why": "inventory lane gear.m2-use (m2-scope-findings.md:101): a package item with an everyday action, check or attack in M2; prose and absent from P1-P3"
+  },
+  "equipment.adventuring_gear.barrel/barrel": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.basket/basket": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.bell/bell": {
+   "disposition": "open_not_proposed",
+   "why": "inventory lane gear.m2-use (m2-scope-findings.md:101): a package item with an everyday action, check or attack in M2; prose and absent from P1-P3"
+  },
+  "equipment.adventuring_gear.block_and_tackle/block_and_tackle": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.bolts/bolts": {
+   "disposition": "reference_only",
+   "why": "ammunition_supply is typed and expenditure executes; the two unclaimed shared spans are the Ammunition entry's description and storage (equipment.md:778), not a rule. Recovery after a fight stays the existing manifest exclusion"
+  },
+  "equipment.adventuring_gear.book/book": {
+   "disposition": "open_not_proposed",
+   "why": "inventory lane gear.m2-use (m2-scope-findings.md:101): a package item with an everyday action, check or attack in M2; prose and absent from P1-P3"
+  },
+  "equipment.adventuring_gear.bottle_glass/bottle_glass": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.bullets_firearm/bullets_firearm": {
+   "disposition": "reference_only",
+   "why": "ammunition_supply is typed and expenditure executes; the two unclaimed shared spans are the Ammunition entry's description and storage (equipment.md:778), not a rule. Recovery after a fight stays the existing manifest exclusion"
+  },
+  "equipment.adventuring_gear.bullets_sling/bullets_sling": {
+   "disposition": "reference_only",
+   "why": "ammunition_supply is typed and expenditure executes; the two unclaimed shared spans are the Ammunition entry's description and storage (equipment.md:778), not a rule. Recovery after a fight stays the existing manifest exclusion"
+  },
+  "equipment.adventuring_gear.burglars_pack/burglars_pack": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.caltrops/caltrops": {
+   "disposition": "open_not_proposed",
+   "why": "inventory lane gear.m2-use (m2-scope-findings.md:101): a package item with an everyday action, check or attack in M2; prose and absent from P1-P3"
+  },
+  "equipment.adventuring_gear.climbers_kit/climbers_kit": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.clothes_travelers/clothes_travelers": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.component_pouch/component_pouch": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "equipment.adventuring_gear.costume/costume": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.crowbar/crowbar": {
+   "disposition": "open_not_proposed",
+   "why": "inventory lane gear.m2-use (m2-scope-findings.md:101): a package item with an everyday action, check or attack in M2; prose and absent from P1-P3"
+  },
+  "equipment.adventuring_gear.druidic_focus/druidic_focus": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "equipment.adventuring_gear.dungeoneers_pack/dungeoneers_pack": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.entertainers_pack/entertainers_pack": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.explorers_pack/explorers_pack": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.grappling_hook/grappling_hook": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.holy_symbol/holy_symbol": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "equipment.adventuring_gear.holy_water/holy_water": {
+   "disposition": "open_not_proposed",
+   "why": "inventory lane gear.m2-use (m2-scope-findings.md:101): a package item with an everyday action, check or attack in M2; prose and absent from P1-P3"
+  },
+  "equipment.adventuring_gear.ink/ink": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.jug/jug": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.lantern_bullseye/lantern_bullseye": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.map/map": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.mirror/mirror": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.needles/needles": {
+   "disposition": "reference_only",
+   "why": "ammunition_supply is typed and expenditure executes; the two unclaimed shared spans are the Ammunition entry's description and storage (equipment.md:778), not a rule. Recovery after a fight stays the existing manifest exclusion"
+  },
+  "equipment.adventuring_gear.net/net": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.parchment/parchment": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.poison_basic/poison_basic": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.pole/pole": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.potion_of_healing/magic_items_table": {
+   "disposition": "reference_only",
+   "why": "the Magic Items category table naming Potion of Healing as the Potions example; no mechanic"
+  },
+  "equipment.adventuring_gear.pouch/pouch": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.priests_pack/priests_pack": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.quiver/quiver": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.rations/rations": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane S-survival-gear: loadout in M2, malnutrition and dehydration M4"
+  },
+  "equipment.adventuring_gear.robe/robe": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.rope/rope": {
+   "disposition": "open_not_proposed",
+   "why": "inventory lane gear.m2-use (m2-scope-findings.md:101): a package item with an everyday action, check or attack in M2; prose and absent from P1-P3"
+  },
+  "equipment.adventuring_gear.sack/sack": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.scholars_pack/scholars_pack": {
+   "disposition": "loadout_only",
+   "why": "inventory lane gear.loadout: capacity, cost and weight on the sheet only; no play effect to extract"
+  },
+  "equipment.adventuring_gear.spell_scroll/magic_items_table": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "equipment.adventuring_gear.spell_scroll/spell_scroll": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "equipment.adventuring_gear.spikes_iron/spikes_iron": {
+   "disposition": "m4_or_later",
+   "why": "inventory lane gear-goods (m2-scope-findings.md:106): no M2 package holds it and no M2 path uses its effect; its purchase/loadout share is S-creation-purchase"
+  },
+  "equipment.adventuring_gear.torch/torch": {
+   "disposition": "open_not_proposed",
+   "why": "inventory lane gear.m2-use (m2-scope-findings.md:101): a package item with an everyday action, check or attack in M2; prose and absent from P1-P3"
+  },
+  "equipment.adventuring_gear.wand/wand": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "feats.ability_score_improvement/ability_score_improvement": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.ability_score_improvement/category": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.ability_score_improvement/repeatable": {
+   "disposition": "open_not_proposed",
+   "why": "'Repeatable' decides sheet legality (Skilled twice through Human Versatile plus a background, ASI at 4 then later levels); prose, no proposal"
+  },
+  "feats.alert/category": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.archery/archery": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.archery/category": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.defense/category": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.defense/defense": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.grappler/ability_score_increase": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.grappler/category": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.great_weapon_fighting/category": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.great_weapon_fighting/great_weapon_fighting": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.magic_initiate/category": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "feats.magic_initiate/level_1_spell": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "feats.magic_initiate/repeatable": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "feats.magic_initiate/spell_change": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "feats.magic_initiate/two_cantrips": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "feats.savage_attacker/category": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.skilled/category": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.skilled/repeatable": {
+   "disposition": "open_not_proposed",
+   "why": "'Repeatable' decides sheet legality (Skilled twice through Human Versatile plus a background, ASI at 4 then later levels); prose, no proposal"
+  },
+  "feats.skilled/skilled": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.two_weapon_fighting/category": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "feats.two_weapon_fighting/two_weapon_fighting": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.attack/attack_roll": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.attack/equipping_scope": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "glossary.attack/moving_between_attacks": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.bonus_action/bonus_action": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "glossary.dash/special_speed": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.dead/exhaustion_on_revival": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.dead/returning_to_life": {
+   "disposition": "m3_casting",
+   "why": "casting, spell grants or casting gear use: M3 (#231 milestone 3; P3-01). Casting gear's loadout share is the inventory lane's S-casting-gear"
+  },
+  "glossary.grappled/attacks_affected": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.grappling/grapple_basis": {
+   "disposition": "no_mechanical_clause",
+   "why": "subclass flavour or an intro sentence ('granting you these benefits', 'it follows these rules', 'Instead of using a weapon ...'); the mechanics sit in sibling components"
+  },
+  "glossary.healing/healing": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "glossary.heroic_inspiration/gaining_it_again": {
+   "disposition": "typed_elsewhere",
+   "why": "the glossary restates play.d20_tests: die_reroll + resource_expenditure (play.d20_tests/heroic_inspiration) and heroic_inspiration_limit (play.d20_tests/only_one_heroic_inspiration); M1 executes the expenditure"
+  },
+  "glossary.heroic_inspiration/heroic_inspiration": {
+   "disposition": "typed_elsewhere",
+   "why": "the glossary restates play.d20_tests: die_reroll + resource_expenditure (play.d20_tests/heroic_inspiration) and heroic_inspiration_limit (play.d20_tests/only_one_heroic_inspiration); M1 executes the expenditure"
+  },
+  "glossary.hide/discern_sight": {
+   "disposition": "open_not_proposed",
+   "why": "Hide's Invisible outcome and 'can you see it' rely on these sight clauses (#211 sight); prose, not in P2-02's components"
+  },
+  "glossary.hide/hidden": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.hide/stop_hiding": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.hit_point_dice/hit_point_dice": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "glossary.improvised_weapons/improvised_weapons": {
+   "disposition": "open_not_proposed",
+   "why": "defines when an object or a misused weapon counts as improvised (contextual); grouped with the improvised proficiency and range rules"
+  },
+  "glossary.improvised_weapons/proficiency": {
+   "disposition": "open_not_proposed",
+   "why": "fixed rules of an everyday improvised attack (no Proficiency Bonus; 20/60 thrown); the 1d4 type and weapon equivalence are the GameMaster's (judgment components)"
+  },
+  "glossary.improvised_weapons/range": {
+   "disposition": "open_not_proposed",
+   "why": "fixed rules of an everyday improvised attack (no Proficiency Bonus; 20/60 thrown); the 1d4 type and weapon equivalence are the GameMaster's (judgment components)"
+  },
+  "glossary.invisible/attacks_affected": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.invisible/concealed": {
+   "disposition": "open_not_proposed",
+   "why": "Hide's Invisible outcome and 'can you see it' rely on these sight clauses (#211 sight); prose, not in P2-02's components"
+  },
+  "glossary.long_rest/frequency": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.long_rest/interruptions": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.long_rest/long_rest": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.long_rest/resuming": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.long_rest/sleep": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.long_rest/starting": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.opportunity_attacks/opportunity_attack": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.reaction/reaction": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "glossary.ready/readied_reaction": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.ready/readied_spell": {
+   "disposition": "m3_casting",
+   "why": "readying a spell is casting (M3); its facts are typed"
+  },
+  "glossary.ready/trigger_and_response": {
+   "disposition": "runtime_only",
+   "why": "the ready operation executes (manifest); trigger_resolution is structured on the same record"
+  },
+  "glossary.search/search_skills": {
+   "disposition": "open_not_proposed",
+   "why": "runtime-status actions.no_operation (gap): no Search/Study operation; the check itself is a judgment component (search_check, study_check) that can roll through difficulty_check. Not a C28 data need"
+  },
+  "glossary.short_rest/interruptions": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.short_rest/short_rest": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.short_rest/starting": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.study/study_skills": {
+   "disposition": "open_not_proposed",
+   "why": "runtime-status actions.no_operation (gap): no Search/Study operation; the check itself is a judgment component (search_check, study_check) that can roll through difficulty_check. Not a C28 data need"
+  },
+  "glossary.temporary_hit_points/buffer": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "glossary.unarmed_strike/damage_option": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.unarmed_strike/definition": {
+   "disposition": "no_mechanical_clause",
+   "why": "subclass flavour or an intro sentence ('granting you these benefits', 'it follows these rules', 'Instead of using a weapon ...'); the mechanics sit in sibling components"
+  },
+  "glossary.unarmed_strike/effect_choice": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "glossary.utilize/object_interaction": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.actions/bonus_action_timing": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.actions/bonus_actions": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.actions/main_actions": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.actions/one_bonus_action": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "play.actions/one_reaction": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.actions/one_thing_at_a_time": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.actions/reaction_timing": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.actions/reactions": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.damage_and_healing/bloodied": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "play.damage_and_healing/critical_hits": {
+   "disposition": "reference_only",
+   "why": "unclaimed span is the Sneak Attack example sentence; critical_damage on this component already doubles every damage die of the attack (readiness R-SA)"
+  },
+  "play.damage_and_healing/damage_at_0_hit_points": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "play.damage_and_healing/damage_rolls": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.damage_and_healing/damage_types": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.damage_and_healing/death_saving_throws": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.damage_and_healing/falling_unconscious": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "play.damage_and_healing/half_damage": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "play.damage_and_healing/healing_sources": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "play.damage_and_healing/hit_point_maximum_of_0": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "play.damage_and_healing/hit_points": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.damage_and_healing/immunity": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.damage_and_healing/knocking_out": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "play.damage_and_healing/lost_first": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "play.damage_and_healing/massive_damage": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "play.damage_and_healing/multiple_targets": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.damage_and_healing/no_stacking": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.damage_and_healing/order_of_application": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.damage_and_healing/receiving_healing": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "play.damage_and_healing/resistance_and_vulnerability": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.damage_and_healing/resting": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "play.damage_and_healing/stabilizing": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "play.damage_and_healing/stable": {
+   "disposition": "typed_mixed",
+   "why": "C27 facts claim every bound span longer than a heading (admission: provenance), so no untyped clause remains to extract"
+  },
+  "play.damage_and_healing/temporary_hit_points": {
+   "disposition": "reference_only",
+   "why": "a pointer or definition whose rule is stated elsewhere (core traits/progression, short_rest/benefits, play.damage_and_healing Temporary Hit Points rows, receiving_healing); Bloodied has no effect of its own and no M2 martial feature keys off it"
+  },
+  "play.proficiency.proficiency_bonus/d20_test_application": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  },
+  "play.proficiency.proficiency_bonus/proficiency_bonus": {
+   "disposition": "runtime_only",
+   "why": "general turn, damage and proficiency rules the runtime already owns (economy, defense, damage, death saves; C27 kept glossary.reaction prose by decision). Not re-traced here; any M2 gap they hide surfaces through the operation that consumes them"
+  }
+ }
+}

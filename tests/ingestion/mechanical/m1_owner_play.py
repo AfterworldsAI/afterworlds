@@ -379,7 +379,7 @@ class Playtest:
             if seeded:
                 self.repair_grant(story, sheet)
             self.advance(story, hp)
-            self.check_fighter_2(story)
+            self.check_fighter_2(story, sheet)
             order = self.ape_fight(story, sheet)
             sidebar = self.s.visible(story)["character"]
             view = _sheet(self.s, story)
@@ -821,28 +821,108 @@ class Playtest:
         self.out(f"    At the fresh revision: {fresh.status_code} {detail}")
         self.check("300 XP does not reach level 3 (422)", fresh.status_code == 422)
 
-    def check_fighter_2(self, story: str) -> None:
-        self.step("8. The same Athletics check at Fighter 2 (Tactical Mind held)")
-        sheet_before = _sheet(self.s, story)
-        dice = len(self.thrown)
-        body = self.turn(
-            story,
-            {"rolls": [_athletics()]},
-            "I climb the broken gate again.",
-            [12],
-            refused=True,
+    def _second_wind(self, sheet: str) -> int:
+        """Second Wind uses expended, read from the store (Tactical Mind's)."""
+        counters = _stored(self.s, sheet).state.usage_counters or ()
+        return next(
+            c.expended
+            for c in counters
+            if c.counter_id == "classes.fighter:second_wind"
         )
-        if body is not None:
-            self.out(f"    Refused: {body['pipeline_error_summary']}")
-            self.check(
-                "refused naming Tactical Mind",
-                body["disposition"] == "pipeline_error"
-                and "classes.fighter.tactical_mind"
-                in str(body["pipeline_error_summary"]),
+
+    def check_fighter_2(self, story: str, sheet: str) -> None:
+        # M1 (C25-C27) refused this check naming Tactical Mind, before any
+        # die (the Runs below record it). Since C28 it plays: offered on the
+        # failure, after the d20 (#231 M2, ``pipeline/rpg/tactical.py``).
+        self.step("8. The same Athletics check at Fighter 2: Tactical Mind offered")
+        face = int(
+            self.choose(
+                "tactical-d10",
+                "d10 face for Tactical Mind (4 turns 11 into 15, DC 15)",
+                "4",
+                "[1-9]|10",
             )
-        self.check("no Turn", not self.delivered)
-        self.check("no die thrown", len(self.thrown) == dice)
-        self.check("sheet unchanged", _sheet(self.s, story) == sheet_before)
+        )
+        sheet_before = _sheet(self.s, story)
+        used = self._second_wind(sheet)
+        dice = len(self.thrown)
+        self.turn(
+            story, {"rolls": [_athletics()]}, "I climb the broken gate again.", [12]
+        )
+        resp = self.s.client.get(f"/api/stories/{story}/rpg/pending-interaction")
+        assert resp.status_code == 200, resp.text
+        asked = (resp.json().get("interaction") or {}).get("pending_decision") or {}
+        prompt = str(asked.get("prompt"))
+        self.out(f"    Asked: {prompt}")
+        self.check(
+            "the d20 alone thrown before the answer", self.thrown[dice:] == ["1d20"]
+        )
+        self.check(
+            "Tactical Mind offered, never the total or the DC",
+            "Tactical Mind" in prompt and "11" not in prompt and "15" not in prompt,
+        )
+        self.check(
+            "sheet unchanged before the answer", _sheet(self.s, story) == sheet_before
+        )
+        self.dice.other = face
+        if self.here("tactical-mind", "in the roll panel, choose Use Tactical Mind"):
+            options = {o["option_id"]: o for o in asked.get("options", ())}
+            pick = self.choose(
+                "tactical-mind", f"{prompt} [use] or [keep]?", "use", "use|keep"
+            )
+            resp = self.s.client.post(
+                f"/api/stories/{story}/rpg/decisions",
+                json={
+                    "decision_request_id": asked.get("decision_request_id"),
+                    "expected_decision_revision": asked.get("decision_revision"),
+                    "option_id": options[pick]["option_id"],
+                },
+            )
+            assert resp.status_code == 200, resp.text
+            ready = resp.json()
+            self.check(
+                "ready for narration",
+                ready["interaction_phase"] == "ready_for_narration",
+            )
+            seq = ready["sequence_id"]
+            resp = self.s.client.post(
+                f"/api/stories/{story}/rpg/sequences/{seq}/resume"
+            )
+            assert resp.status_code == 200, resp.text
+            if resp.json()["disposition"] != "delivered":
+                raise Halt(str(resp.json()["pipeline_error_summary"]))
+        self.dice.other = 2
+        lines = self.writer()
+        [record] = [
+            a["tactical_mind"]
+            for a in _audits(self.s, story, "difficulty_check")[-1:]
+            if "tactical_mind" in a
+        ] or [{}]
+        self.out(f"    Tactical Mind record: {record}")
+        if record.get("choice") != "use":
+            self.defaults = False  # the Owner kept the roll in the app
+        self.check(
+            "the d10 thrown on the answer", self.thrown[dice:] == ["1d20", "1d10"]
+        )
+        self.check(
+            "11 + 4 = 15 meets DC 15, chosen by the player",
+            (
+                record.get("total_before"),
+                record.get("bonus"),
+                record.get("total_after"),
+                record.get("dc"),
+                record.get("chosen_by"),
+            )
+            == (11, 4, 15, 15, "decision"),
+        )
+        self.check(
+            "Writer: rolled 15 vs DC 15, success",
+            any("rolled 15" in x and "DC 15" in x and "success" in x for x in lines),
+        )
+        self.check(
+            "one Second Wind use expended (stored)",
+            record.get("use_expended") is True and self._second_wind(sheet) == used + 1,
+        )
 
     def ape_fight(self, story: str, sheet: str) -> list[tuple[str, int]] | None:
         self.step("9. Fighter 2 fights a Giant Ape (also refused by the old roster)")

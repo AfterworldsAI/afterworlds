@@ -117,6 +117,9 @@ class MovePathDTO(BaseModel):
     dash: StrictBool = False
     disengage: StrictBool = False
     view_hash: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None = None
+    #: #231 M2: the token of a creature the character grapples, dragged
+    #: along this route (each foot then costs extra); the Sojourner's choice.
+    drag: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     schema_version: Literal[1] = 1
 
 
@@ -689,6 +692,22 @@ class RpgCharacterCandidateDTO(BaseModel):
     #: Whether Heroic Warrior's hidden-turn preference is offered (gained,
     #: its turn-start gain typed).
     heroic_warrior_preference_offered: bool = False
+    #: Whether Sneak Attack's hidden-hit preference is offered (gained and
+    #: typed, #231 M2), sent as ``sneak_attack_hidden_hit``.
+    sneak_attack_preference_offered: bool = False
+    #: Whether Uncanny Metabolism's hidden-Initiative preference is offered
+    #: (gained and typed, #231 M2), sent as
+    #: ``uncanny_metabolism_hidden_initiative``.
+    uncanny_metabolism_preference_offered: bool = False
+    #: Whether Tactical Mind's hidden failed-check preference is offered
+    #: (gained and typed, #231 M2), sent as ``tactical_mind_hidden_fail``.
+    tactical_mind_preference_offered: bool = False
+    #: Whether Alert's hidden-Initiative swap preference is offered (held and
+    #: typed, #231 M2), sent as ``alert_hidden_initiative``.
+    alert_preference_offered: bool = False
+    #: Whether Savage Attacker's hidden-hit preference is offered (held and
+    #: typed, #231 M2), sent as ``savage_attacker_hidden_hit``.
+    savage_attacker_preference_offered: bool = False
     #: Only One Base AC: where the candidate's base Armor Class calculations
     #: give different results, the ones the Sojourner chooses between on
     #: Accept (sent as ``base_armor_class``, then required); empty otherwise.
@@ -779,6 +798,19 @@ class RpgAcceptCharacterRequest(BaseModel):
     #: Omitted: Heroic Warrior's Heroic Inspiration is taken as a hidden turn
     #: begins.
     heroic_warrior_hidden_turn: Literal["decline"] | None = None
+    #: Omitted: Sneak Attack is not dealt on a hidden eligible hit (#231 M2).
+    sneak_attack_hidden_hit: Literal["apply"] | None = None
+    #: Omitted: Uncanny Metabolism is saved on a hidden Initiative (#231 M2).
+    uncanny_metabolism_hidden_initiative: Literal["use"] | None = None
+    #: Omitted: Tactical Mind keeps Second Wind on a hidden failed ability
+    #: check; ``spend`` spends it there (#231 M2).
+    tactical_mind_hidden_fail: Literal["spend"] | None = None
+    #: Omitted: on a hidden Initiative the hero neither makes nor agrees to
+    #: an Alert swap (#231 M2).
+    alert_hidden_initiative: Literal["take_higher"] | None = None
+    #: Omitted: Savage Attacker is not used on a hidden weapon hit; ``use``
+    #: rolls the damage dice twice and uses the higher (#231 M2).
+    savage_attacker_hidden_hit: Literal["use"] | None = None
     #: The Sojourner's base Armor Class, one of the candidate's
     #: ``base_armor_class_options``: required when it offers any.
     base_armor_class: BaseArmorClassChoice | None = None
@@ -1025,11 +1057,23 @@ class RpgLevelOfferDTO(BaseModel):
     #: declined as a hidden turn begins, sent as ``heroic_warrior_hidden_turn``;
     #: unset gains it (#231).
     heroic_warrior_preference_offered: bool = False
+    #: The level gains Uncanny Metabolism: whether a hidden Initiative uses
+    #: it, sent as ``uncanny_metabolism_hidden_initiative``; unset saves it
+    #: for later (#231 M2).
+    uncanny_metabolism_preference_offered: bool = False
+    #: The level gains Tactical Mind: whether a hidden failed ability check
+    #: spends Second Wind, sent as ``tactical_mind_hidden_fail``; unset keeps
+    #: it (#231 M2).
+    tactical_mind_preference_offered: bool = False
     #: Fighting Style feats (record keys) the level may take, sent as
     #: ``fighting_style``; optional: unmade, the sheet asks afterwards. With
     #: ``fighting_style_replacing``, the Fighter's feat it would replace.
     fighting_style_options: list[str] = Field(default_factory=list)
     fighting_style_replacing: str | None = None
+    #: What the level newly opens and must be made with it (#231 M2): a
+    #: further Weapon Mastery kind, Deft Explorer's Expertise. ``remaining``
+    #: option keys of each are sent in ``choose``.
+    gain_choices: list[RpgGrantChoiceDTO] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
 
@@ -1060,7 +1104,11 @@ class RpgDieRequestDTO(BaseModel):
     primal_strength: list[str] = Field(default_factory=list)
     heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
     heroic_warrior_hidden_turn: Literal["decline"] | None = None
+    uncanny_metabolism_hidden_initiative: Literal["use"] | None = None
+    tactical_mind_hidden_fail: Literal["spend"] | None = None
     fighting_style: str | None = None
+    #: The offer's ``gain_choices`` keys chosen with the request.
+    choose: list[str] = Field(default_factory=list)
     #: What those picks record, in words.
     grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
@@ -1097,7 +1145,11 @@ class RpgLevelGainDTO(BaseModel):
     primal_strength: list[str] = Field(default_factory=list)
     heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None
     heroic_warrior_hidden_turn: Literal["decline"] | None = None
+    uncanny_metabolism_hidden_initiative: Literal["use"] | None = None
+    tactical_mind_hidden_fail: Literal["spend"] | None = None
     fighting_style: str | None = None
+    #: The offer's ``gain_choices`` keys chosen with the level.
+    choose: list[str] = Field(default_factory=list)
     grants: list[str] = Field(default_factory=list)
     schema_version: Literal[1] = 1
 
@@ -1166,6 +1218,11 @@ class RpgSheetViewDTO(BaseModel):
     #: source offered the preference: it may be set (or left unset) with a
     #: ``heroic-inspiration-preference`` request (#231).
     heroic_inspiration_preference_offered: bool = False
+    #: The feats (record keys) whose pick in a grant choice opens a
+    #: hidden-roll preference the repair carries: ``feats.alert``
+    #: (``alert_hidden_initiative``), ``feats.savage_attacker``
+    #: (``savage_attacker_hidden_hit``) (#231 M2).
+    feat_preference_offers: list[str] = Field(default_factory=list)
     #: Evidence to supply; empty when the sheet records it already.
     asks: list[RpgHitPointAskDTO]
     #: On a read: the repair the recorded evidence determines, if any. On a
@@ -1226,6 +1283,12 @@ class RpgSheetRepairRequest(BaseModel):
     level_order: list[Annotated[str, Field(min_length=1, max_length=200)]] | None = (
         Field(default=None, min_length=1, max_length=20)
     )
+    #: With a pick that gains Savage Attacker (a level's feat): ``use`` it on
+    #: a hidden weapon hit, keeping the higher roll; unset, not used (#231 M2).
+    savage_attacker_hidden_hit: Literal["use"] | None = None
+    #: With a pick that gains Alert (a level's feat): on a hidden Initiative,
+    #: take the higher Initiative; unset, neither swap nor agree (#231 M2).
+    alert_hidden_initiative: Literal["take_higher"] | None = None
     confirm: StrictBool
     schema_version: Literal[1] = 1
 
@@ -1268,8 +1331,18 @@ class RpgSheetAdvanceRequest(BaseModel):
     #: With ``heroic_warrior_preference_offered``: decline Heroic Warrior's
     #: Heroic Inspiration as a hidden turn begins; unset gains it.
     heroic_warrior_hidden_turn: Literal["decline"] | None = None
+    #: With ``uncanny_metabolism_preference_offered``: use Uncanny Metabolism
+    #: on a hidden Initiative; unset saves it for later (#231 M2).
+    uncanny_metabolism_hidden_initiative: Literal["use"] | None = None
+    #: With ``tactical_mind_preference_offered``: spend Second Wind on a
+    #: hidden failed ability check; unset keeps it (#231 M2).
+    tactical_mind_hidden_fail: Literal["spend"] | None = None
     #: One of ``fighting_style_options`` (a feat record key), or none.
     fighting_style: str | None = Field(default=None, min_length=1, max_length=120)
+    #: Option keys of the offer's ``gain_choices``, each once.
+    choose: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(
+        default_factory=list, max_length=10
+    )
     schema_version: Literal[1] = 1
 
 

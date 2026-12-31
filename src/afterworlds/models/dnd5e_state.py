@@ -78,6 +78,7 @@ __all__ = [
     "STATE_SCHEMA_VERSION",
     "AbilityAdjustment",
     "Dnd5eAbilityScores",
+    "RepeatSave",
     "ActiveEffect",
     "ActiveTurn",
     "ArmorTrainingGrant",
@@ -190,7 +191,14 @@ class RecordChoice(_Model):
 
 
 class OptionChoice(_Model):
-    """A selection that is one of the source component's structured options."""
+    """A selection that is one of the source component's structured options.
+
+    Those are the component's own ``options``; a component stating none may
+    instead type one schema 40 ``feature_option_selection`` naming sibling
+    components of its record (Hunter's Prey: ``colossus_slayer``,
+    ``horde_breaker``), and then exactly one of those keys is held, in one
+    record at that component (CRD Issue 15d #231;
+    ``validation.feature_option_keys``). No other key is admitted."""
 
     kind: Literal["option"] = "option"
     option_key: str = Field(min_length=1)
@@ -553,6 +561,31 @@ class DeathState(_Model):
         return self
 
 
+class RepeatSave(_Model):
+    """A save repeated at the end of each of the subject's turns: its ability
+    and DC as fixed when the condition was applied (#231 M2)."""
+
+    ability: AbilityScore
+    dc: int = Field(ge=1)
+
+
+class GraspingPart(_Model):
+    """The grasping part a creature's grapple holds with (#231 M2; One
+    Grapple per Hand, rules-glossary.md:840): its stat-block entry and which
+    of that entry's parts (1-based), as the GameMaster named it, of ``of``
+    parts that grapple separately (printed, or the GameMaster's)."""
+
+    entry: str = Field(min_length=1)
+    part: int = Field(ge=1)
+    of: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def part_within(self) -> Self:
+        if self.part > self.of:
+            raise ValueError("a grasping part is one of its entry's parts")
+        return self
+
+
 class ConditionInstance(_Model):
     """One applied condition. Instances are distinct, never merged by kind.
 
@@ -581,11 +614,28 @@ class ConditionInstance(_Model):
     #: (*"Restrained until the grapple ends"*), on the same subject from the
     #: same source application; it ends when that instance ends.
     lasts_while_instance: str | None = Field(default=None, min_length=1)
+    #: CRD Issue 15d (#231 M2): the saving throw the subject repeats at the
+    #: end of each of its turns, ending the condition on a success, fixed
+    #: when it was applied (Cunning Strike's Poison). ``None``: none.
+    repeat_save: RepeatSave | None = None
+    #: CRD Issue 15d (#231 M2, Owner ruling A): the game time since it was
+    #: applied, in seconds, as the GameMaster last attested it (on the
+    #: subject's ``end_turn``); never derived from rounds or chat turns. Code
+    #: ends the instance at its timed ``ends``. ``None``: not attested-timed.
+    elapsed_seconds: int | None = Field(default=None, ge=0)
+    #: CRD Issue 15d (#231 M2): a creature grappler's holding part
+    #: (:class:`GraspingPart`). ``None``: not recorded (a character's hand).
+    grasping_part: GraspingPart | None = None
 
     @model_validator(mode="after")
     def level_only_for_exhaustion(self) -> Self:
         if self.escape_dc is not None and self.condition is not ConditionKind.GRAPPLED:
             raise ValueError("an escape DC is recorded on Grappled only")
+        if (
+            self.grasping_part is not None
+            and self.condition is not ConditionKind.GRAPPLED
+        ):
+            raise ValueError("a grasping part is recorded on Grappled only")
         if self.condition is ConditionKind.EXHAUSTION and self.level is None:
             raise ValueError("an Exhaustion instance records its level")
         if self.condition is not ConditionKind.EXHAUSTION and self.level is not None:
@@ -708,6 +758,39 @@ class ActiveEffect(_Model):
     #: #231): carried across exploration, combat and reload, never derived
     #: from rounds or chat turns. ``None``: not a time-capped effect.
     elapsed_seconds: int | None = Field(default=None, ge=0)
+
+
+class ItemGrantRecord(_Model):
+    """A GameMaster grant of gear in play (#231 M2 gear, ``item_grant``): its
+    once-only key, the stated reason, the items it created and the coins it
+    added. The Turn's
+    record holds the full evidence."""
+
+    grant_key: str = Field(min_length=1)
+    reason: str = Field(min_length=1)
+    item_ids: tuple[UUID, ...] = ()
+    #: Coins the grant added to the sheet's currency, once with the record.
+    coins: dict[Currency, int] | None = None
+
+    @model_validator(mode="after")
+    def _something_granted(self) -> ItemGrantRecord:
+        if self.coins is not None and any(v < 1 for v in self.coins.values()):
+            raise ValueError("item_grants: each coin amount is at least 1")
+        if not self.item_ids and not self.coins:
+            raise ValueError("item_grants: a grant adds items or coins")
+        return self
+
+
+class PurchaseRecord(_Model):
+    """A purchase in play (#231 M2 gear, ``purchase``): its once-only key,
+    who offered the items, what was created and the coins exchanged. The
+    Turn's record holds the full evidence, the table price included."""
+
+    purchase_key: str = Field(min_length=1)
+    available_from: str = Field(min_length=1)
+    item_ids: tuple[UUID, ...] = Field(min_length=1)
+    paid: dict[Currency, int] = Field(min_length=1)
+    change: dict[Currency, int] = Field(default_factory=dict)
 
 
 class UsageCounter(_Model):
@@ -854,12 +937,16 @@ class RestEpisode(_Model):
     rage_seconds: int = Field(default=0, ge=0)
     rage_rested_from: int = Field(default=0, ge=0)
     regain_waits: Literal["ask", "regain_expended_uses"] | None = None
+    #: The same for Uncanny Metabolism (#231 M2): ``ask`` (a shown roll, or a
+    #: companion's, the GameMaster's), or ``use`` (a hidden roll whose standing
+    #: preference uses it), offered at the settlement if anything remains.
+    metabolism_waits: Literal["ask", "use"] | None = None
 
     @model_validator(mode="after")
     def stopped_while_running(self) -> Self:
         if self.stopped_by is not None and self.status != "running":
             raise ValueError("only a running rest records an unsettled interruption")
-        if self.regain_waits and self.stopped_by is None:
+        if (self.regain_waits or self.metabolism_waits) and self.stopped_by is None:
             raise ValueError("a regain waits only on an unsettled interruption")
         if self.status == "interrupted" and self.rest != "long_rest":
             raise ValueError("an interrupted Short Rest is over, not held")
@@ -974,6 +1061,12 @@ class Dnd5eCharacterState(_SharedState):
     level_history: tuple[str, ...] | None = None
     experience_points: int | None = Field(default=None, ge=0)
     ability_scores: Dnd5eAbilityScores | None = None
+    #: How the base ``ability_scores`` were generated (``character-creation.md``
+    #: :298-351; #231 M2). Absent on every earlier sheet: only the 3-18 bound
+    #: any method yields is then judged.
+    ability_score_method: Literal["standard_array", "point_cost", "rolled"] | None = (
+        None
+    )
     skill_proficiencies: tuple[SkillGrant, ...] | None = None
     #: Optional: absent on every sheet that never needed one.
     skill_specializations: tuple[SkillSpecialization, ...] | None = None
@@ -988,6 +1081,17 @@ class Dnd5eCharacterState(_SharedState):
     #: ``regain_expended_uses`` the regain is taken, and absent (every earlier
     #: sheet) it is saved for later.
     persistent_rage_hidden_initiative: Literal["regain_expended_uses"] | None = None
+    #: Uncanny Metabolism's standing hidden-Initiative preference (#231 M2),
+    #: set when the feature is gained, as Persistent Rage's: a hidden
+    #: Initiative never asks; with ``use`` it is used where it gains anything,
+    #: and absent (every earlier sheet) it is saved for later.
+    uncanny_metabolism_hidden_initiative: Literal["use"] | None = None
+    #: Alert's standing hidden-Initiative preference (#231 M2), set when the
+    #: feat is gained: a hidden Initiative never asks; with ``take_higher``
+    #: the hero swaps with the willing ally holding the highest Initiative
+    #: above theirs and agrees to a swap that raises theirs, and absent (every
+    #: earlier sheet) neither swaps nor agrees.
+    alert_hidden_initiative: Literal["take_higher"] | None = None
     #: Heroic Inspiration's standing hidden-roll preference (CRD Issue 15d,
     #: #231), set when Resourceful is gained and kept across Long Rests. A
     #: hidden roll never asks; with ``reroll_natural_1`` a natural 1 on the
@@ -1002,6 +1106,21 @@ class Dnd5eCharacterState(_SharedState):
     #: the feature is gained. A hidden ``begin_turn`` never asks; absent the
     #: free Heroic Inspiration is taken, and with ``decline`` it is not.
     heroic_warrior_hidden_turn: Literal["decline"] | None = None
+    #: Sneak Attack's standing hidden-hit preference (CRD Issue 15d, #231 M2
+    #: R-SA-1), set when the feature is gained (Rogue 1, at setup). A hidden
+    #: eligible hit never asks; with ``apply`` Sneak Attack is dealt, and
+    #: absent it is not (never forced).
+    sneak_attack_hidden_hit: Literal["apply"] | None = None
+    #: Tactical Mind's standing hidden-fail preference (CRD Issue 15d, #231
+    #: M2 R-TM-2), set when the feature is gained (Fighter 2). A hidden failed
+    #: check never asks; with ``spend`` a use of Second Wind is risked on the
+    #: 1d10, and absent the use is kept.
+    tactical_mind_hidden_fail: Literal["spend"] | None = None
+    #: Savage Attacker's standing hidden-hit preference (CRD Issue 15d, #231
+    #: M2), set when the feat is gained (setup or a level's feat). A hidden
+    #: weapon hit never asks; with ``use`` the damage dice are rolled twice
+    #: and the higher roll used, and absent it is not used (kept this turn).
+    savage_attacker_hidden_hit: Literal["use"] | None = None
     saving_throw_proficiencies: tuple[SavingThrowGrant, ...] | None = None
     weapon_proficiencies: tuple[WeaponProficiencyGrant, ...] | None = None
     armor_training: tuple[ArmorTrainingGrant, ...] | None = None
@@ -1024,6 +1143,11 @@ class Dnd5eCharacterState(_SharedState):
     currency: dict[Currency, int] | None = None
     rest_anchors: RestAnchors | None = None
     base_armor_class: BaseArmorClass | None = None
+    #: #231 M2 gear: each GameMaster grant of gear in play this character
+    #: received (``item_grant``), once per ``grant_key``. ``None``: none.
+    item_grants: tuple[ItemGrantRecord, ...] | None = None
+    #: #231 M2 gear: each purchase in play (``purchase``), once per key.
+    purchases: tuple[PurchaseRecord, ...] | None = None
 
     @model_validator(mode="after")
     def character_invariants(self) -> Self:

@@ -21,7 +21,8 @@ from uuid import UUID, uuid4
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, sessionmaker
 
-from afterworlds.ingestion.mechanical.representation import ConditionKind
+from afterworlds.ingestion.mechanical.representation import ConditionKind, ToolVariant
+from afterworlds.models.dnd5e_state import ZeroHitPointTreatment
 from afterworlds.models.enums import ConditionVisibility
 from afterworlds.models.rpg import SheetEffect
 from afterworlds.models.rules_package import RulesPackageBinding
@@ -30,6 +31,7 @@ from afterworlds.persistence.orm.dnd5e_state import (
     Dnd5eCreatureORM,
 )
 from afterworlds.persistence.orm.rules_authority import SharedRuleChangeORM
+from afterworlds.services.companions import companion_of
 from afterworlds.services.dnd5e_state import adoption, leases, shared_changes
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex, authority_index
 from afterworlds.services.dnd5e_state.effects import apply_effects
@@ -90,6 +92,10 @@ class TurnCharacter:
     #: being checked or resolved (CRD Issue 15d, :func:`.auras.cover`): set
     #: for that operation alone, never read from the store.
     aura_cover: tuple[TurnCharacter, ...] = ()
+    #: #231 M2 (A-33): an open classed companion's zero-HP treatment, as the
+    #: GameMaster recorded it at bind (``services.companions``), read with
+    #: the character. ``None``: the hero or a sheet that is not a companion.
+    zero_hit_point_treatment: ZeroHitPointTreatment | None = None
 
     @property
     def sheet_id(self) -> UUID:
@@ -173,10 +179,42 @@ def with_effects[T: TurnSubject](subject: T, effects: list[SheetEffect]) -> T:
         stored.state, tuple(e for e in effects if e.target != ITEM_QUANTITY)
     )
     stored = replace(stored, state=state)  # type: ignore[arg-type]
+    held = [e for e in effects if e.target == ITEM_QUANTITY]
+    # #231 M2 gear: an item an ``item_grant`` creates, held from then on.
+    made = [e for e in held if "create" in json.loads(e.value_json)]
     items = spent_items(
-        subject.items, [e for e in effects if e.target == ITEM_QUANTITY]
+        (*subject.items, *(_created(subject, e) for e in made)),
+        [e for e in held if e not in made],
     )
     return replace(subject, stored=stored, items=items)  # type: ignore[arg-type]
+
+
+def _created(subject: TurnSubject, effect: SheetEffect) -> ItemInstance:
+    """The item a ``create`` effect makes for *subject*, as the commit will
+    (:func:`.holdings.create_item` with the same id), revision 1."""
+    value = json.loads(effect.value_json)
+    made = value["create"]
+    kind = (
+        HolderKind.CREATURE
+        if isinstance(subject, TurnCreature)
+        else (HolderKind.CHARACTER)
+    )
+    return ItemInstance(
+        item_id=UUID(value["item_id"]),
+        story_id=subject.stored.story_id,
+        record_key=made["record_key"],
+        component_key=made.get("component_key"),
+        quantity=int(made["quantity"]),
+        holder=Holder(kind, subject.subject_id),
+        equipped=False,
+        attuned_subject_id=None,
+        charges_remaining=made.get("charges_remaining"),
+        applied_poison_record_key=None,
+        revision=1,
+        tool_variant=(
+            ToolVariant(made["tool_variant"]) if made.get("tool_variant") else None
+        ),
+    )
 
 
 #: The effect target that expends a held item (ammunition): ``value_json`` is
@@ -190,18 +228,36 @@ def spent_items(
     """*items* after the expenditures in *effects*; an item spent to zero is
     gone. Revisions stay as read: the commit applies them by CAS."""
     spend: dict[str, int] = {}
+    #: #231 M2 D4: a use of a held item (a Healer's Kit), ``{"item_id": ...,
+    #: "charges": n}``: the charges left, absolute.
+    charges: dict[str, int] = {}
+    #: #231 M2 gear: armor or a Shield donned or doffed, ``{"item_id": ...,
+    #: "equipped": bool}`` (:mod:`afterworlds.pipeline.rpg.don_doff`).
+    worn: dict[str, bool] = {}
     for effect in effects:
         value = json.loads(effect.value_json)
+        if "charges" in value or "equipped" in value:
+            if "charges" in value:
+                charges[value["item_id"]] = int(value["charges"])
+            if "equipped" in value:
+                worn[value["item_id"]] = bool(value["equipped"])
+            continue
         spend[value["item_id"]] = spend.get(value["item_id"], 0) + int(value["spend"])
+    if set(spend) & {*charges, *worn}:
+        raise ValueError("an item is both spent and used in one record set")
     out = []
     for item in items:
         left = item.quantity - spend.pop(str(item.item_id), 0)
         if left < 0:
             raise ValueError(f"item {item.item_id} is spent below zero")
+        if str(item.item_id) in charges:
+            item = replace(item, charges_remaining=charges.pop(str(item.item_id)))
+        if str(item.item_id) in worn:
+            item = replace(item, equipped=worn.pop(str(item.item_id)))
         if left:
             out.append(replace(item, quantity=left))
-    if spend:
-        raise ValueError(f"items not held: {sorted(spend)}")
+    if spend or charges or worn:
+        raise ValueError(f"items not held: {sorted({*spend, *charges, *worn})}")
     return tuple(out)
 
 
@@ -285,7 +341,14 @@ def load_turn_character(session: Session, sheet_id: UUID, *, now: str) -> TurnCh
     items = items_held_by(session, Holder(HolderKind.CHARACTER, stored.sheet_id))
     ready = readiness(session, stored, now=now)
     index = authority_index(session, stored.binding, now=now)
-    return TurnCharacter(stored, ready, items, index)
+    companion = companion_of(session, stored.sheet_id)
+    return TurnCharacter(
+        stored,
+        ready,
+        items,
+        index,
+        zero_hit_point_treatment=None if companion is None else companion.treatment,
+    )
 
 
 def require_unchanged(

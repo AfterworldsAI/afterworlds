@@ -175,9 +175,24 @@ def _swing(attacker: TurnCharacter, target: Any, **facts: Any) -> Any:
 
 
 def test_sneak_attack_holds_a_finesse_weapon_attack() -> None:
+    """Linked proof ID kept (#231). Untyped (as before #231 M2), Sneak Attack
+    holds a finesse weapon attack by name. The selected release types it: the
+    same attack, outside any turn the coordination records, still refuses
+    before any die, by name, for its once-per-turn state (its execution is
+    test_m2_martial.py's)."""
+    from tests.pipeline.rpg import c28_martial
+
     rogue, wolf = _rogue("dagger"), _mob("animals.wolf")
-    detail = _refused(lambda: _swing(rogue, wolf, ability="dexterity"))
+    untyped = c28_martial.untyped(
+        selected_index(), ("classes.rogue.sneak_attack", "sneak_attack")
+    )
+    held = dataclasses.replace(rogue, index=untyped)
+    detail = _refused(lambda: _swing(held, wolf, ability="dexterity"))
     assert "sneak_attack" in detail
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _swing(rogue, wolf, ability="dexterity")
+    assert caught.value.kind is RefusalKind.MISSING_STATE, caught.value
+    assert "sneak_attack is once per turn" in caught.value.detail
 
 
 @pytest.mark.parametrize(
@@ -236,7 +251,17 @@ def test_a_goliaths_attack_is_held_only_for_an_ancestry_that_changes_it(
     )
     wolf = _mob("animals.wolf")
     if held:
-        assert "goliath" in _refused(lambda: _swing(goliath, wolf))
+        # Linked proof ID kept (#231): untyped (as before #231 M2), the
+        # benefit that changes the hit holds the attack by name; the selected
+        # release types it, so the hit offers it instead
+        # (test_m2_giant_ancestry.py executes it).
+        from tests.pipeline.rpg.test_m2_giant_ancestry import _c27
+
+        untyped = dataclasses.replace(goliath, index=_c27())
+        assert "goliath" in _refused(lambda: _swing(untyped, wolf))
+        played = json.loads(_swing(goliath, wolf).modifiers_json)
+        assert played["giant_ancestry"]["benefit"] == "fires_burn"
+        assert played["giant_ancestry"]["offered"] is True
     else:
         assert _swing(goliath, wolf).total is not None
 
@@ -245,14 +270,18 @@ WITCH_SIGHT = "classes.warlock.eldritch_invocation_options.witch_sight"
 
 
 def test_witch_sight_needs_no_hold_an_invisible_creatures_attack_refuses() -> None:
-    """Already safe: every attack by or on an Invisible creature refuses
-    before any die (sight that depends on a sense's range), so Truesight
-    within 30 feet never meets an executed attack."""
-    seer = _pick(_wizard(items=["equipment.weapons.club"]), WITCH_SIGHT)
+    """Linked proof ID kept (#231). Once safe because every attack by or on
+    an Invisible creature refused (C28, senses prose); C29 computes that
+    sight, so Witch Sight (Level 15+ Warlock, Truesight 30 feet,
+    classes.md:9164-9168) is now held by name before any die in both
+    directions (test_m2_witch_sight_hold.py covers its siblings)."""
+    from tests.pipeline.rpg.test_m2_witch_sight_hold import _warlock
+
+    seer = _warlock()
     wolf = _mob("animals.wolf")
     hidden = _set(wolf, conditions=(_cond(ConditionKind.INVISIBLE),))
-    assert "invisible" in _refused(lambda: _swing(seer, hidden))
-    assert "invisible" in _refused(
+    assert WITCH_SIGHT in _refused(lambda: _swing(seer, hidden, distance_ft=5))
+    assert WITCH_SIGHT in _refused(
         lambda: _resolve(
             _bite(hidden, seer), seer, {_key(hidden): hidden}, _dice((19,), (3,))
         )

@@ -324,8 +324,8 @@ __all__ = [
 #: Turn sum, Gift of the Protectors, Death Burst, Multiple Heads, Loathsome
 #: Limbs, Dark One's Blessing) is the most the target can take after each
 #: type's response, a type chosen at use doubled. So the adapter version moves.
-MANIFEST_VERSION = "15b-manifest-24"
-ADAPTER_VERSION = "15b-d20-33"
+MANIFEST_VERSION = "15b-manifest-25"
+ADAPTER_VERSION = "15b-d20-34"
 
 
 class RefusalKind(StrEnum):
@@ -380,6 +380,112 @@ class Operation(StrEnum):
     CLOSE_DOOR = "close_door"
     RAGE = "rage"
     REST = "rest"
+    #: #231 M2 D4 (:mod:`.recovery`): each refuses by name on a binding that
+    #: does not type it (C27).
+    SECOND_WIND = "second_wind"
+    LAY_ON_HANDS = "lay_on_hands"
+    HEALING_ITEM = "healing_item"
+    #: #231 M2 P1-06 (:mod:`.martial`): refused by name where untyped (C27).
+    ACTION_SURGE = "action_surge"
+    #: #231 M2 P1-04 (:mod:`.grapple`): ending a grapple, by escape or by the
+    #: grappler's release; refused by name where untyped (C27).
+    ESCAPE_GRAPPLE = "escape_grapple"
+    RELEASE_GRAPPLE = "release_grapple"
+    #: #231 M2 everyday (:mod:`.everyday`): the Help action's attack option.
+    HELP = "help"
+    #: #231 M2 everyday (:mod:`.dodge`): the Dodge action, or Patient Defense.
+    DODGE = "dodge"
+    #: #231 M2 everyday (:mod:`.hide`): the Hide action's Stealth check.
+    HIDE = "hide"
+    #: #231 M2 everyday (:mod:`.hide`): the Search action, or an enemy
+    #: creature's search for a hidden character.
+    SEARCH = "search"
+    #: #231 M2 (:mod:`.species_traits`): Draconic Flight, Large Form and
+    #: Adrenaline Rush; Breath Weapon. Each refuses by name where untyped (C27).
+    SPECIES_TRAIT = "species_trait"
+    BREATH_WEAPON = "breath_weapon"
+    #: #231 M2 gear (:mod:`.don_doff`): donning or doffing armor or a Shield,
+    #: its source time attested by the GameMaster; refused by name until C28
+    #: types the times.
+    DON_DOFF = "don_doff"
+    #: #231 M2 gear (:mod:`.item_grant`): the GameMaster's grant of gear in
+    #: play, once per key.
+    ITEM_GRANT = "item_grant"
+    #: #231 M2 gear (:mod:`.purchase`): a purchase in play at table price.
+    PURCHASE = "purchase"
+    #: #231 M2 gear (:mod:`.light`): a Candle, Torch, Lamp or Lantern lit,
+    #: burned by attested time, hooded or put out.
+    LIGHT_SOURCE = "light_source"
+    #: #231 M2 gear (:mod:`.thrown`): Acid, Holy Water or a Net thrown in
+    #: place of one attack of the Attack action.
+    THROWN_ITEM = "thrown_item"
+    #: #231 M2 gear (:mod:`.burning`): putting out a subject's Burning.
+    BURNING = "burning"
+    #: #231 M2 gear (:mod:`.gear_use`): Antitoxin drunk, Basic Poison coated.
+    GEAR_USE = "gear_use"
+    #: #231 M2 gear (:mod:`.hazards`): Caltrops, Ball Bearings or Oil spread
+    #: on the ground off the map, entered, lit and recovered.
+    HAZARD = "hazard"
+    #: #231 M2 Paladin (:mod:`.channel_divinity`): Divine Sense, and Sacred
+    #: Weapon's end and time (it starts on a ``weapon_attack``). Refused by
+    #: name where untyped (C27).
+    CHANNEL_DIVINITY = "channel_divinity"
+
+
+#: #231 M2 (party contract K-03, F-03): the operations a classed companion
+#: may take as ``RollProposal.actor``; any other refuses the whole Turn
+#: before any die. A rest is its own (A-20; its choices the GameMaster's,
+#: A-21). A contest (its event ledger names the sequence's character) and a
+#: move (S6) are not open yet.
+COMPANION_OPERATIONS: frozenset[str] = frozenset(
+    {
+        Operation.WEAPON_ATTACK.value,
+        Operation.FIXED_DC_CHECK.value,
+        Operation.DIFFICULTY_CHECK.value,
+        Operation.SAVING_THROW.value,
+        Operation.TOOL_CHECK.value,
+        Operation.DEATH_SAVING_THROW.value,
+        Operation.RAGE.value,
+        Operation.REST.value,
+        Operation.BEGIN_TURN.value,
+        Operation.END_TURN.value,
+        # #231 M2 D4: the companion's own feature, pool or held item; its
+        # choices the GameMaster's (decider = the companion).
+        Operation.SECOND_WIND.value,
+        Operation.LAY_ON_HANDS.value,
+        Operation.HEALING_ITEM.value,
+        # #231 M2 everyday: the companion's own Help; allies the GameMaster's.
+        Operation.HELP.value,
+        Operation.DODGE.value,
+        Operation.HIDE.value,
+        Operation.SEARCH.value,
+        # #231 M2 P1-06: the companion's own Action Surge, on its own turn.
+        Operation.ACTION_SURGE.value,
+        # #231 M2 S6 (K-08, A-44): its own move on the map, and its answer
+        # to a creature's move leaving its reach (its Opportunity Attack is
+        # a weapon_attack).
+        Operation.CREATURE_MOVE.value,
+        Operation.DECLINE_REACTION.value,
+        # #231 M2 P1-04: its own escape (its check the GameMaster's choice)
+        # and its free release of a grapple it holds.
+        Operation.ESCAPE_GRAPPLE.value,
+        Operation.RELEASE_GRAPPLE.value,
+        # #231 M2 (hero lane): the companion's own species traits; its
+        # choices the GameMaster's (decider = the companion).
+        Operation.SPECIES_TRAIT.value,
+        Operation.BREATH_WEAPON.value,
+        # #231 M2 gear: the companion's own armor or Shield.
+        Operation.DON_DOFF.value,
+        # #231 M2 gear: the companion's own light source.
+        Operation.LIGHT_SOURCE.value,
+        Operation.THROWN_ITEM.value,
+        Operation.BURNING.value,
+        Operation.GEAR_USE.value,
+        Operation.HAZARD.value,
+        # #231 M2 Paladin: the companion's own Channel Divinity.
+        Operation.CHANNEL_DIVINITY.value,
+    }
+)
 
 
 class CapabilityStatus(StrEnum):
@@ -703,6 +809,127 @@ _REST_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("play.d20_tests", "only_one_heroic_inspiration"),
 )
 
+#: Regaining Hit Points by a feature or an item (#231 M2 D4, :mod:`.recovery`):
+#: the user's Bonus Action on its turn, and a regain at 0 Hit Points (counters
+#: reset, the fall's Unconscious ended). The feature's and item's own records
+#: are per-subject templates (certified with the result).
+_HEALING_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("play.actions", "one_bonus_action"),
+    ("play.combat", "rounds_and_turns"),
+    (_DAMAGE, "death_saving_throws"),
+    (_DAMAGE, "falling_unconscious"),
+    # A Healer's Kit: the Utilize action and the Stable state it gives.
+    ("glossary.action", "action"),
+    (_DAMAGE, "stable"),
+    # A touch reaches as far as the toucher's Unarmed Strike.
+    ("glossary.unarmed_strike", "definition"),
+)
+
+#: Action Surge (#231 M2 P1-06, :mod:`.martial`): one more action on the
+#: holder's turn. The feature's own record is a per-subject template.
+_SURGE_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("glossary.action", "action"),
+    ("play.combat", "rounds_and_turns"),
+)
+
+#: The Help action (#231 M2 everyday, :mod:`.everyday`): its options, the
+#: action it takes, and the turn its benefit lasts until the start of.
+_HELP_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("glossary.help", "assistance"),
+    ("glossary.action", "action"),
+    ("play.combat", "rounds_and_turns"),
+)
+
+#: The Dodge action (#231 M2 everyday, :mod:`.dodge`): its benefits and their
+#: loss, the action it takes, and the turn they last until the start of.
+_DODGE_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("glossary.dodge", "dodge_benefits"),
+    ("glossary.dodge", "benefits_lost"),
+    ("glossary.action", "action"),
+    ("play.combat", "rounds_and_turns"),
+)
+
+#: Sight from light, obscurement and senses (#231 M2 everyday, :mod:`.vision`):
+#: the three light levels' obscurement, Darkvision, Blindsight and Truesight,
+#: and Heavily Obscured's Blinded for seeing into it (:func:`.vision.typed`).
+_VISION_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("glossary.bright_light", "bright_light"),
+    ("glossary.dim_light", "dim_light"),
+    ("glossary.darkness", "darkness"),
+    ("glossary.darkvision", "darkvision"),
+    ("glossary.blindsight", "blindsight"),
+    ("glossary.truesight", "truesight"),
+    ("glossary.heavily_obscured", "heavily_obscured"),
+)
+
+#: A Wisdom (Perception) check's sight (#231 M2 everyday, :func:`.vision.
+#: perception_sources`): vision, and Lightly Obscured's Disadvantage.
+_PERCEPTION_SIGHT_PROCEDURE: tuple[tuple[str, str], ...] = (
+    *_VISION_PROCEDURE,
+    ("glossary.lightly_obscured", "lightly_obscured"),
+)
+
+#: What hiding is (#231 M2 everyday, :func:`.hide.typed`): its check with the
+#: line-of-sight qualifier, what hidden means, and what ends it.
+_HIDDEN_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("glossary.hide", "hide_check"),
+    ("glossary.hide", "hidden"),
+    ("glossary.hide", "stop_hiding"),
+)
+
+#: The Hide action (#231 M2 everyday, :mod:`.hide`): hiding, the Invisible
+#: condition it gives, the action, and every enemy's sight judged by vision.
+_HIDE_PROCEDURE: tuple[tuple[str, str], ...] = (
+    *_HIDDEN_PROCEDURE,
+    ("glossary.invisible", "attacks_affected"),
+    ("glossary.action", "action"),
+    *_VISION_PROCEDURE,
+)
+
+#: The Search action and a hidden subject's finding (#231 M2 everyday): the
+#: Wisdom check, the GameMaster's DC band, hiding (a find reads the hider's
+#: recorded hiding, whose typing includes its check) and what finding ends.
+_SEARCH_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("glossary.search", "search_check"),
+    ("play.d20_tests", "typical_dcs"),
+    *_HIDDEN_PROCEDURE,
+    ("glossary.action", "action"),
+    *_PERCEPTION_SIGHT_PROCEDURE,
+    ("glossary.passive_perception", "passive_perception"),
+)
+
+#: An attack roll's sight both ways (#231 M2 everyday, :func:`.vision.
+#: attack_sight`): vision, hiding (a hidden subject's Invisible, ended by its
+#: attack roll) and Tremorsense pinpointing an unseen, unheard target (:func:
+#: `.vision.tremor_typed`). Unseen Attackers and Targets are the weapon
+#: procedure's.
+_ATTACK_SIGHT_PROCEDURE: tuple[tuple[str, str], ...] = (
+    *_VISION_PROCEDURE,
+    *_HIDDEN_PROCEDURE,
+    ("glossary.tremorsense", "tremorsense"),
+)
+
+#: Donning and doffing (#231 M2 gear, :mod:`.don_doff`): the armor table's
+#: category paragraph (where the times are typed), the Shield's Utilize
+#: action and the action it spends in combat.
+_DON_DOFF_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("equipment.armor.category", "category"),
+    ("glossary.utilize", "utilize_action"),
+    ("glossary.action", "action"),
+)
+
+#: Active species traits (#231 M2, :mod:`.species_traits`): the Bonus Action
+#: an activation takes on the holder's turn, the Dash Adrenaline Rush takes,
+#: and its Temporary Hit Points (they don't stack). The species record is a
+#: per-subject template.
+_SPECIES_TRAIT_PROCEDURE: tuple[tuple[str, str], ...] = (
+    ("play.actions", "one_bonus_action"),
+    ("play.combat", "rounds_and_turns"),
+    ("glossary.dash", "extra_movement"),
+    ("play.damage_and_healing", "temporary_hit_points"),
+    ("play.damage_and_healing", "no_stacking_temporary"),
+)
+
 #: Actor-turn edges (contract G1): the turn structure they mark.
 _TURN_PROCEDURE: tuple[tuple[str, str], ...] = (
     ("play.combat", "rounds_and_turns"),
@@ -731,8 +958,24 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C27 successor (schema 39), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C26
+#: Issue 15d C29 successor (schema 41), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C28
+#: (projection ``23788f18-…``) for #231 M2, with the single M2 version bump
+#: (``15b-manifest-25`` / ``15b-d20-34``): C29 adds the 309 printed Senses
+#: grants (``sensory_capability``) on 257 creature stat blocks and nothing
+#: else; creature templates are certified per read (:func:`certify_template`),
+#: so their digests move and no operation's governing set does
+#: (``.claude-pr/m2-scratch/cert29.md``). A story still bound to C28 is
+#: refused on its projection. C28 was itself recertified from C27
+#: (projection ``25e1654b-…``), LOCAL and intermediate: C28 adds 270 facts
+#: in the approved scope, only additions, on 180 components of 124 records.
+#: Two condition components every operation governs (``glossary.invisible/concealed``,
+#: ``glossary.prone/attacks_against_affected``) gained typed facts, so every
+#: operation fingerprint, ``fall_damage`` and the grapple set moved with
+#: the data and are re-pinned; ``fall``, ``slow_fall_reaction``, the award
+#: and :mod:`.rerolls`' S1 pins hold (``.claude-pr/m2-scratch/cert28.md``).
+#: A story still bound to C27 is refused on its projection. C27 was itself
+#: recertified from C26
 #: (projection ``e2a302e9-…``): C27 types the seven Parry Reactions, the
 #: Sphinx of Wonder's Burst of Ingenuity and the Marilith's Reactive: 9 facts
 #: on 9 components of eight per-subject creature templates, in no shared
@@ -866,7 +1109,7 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("25e1654b-2db5-5d8a-b340-f0a060407f29"),
+    UUID("a79a4d5d-4490-53f1-8bd1-ae890ea198fa"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -927,7 +1170,7 @@ MANIFEST: dict[Operation, Capability] = {
             "one die of Advantage or Disadvantage, offered after the die as on "
             "any operation rolling the holder's dice)"
         ),
-        fingerprint="aee3e0fadac1002f998e5e101164df859d4715a1605d56c8aac612b9e81c2e74",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="2a1862b081435e2812e4885db33e2db25bd0ef3d69ca39857000cdd40643fb0c",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.DIFFICULTY_CHECK: Capability(
         Operation.DIFFICULTY_CHECK,
@@ -935,13 +1178,16 @@ MANIFEST: dict[Operation, Capability] = {
         inputs=(
             "an ability, optionally a skill it governs, and a GameMaster-selected "
             "difficulty identity of the typed Typical DCs table; the same "
-            "character inputs as a fixed-DC check"
+            "character inputs as a fixed-DC check; a Wisdom (Perception) "
+            "check's sight where vision is typed (C28): the light at the space "
+            "looked at (none when not by sight), Lightly Obscured's "
+            "Disadvantage unless a sense lifts it, a space it can't see refused"
         ),
         effects=(
             "success or failure against the band's DC; no state mutation but a "
             "reroll's (as for a fixed-DC check)"
         ),
-        fingerprint="370189899ebe438126acf39b0ede7f582cc156c93b6e41c5e3377d7d0a02e513",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="3e85313022937c409a7bc2c15264d85ebb52bda03fb960b0cc7f26bb47fa7a10",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.SAVING_THROW: Capability(
         Operation.SAVING_THROW,
@@ -963,7 +1209,7 @@ MANIFEST: dict[Operation, Capability] = {
             "Gaming Set or Musical Instrument"
         ),
         effects="success or failure against the activity's printed DC",
-        fingerprint="9096ba8eae2a32cec394b0282e35299b4bcf23b078ee5e1edf1ccb0c0a7d0f56",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="135b365cc67cda41a4be3c0467c41ea464e23abf7c9231b7bc221960f4e5e122",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.INITIATIVE: Capability(
         Operation.INITIATIVE,
@@ -976,7 +1222,7 @@ MANIFEST: dict[Operation, Capability] = {
             "Burst of Ingenuity in range, asked after the die (-31)"
         ),
         effects="an Initiative total with outcome `undetermined`; no order",
-        fingerprint="314a497762693ccaf2728f1ccaf717c36efa03a9f0b8207b74eef40c70514524",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="65a0319ee5c0382637c2b4478e67e0b29078810d624ae6b434dade22cad75eff",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.WEAPON_ATTACK: Capability(
         Operation.WEAPON_ATTACK,
@@ -999,7 +1245,16 @@ MANIFEST: dict[Operation, Capability] = {
             "Ranged weapon, Great Weapon Fighting's die floor with a Melee "
             "weapon held in two hands, Two-Weapon Fighting's ability modifier "
             "on a Light or Nick extra attack, and a target's Defense with "
-            "worn armor"
+            "worn armor; sight both ways where vision is typed (C28): the light "
+            "at each space (a source either burns refusing a darker one), the "
+            "distance (measured on the map when unstated), each character's "
+            "recorded senses and conditions, a creature's printed senses where "
+            "its stat block types them (C29; none printed: ordinary sight) and "
+            "its sight stated where they are prose (C27, C28), each side's sight "
+            "stated across a Heavily Obscured space between them unless "
+            "Blindsight reaches, and whether an unseen, unheard target is where "
+            "the attack is aimed or, within the attacker's Tremorsense, on the "
+            "surface it touches (pinpointed, never seen)"
         ),
         effects=(
             "hit, miss or Critical Hit against the target's AC; damage with its "
@@ -1013,14 +1268,17 @@ MANIFEST: dict[Operation, Capability] = {
             "never stacked, the player choosing on a shown roll over another "
             "source's), and a holder the GameMaster names within 10 feet of "
             "an enemy this attack drops (enemies_within_10_feet, #231 M1) "
-            "gains it as the reducer would. Not yet: sight that needs a "
-            "sense's range; an Unarmed Strike outside Retaliation, its "
+            "gains it as the reducer would; Unseen Attackers' Advantage and "
+            "Unseen Targets' Disadvantage, hiding ended after the roll. Not "
+            "yet: sight in Darkness or fog without typed vision (C27); an "
+            "attack aimed where the target isn't (narrated, no roll); an "
+            "Unarmed Strike outside Retaliation, its "
             "Grapple and Shove; the Blessing where another's drop is "
             "possible and enemies_within_10_feet is unstated, or a "
             "non-acting holder already holds another source's Temporary Hit "
             "Points (refused before any die)"
         ),
-        fingerprint="2ac5f84e1ddc6427137647ae129f1826a3ee9a39122fe07b2ae8dfc5aaa13107",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="3782f9c6c3fcadfd2a212eed8a44c8848711f3bc2177e8db7a7884a96e40e9c0",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.DEATH_SAVING_THROW: Capability(
         Operation.DEATH_SAVING_THROW,
@@ -1037,7 +1295,7 @@ MANIFEST: dict[Operation, Capability] = {
             "Stable with a rolled recovery interval; three failures death; a "
             "natural 20 regains 1 Hit Point, ending Unconscious and leaving Prone"
         ),
-        fingerprint="3cd44d1ba721495b776b6c5a62ce465217d1dcf2c050b194c8172172628757cf",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="9e72c0b7e128018fa865e800bc04807b6ac080ecaf57757b5030b648af92f1c7",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.STABILIZE: Capability(
         Operation.STABILIZE,
@@ -1052,7 +1310,7 @@ MANIFEST: dict[Operation, Capability] = {
             "on a success, a dying subject becomes Stable with a rolled recovery "
             "interval, or a knockout's Unconscious ends, leaving it Prone"
         ),
-        fingerprint="9a8fbffeffd382394af65530a05912d5b81e5a62448483c0eeb5a3e9b9e435b9",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="6d6dddf4efb30838566b2a5c567477e5cd35979ba994d4deef9662f8427d049e",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.STABLE_RECOVERY: Capability(
         Operation.STABLE_RECOVERY,
@@ -1065,7 +1323,7 @@ MANIFEST: dict[Operation, Capability] = {
             "once the rolled interval has elapsed: 1 Hit Point regained, "
             "Unconscious ended, Prone; the instance consumed"
         ),
-        fingerprint="a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="def36845fc41100e87e14d8a663f4a53e16735e8a3af347790135f9eb9ec273a",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.KNOCKOUT_RECOVERY: Capability(
         Operation.KNOCKOUT_RECOVERY,
@@ -1075,7 +1333,7 @@ MANIFEST: dict[Operation, Capability] = {
             "began was completed (OD-15c-2)"
         ),
         effects="the knockout's Unconscious ends, leaving the creature Prone",
-        fingerprint="a8cd8a53765dd9c196836b3c21dfe9b61bb2f476eb3669647bbdea68f8793e68",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="def36845fc41100e87e14d8a663f4a53e16735e8a3af347790135f9eb9ec273a",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.BEGIN_TURN: Capability(
         Operation.BEGIN_TURN,
@@ -1106,7 +1364,7 @@ MANIFEST: dict[Operation, Capability] = {
             "turn records why it is its own (creator Incapacitated, or "
             "unridden) in its provenance"
         ),
-        fingerprint="59a123ccc51256890cd8d57d6e201342074c92bd6a4effa6ef179b62d2a030aa",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="a91e22fd068a14ef602768736a155e12a39472cdb6d38f09e6604d257b4c7594",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_TURN: Capability(
         Operation.END_TURN,
@@ -1123,7 +1381,7 @@ MANIFEST: dict[Operation, Capability] = {
             "(printed Hit Points), placed right after it in a tracked fight; "
             "a severance reaching Exhaustion 6 is refused before any effect"
         ),
-        fingerprint="a684461aedb5f86671127cbf90603256a6c32a87b8d6643d3376e3bdb3f7132f",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="7cb3863df189adfc0ecb5e4c596faa516b1ca09f2697b5e194cb9a8cfc9b4649",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_ATTACK: Capability(
         Operation.CREATURE_ATTACK,
@@ -1139,7 +1397,9 @@ MANIFEST: dict[Operation, Capability] = {
             "Exhaustion reduction; a character target's Defense (as for a "
             "weapon attack); a rider save against a creature's Magic "
             "Resistance, settled by the entry's reviewed magical "
-            "classification (prose_holds.MAGICAL_EFFECTS)"
+            "classification (prose_holds.MAGICAL_EFFECTS); sight both ways as "
+            "for a weapon attack (C28 vision), a hidden creature's attack "
+            "ending its hiding"
         ),
         effects=(
             "hit, miss or Critical Hit against the target's AC; each damage term "
@@ -1166,7 +1426,7 @@ MANIFEST: dict[Operation, Capability] = {
             "changes, forced movement, legendary actions, a type or species not "
             "established (creature_types.py)"
         ),
-        fingerprint="c4af5e094071161bfcc52c315e9705f106caa41e35f6977df1251e26657454a5",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="d7968cd154727f5b2bf5d1abcd2f8ebcba06cfc45096a7d1e2510be9e5461275",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_SAVE_EFFECT: Capability(
         Operation.CREATURE_SAVE_EFFECT,
@@ -1195,7 +1455,7 @@ MANIFEST: dict[Operation, Capability] = {
             "sight, environment or trigger predicates, formula DCs, failure "
             "effects beyond a condition"
         ),
-        fingerprint="611b48c78c36f5519b847803f7a1deeec7f3e566a4855c2441dcbd73768c4999",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="0f13c01236d826661c04fa88520f00c40e117b11b2387bc49eb8261553837a82",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_SPECIES: Capability(
         Operation.CREATURE_SPECIES,
@@ -1211,7 +1471,7 @@ MANIFEST: dict[Operation, Capability] = {
             "predicates (the Ghoul's Elf exception). No traits, numbers or type "
             "change"
         ),
-        fingerprint="6a86b72c5b2afcfab7706ba0dbeef28948ec8e0736a74a6dd0625af3b436c7a1",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="21d3dfc7f20874c8c16ae86d1ed30dec4525f3c8e10693f8602070fc7426894a",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CONTEST: Capability(
         Operation.CONTEST,
@@ -1224,7 +1484,10 @@ MANIFEST: dict[Operation, Capability] = {
             "an atypical ability refuses; unlisted or no skill: the ability "
             "modifier; no Skills fact: missing authority), less a "
             "participant's Exhaustion reduction; whether the acting "
-            "character perceives the opposition"
+            "character perceives the opposition; for a Wisdom (Perception) "
+            "participant where vision is typed (C28), perception_sight (the "
+            "light looked at, null where sight isn't relied on): Lightly "
+            "Obscured's Disadvantage unless a sense lifts it"
         ),
         effects=(
             "a winner (the higher total) or a tie (equal totals: the prior "
@@ -1235,15 +1498,16 @@ MANIFEST: dict[Operation, Capability] = {
             "participant's total once the die shows (C27, -30), spending its "
             "Reaction and a use"
         ),
-        fingerprint="4138635e39d488262e0c2c817668db8c17f0ffc4a93aae3f988319b8f5246243",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="7fd4b5ac8177b1cd99a54f4e555678f6189dd6a50d423b242c4b1a34adc7ef28",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.START_ENCOUNTER: Capability(
         Operation.START_ENCOUNTER,
         CapabilityStatus.EXECUTABLE,
         inputs=(
             "every combatant (the acting character and continuing creatures of "
-            "the story; at most one character, since ties among characters are "
-            "the players' to settle); those surprised; the GameMaster's tie "
+            "the story; its characters are the acting one and open classed "
+            "companions the GameMaster runs, so no tie is the players'); those "
+            "surprised; the GameMaster's tie "
             "order over every combatant. A combatant with no mechanical "
             "instance names its stat block, read under the story's binding "
             "(printed Hit Points; CRD Issue 15d). A creature's Initiative is the "
@@ -1295,7 +1559,7 @@ MANIFEST: dict[Operation, Capability] = {
             "of a roller may add 2 to that roll once the die shows (C27, -30; "
             "a shared roll's whole group), spending its Reaction and a use"
         ),
-        fingerprint="ca2d37837bd2a430647a399baccfc461ed3c97bc3894f535ca94c234b966236e",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="ad76c1ba0005cfc1684a27f6ceae41458a1fcb2540910cd385fecd2783cb991a",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.JOIN_ENCOUNTER: Capability(
         Operation.JOIN_ENCOUNTER,
@@ -1325,7 +1589,7 @@ MANIFEST: dict[Operation, Capability] = {
             "Burst of Ingenuity as at a start, a holder whose Reaction is "
             "spent in the fight not asked"
         ),
-        fingerprint="ca2d37837bd2a430647a399baccfc461ed3c97bc3894f535ca94c234b966236e",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="ad76c1ba0005cfc1684a27f6ceae41458a1fcb2540910cd385fecd2783cb991a",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.END_ENCOUNTER: Capability(
         Operation.END_ENCOUNTER,
@@ -1335,7 +1599,7 @@ MANIFEST: dict[Operation, Capability] = {
             "the encounter state cleared (an appended event); turns are free "
             "again (15c)"
         ),
-        fingerprint="9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="aca4e3c647fd0d19f0a45c61109dfeccd75bbecf9f9b1c8871e9b218090f56db",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.LEAVE_ENCOUNTER: Capability(
         Operation.LEAVE_ENCOUNTER,
@@ -1348,7 +1612,7 @@ MANIFEST: dict[Operation, Capability] = {
             "it leaves the Initiative order (an appended event); the same "
             "combatant stays next, or a new round starts at the top"
         ),
-        fingerprint="9d5551d2883b007d5004c0aef9d0c5aede011f563c75f04e8625c4045f508dc2",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="aca4e3c647fd0d19f0a45c61109dfeccd75bbecf9f9b1c8871e9b218090f56db",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.DECLINE_REACTION: Capability(
         Operation.DECLINE_REACTION,
@@ -1361,7 +1625,7 @@ MANIFEST: dict[Operation, Capability] = {
             "the GameMaster's decision recorded with the Turn, no die rolled; "
             "the Reaction is not spent and the move goes on"
         ),
-        fingerprint="5080f4dd8634126558b5897e39b951f0f10acf4c7cd023566bc59e106abfa601",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="69dc41ca23e09ab428a521f0e57909cfbb3f037edc6d96829bb897e96d34a962",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CREATURE_MOVE: Capability(
         Operation.CREATURE_MOVE,
@@ -1380,7 +1644,7 @@ MANIFEST: dict[Operation, Capability] = {
             "react; a route that would draw a GameMaster creature's "
             "Opportunity Attack is refused"
         ),
-        fingerprint="05a6e57601d7dce9ca8cb38083cff6b332dcd253e2149404cc3cb021adcc7579",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="4088725d5926ec6ea73fb8e563f1eac0e3ad1316449f327c4e350869b6498f15",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.READY: Capability(
         Operation.READY,
@@ -1396,7 +1660,7 @@ MANIFEST: dict[Operation, Capability] = {
             "the start of its next turn or until it takes a Reaction; no die "
             "rolled"
         ),
-        fingerprint="dd1888ab45a65559d7dd6ddf54a469866e0580d16a59854574dc8da6a6f657b2",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="db0e85d4d77a45cb08fad3457f18a58374a5d3a0789c2db8edf1a75f47d78d38",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.CLOSE_DOOR: Capability(
         Operation.CLOSE_DOOR,
@@ -1414,7 +1678,7 @@ MANIFEST: dict[Operation, Capability] = {
             "spends its Reaction, in the Turn's preflight as on delivery, and "
             "shuts across the Sojourner's route. No die rolled"
         ),
-        fingerprint="0f7475b4d252676a0a3a0d93111a7d26f5d74830b59d53dfc821db175fc91daf",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="efcbca8d1560f0da45b0a0dca91ac526bb0cb3acb14894598ab3196b437aeac2",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.RAGE: Capability(
         Operation.RAGE,
@@ -1464,7 +1728,7 @@ MANIFEST: dict[Operation, Capability] = {
             "its typed means names it. Rest recovery of its uses: "
             "``rest``"
         ),
-        fingerprint="456dea2e1f1d1ec7d4b3692ac1d2da4f70671a876e68b121a65ac0eff5c17034",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="95911ec648ed7290fd023a599489137bc163fc65e564d3ecd68cfe79bfe3ed7e",  # noqa: E501  # pragma: allowlist secret
     ),
     Operation.REST: Capability(
         Operation.REST,
@@ -1507,7 +1771,438 @@ MANIFEST: dict[Operation, Capability] = {
             "not anchored to the rest, and abandoning a rest with an "
             "interruption unsettled"
         ),
-        fingerprint="ff9d7501b4bd446d22bc493a155c1cc1dfb5d0fa3abec7a809ac39daf7927ce1",  # noqa: E501  # pragma: allowlist secret
+        fingerprint="9637f196c911351b39e80b804933952116df988a022d8927d1aba5930b844b7d",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.SECOND_WIND: Capability(
+        Operation.SECOND_WIND,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting Fighter (or the companion acting), on its own turn (outside "
+            "initiative, a turn the GameMaster began), with a use left; the "
+            "binding's typed Second Wind (C28: Bonus Action cost, 1d10 plus the "
+            "Fighter level, its uses), refused by name while any is untyped"
+        ),
+        effects=(
+            "spends its Bonus Action and one use (an absolute counter write); "
+            "rolls the typed healing and regains it up to the effective Hit Point "
+            "maximum (at 0 Hit Points: death saves reset, the fall's Unconscious "
+            "ends, Prone stays); a dead user regains none. Rest recovery of its "
+            "uses: ``rest``"
+        ),
+        fingerprint="7d2c2c9aa53c15549b0e03cd3a1b5df3c6292af2b3c9dee365e8e593f085b025",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.LAY_ON_HANDS: Capability(
+        Operation.LAY_ON_HANDS,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting Paladin (or the companion acting), on its own turn, "
+            "touching itself or the subject the GameMaster names and states "
+            "within its typed Unarmed Strike reach (recipient_within; the "
+            "scene's map refuses a contradicted statement); the pool its sheet "
+            "records; "
+            "the player's choices (the Owner's ruling: the cure of Poisoned for "
+            "its separate cost, then any legal amount); the binding's typed pool "
+            "(C28 ``healing_pool``, Bonus Action cost), refused by name while "
+            "untyped"
+        ),
+        effects=(
+            "spends its Bonus Action; draws the points chosen from the pool (an "
+            "absolute counter write); ends the target's Poisoned when the cure "
+            "is chosen; the amount regained up to the effective maximum. No die. "
+            "Refused before any effect: an unrecorded pool (never assumed full), "
+            "an empty pool, no choice"
+        ),
+        fingerprint="7d2c2c9aa53c15549b0e03cd3a1b5df3c6292af2b3c9dee365e8e593f085b025",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.HEALING_ITEM: Capability(
+        Operation.HEALING_ITEM,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting character (or the companion acting), on its own turn, "
+            "with an item it holds (healing_item_id): a potion drunk or given to "
+            "the subject the GameMaster names and states within 5 feet "
+            "(recipient_within; the scene's map refuses a contradicted "
+            "statement); a Healer's Kit on an Unconscious subject at 0 Hit "
+            "Points, not Stable, with the uses the kit records. The item's typed "
+            "healing or stabilization and cost (C28: Potion of Healing, Bonus "
+            "Action; Healer's Kit, the Utilize action, or a Bonus Action with "
+            "Fast Hands as utilize_as states), refused by name while untyped"
+        ),
+        effects=(
+            "a potion: spends its Bonus Action and one of the item, rolls the "
+            "typed healing and regains it up to the effective maximum, at 0 Hit "
+            "Points as Second Wind. A kit: spends the action (or Bonus Action) "
+            "and one of its uses (the item's charges), the subject Stable, no "
+            "check. Each item write is the holdings compare-and-swap the Turn "
+            "commits by, so a retry spends none twice. Other items: refused"
+        ),
+        fingerprint="7d2c2c9aa53c15549b0e03cd3a1b5df3c6292af2b3c9dee365e8e593f085b025",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.ACTION_SURGE: Capability(
+        Operation.ACTION_SURGE,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting Fighter 2+, electing it on its own turn (outside "
+            "initiative, a turn the GameMaster began), once that turn, with a "
+            "use left; the binding's typed Action Surge (C28: one additional "
+            "action per turn, not Magic, and its uses), refused by name while "
+            "untyped"
+        ),
+        effects=(
+            "expends one use (an absolute counter write) and lets one later "
+            "action-costing operation that turn take the additional action "
+            "(a second Attack action counts its attack rolls afresh). No die. "
+            "Rest recovery of its uses: ``rest``"
+        ),
+        fingerprint="b1e47303b7439b3dcf82b76a48adf8376f6160cf0b57051fde93e63217574828",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.ESCAPE_GRAPPLE: Capability(
+        Operation.ESCAPE_GRAPPLE,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the Grappled subject (the acting character, a companion acting, or "
+            "the creature the GameMaster names) and its grappler, whose recorded "
+            "grapple it is; the escapee's own choice of Athletics or Acrobatics "
+            "(the Sojourner's for their hero, asked and never stated; the "
+            "GameMaster's otherwise); the binding's typed grapple_escape (C28), "
+            "refused by name while untyped"
+        ),
+        effects=(
+            "spends the escapee's typed action cost on its own turn; rolls its "
+            "check (conditions, Exhaustion and stated source sight apply) "
+            "against the grapple's recorded escape DC; on a success clears that "
+            "one Grappled instance (its dependants cascade)"
+        ),
+        fingerprint="723db685f13271d084faca6c92e8821acbb3d9612c0f2f22404ab4ce3869d027",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.RELEASE_GRAPPLE: Capability(
+        Operation.RELEASE_GRAPPLE,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the grappler (the acting character, a companion acting, or the "
+            "creature the GameMaster names) and the subject it grapples, by its "
+            "recorded grapple; the binding's typed free release (C28 "
+            "grapple_escape), refused by name while untyped"
+        ),
+        effects="clears that one Grappled instance; no action, no die",
+        fingerprint="431ea69e02a8c029ec7dcc9d6040d0f058643829608443c9554a419775bea42f",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.HELP: Capability(
+        Operation.HELP,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting character (or the companion acting), on its own turn "
+            "(outside initiative, a turn the GameMaster began), able to act; the "
+            "attack option: a GameMaster creature as the enemy, stated within 5 "
+            "feet, and the helper's allies (characters) as the GameMaster "
+            "identifies them. The ability-check option, once its chosen-"
+            "proficiency limit is typed (C28): one ally, and one of the helper's "
+            "skill or tool proficiencies"
+        ),
+        effects=(
+            "spends its action (Action Surge's too); records on the enemy an "
+            "effect lasting until the start of the helper's next turn. The next "
+            "weapon attack roll by a named ally against that enemy has Advantage "
+            "and spends it, hit or miss; another attacker or target gets "
+            "nothing. The ability-check option records it on the ally: its next "
+            "check with that skill or tool has Advantage and spends it. No die"
+        ),
+        fingerprint="50dbefdd25ffa7399790feb99d2cc97349b02afc63625186939615c1171deb62",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.DODGE: Capability(
+        Operation.DODGE,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting character (or the companion acting), on its own turn, "
+            "able to act and with a Speed above 0; taken with the action or as "
+            "Patient Defense for Focus. Refused by name until the binding types "
+            "what ends the benefits and their sight qualifier (C28)"
+        ),
+        effects=(
+            "spends its action, or a Bonus Action, Disengage and Patient "
+            "Defense's Focus; records on the dodger an effect lasting until the "
+            "start of its next turn: a creature's attack roll against it has "
+            "Disadvantage when the GameMaster states it sees the attacker, and "
+            "its Dexterity saves have Advantage, neither while it is "
+            "Incapacitated or its Speed is 0. No die"
+        ),
+        fingerprint="fab0b9ab86660896648f8ebfb1f21cbe875f1b6bf4fb6824ec97f571a2663c8c",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.HIDE: Capability(
+        Operation.HIDE,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting character (or the companion acting) on its own turn, or "
+            "a creature (rolled hidden): what conceals it (Three-Quarters or "
+            "Total Cover, or Heavily Obscured), the light at its space, and per "
+            "enemy present its cover, distance and (a creature's senses "
+            "untyped, or fog between them) whether it sees; every enemy must "
+            "be unable to see it (a character's sight computed from its "
+            "senses, a creature's from typed printed senses; the map refuses a "
+            "contradiction); with the action or a granted Bonus Action. Refused "
+            "by name until the binding types the line-of-sight qualifier, what "
+            "ends it and vision (C28)"
+        ),
+        effects=(
+            "a DC 15 Dexterity (Stealth) check; on a success the hider has the "
+            "Invisible condition while hidden, with the check's total recorded "
+            "as the DC to find it. Ends when it makes an attack roll (after "
+            "that roll), is found, or the GameMaster attests a sound or a "
+            "Verbal spell"
+        ),
+        fingerprint="f57163fd91529400a2d04c3005de183ee9b31737a031f81b967f3e605b722d67",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.SEARCH: Capability(
+        Operation.SEARCH,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting character's own Search: a Wisdom check with the skill "
+            "the GameMaster judges the thing to detect calls for, and the "
+            "Typical DCs band it sets; or an enemy creature seeking a hidden "
+            "character, or the acting character a hidden creature; a "
+            "Perception Search's sight as for a difficulty check. Refused by "
+            "name until the binding types the Search check (C28) or, for a "
+            "find, Hide"
+        ),
+        effects=(
+            "the Search check's success or failure, nothing written; a "
+            "seeker's Wisdom (Perception) check against the hider's recorded "
+            "total (never shown as a DC), a success ending its hiding; or, "
+            "noticed without looking, its Passive Perception (10 + that "
+            "check's modifier, +5 or -5 for Advantage or Disadvantage; no "
+            "die, no action, no Help spent)"
+        ),
+        fingerprint="4349af8bf3d5f13c578dc85c19295f2fd4a7dd99d0b3e73753c14ea919f96025",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.DON_DOFF: Capability(
+        Operation.DON_DOFF,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting character (or the companion acting) and armor or a "
+            "Shield it holds: don or doff; for armor, the GameMaster's "
+            "attestation of the total seconds spent on the change, outside a "
+            "tracked encounter only; or abandon it. Refused by name until the "
+            "binding types the times (C28 armor_don_doff)"
+        ),
+        effects=(
+            "a Shield: worn or not at once, spending the Utilize action on its "
+            "own turn in a tracked encounter. Armor: a change in progress "
+            "recorded on the sheet with its attested total, carried through "
+            "combat and reload; worn or not only when the total reaches the "
+            "category's minutes, judged again then (one suit, one Shield). "
+            "Refused while another effect keeps its own attested clock. No die"
+        ),
+        fingerprint="9017e7547f93f2453b67429b02ba367d2c031379a0ba3869b80d6774c50e9844",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.ITEM_GRANT: Capability(
+        Operation.ITEM_GRANT,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the GameMaster's grant of gear in play: a grant_key, a reason, the "
+            "recipient (the hero or a classed companion the Turn reads) and "
+            "the items (record, component, quantity, a tool's kind)"
+        ),
+        effects=(
+            "creates the items, new and unworn, held by the recipient (a typed "
+            "pack as its contents, weapons one each), and records the grant on "
+            "its sheet; a grant_key already recorded refuses. Nothing held "
+            "changes; no gold. No die"
+        ),
+        fingerprint="d906d251028d7b406e9642c3b90b2e25e689febe91fc0ea306e429711d7fcb20",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.PURCHASE: Capability(
+        Operation.PURCHASE,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "a purchase in play: a purchase_key, the buyer (the hero at the "
+            "Sojourner's quoted request, or a classed companion the GameMaster "
+            "manages), who offers the items (the GameMaster's availability), "
+            "the items, and the coins paid and the change"
+        ),
+        effects=(
+            "at each item's table price (one typed row, whole bundles) and only "
+            "when the coins paid less the change are worth exactly that by the "
+            "Coin Values and the purse holds them: creates the items new and "
+            "unworn, moves the coins and records the purchase once per key. "
+            "No die"
+        ),
+        fingerprint="9022a92832058422f83745c80c41192aca009c9b4c7262b9632fd8f7482fdbe5",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.LIGHT_SOURCE: Capability(
+        Operation.LIGHT_SOURCE,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting character (or the companion acting) and a light source "
+            "it holds: light it with a held Tinderbox (a Lamp or Lantern with "
+            "no oil left, with a held flask of Oil), the GameMaster's attested "
+            "total of seconds it has burned, a Hooded Lantern's hood, or a "
+            "Lamp or Lantern put out. Refused by name until the binding types "
+            "the gear (C28 light_emission, kindling, fuel_duration, light_mode)"
+        ),
+        effects=(
+            "the source recorded lit with its attested time, carried through "
+            "combat and reload; out at its typed duration (a Candle or Torch "
+            "used up, the oil gone); a flask of Oil spent to fuel a Lamp or "
+            "Lantern, the oil left kept on it; the hood's Dim Light recorded. "
+            "A Bonus Action to light or hood, the Utilize action to put out, "
+            "in a tracked encounter. No die"
+        ),
+        fingerprint="5352a9d65dd2e601d4386318358c4a1f1a4afe8af1ed2daa04570c3b5eb49918",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.THROWN_ITEM: Capability(
+        Operation.THROWN_ITEM,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting character (or the companion acting) taking the Attack "
+            "action on its own turn, a held flask of Acid or Holy Water or a "
+            "Net, the creature it is thrown at and the GameMaster's statements "
+            "that the thrower sees it and how far it is; or, freeing a "
+            "creature from a Net, who acts (it or a helper at the GameMaster's "
+            "stated distance) on its own turn. The binding's typed C28 "
+            "thrown_item_save and thrown_restraint, refused by name while "
+            "untyped; destroying a Net and throws at objects refused by name"
+        ),
+        effects=(
+            "replaces one attack of the Attack action and spends the item; "
+            "the target makes its typed save against 8 + the thrower's typed "
+            "ability modifier + Proficiency Bonus: on a failure the typed "
+            "damage (Holy Water only at its typed creature types, the type "
+            "never stated; Alchemist's Fire also starts Burning), Oil's typed "
+            "coating (its extra Fire damage added to any Fire damage taken "
+            "until it dries) or the Net's Restrained, a creature of its typed "
+            "size or larger unaffected. Freeing: the typed action and check "
+            "against the Net's typed escape DC; a success ends the Restrained"
+        ),
+        fingerprint="12da4ec05dc55a1e0b4e6c50ff455c52a88c9978ecebc8b38f60723890aa932d",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.GEAR_USE: Capability(
+        Operation.GEAR_USE,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting character (or the companion acting) and a held vial: "
+            "Antitoxin drunk, or Basic Poison coating a held weapon or up to "
+            "its typed number of ammunition pieces; or the GameMaster's "
+            "attested total time one has lasted (Oil on a named creature "
+            "too). The binding's typed C28 gear_rule facts, refused by name "
+            "while untyped"
+        ),
+        effects=(
+            "spends the vial and its typed Bonus Action in a tracked encounter; "
+            "Antitoxin: Advantage on saves against the typed condition for its "
+            "typed time; Basic Poison: a hit with the coated item dealing a "
+            "typed damage type deals the typed extra dice, then the coating "
+            "ends (or at its typed time)"
+        ),
+        fingerprint="220d48b87937a79ea57a86ae8840d109d1bd44171e895880a7e1f5a703a19d73",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.BURNING: Capability(
+        Operation.BURNING,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "a Burning subject read for the Turn and how it is put out: its "
+            "own action (on its turn), or the GameMaster's statement that its "
+            "surroundings put it out. The binding's typed glossary.burning"
+        ),
+        effects=(
+            "ends the Burning; its own action also gives it the typed "
+            "condition (Prone). Burning's typed damage is rolled at the start "
+            "of each of the subject's turns on its begin_turn edge"
+        ),
+        fingerprint="0bb7160bc415b7bc8bd712267678730f4246ca8a11f8277fdf84ff0bfa121f57",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.HAZARD: Capability(
+        Operation.HAZARD,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "off the map only: the acting character (or the companion acting) "
+            "and held Caltrops, Ball Bearings or Oil, with the GameMaster's "
+            "stated distance of the area and, where typed, level ground; the "
+            "GameMaster's statements that Oil is lit, or that a creature read "
+            "for the Turn enters the area (or ends its turn in lit Oil); the "
+            "attested seconds spent recovering. No square is stated: a map "
+            "scene refuses before any spend until the mapper binds hazard "
+            "areas. The binding's typed C28 area_hazard and burning_area"
+        ),
+        effects=(
+            "the typed Utilize action in a tracked encounter; Oil is spent, "
+            "Caltrops and Ball Bearings stay placed until recovered. An entry "
+            "the first time on a turn: the typed save against the typed DC, a "
+            "failure giving the typed condition or damage and Speed 0 to the "
+            "typed turn edge. Lit Oil: its typed Fire damage once per turn per "
+            "creature, burning to the end of the turn its typed rounds after "
+            "it was lit"
+        ),
+        fingerprint="5e12e2819b11da31668667801fec02822f9444dc381f357217a1b0867a19ce38",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.SPECIES_TRAIT: Capability(
+        Operation.SPECIES_TRAIT,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting character (or the companion acting) holding the species "
+            "trait, at the player's explicit direction: Draconic Flight or Large "
+            "Form (from character level 5, a use left; Large Form with the "
+            "GameMaster's space_for_size statement), ended at will or by the "
+            "GameMaster's elapsed attestation; Adrenaline Rush (a use left); "
+            "Stonecunning (a use left; its 10 minutes not ended at will); Cloud's "
+            "Jaunt (a Giant Ancestry use left, with the GameMaster's "
+            "jaunt_destination statement; off the map only). Starting Draconic "
+            "Flight on a map scene that binds no flight geometry, or Cloud's Jaunt "
+            "on any map scene, refuses before any spend. The binding's typed C28 "
+            "uses, activation and cost, refused by name while any is untyped"
+        ),
+        effects=(
+            "start: spends its Bonus Action on its own turn and one use (an "
+            "absolute counter write); records the effect for its typed span (Fly "
+            "Speed equal to Speed; size Large, Speed +10 feet, Advantage on "
+            "Strength checks). Flight ends when the character has the "
+            "Incapacitated condition. Adrenaline Rush: the Bonus Action, one use, "
+            "the Dash action this turn and Temporary Hit Points equal to the "
+            "Proficiency Bonus (keep-or-take asked; they don't stack). "
+            "Stonecunning records its Tremorsense (no executed roll reads it). "
+            "Cloud's Jaunt: the Bonus Action and one use; the GameMaster narrates "
+            "where it lands. No die. Rest recovery of its uses: ``rest``"
+        ),
+        fingerprint="138df98b54b9007e06799b58500ab73f0f44b088a394fc13974b0f0dcc848233",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.BREATH_WEAPON: Capability(
+        Operation.BREATH_WEAPON,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting Dragonborn (or the companion acting) taking the Attack "
+            "action on its own turn, with a use left and a recorded Draconic "
+            "Ancestry; the shape the player chooses (15-foot Cone or 30-foot "
+            "Line) and the creatures the GameMaster states in its area. The "
+            "binding's typed C28 area save attack and uses, refused by name while "
+            "untyped"
+        ),
+        effects=(
+            "replaces one attack of the Attack action and spends one use; each "
+            "creature makes its Dexterity save against 8 + Constitution modifier "
+            "+ Proficiency Bonus; the damage (d10s by character level, the "
+            "ancestry's type) is rolled once, halved on a success"
+        ),
+        fingerprint="3bc8ee931e7f557a24659ba7c9e7edcb799c4825c086ee6056c17f8a3a25194e",  # noqa: E501  # pragma: allowlist secret
+    ),
+    Operation.CHANNEL_DIVINITY: Capability(
+        Operation.CHANNEL_DIVINITY,
+        CapabilityStatus.EXECUTABLE,
+        inputs=(
+            "the acting Paladin (or the companion acting) at the player's explicit "
+            "direction: Divine Sense start (a Channel Divinity use left) or detect "
+            "while it stands, each with the GameMaster's statement of the creatures "
+            "within its range; Sacred Weapon end at will; either one's elapsed time "
+            "attested by the GameMaster. Sacred Weapon starts on a weapon_attack "
+            "(sacred_weapon). The binding's typed C28 uses, costs and terms, "
+            "refused by name while any is untyped"
+        ),
+        effects=(
+            "Divine Sense start: its Bonus Action on its own turn and one use; a "
+            "standing effect for its typed minutes, ended by the Incapacitated "
+            "condition. Only the named creatures of its typed creature types are "
+            "disclosed, with their type. Sacred Weapon end or elapsed: the effect "
+            "ends. No die. Rest recovery of the uses: ``rest``"
+        ),
+        fingerprint="95911ec648ed7290fd023a599489137bc163fc65e564d3ecd68cfe79bfe3ed7e",  # noqa: E501  # pragma: allowlist secret
     ),
 }
 
@@ -1613,11 +2308,15 @@ def _governing(
         yield from FIXED_DC_CHECKS
     yield from _CHECK_PROCEDURE
     yield from {
-        Operation.DIFFICULTY_CHECK: _DIFFICULTY_TABLE,
+        Operation.DIFFICULTY_CHECK: (
+            *_DIFFICULTY_TABLE,
+            *_PERCEPTION_SIGHT_PROCEDURE,
+        ),
         Operation.TOOL_CHECK: _TOOL_PROCEDURE,
         Operation.INITIATIVE: _INITIATIVE_PROCEDURE,
         Operation.WEAPON_ATTACK: (
             *_WEAPON_ATTACK_PROCEDURE,
+            *_ATTACK_SIGHT_PROCEDURE,
             *_RETALIATION_PROCEDURE,
             *SAVE_PROCEDURE,
             *_ECONOMY_PROCEDURE,
@@ -1670,6 +2369,7 @@ def _governing(
         Operation.CREATURE_ATTACK: (
             *_CREATURE_ATTACK_PROCEDURE,
             *_WEAPON_ATTACK_PROCEDURE,
+            *_ATTACK_SIGHT_PROCEDURE,
             *SAVE_PROCEDURE,
             *_ECONOMY_PROCEDURE,
             *_BLOODIED_PROCEDURE,
@@ -1680,7 +2380,11 @@ def _governing(
             *_MAGICAL_EFFECT,
         ),
         Operation.CREATURE_SPECIES: _CREATURE_TYPES[:-1],
-        Operation.CONTEST: (*_CONTEST_PROCEDURE, *_ECONOMY_PROCEDURE),
+        Operation.CONTEST: (
+            *_CONTEST_PROCEDURE,
+            *_ECONOMY_PROCEDURE,
+            *_PERCEPTION_SIGHT_PROCEDURE,
+        ),
         Operation.STABLE_RECOVERY: _RECOVERY_PROCEDURE,
         Operation.KNOCKOUT_RECOVERY: _RECOVERY_PROCEDURE,
         Operation.START_ENCOUNTER: _ENCOUNTER_PROCEDURE,
@@ -1698,6 +2402,80 @@ def _governing(
         Operation.CLOSE_DOOR: (*_READY_PROCEDURE, *_DOOR_PROCEDURE),
         Operation.RAGE: _RAGE_PROCEDURE,
         Operation.REST: _REST_PROCEDURE,
+        Operation.SECOND_WIND: _HEALING_PROCEDURE,
+        Operation.LAY_ON_HANDS: _HEALING_PROCEDURE,
+        Operation.HEALING_ITEM: _HEALING_PROCEDURE,
+        Operation.ACTION_SURGE: _SURGE_PROCEDURE,
+        Operation.ESCAPE_GRAPPLE: (*GRAPPLE_RULES, *_ECONOMY_PROCEDURE),
+        Operation.RELEASE_GRAPPLE: GRAPPLE_RULES,
+        Operation.HELP: _HELP_PROCEDURE,
+        Operation.DODGE: _DODGE_PROCEDURE,
+        Operation.HIDE: _HIDE_PROCEDURE,
+        Operation.SEARCH: _SEARCH_PROCEDURE,
+        Operation.DON_DOFF: _DON_DOFF_PROCEDURE,
+        # #231 M2 gear: the Coin Values a purchase's coins are worth by.
+        Operation.PURCHASE: (
+            ("equipment.coins", "coin_values"),
+            # The price tables a table price is read from.
+            ("equipment.adventuring_gear", "adventuring_gear_table"),
+            ("equipment.adventuring_gear", "ammunition"),
+            ("equipment.weapons", "weapons_table"),
+            ("equipment.armor", "armor_table"),
+            ("equipment.tools", "tools"),
+        ),
+        # #231 M2 gear: the Utilize action and the one Bonus Action it spends.
+        Operation.LIGHT_SOURCE: (
+            ("glossary.utilize", "utilize_action"),
+            ("glossary.action", "action"),
+            ("play.actions", "one_bonus_action"),
+        ),
+        # #231 M2 gear: one attack of the Attack action replaced by a save.
+        Operation.THROWN_ITEM: (
+            *SAVE_PROCEDURE,
+            *_CHECK_PROCEDURE,  # a Net's escape check
+            ("glossary.burning", "burning_damage"),  # Alchemist's Fire
+            (_DAMAGE, "damage_rolls"),
+            *_ECONOMY_PROCEDURE,
+            *_BLOODIED_PROCEDURE,
+            (_DAMAGE, "no_stacking_temporary"),
+        ),
+        # #231 M2 gear: the Bonus Action a vial spends.
+        Operation.GEAR_USE: (("play.actions", "one_bonus_action"),),
+        # #231 M2 gear: Burning's typed components and the action it spends.
+        Operation.BURNING: (
+            ("glossary.burning", "burning_damage"),
+            ("glossary.burning", "self_extinguish"),
+            ("glossary.burning", "ambient_extinguish"),
+            *_ECONOMY_PROCEDURE,
+        ),
+        # #231 M2 gear: the Utilize action placing it, an entry's save and
+        # damage (the items' own facts are certified per record).
+        Operation.HAZARD: (
+            ("glossary.utilize", "utilize_action"),
+            *SAVE_PROCEDURE,
+            (_DAMAGE, "damage_rolls"),
+            *_ECONOMY_PROCEDURE,
+            *_BLOODIED_PROCEDURE,
+            (_DAMAGE, "no_stacking_temporary"),
+        ),
+        Operation.SPECIES_TRAIT: _SPECIES_TRAIT_PROCEDURE,
+        # Divine Sense's Bonus Action on the Paladin's turn (#231 M2).
+        Operation.CHANNEL_DIVINITY: (
+            ("play.actions", "one_bonus_action"),
+            ("play.combat", "rounds_and_turns"),
+        ),
+        # One attack of the Attack action replaced by an area save, damage
+        # rolled once, halved on a success; magical energy.
+        Operation.BREATH_WEAPON: (
+            *SAVE_PROCEDURE,
+            (_DAMAGE, "half_damage"),
+            (_DAMAGE, "damage_rolls"),
+            (_DAMAGE, "multiple_targets"),
+            *_ECONOMY_PROCEDURE,
+            *_BLOODIED_PROCEDURE,
+            (_DAMAGE, "no_stacking_temporary"),
+            *_MAGICAL_EFFECT,
+        ),
     }.get(operation, ())
     if operation in _ROLL_REACTION_OPERATIONS:
         yield ("glossary.reaction", "reaction")
@@ -1778,7 +2556,7 @@ _FALL_RECORDS: dict[str, tuple[str, ...]] = {
 #: Each :data:`FALL_RULES` set's fingerprint under the certified release.
 FALL_FINGERPRINTS: dict[str, str] = {
     "fall": "5c7d8431b5529c26b01af42b7c3d6f32f8a1365990cb4a210acedef9abc39355",  # noqa: E501  # pragma: allowlist secret
-    "fall_damage": "61cc0a2c328026cc8a83544899b28395b135e5e08b79695756f89c454abe37f1",  # noqa: E501  # pragma: allowlist secret
+    "fall_damage": "8ba7937012a3b58b47b877ec8d4964bd5b6b3701481ec94e91864a1d8a2f962c",  # noqa: E501  # pragma: allowlist secret
     "slow_fall_reaction": "91edbd558772e8b60184413fa6296cf99797d2079580ed630fa3e6e2ea74247b",  # noqa: E501  # pragma: allowlist secret
 }  # fmt: skip
 
@@ -2019,6 +2797,32 @@ def certify_award(index: AuthorityIndex) -> dict[str, str]:
         "heroic_inspiration_award",
         AWARD_RULES,
         AWARD_FINGERPRINT,
+    )
+
+
+#: #231 M2 P1-04: a grapple's rules (:mod:`.grapple`). The Unarmed Strike's
+#: Grapple or Shove, a ``weapon_attack``, certifies them as this pinned set
+#: (:func:`certify_grapple`), so ``weapon_attack``'s own fingerprint stays
+#: put; escaping or releasing a grapple governs them as an operation does.
+GRAPPLE_RULES: tuple[tuple[str, str], ...] = (
+    ("glossary.unarmed_strike", "definition"),
+    ("glossary.unarmed_strike", "effect_choice"),
+    ("glossary.unarmed_strike", "grapple_option"),
+    ("glossary.unarmed_strike", "shove_option"),
+    ("glossary.grappling", "grapple_basis"),
+    ("glossary.grappling", "one_grapple_per_hand"),
+    ("glossary.grappling", "ending_a_grapple"),
+    ("glossary.grappling", "grappled_condition"),
+)
+GRAPPLE_FINGERPRINT = "6081275bdb25e9092f3ba14ef5a98de5eebff069d651874dc06821abc2d01f71"  # noqa: E501  # pragma: allowlist secret
+
+
+def certify_grapple(index: AuthorityIndex) -> dict[str, str]:
+    """The provenance of :data:`GRAPPLE_RULES` under *index*, for a Grapple's
+    or Shove's record, or a typed refusal (another release, an absent rule,
+    or one an override changed)."""
+    return _certify_pinned(
+        index, "the grapple rules", "grapple", GRAPPLE_RULES, GRAPPLE_FINGERPRINT
     )
 
 

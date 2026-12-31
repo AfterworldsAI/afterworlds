@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from typing import Any
 from unittest.mock import MagicMock
 from uuid import uuid4
 
@@ -23,6 +24,7 @@ from afterworlds.ingestion.mechanical.representation import (
 from afterworlds.models.dnd5e_state import (
     AbilityAdjustment,
     ActiveEffect,
+    ArmorTrainingGrant,
     ClassLevel,
     ConditionInstance,
     Dnd5eCharacterState,
@@ -34,6 +36,7 @@ from afterworlds.models.dnd5e_state import (
     ToolGrant,
     VocabularyChoice,
 )
+from afterworlds.models.dnd5e_vocabulary import ArmorCategory
 from afterworlds.models.enums import ConditionVisibility, RollVisibility
 from afterworlds.models.rpg import DiceResult, RollProposal
 from afterworlds.models.rules_package import RulesPackageBinding
@@ -418,8 +421,8 @@ def test_the_certificate_binds_the_exact_release_and_versions() -> None:
     cert = json.loads(record.modifiers_json)["certificate"]
     binding = real_index().binding
     assert cert == {
-        "manifest_version": "15b-manifest-24",
-        "adapter_version": "15b-d20-33",
+        "manifest_version": "15b-manifest-25",
+        "adapter_version": "15b-d20-34",
         "operation": "fixed_dc_check",
         "package_uuid": str(binding.package_uuid),
         "release_version": binding.release_version,
@@ -560,13 +563,19 @@ def test_a_missing_governing_component_is_missing_authority() -> None:
 
 
 @pytest.mark.parametrize(
-    "kind", [ConditionKind.FRIGHTENED, ConditionKind.BLINDED, ConditionKind.DEAFENED]
+    ("kind", "refused"),
+    [
+        # C28 (#231 M2) types Frightened's "while the source of fear is
+        # within line of sight" qualifier: judged, it asks for the source.
+        (ConditionKind.FRIGHTENED, RefusalKind.MISSING_STATE),
+        (ConditionKind.BLINDED, RefusalKind.UNSUPPORTED_CAPABILITY),
+        (ConditionKind.DEAFENED, RefusalKind.UNSUPPORTED_CAPABILITY),
+    ],
 )
-def test_a_condition_whose_effect_needs_judgement_refuses(kind: ConditionKind) -> None:
-    refusal = _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY,
-        srd_character(_state(conditions=(_condition(kind),))),
-    )
+def test_a_condition_whose_effect_needs_judgement_refuses(
+    kind: ConditionKind, refused: RefusalKind
+) -> None:
+    refusal = _refused(refused, srd_character(_state(conditions=(_condition(kind),))))
     assert f"glossary.{kind.value}/" in refusal.detail
 
 
@@ -671,17 +680,162 @@ def _held(record_key: str, *, equipped: bool) -> ItemInstance:
     )
 
 
-def test_worn_armor_holds_strength_and_dexterity_checks_on_c1c() -> None:
+# R-ARMOR (#231 M2): worn armor is executed from its typed C5-C row and the
+# wearer's validated training, not held (SRD "Armor Training", Stealth column).
+CHAIN = "equipment.armor.chain_mail"
+LEATHER = "equipment.armor.leather_armor"
+PADDED = "equipment.armor.padded_armor"
+PENALTY = "equipment.armor/light_medium_or_heavy_armor"
+
+
+def _worn(record_key: str) -> ItemInstance:
+    return _held(record_key, equipped=True)
+
+
+def _trained_rogue() -> Dnd5eCharacterState:
+    """Rogue 1 (Dex 14) with the Light armor training its core traits grant."""
+    light = ArmorTrainingGrant(category=ArmorCategory.LIGHT, source=ROGUE_TRAITS)
+    return _rogue_with_tools().model_copy(update={"armor_training": (light,)})
+
+
+def _provenance(record: Any) -> dict[str, Any]:
+    return dict(json.loads(record.modifiers_json))
+
+
+def test_trained_light_armor_changes_no_initiative_or_lock_check() -> None:
+    """The reproduced owner-play failure: Wren, a Rogue in Leather Armor."""
+    lock = _op(
+        "tool_check", check_identity="/".join(THIEVES), tool_activity="pick_a_lock"
+    )
+    for proposal, total in ((_op("initiative"), 12), (lock, 14)):
+        hero = srd_character(
+            _trained_rogue(), items=(*_holding(THIEVES), _worn(LEATHER))
+        )
+        record, dice = _resolve(hero, 10, proposal=proposal)
+        dice.roll.assert_called_once_with("1d20")
+        assert record.total == total
+        provenance = _provenance(record)
+        assert provenance.get("disadvantage_sources", []) == []
+        authorities = provenance["authorities"]
+        assert f"source:{LEATHER}" in authorities
+        assert "source:classes.rogue" in authorities
+        assert "source:equipment.armor" not in authorities
+
+
+@pytest.mark.parametrize("initiative", [False, True], ids=["athletics", "initiative"])
+def test_untrained_armor_imposes_its_typed_disadvantage(initiative: bool) -> None:
+    proposal = _op("initiative") if initiative else _proposal()
+    record, dice = _resolve(
+        srd_character(items=(_worn(CHAIN),)), 15, 4, proposal=proposal
+    )
+    dice.roll.assert_called_once_with("2d20kl1")
+    provenance = _provenance(record)
+    assert provenance["disadvantage_sources"] == [PENALTY]
+    authorities = provenance["authorities"]
+    assert {f"source:{CHAIN}", "source:equipment.armor"} <= set(authorities)
+    # carried, not worn: nothing applies
+    _, dice = _resolve(
+        srd_character(items=(_held(CHAIN, equipped=False),)), 10, proposal=proposal
+    )
+    dice.roll.assert_called_once_with("1d20")
+
+
+def test_armor_reads_nothing_on_a_check_it_cannot_change() -> None:
+    """A Wisdom check of an untrained wearer neither rolls Disadvantage nor
+    reads armor authority: with the penalty and the worn row removed it still
+    rolls; the same variant refuses the Strength check by name."""
+    from tests.pipeline.rpg.test_rage import _with_facts
+
+    untyped = _with_facts(
+        {
+            ("equipment.armor", "light_medium_or_heavy_armor"): (),
+            ("equipment.armor.chain_mail", "chain_mail"): (),
+        },
+        real_index(),
+    )
+    insight = _op(
+        "difficulty_check", ability="wisdom", skill="insight", difficulty="medium"
+    )
+    for index in (real_index(), untyped):
+        hero = srd_character(items=(_worn(CHAIN),), index=index)
+        record, dice = _resolve(hero, 10, proposal=insight)
+        dice.roll.assert_called_once_with("1d20")
+        authorities = _provenance(record).get("authorities", {})
+        assert "source:equipment.armor" not in authorities
     refusal = _refused(
         RefusalKind.MISSING_AUTHORITY,
-        srd_character(items=(_held("equipment.armor.chain_mail", equipped=True),)),
+        srd_character(items=(_worn(CHAIN),), index=untyped),
     )
-    assert "C1-C" in refusal.detail
-    # carried, not worn: nothing to apply
-    record, _ = _resolve(
-        srd_character(items=(_held("equipment.armor.chain_mail", equipped=False),)), 10
+    assert CHAIN in refusal.detail
+
+
+@pytest.mark.parametrize(
+    ("worn", "skill", "ability", "sources"),
+    [
+        (PADDED, "stealth", "dexterity", [f"{PADDED}/padded_armor"]),
+        (LEATHER, "stealth", "dexterity", []),
+        (PADDED, "acrobatics", "dexterity", []),
+    ],
+)
+def test_stealth_disadvantage_is_the_rows_own_and_only_on_dexterity_stealth(
+    worn: str, skill: str, ability: str, sources: list[str]
+) -> None:
+    proposal = _op(
+        "difficulty_check", ability=ability, skill=skill, difficulty="medium"
     )
-    assert record.outcome == "failure"
+    hero = srd_character(_trained_rogue(), items=(_worn(worn),))
+    record, dice = _resolve(hero, 15, 4, proposal=proposal)
+    dice.roll.assert_called_once_with("2d20kl1" if sources else "1d20")
+    assert _provenance(record).get("disadvantage_sources", []) == sources
+
+
+def test_advantage_cancels_armor_disadvantage() -> None:
+    invisible = _condition(ConditionKind.INVISIBLE)
+    hero = srd_character(_state(conditions=(invisible,)), items=(_worn(CHAIN),))
+    record, dice = _resolve(hero, 5, proposal=_op("initiative"))
+    dice.roll.assert_called_once_with("1d20")
+    provenance = _provenance(record)
+    assert provenance["advantage_sources"] == ["glossary.invisible/surprise"]
+    assert provenance["disadvantage_sources"] == [PENALTY]
+
+
+def test_an_untrained_shield_changes_no_check() -> None:
+    """SRD: without training a Shield loses only its AC benefit."""
+    hero = srd_character(items=(_worn("equipment.armor.shield"),))
+    record, dice = _resolve(hero, 10)
+    dice.roll.assert_called_once_with("1d20")
+    authorities = _provenance(record).get("authorities", {})
+    assert "source:equipment.armor.shield" not in authorities
+
+
+def test_an_override_refuses_only_the_armor_a_check_rests_on() -> None:
+    """Worn armor and, for an untrained wearer, the training penalty are
+    certified per read; an override of other armor leaves the check alone."""
+
+    def overridden(record_key: str, component_key: str) -> AuthorityIndex:
+        return _with_component(
+            real_index(), record_key, component_key, supplied_by_override_id="house"
+        )
+
+    worn_row = overridden(LEATHER, "leather_armor")
+    penalty = overridden("equipment.armor", "light_medium_or_heavy_armor")
+    other = overridden(CHAIN, "chain_mail")
+    initiative = _op("initiative")
+
+    def hero(
+        index: AuthorityIndex, state: Dnd5eCharacterState | None = None
+    ) -> TurnCharacter:
+        return srd_character(
+            state or _trained_rogue(), items=(_worn(LEATHER),), index=index
+        )
+
+    _refused(RefusalKind.INCOMPATIBLE_CERTIFICATION, hero(worn_row), initiative)
+    _refused(
+        RefusalKind.INCOMPATIBLE_CERTIFICATION, hero(penalty, _state()), initiative
+    )
+    for index in (penalty, other):  # trained: the penalty is not relied on
+        _, dice = _resolve(hero(index), 10, proposal=initiative)
+        dice.roll.assert_called_once_with("1d20")
 
 
 def test_an_equipped_magic_item_refuses() -> None:
@@ -1320,7 +1474,28 @@ def test_an_implied_condition_binds_initiative() -> None:
 
 
 def test_an_initiative_contributor_refuses() -> None:
-    """Alert adds the Proficiency Bonus to Initiative; not executed here."""
+    """Alert adds the Proficiency Bonus to Initiative. C28 (selected C29) types
+    both its rules and Initiative executes it (``test_m2_alert``); typed only
+    in part, it stays a refused contributor (:func:`.alert.typed`)."""
+    index = real_index()
+    alert_record = index.records["feats.alert"]
+    half_typed = dataclasses.replace(
+        index,
+        records={
+            **index.records,
+            "feats.alert": dataclasses.replace(
+                alert_record,
+                components=tuple(
+                    (
+                        dataclasses.replace(c, facts=())
+                        if c.semantic_key == "initiative_swap"
+                        else c
+                    )
+                    for c in alert_record.components
+                ),
+            ),
+        },
+    )
     state = _state(
         feats=(
             FeatSelection(
@@ -1331,9 +1506,12 @@ def test_an_initiative_contributor_refuses() -> None:
             ),
         )
     )
-    _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY, srd_character(state), _op("initiative")
+    refusal = _refused(
+        RefusalKind.UNSUPPORTED_CAPABILITY,
+        srd_character(state, index=half_typed),
+        _op("initiative"),
     )
+    assert "feats.alert" in refusal.detail
 
 
 def test_increases_apply_only_when_their_order_cannot_matter() -> None:

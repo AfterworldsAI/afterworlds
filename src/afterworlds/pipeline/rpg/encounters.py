@@ -27,8 +27,9 @@ those surprised, and a tie order; code does the rest on the dice rails:
   among tied characters. The GM decides the order if the tie is between a
   monster and a player character." The GameMaster's ``tie_order`` names every
   combatant, so every tie involving a creature is settled before any die and
-  recorded with the order. Ties among characters are the players' and are not
-  executed: an encounter has at most one character.
+  recorded with the order. An encounter's characters are the acting
+  character and open classed companions (#231 M2), NPCs the GameMaster runs,
+  so no tie among them is the players'.
 
 Every check is made before any die. ``end_encounter`` and
 ``leave_encounter`` roll nothing; their legality against the tracked state is
@@ -142,6 +143,7 @@ from afterworlds.models.dnd5e_state import (
 )
 from afterworlds.models.enums import ConditionVisibility, RollPurpose, RollVisibility
 from afterworlds.models.rpg import (
+    ConditionSourceSight,
     DiceResult,
     EncounterEvent,
     EncounterSelection,
@@ -156,7 +158,7 @@ from afterworlds.models.rpg import (
     TokenBinding,
 )
 from afterworlds.persistence.orm.spatial import SpatialMapORM
-from afterworlds.pipeline.rpg import checks, conditions, created_turns, rage
+from afterworlds.pipeline.rpg import alert, checks, conditions, created_turns, rage
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -302,6 +304,11 @@ class PreparedStart:
     #: places it on its creator's count, with its creator's id: kept behind
     #: that creator when the order shows it there.
     standing: tuple[tuple[SubjectRef, UUID], ...] = ()
+    #: Each Alert holder rolling in this start, read before any die (#231 M2).
+    swaps: tuple[alert.Holder, ...] = ()
+    #: Each companion character in it, with its public name, so the Writer's
+    #: Initiative line names it and tells only the hero as "you" (#231 M2).
+    companions: tuple[dict[str, object], ...] = ()
 
     @property
     def joining(self) -> bool:
@@ -324,6 +331,9 @@ class RolledStart:
     #: The post-roll Reaction bonus each roll's total includes, in group
     #: order (#231 M1, Burst of Ingenuity; 0 where none was taken).
     reactions: tuple[int, ...] = ()
+    #: Each Alert holder's Initiative Swap record (#231 M2): a swapped
+    #: total in ``order`` differs from its roll's.
+    swaps: tuple[dict[str, object], ...] = ()
 
     @property
     def raw_rolls(self) -> tuple[int, ...]:
@@ -370,6 +380,13 @@ class RolledStart:
         return json.dumps(
             {
                 **({"placed": placed} if placed else {}),
+                **({"alert_swaps": list(self.swaps)} if self.swaps else {}),
+                # Absent without one, so a hero-only entry logs as before.
+                **(
+                    {"companions": list(self.prepared.companions)}
+                    if self.prepared.companions
+                    else {}
+                ),
                 "operation": self.prepared.certificate.operation.value,
                 "encounter_id": str(self.encounter_id),
                 "certificate": self.prepared.certificate.as_json(),
@@ -458,8 +475,9 @@ def _character(
     character: TurnCharacter,
     certificate: Certificate,
     surprised: bool,
+    source_sight: Sequence[ConditionSourceSight] = (),
 ) -> InitiativeGroup:
-    check = checks.initiative_check(character, certificate)
+    check = checks.initiative_check(character, certificate, source_sight)
     disadvantage = check.disadvantage_sources
     if surprised:
         assert character.index is not None
@@ -480,6 +498,7 @@ def _creature(
     refs: tuple[SubjectRef, ...],
     creature: TurnCreature,
     surprised: bool,
+    source_sight: Sequence[ConditionSourceSight] = (),
 ) -> InitiativeGroup:
     """A creature's Initiative: the Initiative roll with the modifier its
     stat block prints, with nothing typed that could change it."""
@@ -540,6 +559,7 @@ def _creature(
         AbilityScore.DEXTERITY,
         None,
         contexts,
+        source_sight,
     )
     if surprised:
         disadvantage = (*disadvantage, _surprise_source(index))
@@ -755,16 +775,26 @@ def prepare_start(
             RefusalKind.UNSUPPORTED_CAPABILITY,
             "a character joining an encounter under way is not executed yet",
         )
-    if len(characters) > 1:
-        raise _refuse(
-            RefusalKind.UNSUPPORTED_CAPABILITY,
-            "Initiative ties among characters are the players' to settle, which "
-            "is not executed yet: an encounter has at most one character",
-        )
-    if characters and characters[0].subject_id != actor.subject_id:
-        raise _refuse(
-            RefusalKind.INVALID_SELECTION,
-            "the character in an encounter is the acting character",
+    # #231 M2 (A-11, A-12): the hero and the open classed companions the
+    # GameMaster runs. A companion is an NPC, so every tie it is in is the
+    # GameMaster's (``play.combat`` › ``ties``), settled by ``tie_order``;
+    # with one Sojourner no tie is the players'.
+    companions: list[dict[str, object]] = []
+    for ref in characters:
+        if ref.subject_id == actor.subject_id:
+            continue
+        found = subjects.get(_key(ref))
+        if (
+            not isinstance(found, TurnCharacter)
+            or found.zero_hit_point_treatment is None
+        ):
+            raise _refuse(
+                RefusalKind.INVALID_SELECTION,
+                "a character in an encounter is the acting character or a "
+                "companion in the party",
+            )
+        companions.append(
+            {"subject_id": str(ref.subject_id), "name": found.stored.character_name}
         )
     index = actor.index
     if index is None:
@@ -805,10 +835,21 @@ def prepare_start(
         # Each combatant is certified under its own binding.
         certify(operation, subject.index)
         if isinstance(subject, TurnCharacter):
-            groups.append(_character(ref, subject, certificate, _key(ref) in surprised))
-            # Persistent Rage's regain is offered when it rolls (the acting
-            # character, checked above): its typed terms are read now.
+            groups.append(
+                _character(
+                    ref,
+                    subject,
+                    certificate,
+                    _key(ref) in surprised,
+                    proposal.source_sight,
+                )
+            )
+            # Persistent Rage's regain is offered when each character rolls
+            # (A-14, per roller): its typed terms are read now.
             rage.initiative_preflight(subject)
+            from afterworlds.pipeline.rpg import metabolism  # #231 M2
+
+            metabolism.preflight(subject)
             continue
         assert isinstance(subject, TurnCreature)
         # Specific beats general: its creating effect places its turn.
@@ -829,7 +870,9 @@ def prepare_start(
             continue
         alone, called = _exposed(
             replace(
-                _creature((ref,), subject, _key(ref) in surprised),
+                _creature(
+                    (ref,), subject, _key(ref) in surprised, proposal.source_sight
+                ),
                 hidden=_key(ref) in unseen,
             ),
             ref,
@@ -886,6 +929,15 @@ def prepare_start(
                 f"{entry.creator} is not in the Initiative order",
             )
     single = len(combatants) == 1 and not joining
+    precedence = combatants if single else selection.tie_order
+    # #231 M2: Alert's Initiative Swap, among the party characters rolling
+    # (none rolls at a join: a character joining is refused above).
+    party = [
+        (r, subject)
+        for r in (() if joining else precedence)
+        if r.kind == "character"
+        and isinstance(subject := _subject(r, actor, subjects), TurnCharacter)
+    ]
     admitted = []
     for new in selection.newcomers:
         made = subjects.get(_key(new.subject))
@@ -908,12 +960,14 @@ def prepare_start(
     return PreparedStart(
         selection=selection,
         groups=tuple(groups),
-        precedence=combatants if single else selection.tie_order,
+        precedence=precedence,
         certificate=certificate,
         admitted=tuple(admitted),
         sunlight=tuple(exposures),
         placed=tuple(placed),
         standing=_standing(selection, subjects, actor) if joining else (),
+        swaps=alert.plan(party, actor),
+        companions=tuple(companions),
     )
 
 
@@ -1327,10 +1381,13 @@ def roll_start(
     prepared: PreparedStart,
     dice: DiceService,
     document: TurnCoordination | None = None,
+    hidden: bool = False,
 ) -> RolledStart:
     """Roll every group's Initiative and record the order: highest total
     first, ties in the GameMaster's tie order. A join ranks its arrivals
-    among the combatants of *document*'s encounter, whose totals stand."""
+    among the combatants of *document*'s encounter, whose totals stand.
+    Alert's swaps follow the last die (*hidden*: the start is hidden, so
+    the Sojourner is never asked)."""
     rolls: list[tuple[InitiativeGroup, tuple[int, ...], int, int]] = []
     totals: dict[tuple[str, str], int] = {}
     encounter_id = uuid4()
@@ -1371,6 +1428,8 @@ def roll_start(
         bonuses.append(result.bonus)
         for member in group.members:
             totals[_key(member)] = total
+    # Before a placed creature takes its creator's count: the swapped one.
+    swaps = alert.swap(prepared.swaps, totals, dice, hidden)
     for created, by in creators.items():
         totals[created] = totals[by]
     rank = {_key(r): i for i, r in enumerate(prepared.precedence)}
@@ -1399,6 +1458,7 @@ def roll_start(
         coins=coins,
         creators=tuple(creators.items()),
         reactions=tuple(bonuses),
+        swaps=tuple(swaps),
     )
 
 

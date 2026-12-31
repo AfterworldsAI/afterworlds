@@ -414,13 +414,47 @@ def holder_of(character: TurnCharacter) -> Holder | None:
 def holders(
     actor: TurnCharacter, subjects: Mapping[tuple[str, str], TurnSubject]
 ) -> dict[tuple[str, str], Holder]:
-    """Every character of the operation who can reroll, by subject key."""
+    """Every character of the operation who can reroll, by subject key.
+
+    #231 M2 (A-48, OD-M2-1): Heroic Inspiration is expended by a player
+    character (``rules-glossary.md``:867), and the Turn's acting character
+    is the story's one. Any other character (a classed companion, even
+    acting in its own Turn, or an unregistered sheet) keeps its flag and is
+    offered no Heroic Inspiration reroll; Halfling Luck has no such limit
+    (``character-origins.md``:291), the GameMaster choosing a companion's
+    (``SequenceDice.decide``).
+
+    shortcut: in a companion's Turn the hero is no actor, so a hero's die
+    there would be offered no Heroic Inspiration; pass the hero explicitly
+    if a companion's Turn ever rolls the hero's dice."""
+    from dataclasses import replace
+
     from afterworlds.services.dnd5e_state.turn import TurnCharacter
 
     found = {}
     for subject in (actor, *subjects.values()):
         if isinstance(subject, TurnCharacter):
             holder = holder_of(subject)
+            if holder is not None and (
+                subject.subject_id != actor.subject_id
+                # A companion acting in its own Turn is the operation's actor
+                # and still no player character (K-15).
+                or subject.zero_hit_point_treatment is not None
+            ):
+                holder = (
+                    None
+                    if holder.luck is None
+                    else replace(
+                        holder,
+                        heroic=None,
+                        hidden_heroic=None,
+                        authority={
+                            k: v
+                            for k, v in holder.authority.items()
+                            if k != f"source:{HEROIC_REF}"
+                        },
+                    )
+                )
             if holder is not None:
                 found[holder.subject] = holder
     return found
@@ -590,6 +624,21 @@ def automatic(
     return next((c for c in found if c.ability == HEROIC and c.face == 1), None)
 
 
+#: The question's closing line: a reroll is optional, and final once taken.
+FINAL = " If you reroll, you must use the new result."
+#: The closing line sequences stored before the owner playtest (#231 M2); a
+#: decision stored with it still replays, and its record keeps it.
+LEGACY_FINAL = " A reroll must be used."
+
+
+def reproduces(stored: str, built: str) -> bool:
+    """Whether a stored question's *stored* prompt is *built*, either as
+    asked now or as asked before :data:`FINAL`'s wording."""
+    return stored == built or (
+        built.endswith(FINAL) and stored == built[: -len(FINAL)] + LEGACY_FINAL
+    )
+
+
 def decision(
     holder: Holder,
     label: str,
@@ -627,7 +676,7 @@ def decision(
         refs.add(ONE_DIE_REF)
     return DecisionRequest(
         decider=holder.subject,
-        prompt=f"{label}: {shown}.{note} A reroll must be used.",
+        prompt=f"{label}: {shown}.{note}{FINAL}",
         options=tuple(options),
         source_refs=tuple(sorted(refs)),
     )

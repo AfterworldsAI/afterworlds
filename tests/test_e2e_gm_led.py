@@ -68,6 +68,8 @@ def _expected(*picks: SkillGrant) -> Dnd5eCharacterState:
                 ),
             ),
             "hit_point_gains": (HitPointGain(method="level_1"),),
+            # The method the player named ("Ability scores: standard array").
+            "ability_score_method": "standard_array",
             # The composer records the stated scores as the base and the
             # stated Sage increase on top (the builders pre-lower the base).
             "ability_scores": Dnd5eAbilityScores(

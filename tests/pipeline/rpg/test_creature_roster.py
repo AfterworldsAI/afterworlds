@@ -131,6 +131,37 @@ def test_the_roster_is_generated_from_the_accepted_capability() -> None:
 BOUNDARIES: dict[str, str] = {}
 
 
+def grasp_stated(
+    creature: Any, target: Any, entry: str, facts: dict[str, Any]
+) -> dict[str, Any]:
+    """*facts* plus what One Grapple per Hand needs a grappling entry's
+    selection to state: the part (1), and the count where the stat block
+    prints none (1). ``test_grasp`` proves each refuses unstated."""
+    from afterworlds.ingestion.mechanical.representation import CreatureAttackFact
+    from afterworlds.pipeline.rpg import grasp
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+    from afterworlds.pipeline.rpg.defense import facts_of
+    from tests.pipeline.rpg.test_creature_attacks import _bite
+
+    template = creature.stored.state.template_record_key
+    fact = next(
+        f
+        for f in facts_of(creature.index, template)
+        if isinstance(f, CreatureAttackFact) and f.entry == entry
+    )
+    if not grasp.grapples(creature, fact):
+        return facts
+    stated = {**facts, "grasp_part": 1}
+    probe = _bite(creature, target, entry=entry, **stated).creature_attack
+    assert probe is not None
+    try:
+        grasp.parts(creature, probe)
+    except AdjudicationRefusal as exc:
+        assert "(grasp_parts)" in exc.detail, exc.detail
+        stated["grasp_parts"] = 1
+    return stated
+
+
 def _scenario(key: str, creature: Any, target: Any) -> Any:
     """A target in the state the entry's own typed targeting requires: the
     conditions it must have, and those it must have from the source."""
@@ -240,7 +271,12 @@ def _results() -> dict[str, tuple[bool, bool, str | None]]:
                 facts["moved_straight_toward_target"] = True
         except AdjudicationRefusal:
             pass
-        proposal = _bite(creature, wizard, entry=entry, **facts)
+        proposal = _bite(
+            creature,
+            wizard,
+            entry=entry,
+            **grasp_stated(creature, wizard, entry, facts),
+        )
         adapter.require_supported(proposal, wizard, _subjects(creature))
         adapter.resolve_roll(
             proposal, wizard, None, _dice((15, 15), (1,)), False, _subjects(creature)

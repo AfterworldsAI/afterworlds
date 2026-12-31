@@ -21,7 +21,8 @@ __all__ = ["g1_store"]  # fixture used by pytest
 
 #: The Owner's answers at the defaults: terminal play, the faulty, invented
 #: and legal proposals in turn, #256's dice, both legacy seeds, fixed HP;
-#: then the Sage's off-list increase and a Constitution increase (#265).
+#: Tactical Mind used at Fighter 2 with a d10 of 4 (C28+, #231 M2); then the
+#: Sage's off-list increase and a Constitution increase (#265).
 ANSWERS = {
     "mode": "t",
     "proposal#1": "1",
@@ -32,6 +33,8 @@ ANSWERS = {
     "initiative-1-d20": "2 20 1",
     "bite-d20": "15",
     "hp-method": "fixed",
+    "tactical-d10": "4",
+    "tactical-mind": "use",
     "initiative-2-d20": "11 9",
     "seed-maximum": "y",
     "sage-bad-increase": "+2 strength and +1 wisdom",
@@ -64,7 +67,11 @@ def test_the_owner_playtest_plays_through_with_default_choices(
     # What the Owner reads: the player's surfaces and the Writer's lines.
     assert "Sidebar: Brom, Fighter 2, HP 7/20" in transcript, transcript
     assert "Hit Points: 12 -> 7" in transcript, transcript
-    assert "classes.fighter.tactical_mind" in transcript, transcript
+    # Tactical Mind plays at Fighter 2 (once M1's refusal): offered after the
+    # d20, used, 11 + 4 = 15 meets DC 15, its own certified source recorded.
+    assert "Asked: The check fails. Expend a use of Second Wind" in transcript
+    assert "'total_after': 15" in transcript, transcript
+    assert "source:classes.fighter.tactical_mind" in transcript, transcript
     # The second character: the Owner's increase, derived HP after a restart.
     restarted = transcript.split("== 14.", 1)[1]
     assert "Sidebar: Ilse, Wizard 1, HP 8/8" in restarted, transcript

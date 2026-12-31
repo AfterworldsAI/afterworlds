@@ -78,6 +78,7 @@ from afterworlds.services.dnd5e_state.turn import (
 )
 
 if TYPE_CHECKING:
+    from afterworlds.pipeline.rpg.reactions import OpportunityTrigger
     from afterworlds.pipeline.rpg.spatial_turn import SceneTurn
 
 __all__ = [
@@ -95,7 +96,21 @@ __all__ = [
 ]
 
 #: Reviewed effects that never change Speed (the Sap and Vex masteries).
-_NOT_SPEED = frozenset({"equipment.weapons.sap", "equipment.weapons.vex"})
+#: #231 M2 everyday: Help on its enemy changes no Speed either.
+#: #231 M2 martial: nor does Open Hand's Addle (a resisted Stunning Strike's
+#: halving is applied in :func:`price_creature`).
+_ADDLE = "classes.monk.warrior_of_the_open_hand.open_hand_technique"
+_NOT_SPEED = frozenset(
+    {
+        "equipment.weapons.sap",
+        "equipment.weapons.vex",
+        "glossary.help",
+        _ADDLE,
+        # #231 M2 Paladin: a companion's Divine Sense or Sacred Weapon.
+        "classes.paladin.channel_divinity",
+        "classes.paladin.oath_of_devotion.sacred_weapon",
+    }
+)
 #: The reach of a melee attack that prints none (``glossary.reach``).
 _DEFAULT_REACH_FT = 5
 #: A melee weapon with the Reach property adds 5 feet (``equipment.weapons.reach``).
@@ -157,6 +172,13 @@ class CreatureMovePlan:
     #: tokens whose spaces *outcome* entered, in order.
     entry: str | None = None
     entered: tuple[Token, ...] = ()
+    #: #231 M2 (A-44 and its mirror): the reactors the GameMaster answered
+    #: just before this leg whose reach it leaves at its first step: the
+    #: companions a creature leaves, or the creatures a companion leaves.
+    exits: tuple[SubjectReference, ...] = ()
+    #: For a companion's leg, each answered creature's Opportunity Attack
+    #: trigger there, against which its ``creature_attack`` is checked.
+    triggers: tuple[OpportunityTrigger, ...] = ()
 
 
 class CreatureMovePlanner(Protocol):
@@ -172,13 +194,14 @@ class CreatureMovePlanner(Protocol):
     def __call__(
         self,
         selection: CreatureMoveSelection,
-        creature: TurnCreature,
+        creature: TurnCreature | TurnCharacter,
         spent_ft: int,
         document: TurnCoordination,
         before: tuple[CreatureMovePlan, ...],
         *,
         exempt: frozenset[SubjectReference] = frozenset(),
         carried: tuple[int, int] = (0, 0),
+        withdraw: bool = False,
     ) -> CreatureMovePlan: ...
 
 
@@ -259,6 +282,7 @@ def price_creature(creature: TurnCreature) -> tuple[MoverProfile, MovementRules]
         )
     facts = _template_facts(creature)
     speeds: dict[MovementMode, int] = {}
+    hover = False
     for f in facts:
         if isinstance(f, CreatureSpeedFact) and _true_form(f):
             if f.mode in speeds:
@@ -267,6 +291,7 @@ def price_creature(creature: TurnCreature) -> tuple[MoverProfile, MovementRules]
                     f"{who}'s stat block prints two {f.mode.value} Speeds",
                 )
             speeds[f.mode] = f.feet
+            hover = hover or (f.mode is MovementMode.FLY and f.hover)
     walk = speeds.get(MovementMode.WALK, 0)
     if walk <= 0:
         raise _refuse(
@@ -297,6 +322,8 @@ def price_creature(creature: TurnCreature) -> tuple[MoverProfile, MovementRules]
         size=sizes[0].value,
         swim_ft=speeds.get(MovementMode.SWIM, 0),
         climb_ft=speeds.get(MovementMode.CLIMB, 0),
+        fly_ft=speeds.get(MovementMode.FLY, 0),
+        hover=hover,
     )
     try:
         limited = under_conditions(profile, creature)
@@ -306,9 +333,34 @@ def price_creature(creature: TurnCreature) -> tuple[MoverProfile, MovementRules]
         raise _refuse(
             RefusalKind.MISSING_STATE, f"{who}'s conditions could not be read"
         )
-    if any(e.source.record_key not in _NOT_SPEED for e in state.active_effects or ()):
+    from afterworlds.pipeline.rpg import martial
+
+    # #231 M2 martial: a resisted Stunning Strike's Advantage changes no
+    # Speed, and its "Speed halved" halves each Speed until it ends.
+    parts = [martial.stun_part(e) for e in state.active_effects or ()]
+    from afterworlds.pipeline.rpg import hazards
+    from afterworlds.pipeline.rpg.mastery import EXECUTED_INSTANCES
+
+    if hazards.speed_zero(creature):
+        # #231 M2 gear: Caltrops' typed Speed 0 until its typed turn edge.
+        limited = replace(limited, walk_ft=0, swim_ft=0, climb_ft=0, fly_ft=0)
+    if any(
+        e.source.record_key not in _NOT_SPEED
+        and part not in (martial.SPEED_HALVED, martial.NEXT_ATTACK_ADVANTAGE)
+        # #231 M2 gear: carried light, coatings, Burning, hazards: no Speed.
+        and not e.instance_id.startswith(EXECUTED_INSTANCES)
+        for e, part in zip(state.active_effects or (), parts, strict=True)
+    ):
         # A spell or feature in effect may change Speed and is not executed.
         limited = replace(limited, held=EFFECT_HELD)
+    elif martial.SPEED_HALVED in parts:
+        limited = replace(
+            limited,
+            walk_ft=limited.walk_ft // 2,
+            swim_ft=limited.swim_ft // 2,
+            climb_ft=limited.climb_ft // 2,
+            fly_ft=limited.fly_ft // 2,
+        )
     return limited, load_rules(lookup_from_index(creature.index))
 
 
@@ -462,6 +514,11 @@ def _can_react(
     hp = subject.stored.state.hit_points
     if hp is not None and hp.current <= 0:
         return False  # unconscious or dying: Incapacitated
+    # #231 M2 martial: Open Hand's Addle, until the start of its next turn.
+    if any(
+        e.source.record_key == _ADDLE for e in subject.stored.state.active_effects or ()
+    ):
+        return False
     return not (
         _has(subject, ConditionKind.INCAPACITATED)
         or _has(subject, ConditionKind.BLINDED)

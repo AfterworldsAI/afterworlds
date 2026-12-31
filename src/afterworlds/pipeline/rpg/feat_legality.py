@@ -94,6 +94,12 @@ PREFIX = "feat_legality:"
 #: The least and greatest base score any generation method yields
 #: (``character-creation.md``:304-351; reviewed prose, December 2026).
 BASE_SCORE_RANGE = (3, 18)
+#: ``character-creation.md``:304 (Standard Array) and :308-347 (Point Cost:
+#: 27 points, the Ability Score Point Costs table); reviewed prose, no release
+#: types the methods (issue doc "Untyped dependencies").
+STANDARD_ARRAY = (15, 14, 13, 12, 10, 8)
+POINT_COSTS = {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9}
+POINT_BUDGET = 27
 _ABILITIES = tuple(AbilityScore)
 _CODES = {
     RefusalKind.INVALID_SELECTION: FailureCode.INCONSISTENT,
@@ -159,7 +165,33 @@ def _base_faults(state: Dnd5eCharacterState) -> list[_Fault]:
     if state.ability_scores is None:
         return []
     low, high = BASE_SCORE_RANGE
-    return [
+    scores = [getattr(state.ability_scores, a.value) for a in _ABILITIES]
+    method = state.ability_score_method
+    wrong = None
+    if method == "standard_array" and sorted(scores) != sorted(STANDARD_ARRAY):
+        wrong = (
+            f"base scores {scores} are not the Standard Array "
+            f"{list(STANDARD_ARRAY)}, each used once"
+        )
+    elif method == "point_cost" and any(s not in POINT_COSTS for s in scores):
+        wrong = f"base scores {scores}: Point Cost buys only 8 to 15"
+    elif (
+        method == "point_cost"
+        and (spent := sum(POINT_COSTS[s] for s in scores)) > POINT_BUDGET
+    ):
+        wrong = f"base scores {scores} cost {spent} points; Point Cost has 27"
+    method_faults = (
+        []
+        if wrong is None
+        else [
+            _Fault(
+                "method",
+                StateFailure(FailureCode.INCONSISTENT, "ability_score_method", wrong),
+                entries=frozenset({f"{method}:{scores}"}),
+            )
+        ]
+    )
+    return method_faults + [
         _Fault(
             f"base:{a.value}",
             StateFailure(

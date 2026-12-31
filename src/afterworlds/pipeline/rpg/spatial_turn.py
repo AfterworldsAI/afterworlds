@@ -31,10 +31,13 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
+
+if TYPE_CHECKING:
+    from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 
 from afterworlds.mapper import coords, store
 from afterworlds.mapper.models import (
@@ -80,13 +83,23 @@ from afterworlds.pipeline.rpg.creature_moves import (
     price_creature,
     provokers,
     reach_left,
+    reaches_of,
     readied_fires,
     readied_range,
     readied_reach,
     waypoints,
 )
 from afterworlds.pipeline.rpg.dice import DiceService
-from afterworlds.pipeline.rpg.economy import move_benefits
+from afterworlds.pipeline.rpg.economy import (
+    BONUS_ACTION,
+    STEPPED,
+    _used,
+    move_benefits,
+    movement_actions,
+    movement_grants,
+    step_for_focus,
+)
+from afterworlds.pipeline.rpg.flight import FLIGHT_WAITS, NO_FLY_SPEED, says_flight
 from afterworlds.pipeline.rpg.movement import (
     DOOR_SHUT_PREFIX,
     EFFECT_HELD,
@@ -109,6 +122,7 @@ from afterworlds.pipeline.rpg.movement import (
     crossing_ft,
     crossing_stop,
     explored_after,
+    focus_spend,
     load_rules,
     lookup_from_index,
     opened_doors,
@@ -118,6 +132,8 @@ from afterworlds.pipeline.rpg.movement import (
     resolve,
     route_from_words,
     route_through,
+    says_bonus_action,
+    says_focus_step,
     squeezes_through,
     steps_through,
     under_conditions,
@@ -134,6 +150,7 @@ from afterworlds.pipeline.rpg.reactions import (
     entries_into,
     gap_ft,
     in_order,
+    offer_for,
     opportunity_triggers,
     ready_trigger_id,
     ready_triggers,
@@ -149,7 +166,14 @@ from afterworlds.pipeline.rpg.route_choice import (
 )
 from afterworlds.pipeline.rpg.route_choice import refine as _refine_twice
 from afterworlds.pipeline.rpg.steps import MoveContinuation
-from afterworlds.services.dnd5e_state.coordination import EdgeRefused, spent_ft
+from afterworlds.services.dnd5e_state.coordination import (
+    EdgeRefused,
+    spent_ft,
+    take_use,
+)
+from afterworlds.services.dnd5e_state.coordination import (
+    reaction_spent as coordination_spent,
+)
 from afterworlds.services.dnd5e_state.errors import StateServiceError
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
@@ -176,6 +200,9 @@ class DrawnRoute:
     disengage: bool = False
     #: The ``view_hash`` of the view the route was drawn on.
     view_hash: str | None = None
+    #: #231 M2 (grapple lane): the token of a creature the Sojourner's
+    #: character grapples and drags along, their explicit choice.
+    drag: str | None = None
 
 
 @dataclass(frozen=True)
@@ -207,6 +234,31 @@ NOT_YOUR_TURN = "it isn't your turn in the Initiative order"
 MOVE_REFUSED = "this move can't be resolved here yet; choose another route"
 #: Player-safe reasons a move from a sketched area is held (issue #211).
 UNDRAWN_HERE = "the area you're in won't draw yet, so a move from it can't be priced"
+#: #231 M2-DSH-01: player-safe reasons a move's Dash or Disengage can't be
+#: paid in the encounter turn, found before any die.
+ACTION_TAKEN = (
+    "your action this turn is already taken, so the move can't take the Dash "
+    "or Disengage action"
+)
+BONUS_TAKEN = "your Bonus Action this turn is already taken"
+#: #231 M2: Step of the Wind for Focus on a route into a sketched area, or by
+#: a mover placed only in one: not threaded through refinement and route
+#: choice, so refused by name before anything moves or is spent.
+STEP_HERE = (
+    "Step of the Wind for Focus is taken on a route over the map's squares; "
+    "not into or within a sketched area yet"
+)
+STEP_ASK = (
+    "Step of the Wind: say whether to spend a Focus Point (Disengage and Dash "
+    "as one Bonus Action, jump distance doubled) or take only its free Dash"
+)
+BONUS_NOT_GRANTED = (
+    "no feature of your character's lets this move take its Dash or "
+    "Disengage as a Bonus Action yet"
+)
+#: #231 M2 (grapple lane): player-safe reasons a drawn route's drag is held.
+DRAG_WHOM = "the drag names no creature you can see on this map"
+DRAG_REFUSED = "the drag can't be made"
 ONE_SKETCH_AT_A_TIME = (
     "the area you're in was only just drawn; step into the next sketched "
     "area as a move of its own"
@@ -243,6 +295,10 @@ class SceneTurn:
     #: demand), so *revision* is the revision after them, in memory.
     staged_first: tuple[SpatialUpdate, ...] = ()
     before: Revision | None = None
+    #: #231 M2: the mover's encounter turn had taken Step of the Wind for
+    #: Focus (:data:`.economy.STEPPED`) when the Turn priced the move, so
+    #: this leg spends no Focus Point again.
+    stepped: bool = False
 
     @property
     def mover_subject(self) -> SubjectReference | None:
@@ -336,7 +392,13 @@ class SpatialTurnService:
             # Read, and no encounter: a fall knows it (CRD Issue 15d).
             profile = replace(mover.profile, encounter=False)
             return replace(mover, profile=profile), None, True
-        profile = replace(mover.profile, spent_ft=spent, encounter=True)
+        profile = replace(
+            mover.profile,
+            spent_ft=spent,
+            encounter=True,
+            # #231 M2: Step of the Wind for Focus this turn: jump doubled.
+            jump_doubled=STEPPED in _used(document, subject),
+        )
         return replace(mover, profile=profile), spent, True
 
     def _bodies(
@@ -439,22 +501,70 @@ class SpatialTurnService:
             # is told, and nothing moves.
             note = (NOT_YOUR_TURN,) if _MOVE_VERBS.search(user_input) else ()
             return SceneTurn(record, revision, player, text, mover, None, note)
+        if says_flight(user_input):
+            # #231 M2 (Owner decision B, 30 Dec): the map's heights are Claude
+            # Duet's (afterworlds.flight/1, unbound): a flight is never walked
+            # as if on flat ground. The Planner is told; nothing moves.
+            why = FLIGHT_WAITS if mover.profile.fly_ft > 0 else NO_FLY_SPEED
+            if drawn is not None:
+                raise RouteRefused(why)
+            return SceneTurn(record, revision, player, text, mover, None, (why,), spent)
+        if focus_spend(user_input) == "ask" and (
+            drawn is not None or _MOVE_VERBS.search(user_input)
+        ):
+            # #231 M2 (Codex 17:06): Focus named but not spent in words that
+            # say so: asked, never guessed. Nothing moves.
+            if drawn is not None:
+                raise RouteRefused(STEP_ASK)
+            return SceneTurn(
+                record, revision, player, text, mover, None, (STEP_ASK,), spent
+            )
         token = player.token(mover.profile.token_id)
         if token is not None and token.square is None and drawn is None:
             if not _MOVE_VERBS.search(user_input):
                 return SceneTurn(record, revision, player, text, mover, None)
             return self._from_sketch(record, revision, user_input, mover, spent)
+        stepped = mover.profile.jump_doubled  # STEPPED as priced (``_priced``)
+        if says_focus_step(user_input):
+            # #231 M2: Step of the Wind for Focus doubles the jump distance
+            # for the turn, so the route is planned with it; its payment is
+            # checked before anything moves (:meth:`_unpaid`).
+            mover = replace(mover, profile=replace(mover.profile, jump_doubled=True))
         words = (
             route_from_words(user_input, player, mover.profile, mover.rules)
             if _MOVE_VERBS.search(user_input)
             else None
         )
+        if (
+            drawn is None
+            and words is not None
+            and words.focus_step
+            and words.area is not None
+        ):
+            return SceneTurn(
+                record, revision, player, text, mover, None, (STEP_HERE,), spent
+            )
         if drawn is None and words is not None and words.area is not None:
             return self._into_area(record, revision, player, text, mover, spent, words)
         warnings: list[str] = []
         intent: MoveIntent | None = None
         if drawn is not None:
             intent = self._drawn_intent(record, revision, player, mover, drawn)
+            if drawn.drag is not None:  # priced after the view's own check
+                mover = self._hero_drags(story_id, truth, mover, drawn.drag)
+            # #231 M2-DSH-01: the drawn route's Dash or Disengage is taken as
+            # a Bonus Action when the words say so.
+            focus_step = says_focus_step(user_input)
+            intent = replace(
+                intent,
+                dash=intent.dash or focus_step,
+                disengage=intent.disengage or focus_step,
+                bonus_action=focus_step
+                or (
+                    (intent.dash or intent.disengage) and says_bonus_action(user_input)
+                ),
+                focus_step=focus_step,
+            )
             if words is not None and words.route[-1] != intent.route[-1]:
                 warnings.append(
                     "the drawn route ends at"
@@ -467,9 +577,19 @@ class SpatialTurnService:
                 dash=words.dash,
                 disengage=words.disengage,
                 source="words",
+                bonus_action=words.bonus_action,
+                focus_step=words.focus_step,
             )
         return SceneTurn(
-            record, revision, player, text, mover, intent, tuple(warnings), spent
+            record,
+            revision,
+            player,
+            text,
+            mover,
+            intent,
+            tuple(warnings),
+            spent,
+            stepped=stepped,
         )
 
     def _from_sketch(
@@ -522,12 +642,15 @@ class SpatialTurnService:
         intent: MoveIntent | None = None
         if words is not None and words.area is not None:
             notes = (ONE_SKETCH_AT_A_TIME,)
+        elif words is not None and words.focus_step:
+            notes = (STEP_HERE,)
         elif words is not None and len(words.route) > 1:
             intent = MoveIntent(
                 route=words.route,
                 dash=words.dash,
                 disengage=words.disengage,
                 source="words",
+                bonus_action=words.bonus_action,
             )
         return SceneTurn(
             record,
@@ -602,6 +725,7 @@ class SpatialTurnService:
                     dash=words.dash,
                     disengage=words.disengage,
                     source="words",
+                    bonus_action=words.bonus_action,
                 )
                 if best is not None
                 else None
@@ -632,6 +756,7 @@ class SpatialTurnService:
             map_id=str(record.map_id),
             reaches=self._reaches(record.story_id, player),
             named=words.ways,
+            bonus_action=words.bonus_action,
         )
         return SceneTurn(
             record,
@@ -670,8 +795,11 @@ class SpatialTurnService:
             raise RouteRefused(NOT_YOURS)
         if not its_turn:
             raise RouteRefused(NOT_YOUR_TURN)
-        intent = candidate.intent(
-            dash=choice.dash, disengage=choice.disengage, source="chosen"
+        intent = replace(
+            candidate.intent(
+                dash=choice.dash, disengage=choice.disengage, source="chosen"
+            ),
+            bonus_action=choice.bonus_action,
         )
         return SceneTurn(
             record,
@@ -699,6 +827,8 @@ class SpatialTurnService:
         if not its_turn:
             raise RouteRefused(NOT_YOUR_TURN)
         intent = self._drawn_intent(record, revision, player, mover, drawn)
+        if drawn.drag is not None:  # priced after the view's own check
+            mover = self._hero_drags(story_id, revision.snapshot, mover, drawn.drag)
         result = preview(player, mover.profile, mover.rules, intent)
         if result.refused is not None:
             raise RouteRefused(result.refused, result.refused_at)
@@ -908,6 +1038,16 @@ class SpatialTurnService:
                 "this move sets off more than one creature's readied door, "
                 "which is not executed yet",
             )
+        if triggers and scene.mover.profile.dragging is not None:
+            # #231 M2: a drag isn't carried past a Reaction (grapple_moves);
+            # an unseen reactor isn't told apart (AC6).
+            from afterworlds.pipeline.rpg.grapple_moves import DRAG_INTERRUPTED
+
+            seen = all(scene.player.token(t.token_id) for t in triggers)
+            raise AdjudicationRefusal(
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+                DRAG_INTERRUPTED if seen else MOVE_REFUSED,
+            )
         return triggers
 
     @staticmethod
@@ -953,6 +1093,23 @@ class SpatialTurnService:
         move's last square stops nothing, as the move ends there anyway."""
         if scene.intent is None or scene.mover is None:
             return None
+        unpaid = self._unpaid(scene)
+        if unpaid is not None:
+            start = scene.intent.route[0]
+            return MoveOutcome(
+                token_id=scene.mover.profile.token_id,
+                status="refused",
+                route=scene.intent.route,
+                travelled=(start,),
+                distance_ft=0,
+                movement_spent_ft=0,
+                final_square=start,
+                stopped_by=None,
+                refused=unpaid,
+                dash=False,
+                disengage=False,
+                source=scene.intent.source,
+            )
         on_entry = False
         if isinstance(stop, OpportunityTrigger):
             on_entry = stop.on_entry
@@ -1011,6 +1168,67 @@ class SpatialTurnService:
         if ends_at is not None:
             return replace(outcome, status="stopped", stopped_by=ends_at)
         return self._through(scene, outcome)
+
+    def _unpaid(self, scene: SceneTurn) -> str | None:
+        """Why the move's Dash or Disengage can't be paid in the mover's
+        encounter turn (#231 M2-DSH-01), found before any die: the action it
+        takes (Action Surge's included) already taken, or a Bonus Action no
+        lawful grant allows or already taken. ``None`` when it can, or
+        outside an encounter, where nothing is spent."""
+        intent = scene.intent
+        by = scene.mover_subject
+        if intent is None or by is None or not (intent.dash or intent.disengage):
+            return None
+        in_encounter = (
+            scene.spent_ft is not None and self._coordination_reader is not None
+        )
+        # #231 M2: a paid Step's Focus Point is checked in or out of an
+        # encounter (Codex 17:06), so its doubled jump is never free.
+        if not in_encounter and not intent.focus_step:
+            return None
+        story_id = scene.record.story_id
+        grants: frozenset[str] = frozenset()
+        held: dict[str, str] = {}
+        if intent.bonus_action and self._subject_loader is not None:
+            try:
+                hero: TurnSubject | None = self._subject_loader(
+                    story_id, SubjectRef(kind="character", subject_id=by.subject_id)
+                )
+            except (AdjudicationRefusal, StateServiceError, LookupError, ValueError):
+                hero = None  # unread: no grant is found, so it is refused
+            if isinstance(hero, TurnCharacter):
+                grants, held = movement_grants(hero)
+                if intent.focus_step and not scene.stepped:
+                    try:
+                        step_for_focus(hero)
+                    except AdjudicationRefusal as exc:
+                        return str(exc.detail)
+            elif intent.focus_step:
+                return BONUS_NOT_GRANTED
+        elif intent.focus_step:
+            return BONUS_NOT_GRANTED  # no sheet read: Focus can't be checked
+        if not in_encounter or self._coordination_reader is None:
+            return None  # outside an encounter nothing else is spent
+        document = self._coordination_reader(story_id)
+        try:
+            uses = movement_actions(
+                by,
+                _used(document, by),
+                intent.dash,
+                intent.disengage,
+                bonus=intent.bonus_action,
+                grants=grants,
+                held=held,
+                package=intent.focus_step,
+            )
+        except AdjudicationRefusal:
+            return BONUS_NOT_GRANTED
+        for use in uses:
+            try:
+                document = take_use(document, use.by, use.key)
+            except EdgeRefused:
+                return BONUS_TAKEN if use.key == BONUS_ACTION else ACTION_TAKEN
+        return None
 
     def waits_before(
         self,
@@ -1181,6 +1399,7 @@ class SpatialTurnService:
             paused_by=paused.trigger_id,
             carried=_pair(carried),
             hop=hop_data(scene.intent.coarse_hop),
+            bonus_action=scene.intent.bonus_action,
         )
 
     def walk_on(
@@ -1632,29 +1851,59 @@ class SpatialTurnService:
 
         def plan(
             selection: CreatureMoveSelection,
-            creature: TurnCreature,
+            creature: TurnCreature | TurnCharacter,
             spent_ft: int,
             document: TurnCoordination,
             before: tuple[CreatureMovePlan, ...],
             *,
             exempt: frozenset[SubjectReference] = frozenset(),
             carried: tuple[int, int] = (0, 0),
+            withdraw: bool = False,
         ) -> CreatureMovePlan:
             scene = before[-1].after if before else base
             truth = scene.truth
-            token = truth.token_by_ref(f"creature:{creature.subject_id}")
+            # #231 M2 (K-08, A-15): a classed companion moves as the
+            # GameMaster's creature does, priced on its own sheet.
+            companion = isinstance(creature, TurnCharacter)
+            kind: Literal["character", "creature"] = (
+                "character" if companion else "creature"
+            )
+            moving = SubjectReference(kind=kind, subject_id=creature.subject_id)
+            token = truth.token_by_ref(f"{kind}:{creature.subject_id}")
             if token is None or token.square is None:
                 raise AdjudicationRefusal(
                     RefusalKind.MISSING_STATE,
-                    f"creature {creature.subject_id} has no token placed on the map",
+                    f"{kind} {creature.subject_id} has no token placed on the map",
                 )
-            if token.side == "party":
+            if companion and token.side != "party":
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{token.token_id} is not on the party's side, so it is no "
+                    "companion's token",
+                )
+            if not companion and token.side == "party":
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION,
                     f"{token.token_id} is on the party's side, so it moves with "
                     "the Sojourner, not as the GameMaster's creature",
                 )
-            profile, rules = price_creature(creature)
+            if companion and (selection.entry is not None or selection.aware_of):
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{token.token_id} is a companion: it moves by its own "
+                    "Speed and knows what the party sees, so its move names no "
+                    "entry and no aware_of",
+                )
+            if isinstance(creature, TurnCharacter):
+                priced = price_character(creature)
+                if priced is None:
+                    raise AdjudicationRefusal(
+                        RefusalKind.MISSING_STATE,
+                        f"{token.token_id}'s move can't be priced from its sheet",
+                    )
+                profile, rules = priced
+            else:
+                profile, rules = price_creature(creature)
             down, dead = self._bodies(story_id, truth, token.token_id)
             profile = replace(
                 profile,
@@ -1663,26 +1912,54 @@ class SpatialTurnService:
                 incapacitated=down,
                 dead=dead,
             )
+            if companion and (
+                selection.focus_step or STEPPED in _used(document, moving)
+            ):
+                # #231 M2 party lane: a companion's paid Step of the Wind
+                # doubles its jump for the turn, as the hero's (:meth:`_priced`).
+                profile = replace(profile, jump_doubled=True)
+            if withdraw:
+                # #231 M2 party lane (:mod:`.withdraw`): Cunning Strike's
+                # Withdraw, "up to half your Speed", spends none of the turn's
+                # movement; a Dash taken for the turn is no part of it.
+                profile = replace(
+                    profile,
+                    walk_ft=profile.walk_ft // 2,
+                    swim_ft=profile.swim_ft // 2,
+                    climb_ft=profile.climb_ft // 2,
+                    fly_ft=profile.fly_ft // 2,
+                    spent_ft=0,
+                )
+            if selection.drag is not None:
+                # #231 M2 (grapple lane): the GameMaster's drag, priced and
+                # staged in the move (movement.MoverProfile.dragging).
+                profile = self._dragging(story_id, scene, profile, creature, selection)
             terms = (
                 None
-                if selection.entry is None
+                if selection.entry is None or isinstance(creature, TurnCharacter)
                 else committed.terms(creature, selection.entry)
             )
             if terms is not None:
                 # Issue #211 M2c3: the entry's own movement, through the
                 # spaces its terms allow; *spent_ft* is what it already moved.
                 profile = replace(profile, through_footprint=terms.through_footprint)
-            known = _creature_knows(truth, selection.aware_of)
+            known = (
+                player_snapshot(truth)
+                if companion
+                else _creature_knows(truth, selection.aware_of)
+            )
             # Dash and Disengage last the rest of the creature's turn, over
             # every leg of its movement; *document* holds this leg's own.
             dashed, disengaged = (
-                (False, False)
-                if terms is not None
-                # The entry's own movement is "up to its Speed": a Dash or
-                # Disengage taken for the turn's movement is no part of it.
-                else move_benefits(
-                    document,
-                    SubjectReference(kind="creature", subject_id=creature.subject_id),
+                # Withdraw provokes no Opportunity Attacks, as a Disengage.
+                (False, True)
+                if withdraw
+                else (
+                    (False, False)
+                    if terms is not None
+                    # The entry's own movement is "up to its Speed": a Dash or
+                    # Disengage taken for the turn's movement is no part of it.
+                    else move_benefits(document, moving)
                 )
             )
             route: tuple[Square, ...] = (token.square,)
@@ -1690,9 +1967,9 @@ class SpatialTurnService:
                 route = (*route, *route_through(known, profile, rules, route, goal))
             intent = MoveIntent(
                 route=route,
-                dash=selection.dash or dashed,
+                dash=(selection.dash or dashed) and not withdraw,
                 disengage=selection.disengage or disengaged,
-                source="gamemaster",
+                source="withdraw" if withdraw else "gamemaster",
                 carried=carried,
             )
             outcome = resolve(
@@ -1702,7 +1979,7 @@ class SpatialTurnService:
                 rules,
                 intent,
                 dice=NoDice(),
-                roller=("creature", str(creature.subject_id)),
+                roller=(kind, str(creature.subject_id)),
                 revision=scene.revision.revision,
             )
             bumped = outcome.status == "stopped" and (
@@ -1726,15 +2003,64 @@ class SpatialTurnService:
                 terms is not None and terms.exempt_from_opportunity_attacks
             )
             holds_ready = encounter is not None and bool(encounter.readied)
+            exits: tuple[SubjectReference, ...] = ()
+            foe_triggers: tuple[OpportunityTrigger, ...] = ()
             if not spared or holds_ready:
-                reactors = [
+                everyone = self._reactors(story_id, truth, document)
+                # #231 M2 (A-17, A-44): a classed companion is the
+                # GameMaster's reactor, never offered to the Sojourner. Its
+                # Opportunity Attack splits the move at the exit (Owner, 30
+                # December 2026): the leg to the edge, the GameMaster's answer,
+                # then the rest, which *exempt* names it on.
+                party = [
                     r
-                    for r in self._reactors(story_id, truth, document)
-                    if r[1] not in exempt
+                    for r in everyone
+                    if isinstance(r[2], TurnCharacter)
+                    and r[2].zero_hit_point_treatment is not None
                 ]
-                characters = [r for r in reactors if isinstance(r[2], TurnCharacter)]
+                reactors = [r for r in everyone if r[1] not in exempt]
+                characters = [
+                    r
+                    for r in reactors
+                    if isinstance(r[2], TurnCharacter) and r not in party
+                ]
+                reactors = [r for r in reactors if r not in party]
+                if companion:
+                    # The same-side skip (K-08): the hero's Reaction and Ready
+                    # are on a foe's move, never a companion's.
+                    characters = []
                 found_pause: tuple[CharacterPause, int] | None = None
-                if not spared:
+                if not spared and party and not companion:
+                    exits = self._companion_exits(
+                        truth,
+                        known,
+                        profile,
+                        rules,
+                        intent,
+                        token,
+                        full,
+                        document,
+                        party,
+                        exempt,
+                        creature,
+                    )
+                if not spared and isinstance(creature, TurnCharacter):
+                    # A-44's mirror: a foe's Opportunity Attack on the
+                    # companion splits its move at the exit the same way.
+                    exits, foe_triggers = self._foe_exits(
+                        truth,
+                        known,
+                        profile,
+                        rules,
+                        intent,
+                        token,
+                        full,
+                        document,
+                        [r for r in everyone if r not in party],
+                        exempt,
+                        creature,
+                    )
+                elif not spared:
                     found = provokers(
                         truth,
                         mover=token,
@@ -1751,7 +2077,34 @@ class SpatialTurnService:
                             "executed yet; Disengage, or choose a route that "
                             "stays in reach or never enters it",
                         )
-                    found_pause = self._character_pause(
+                if not spared:
+                    found_pause = (
+                        None
+                        if isinstance(creature, TurnCharacter)
+                        else self._character_pause(
+                            truth,
+                            known,
+                            profile,
+                            rules,
+                            intent,
+                            token,
+                            outcome,
+                            document,
+                            characters,
+                            creature,
+                        )
+                    )
+                _creature_readies_met(
+                    token,
+                    moving,
+                    outcome.travelled,
+                    document,
+                    [r for r in reactors if r not in characters],
+                )
+                readied = (
+                    None
+                    if isinstance(creature, TurnCharacter)
+                    else self._ready_pause(
                         truth,
                         known,
                         profile,
@@ -1763,24 +2116,6 @@ class SpatialTurnService:
                         characters,
                         creature,
                     )
-                _creature_readies_met(
-                    token,
-                    creature,
-                    outcome.travelled,
-                    document,
-                    [r for r in reactors if r not in characters],
-                )
-                readied = self._ready_pause(
-                    truth,
-                    known,
-                    profile,
-                    rules,
-                    intent,
-                    token,
-                    outcome,
-                    document,
-                    characters,
-                    creature,
                 )
                 if found_pause is not None and readied is not None:
                     raise AdjudicationRefusal(
@@ -1804,7 +2139,7 @@ class SpatialTurnService:
                         rules,
                         intent,
                         dice=NoDice(),
-                        roller=("creature", str(creature.subject_id)),
+                        roller=(kind, str(creature.subject_id)),
                         revision=scene.revision.revision,
                         stop=(found_pause[1], found_pause[0].trigger_id),
                         on_entry=found_pause[0].kind == "ready",
@@ -1844,9 +2179,20 @@ class SpatialTurnService:
                         "interrupts it, and that isn't executed yet; choose "
                         "a route that enters every creature before the Ready",
                     )
+            if selection.drag is not None and (
+                pause is not None or exits or foe_triggers or terms is not None
+            ):
+                # shortcut: a leg resumed after a Reaction is planned again
+                # without the drag; carry it on the rest when that is staged.
+                raise AdjudicationRefusal(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    f"{token.token_id}'s drag is not carried past a Reaction on "
+                    "its route or through a committed entry yet; choose a route "
+                    "that triggers none",
+                )
             after = self.scene_after(scene, outcome)
             return CreatureMovePlan(
-                mover=SubjectReference(kind="creature", subject_id=creature.subject_id),
+                mover=moving,
                 token_id=token.token_id,
                 scene=scene,
                 outcome=outcome,
@@ -1856,17 +2202,20 @@ class SpatialTurnService:
                 pause=pause,
                 entry=selection.entry,
                 entered=entered,
+                exits=exits,
+                triggers=foe_triggers,
             )
 
         def seen_plan(
             selection: CreatureMoveSelection,
-            creature: TurnCreature,
+            creature: TurnCreature | TurnCharacter,
             spent_ft: int,
             document: TurnCoordination,
             before: tuple[CreatureMovePlan, ...],
             *,
             exempt: frozenset[SubjectReference] = frozenset(),
             carried: tuple[int, int] = (0, 0),
+            withdraw: bool = False,
         ) -> CreatureMovePlan:
             try:
                 return plan(
@@ -1877,20 +2226,254 @@ class SpatialTurnService:
                     before,
                     exempt=exempt,
                     carried=carried,
+                    withdraw=withdraw,
                 )
             except AdjudicationRefusal as exc:
                 # #231 M1 (AC6): a shown move's refusal reaches the player, so
                 # a creature the party doesn't see isn't named, nor its route;
                 # detail is on __cause__. A seen creature's is unchanged.
                 scene = before[-1].after if before else base
-                token = scene.truth.token_by_ref(f"creature:{creature.subject_id}")
+                kind = (
+                    "character" if isinstance(creature, TurnCharacter) else "creature"
+                )
+                token = scene.truth.token_by_ref(f"{kind}:{creature.subject_id}")
                 if token is not None and scene.player.token(token.token_id) is not None:
                     raise
                 raise AdjudicationRefusal(
                     exc.kind, "the GameMaster's creature move can't be resolved here"
                 ) from exc
 
+        # #231 M2 P1-04: forced moves (grapple_moves) plan on the same base.
+        seen_plan.base = base  # type: ignore[attr-defined]
         return seen_plan
+
+    def _dragging(
+        self,
+        story_id: UUID,
+        scene: SceneTurn,
+        profile: MoverProfile,
+        grappler: TurnSubject,
+        selection: CreatureMoveSelection,
+    ) -> MoverProfile:
+        """#231 M2 (grapple lane): *profile* dragging the creature
+        *selection* names (:func:`.grapple_moves.dragging`)."""
+        from afterworlds.pipeline.rpg import grapple_moves
+
+        assert selection.drag is not None  # noqa: S101 — the caller checked
+        if self._subject_loader is None:
+            raise AdjudicationRefusal(
+                RefusalKind.MISSING_STATE, "the dragged creature can't be read here"
+            )
+        held = self._subject_loader(story_id, selection.drag)
+        return grapple_moves.dragging(  # type: ignore[no-any-return]
+            profile, grappler, held, scene.truth
+        )
+
+    def _hero_drags(
+        self, story_id: UUID, truth: Snapshot, mover: Mover, token_id: str
+    ) -> Mover:
+        """#231 M2 (grapple lane): the Sojourner's mover dragging the
+        creature on *token_id*, their explicit choice on the drawn route.
+        Raises :class:`RouteRefused` with a player-safe reason."""
+        from afterworlds.pipeline.rpg import grapple_moves
+
+        # Only a token the party sees: a hidden one is never told apart.
+        held_token = player_snapshot(truth).token(token_id)
+        kind, _, raw = (held_token.ref if held_token is not None else "").partition(":")
+        if self._subject_loader is None or kind not in ("character", "creature"):
+            raise RouteRefused(DRAG_WHOM)
+        rk, rid = mover.roller
+        try:
+            grappler = self._subject_loader(
+                story_id, SubjectRef(kind=rk, subject_id=UUID(rid))  # type: ignore[arg-type]
+            )
+            held = self._subject_loader(
+                story_id, SubjectRef(kind=kind, subject_id=UUID(raw))  # type: ignore[arg-type]
+            )
+            profile = grapple_moves.dragging(mover.profile, grappler, held, truth)
+        except AdjudicationRefusal as exc:
+            raise RouteRefused(f"{DRAG_REFUSED}: {exc.detail}") from exc
+        except (StateServiceError, LookupError, ValueError) as exc:
+            raise RouteRefused(DRAG_WHOM) from exc
+        return replace(mover, profile=profile)
+
+    @staticmethod
+    def _foe_exits(
+        truth: Snapshot,
+        known: Snapshot,
+        profile: MoverProfile,
+        rules: MovementRules,
+        intent: MoveIntent,
+        mover: Token,
+        full: MoveOutcome,
+        document: TurnCoordination,
+        foes: list[tuple[Token, SubjectReference, TurnSubject]],
+        answered: frozenset[SubjectReference],
+        companion: TurnCharacter,
+    ) -> tuple[tuple[SubjectReference, ...], tuple[OpportunityTrigger, ...]]:
+        """#231 M2 (A-44's mirror; split at the exit, Owner 30 December
+        2026): the GameMaster's creatures whose reach a companion's whole
+        declared route *full* leaves, found as on the Sojourner's own move
+        (each reach, sight and light as the route opens doors, Initiative,
+        an unspent Reaction). One the GameMaster answered just before this
+        leg (*answered*) may be left only at its first step, judged on its
+        Reaction as it stood before that answer; any other leaving is refused
+        by name, so the GameMaster ends the leg at the edge, answers with the
+        creature's ``creature_attack`` on the companion or its
+        ``decline_reaction``, and moves on in the next. Returns the answered
+        creatures and their triggers at the first step."""
+        encounter = document.encounter
+        if encounter is None:
+            return (), ()
+        before = document.model_copy(
+            update={
+                "encounter": encounter.model_copy(
+                    update={
+                        "reactions_spent": tuple(
+                            r
+                            for r in encounter.reactions_spent
+                            if r.subject not in answered
+                        )
+                    }
+                )
+            }
+        )
+        walked, _ = planned(truth, known, profile, rules, intent)
+        found = opportunity_triggers(
+            truth,
+            mover_token=mover.token_id,
+            mover=companion,
+            travelled=full.travelled,
+            disengage=False,
+            document=before,
+            creatures={
+                t.token_id: s for t, _, s in foes if isinstance(s, TurnCreature)
+            },
+            opened=opened_doors(walked),
+        )
+        exits: list[SubjectReference] = []
+        kept: list[OpportunityTrigger] = []
+        for trigger in found:
+            if trigger.reactor in answered:
+                if trigger.step == 0 and trigger.reactor not in exits:
+                    exits.append(trigger.reactor)
+                    kept.append(trigger)
+                    continue
+                if trigger.reactor in exits and coordination_spent(
+                    document, trigger.reactor
+                ):
+                    continue  # its answer took its Reaction: nothing more
+            edge = coords.label(trigger.square)
+            again = " again" if trigger.reactor in exits else ""
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{mover.token_id}'s route leaves the reach of "
+                f"{trigger.token_id}, which could make an Opportunity Attack, at "
+                f"{edge}{again}: end this creature_move at {edge}, answer with "
+                f"{trigger.token_id}'s creature_attack on the companion "
+                f"(reaction_to {offer_for(mover.token_id)!r}) or its "
+                "decline_reaction, then move on in the next creature_move; or "
+                "Disengage",
+            )
+        return tuple(exits), tuple(kept)
+
+    @staticmethod
+    def _companion_exits(
+        truth: Snapshot,
+        known: Snapshot,
+        profile: MoverProfile,
+        rules: MovementRules,
+        intent: MoveIntent,
+        mover: Token,
+        full: MoveOutcome,
+        document: TurnCoordination,
+        party: list[tuple[Token, SubjectReference, TurnSubject]],
+        answered: frozenset[SubjectReference],
+        creature: TurnCreature | TurnCharacter,
+    ) -> tuple[SubjectReference, ...]:
+        """#231 M2 (A-44; split at the exit, Owner 30 December 2026): each
+        classed companion whose reach the whole declared route *full* leaves
+        where it sees the mover, judged at its longest reach as the
+        Sojourner's is. One the GameMaster answered just before this leg
+        (*answered*) may be left only as the leg begins, at its first step;
+        any other leaving is refused by name, so the GameMaster ends the leg
+        at the edge, answers, and moves on in the next. Returns the answered
+        companions this leg leaves at its first step. A dark exit refuses, as
+        for the Sojourner's; an invisible mover is seen by none. The rest of
+        a move the Sojourner's answer paused is in *full*, so it is judged
+        here, before any die, never skipped on resume."""
+        from afterworlds.ingestion.mechanical.representation import ConditionKind
+        from afterworlds.pipeline.rpg.conditions import effective
+
+        assert creature.index is not None  # noqa: S101 — priced above
+        if any(
+            e.condition is ConditionKind.INVISIBLE
+            for e in effective(creature, creature.index)
+        ):
+            return ()  # 15b-42: the reactor must see the mover
+        encounter = document.encounter
+        travelled = full.travelled
+        if encounter is None or len(travelled) < 2:
+            return ()
+        order = {e.subject for e in encounter.order}
+        walked, _ = planned(truth, known, profile, rules, intent)
+        opened = opened_doors(walked)
+        out: list[SubjectReference] = []
+        for token, ref, subject in party:
+            reaches = reaches_of(subject)
+            if token.square is None or ref not in order or not reaches:
+                continue
+            is_answered = ref in answered
+            # An answered companion's Reaction is already spent for its answer.
+            if not is_answered and not _can_react(document, ref, subject):
+                continue
+            reach = max(reaches)
+            steps: list[int] = []
+            for i, (a, b) in enumerate(zip(travelled, travelled[1:], strict=False)):
+                da, db = gap_ft(mover, a, token), gap_ft(mover, b, token)
+                if da is None or db is None:
+                    raise AdjudicationRefusal(
+                        RefusalKind.UNSUPPORTED_CAPABILITY,
+                        f"how far {mover.token_id} is from {token.token_id} on "
+                        "its route can't be measured, so whether it leaves "
+                        "their reach is not judged",
+                    )
+                if not da <= reach < db:
+                    continue
+                sees = sees_at(
+                    truth,
+                    reactor=token,
+                    mover_token=mover.token_id,
+                    square=travelled[i],
+                    doors={d for at, d in opened if at <= i},
+                )
+                if sees is None:
+                    raise AdjudicationRefusal(
+                        RefusalKind.UNSUPPORTED_CAPABILITY,
+                        f"{mover.token_id} leaves {token.token_id}'s reach at "
+                        f"{coords.label(travelled[i])}, which is dark: whether "
+                        "they see it there turns on senses the accepted "
+                        "authority leaves untyped",
+                    )
+                if sees:
+                    steps.append(i)
+            if is_answered and steps[:1] == [0]:
+                out.append(ref)
+                steps = steps[1:]
+            if steps:
+                edge = coords.label(travelled[steps[0]])
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{mover.token_id}'s route leaves the reach of "
+                    f"{token.token_id}, a companion the GameMaster runs, at "
+                    f"{edge}{' again' if is_answered else ''}, where it could "
+                    f"make an Opportunity Attack: end this creature_move at "
+                    f"{edge}, answer with the companion's weapon_attack (the "
+                    "companion its actor, reaction_to "
+                    f"{offer_for(mover.token_id)!r}) or its decline_reaction, "
+                    "then move on in the next creature_move; or Disengage",
+                )
+        return tuple(out)
 
     @staticmethod
     def _character_pause(
@@ -2293,6 +2876,9 @@ class SpatialTurnService:
                     "stopped_short": out.status == "stopped" and p.pause is None,
                 }
             )
+            if out.source == "withdraw":
+                # #231 M2: Cunning Strike's Withdraw, no Disengage taken.
+                facts[-1] |= {"disengage": False, "by": "cunning_strike_withdraw"}
             if p.entry is not None:
                 # Issue #211 M2c3: the entry it moved by, and the creatures
                 # it went through that the party can see; the effect on
@@ -2379,19 +2965,19 @@ FALL_DEFERRED = "deferred:fall"
 
 def _creature_readies_met(
     mover: Token,
-    creature: TurnCreature,
+    moving: SubjectReference,
     travelled: tuple[Square, ...],
     document: TurnCoordination,
     reactors: list[tuple[Token, SubjectReference, TurnSubject]],
 ) -> None:
-    """Refuse a GameMaster creature's route that enters the squares another
-    creature, on another side, readied an attack for (issue #211 M2c): one
-    creature the GameMaster controls reacting to another's move is not
-    executed yet, so it is refused rather than passed over."""
+    """Refuse a GameMaster creature's route (or a companion's, #231 M2) that
+    enters the squares another creature, on another side, readied an attack
+    for (issue #211 M2c): one creature the GameMaster controls reacting to
+    another's move is not executed yet, so it is refused rather than passed
+    over."""
     encounter = document.encounter
     if encounter is None or not encounter.readied:
         return
-    moving = SubjectReference(kind="creature", subject_id=creature.subject_id)
     for token, ref, _ in reactors:
         held = encounter.readied_by(ref)
         if held is None or token.side == mover.side:
@@ -2572,8 +3158,21 @@ def body_state(subject: TurnSubject) -> Literal["dead", "incapacitated"] | None:
     return None
 
 
-#: Reviewed effects that never change Speed (the Sap and Vex masteries).
-_NOT_SPEED = frozenset({"equipment.weapons.sap", "equipment.weapons.vex"})
+#: Reviewed effects that never change Speed (the Sap and Vex masteries;
+#: #231 M2: Reckless Attack, which changes attack rolls only).
+_NOT_SPEED = frozenset(
+    {
+        "equipment.weapons.sap",
+        "equipment.weapons.vex",
+        "classes.barbarian.reckless_attack",
+        # #231 M2 everyday: Dodge and Help change no Speed.
+        "glossary.dodge",
+        "glossary.help",
+        # #231 M2 Paladin: Divine Sense and Sacred Weapon change no Speed.
+        "classes.paladin.channel_divinity",
+        "classes.paladin.oath_of_devotion.sacred_weapon",
+    }
+)
 #: A held grant typed in a shape not executed here (#231 M1): every route of
 #: the mover is refused with this player-safe reason.
 GRANT_HELD = "a feature that can change this character's Speed is not executable here"
@@ -2741,6 +3340,57 @@ def granted_speeds(character: TurnCharacter, profile: MoverProfile) -> MoverProf
     )
 
 
+#: Second-Story Work's Jumper (#231 M2; ``classes.md``:7074), typed by C28's
+#: ``ability_substitution`` (schema 40).
+JUMPER = ("classes.rogue.thief.second_story_work", "jumper")
+
+
+def jumper_typed(index: AuthorityIndex) -> bool:
+    """Whether *index* types Jumper exactly once as play applies it: Strength
+    to Dexterity for jump distance, ungated. The one gate movement and the
+    Thief's level gain (``advancement.HOLD_LIFTED_BY``) both read."""
+    from afterworlds.ingestion.mechanical.representation import (
+        AbilitySubstitutionFact,
+    )
+    from afterworlds.pipeline.rpg.recovery import typed_facts
+
+    def plain(value: object) -> str:
+        return str(getattr(value, "value", value))
+
+    found = [
+        f
+        for f in typed_facts(index, *JUMPER, AbilitySubstitutionFact)
+        if plain(getattr(f, "from_ability", None)) == "strength"
+        and plain(getattr(f, "to_ability", None)) == "dexterity"
+        and "jump_distance" in {plain(r) for r in getattr(f, "rolls", ())}
+        and getattr(f, "while_gate", None) is None
+    ]
+    return len(found) == 1
+
+
+def _jumper(character: TurnCharacter, profile: MoverProfile) -> MoverProfile:
+    """*profile* with Jumper applied: ``MoverProfile.strength`` prices only
+    jump distances, so with the typed substitution (optional, and a shorter
+    jump is always open) the holder jumps on the better of Strength and
+    Dexterity. Held by name when the feature is held but not typed under
+    this binding: never priced silently from Strength."""
+    from afterworlds.pipeline.rpg.saves import _held_keys
+
+    assert character.index is not None  # noqa: S101 - priced above
+    if JUMPER[0] not in _held_keys(character, character.index, frozenset({JUMPER[0]})):
+        return profile
+    scores = character.stored.state.ability_scores
+    if not jumper_typed(character.index) or scores is None:
+        return replace(
+            profile,
+            held=(
+                "Second-Story Work's Jumper (jump distance from Dexterity) is "
+                "not typed under this rules release, so this move is not priced"
+            ),
+        )
+    return replace(profile, strength=max(profile.strength, int(scores.dexterity)))
+
+
 def price_character(
     character: TurnCharacter,
 ) -> tuple[MoverProfile, MovementRules] | None:
@@ -2766,11 +3416,44 @@ def price_character(
     hold = speed_hold(character) if profile.held is None else None
     if hold is not None:
         profile = replace(profile, held=hold)
+    profile = _jumper(character, profile)
+    from afterworlds.pipeline.rpg import species_traits
+
+    # #231 M2: a standing Large Form makes the Goliath Large and its Speed
+    # 10 feet more, before conditions set or reduce it. A standing Draconic
+    # Flight gives a Fly Speed equal to the Speed; only :mod:`.flight` reads
+    # it (a walk never flies; flight on the map waits for Duet's heights).
+    if species_traits.flying(character):
+        profile = replace(profile, fly_ft=max(profile.fly_ft, profile.walk_ft))
+    large = species_traits.size(character)
+    if large is not None:
+        profile = replace(
+            profile,
+            size=large.value,
+            walk_ft=profile.walk_ft + species_traits.speed_bonus_ft(character),
+        )
     limited = under_conditions(profile, character)
     if limited is None:
         return None
+    from afterworlds.pipeline.rpg import riders
+
+    if riders.holds(character.stored.state, riders.STEADY_AIM) is not None:
+        # #231 M2 martial: Steady Aim's typed Speed 0 to the end of the turn
+        # (read with the rule it came from, :func:`.riders.steady_aim`).
+        limited = replace(limited, walk_ft=0, swim_ft=0, climb_ft=0, fly_ft=0)
+    from afterworlds.pipeline.rpg import hazards
+    from afterworlds.pipeline.rpg.mastery import EXECUTED_INSTANCES
+
+    if hazards.speed_zero(character):
+        # #231 M2 gear: Caltrops' typed Speed 0 until its typed turn edge.
+        limited = replace(limited, walk_ft=0, swim_ft=0, climb_ft=0, fly_ft=0)
     if any(
-        e.source.record_key not in _NOT_SPEED
+        e.source.record_key not in {*_NOT_SPEED, riders.STEADY_AIM}
+        # Only the standing traits read above; Frost's Chill's Speed
+        # reduction (a Giant Ancestry effect) stays held.
+        and (e.source.record_key, e.source.component_key) not in species_traits.STANDING
+        # #231 M2 gear: carried light, coatings, Burning, hazards: no Speed.
+        and not e.instance_id.startswith(EXECUTED_INSTANCES)
         for e in character.stored.state.active_effects or ()
     ):
         # A spell, feature or item in effect may change Speed (Longstrider,

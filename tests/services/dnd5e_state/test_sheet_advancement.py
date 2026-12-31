@@ -74,8 +74,14 @@ from afterworlds.pipeline.rpg import (
     grants,
     proficiency_legality,
     saves,
+    tactical,
 )
-from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
+from afterworlds.pipeline.rpg.capability import (
+    AdjudicationRefusal,
+    Operation,
+    RefusalKind,
+)
+from afterworlds.pipeline.rpg.spatial_turn import JUMPER, jumper_typed
 from afterworlds.services import rpg_sheet
 from afterworlds.services.dnd5e_state import validation
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -85,6 +91,7 @@ from afterworlds.services.dnd5e_state.errors import (
     InvalidStateError,
     StaleRevisionError,
 )
+from tests.pipeline.rpg.c28_species import c27_species, family, without_at
 from tests.pipeline.rpg.test_bounded_checks import _proposal as check_proposal
 from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import (
@@ -281,6 +288,16 @@ def test_only_reviewed_class_levels_are_gained(class_key: str) -> None:
     for level in range(2, 6):
         state = as_orc(complete_character(index, class_key, level - 1))
         refusal = advancement.gain_refusal(index, state, class_key)
+        if (class_key, level) == (ROGUE, 3):
+            # Its one subclass is held by name (Thief's Jumper) until the
+            # binding types Jumper as movement applies it (C28 does); a binding
+            # recording it as prose, as C27 did, still refuses the level.
+            assert jumper_typed(index)
+            prose = without_at(
+                index, (JUMPER,), lambda f: family(f) == "ability_substitution"
+            )
+            held = advancement.gain_refusal(prose, state, class_key)
+            assert held is not None and "Jumper" in held
         admitted = (class_key, level) in advancement.REVIEWED_LEVELS
         assert (refusal is None) == admitted, (class_key, level, refusal)
 
@@ -325,32 +342,69 @@ _REACHING = {
     "species",
     sorted(k for k, r in real_index().records.items() if r.kind.value == "species"),
 )
-def test_a_species_grant_at_the_character_level_reached_is_refused(
+def test_a_species_grant_at_the_character_level_reached_is_admitted_and_named(
     species: str,
 ) -> None:
-    """Every species the bound package states is reviewed, and a class level
-    that is otherwise admitted is refused exactly when the character level it
-    reaches brings a species grant (character-origins.md: Elven Lineage and
-    Fiendish Legacy at 3 and 5, Draconic Flight and Large Form at 5)."""
-    index = real_index()
+    """CRD Issue 15d M2 (P0-02, contract-notes section 3): every species the
+    bound package states is reviewed, and a class level that is otherwise
+    admitted is gained at every character level. Where the level reached
+    brings a species grant (character-origins.md: Elven Lineage and Fiendish
+    Legacy at 3 and 5, Draconic Flight and Large Form at 5), the gain names
+    it and nothing else; no other level names one."""
+    _species_gains(real_index(), species, None)
+    assert {
+        s for s, grants in advancement.SPECIES_LEVEL_GRANTS.items() if 3 in grants
+    } == {ELF, "character_origins.tiefling"}
+
+
+@pytest.mark.parametrize(
+    "species", ["character_origins.dragonborn", "character_origins.goliath"]
+)
+def test_a_species_trait_the_release_does_not_type_is_named_held(species: str) -> None:
+    """Negative control for the selected release's usable Draconic Flight and
+    Large Form: on a binding typing neither (as C27), level 5 still gains,
+    and names the trait held."""
+    _species_gains(
+        c27_species(real_index()), species, "it is not typed under this rules release"
+    )
+
+
+def _species_gains(index: AuthorityIndex, species: str, trait_hold: str | None) -> None:
+    """Each character level 2 to 5 is gained, naming only the species grant
+    it reaches: a spell held (M3), any other grant held by *trait_hold*, or
+    usable when that is ``None``."""
     assert species in advancement.SPECIES_LEVEL_GRANTS
     base = complete_character(index, FIGHTER).model_copy(
         update={"species": OriginSelection(record_key=species)}
     )
     for total, (fighter_level, rogue_level, gained) in _REACHING.items():
-        state = _levels(base, fighter_level, rogue_level)
-        refusal = advancement.gain_refusal(index, state, gained)
+        state = _levels(base, fighter_level, rogue_level).model_copy(
+            update={
+                "level_history": (FIGHTER,) * fighter_level + (ROGUE,) * rogue_level,
+                "hit_point_gains": (LEVEL_1, *(FIXED,) * (total - 2)),
+            }
+        )
+        assert advancement.gain_refusal(index, state, gained) is None, (species, total)
+        _, told = advancement.gained(index, state, gained, FIXED)
         granted = advancement.SPECIES_LEVEL_GRANTS[species].get(total)
-        if granted is None:
-            assert refusal is None, (species, total, refusal)
-        else:
-            assert refusal == (
-                f"Character level {total} brings {granted} from this "
-                "character's species, which this sheet cannot record yet."
-            )
-    assert {
-        s for s, grants in advancement.SPECIES_LEVEL_GRANTS.items() if 3 in grants
-    } == {ELF, "character_origins.tiefling"}
+        if species == ELF and granted is not None:
+            # The builders' Elf records the High Elf lineage: its exact spell.
+            granted = f"{('Detect Magic', 'Misty Step')[total == 5]} ({granted})"
+        hold = (
+            "it is a spell, and spellcasting is not supported yet (M3)"
+            if granted is not None and "spell" in granted
+            # C28 types Draconic Flight and Large Form (#231 M2): usable.
+            else trait_hold
+        )
+        named = [t for t in told if t.startswith("Character level")]
+        assert named == (
+            []
+            if granted is None
+            else [
+                f"Character level {total} brings {granted} from this character's "
+                + (f"species; using it is held: {hold}" if hold else "species")
+            ]
+        ), (species, total)
 
 
 def test_an_unreviewed_species_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -627,9 +681,10 @@ def test_several_levels_are_gained_one_at_a_time_until_one_needs_a_choice(
     found = review(table, story)
     assert found.advancement_blockers == () and found.next_level_at == 900
     (offer,) = held(found.offers)
-    assert offer.class_level == 3 and offer.refusal is not None
-    assert "fighter subclass" in offer.refusal
-    assert "fighter subclass" in refused(table, story, revision=2)
+    # CRD Issue 15d M2 (P0-02): Fighter 3 is offered with its subclass pick.
+    assert offer.class_level == 3 and offer.refusal is None
+    assert offer.subclass_options == ("classes.fighter.champion",)
+    assert "subclass" in refused(table, story, revision=2)
     assert reloaded(table, sheet)[0] == 2
 
 
@@ -654,38 +709,77 @@ def _fighter_rogue() -> Dnd5eCharacterState:
     )
 
 
-@pytest.mark.parametrize("dice_handling", list(DiceHandling))
-def test_a_high_elf_reaching_character_level_3_is_refused_before_any_die(
-    table: Table, srd_content: Seeder, dice_handling: DiceHandling
+def test_a_high_elf_reaching_character_level_3_gains_the_level(
+    table: Table, srd_content: Seeder
 ) -> None:
-    """The reproduced defect: a High Elf Fighter 1 / Rogue 1 gaining Rogue 2
-    reaches character level 3, where Elven Lineage teaches Detect Magic with a
-    free cast per Long Rest. The sheet cannot record that, so every class's
-    offer says so, and no die is rolled or requested and nothing is written."""
+    """CRD Issue 15d M2 (P0-02), the former over-refusal: a High Elf Fighter
+    1 / Rogue 1 gaining Rogue 2 reaches character level 3, where Elven
+    Lineage teaches Detect Magic with a free cast per Long Rest. That spell
+    is fixed by the recorded lineage and the level, so both classes are
+    offered, the gain is stored and survives reload, and the species is
+    kept; casting it is M3 (its use is refused by name with all casting)."""
     old = _fighter_rogue()
     assert old.species == OriginSelection(record_key=ELF, choice_ids=("elf-lineage",))
     assert old.choices is not None and old.choices[0].selected[0] == VocabularyChoice(
         vocabulary="elven_lineage", value="high_elf"
     )
     story, sheet = in_story(table, srd_content, old)
-    set_dice(table, story, dice_handling)
     found = review(table, story)
     assert found.problems == () and found.advancement_blockers == ()
-    reason = (
-        "Character level 3 brings an Elven Lineage spell from this character's "
-        "species, which this sheet cannot record yet."
-    )
     assert [(o.class_record_key, o.refusal) for o in held(found.offers)] == [
-        (FIGHTER, reason),
-        (ROGUE, reason),
+        (FIGHTER, None),
+        (ROGUE, None),
     ]
-    dice = Dice(5)
-    for class_key in (FIGHTER, ROGUE):
-        assert refused(table, story, class_key, "rolled", dice=dice) == reason
-        assert refused(table, story, class_key, dice=dice) == reason
-    assert dice.asked == [] and events(table, story) == []
-    assert reloaded(table, sheet) == (1, old)
-    assert review(table, story).die_request is None
+    advance(table, story, ROGUE)
+    revision, state = reloaded(table, sheet)
+    assert revision == 2 and state.level_history == (FIGHTER, ROGUE, ROGUE)
+    assert state.species == old.species and state.choices == old.choices
+    # The exact grant is recovered from the reloaded sheet alone (lineage
+    # choice + character level), with its use held by name.
+    assert advancement.species_grants(old) == ()
+    assert advancement.species_grants(state) == (
+        (
+            3,
+            "Detect Magic (an Elven Lineage spell)",
+            "it is a spell, and spellcasting is not supported yet (M3)",
+        ),
+    )
+    fifth = state.model_copy(update={"level_history": (*state.level_history,) * 2})
+    assert [g for _, g, _ in advancement.species_grants(fifth)] == [
+        "Detect Magic (an Elven Lineage spell)",
+        "Misty Step (an Elven Lineage spell)",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("lineage", "third", "fifth"),
+    [
+        ("drow", "Faerie Fire", "Darkness"),
+        ("wood_elf", "Longstrider", "Pass without Trace"),
+    ],
+)
+def test_each_elven_lineage_names_its_own_spells(
+    lineage: str, third: str, fifth: str
+) -> None:
+    """Negative control on the lineage key: another recorded lineage names
+    its own spells, never the High Elf's."""
+    old = _fighter_rogue()
+    assert old.choices is not None
+    choice = old.choices[0].model_copy(
+        update={
+            "selected": (VocabularyChoice(vocabulary="elven_lineage", value=lineage),)
+        }
+    )
+    state = old.model_copy(
+        update={
+            "choices": (choice, *old.choices[1:]),
+            "level_history": (FIGHTER, ROGUE, ROGUE, ROGUE, ROGUE),
+        }
+    )
+    assert [g for _, g, _ in advancement.species_grants(state)] == [
+        f"{third} (an Elven Lineage spell)",
+        f"{fifth} (an Elven Lineage spell)",
+    ]
 
 
 def test_a_level_in_either_class_of_a_multiclass_sheet(
@@ -725,7 +819,14 @@ def test_a_level_in_either_class_of_a_multiclass_sheet(
     assert "Level 4 needs 2700" in review(table, story).advancement_blockers[0]
 
 
-HIT_DIE = {BARBARIAN: DieSize.D12, FIGHTER: DieSize.D10, ROGUE: DieSize.D8}
+HIT_DIE = {
+    BARBARIAN: DieSize.D12,
+    FIGHTER: DieSize.D10,
+    "classes.monk": DieSize.D8,
+    "classes.paladin": DieSize.D10,
+    "classes.ranger": DieSize.D10,
+    ROGUE: DieSize.D8,
+}
 
 
 def _at(class_key: str, level: int) -> Dnd5eCharacterState:
@@ -755,23 +856,48 @@ def _at(class_key: str, level: int) -> Dnd5eCharacterState:
 def test_every_admitted_cell_gains_a_valid_sheet(class_key: str, level: int) -> None:
     """Each admitted cell on the bound package, not only Fighter 2: the gained
     sheet validates, holds the class's counters at the new level (a spent use
-    stays spent) and one more Hit Point Die; nothing else moves. (An Orc
-    where the builders' Elf would gain an Elven Lineage spell.)"""
+    stays spent) and one more Hit Point Die, and a caster's single-class slot
+    table at the new level (a spent slot stays spent); nothing else moves.
+    The builders' Elf gains Elven Lineage spells at 3 and 5 (P0-02)."""
     index = real_index()
     before = _at(class_key, level - 1)
-    if level in advancement.SPECIES_LEVEL_GRANTS[ELF]:
-        before = as_orc(before)
+    # Rogue 3: the selected release types Thief's Jumper, so the hold is
+    # lifted (its untyped negative: test_only_reviewed_class_levels_are_gained).
     assert advancement.gain_refusal(index, before, class_key) is None
-    # Barbarian 3's subclass and Primal Knowledge skill: the first offered.
-    # (A Fighter's unchosen style is offered too, and left pending here.)
+    # A subclass and Barbarian 3's Primal Knowledge skill: the first offered.
+    # (An unchosen Fighting Style is offered too, and left pending here.)
     found = advancement.level_choices(index, before, class_key)
     picks = advancement.LevelPicks()
     if found is not None and found.subclasses:
+        primal = found.primal_options[:1]
         picks = advancement.LevelPicks(
             subclass=found.subclasses[0],
-            primal_knowledge=proficiency_legality.grant_key(found.primal_options[0]),
+            primal_knowledge=(
+                proficiency_legality.grant_key(primal[0]) if primal else None
+            ),
         )
+    slots_before = before.spell_slot_pools
+    if slots_before:
+        # One slot spent before the gain.
+        first = slots_before[0]
+        spent = first.levels[0].model_copy(update={"expended": 1})
+        slots_before = (
+            first.model_copy(update={"levels": (spent, *first.levels[1:])}),
+            *slots_before[1:],
+        )
+        before = before.model_copy(update={"spell_slot_pools": slots_before})
     after = advancement.gained_state(index, before, class_key, FIXED, picks=picks)
+    expected_slots = {
+        r.slot_level: r.slots
+        for r in index.slot_progression(class_key)
+        if r.character_level == level
+    }
+    if slots_before:
+        (pool,) = after.spell_slot_pools or ()
+        assert {s.level: s.total for s in pool.levels} == expected_slots
+        assert pool.levels[0].expended == 1
+    else:
+        assert not expected_slots and after.spell_slot_pools == slots_before
     assert [
         (c.class_record_key, c.level, c.subclass_record_key)
         for c in after.classes or ()
@@ -791,24 +917,35 @@ def test_every_admitted_cell_gains_a_valid_sheet(class_key: str, level: int) -> 
     ] == [s.expended for s in spent]
     assert validation.validate_character(index, after) == ()
     moved = {"classes", "level_history", "hit_point_gains", "hit_point_dice"}
-    moved |= {"usage_counters"}
+    moved |= {"usage_counters", "spell_slot_pools"}
     if picks.primal_knowledge is not None:
         moved |= {"skill_proficiencies"}
         assert (after.skill_proficiencies or ())[:-1] == before.skill_proficiencies
     assert after.model_dump(exclude=moved) == before.model_dump(exclude=moved)
 
 
-def test_a_gained_level_brings_its_features_guards_into_play() -> None:
-    """What a gained feature does in play today: the guard that refuses an
-    operation its holder's unexecuted feature could change applies from the
-    gained level, read from the class level like any other holder. A Fighter
-    who gains level 2 holds Tactical Mind, so an ability check that level 1
-    made is refused, a typed refusal before any die. (Danger Sense, held
-    until C21, now executes: the test below.)"""
+def test_a_gained_level_brings_its_features_into_play_or_their_guards(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """What a gained feature does in play, read from the class level like
+    any other holder. A Fighter who gains level 2 holds Tactical Mind: the
+    selected release types it (C28), so the same ability check now executes
+    it, with the Second Wind uses the level records to spend. On a binding
+    that does not type it the guard still applies from the gained level: a
+    typed refusal before any die. (Danger Sense: the test below.)"""
     index = real_index()
     before = _at(FIGHTER, 1)
+    assert not tactical.gained(index, before)
     checks.prepare(check_proposal(), srd_character(before))
     after = advancement.gained_state(index, before, FIGHTER, FIXED)
+    assert tactical.gained(index, after) and tactical.typed(index) is not None
+    character = srd_character(after)
+    operation = Operation(check_proposal().operation)
+    assert operation in tactical.OFFERED and tactical.executed(operation, character)
+    checks.prepare(check_proposal(), character)
+
+    monkeypatch.setattr(tactical, "typed", lambda index: None)
+    checks.prepare(check_proposal(), srd_character(before))
     with pytest.raises(AdjudicationRefusal) as caught:
         checks.prepare(check_proposal(), srd_character(after))
     assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
@@ -995,13 +1132,14 @@ def test_each_other_class_is_refused_for_its_own_reason() -> None:
     changed = dataclasses.replace(index, overridden=frozenset({entry}))
     refusal = advancement.gain_refusal(changed, state, MONK)
     assert refusal is not None and "override" in refusal
-    # Not a class at all, and the species rule at the character level reached
-    # (the builders' Elf, Fighter 2, would reach 3: Elven Lineage).
+    # Not a class at all. The species grant at the character level reached
+    # (the builders' Elf, Fighter 2, reaches 3: Elven Lineage) no longer
+    # refuses (CRD Issue 15d M2, P0-02).
     assert advancement.gain_refusal(index, state, "animals.wolf") == (
         "That is not a class in this story's Rules Package."
     )
     elf = scored(complete_character(index, FIGHTER, 2), **thirteen)
-    assert "Elven Lineage" in (advancement.gain_refusal(index, elf, MONK) or "")
+    assert advancement.gain_refusal(index, elf, MONK) is None
 
 
 def test_a_fighter_enters_monk_through_the_sheet_offer(
@@ -1458,9 +1596,10 @@ def test_barbarians_entry_keeps_every_other_gate() -> None:
     assert weak is not None and weak.endswith("falls short for Barbarian (Strength).")
     clumsy = advancement.gain_refusal(index, scored(rogue, dexterity=12), BARBARIAN)
     assert clumsy is not None and clumsy.endswith("falls short for Rogue (Dexterity).")
-    # A High Elf Rogue 2 reaches character level 3: Elven Lineage.
+    # A High Elf Rogue 2 reaches character level 3: Elven Lineage's spell is
+    # admitted with the gain, not a gate (CRD Issue 15d M2, P0-02).
     elf = scored(complete_character(index, ROGUE, 2, hit_die=DieSize.D8), strength=13)
-    assert "Elven Lineage" in (advancement.gain_refusal(index, elf, BARBARIAN) or "")
+    assert advancement.gain_refusal(index, elf, BARBARIAN) is None
     # A Monk's Unarmored Defense beside Barbarian's: one at a time, a choice.
     monk = scored(
         as_orc(complete_character(index, MONK, 1, hit_die=DieSize.D8)),

@@ -33,6 +33,7 @@ from afterworlds.models.dnd5e_state import (
     ConditionKind,
     Encounter,
     GrantSource,
+    HitPointGain,
     InitiativeEntry,
     SpellAccess,
     TurnCoordination,
@@ -300,12 +301,20 @@ def _check(ability: str, skill: str) -> RollProposal:
 
 
 def test_a_champion_3_ordinary_check_is_still_masked_by_tactical_mind() -> None:
-    """Every Fighter 2+ check refuses on Tactical Mind (a failed check's
-    Second Wind rider, held: classes.md:4741), Athletics included: Remarkable
-    Athlete's Athletics Advantage is executed beneath that guard."""
+    """Linked proof ID kept (#231). Untyped (a binding without its failed-
+    check bonus, as before #231 M2), every Fighter 2+ check still refuses on
+    Tactical Mind (a failed check's Second Wind rider: classes.md:4741),
+    Athletics included. The selected release types it (offered after a failed
+    die, test_m2_tactical_mind.py), so it no longer masks: Remarkable
+    Athlete's Athletics Advantage shows on the check itself."""
+    from tests.pipeline.rpg.c28_pending import without_families
+
+    untyped = without_families(c24_index(), "failed_check_bonus")
     with pytest.raises(AdjudicationRefusal) as caught:
-        checks.prepare(_check("strength", "athletics"), _champion(3))
+        checks.prepare(_check("strength", "athletics"), _champion(3, untyped))
     assert TACTICAL_MIND in caught.value.detail
+    prepared = checks.prepare(_check("strength", "athletics"), _champion(3))
+    assert prepared.advantage_sources == ("/".join(ATHLETE),)
 
 
 def test_beneath_tactical_mind_athletics_has_advantage_and_acrobatics_not(
@@ -616,7 +625,17 @@ def test_heroic_warrior_offers_nothing_when_it_does_not_apply(case: str) -> None
                 "subclass_record_key": None,
             }
         )
-        character = _with(character, classes=(fighter, wizard))
+        # A legal sheet: the Wizard level is in its history and Hit Point
+        # evidence too (the state revalidates when the turn writes to it).
+        gains = state.hit_point_gains
+        character = _with(
+            character,
+            classes=(fighter, wizard),
+            level_history=(*(state.level_history or ()), "classes.wizard"),
+            hit_point_gains=(
+                None if gains is None else (*gains, HitPointGain(method="fixed"))
+            ),
+        )
     dice = _Deciding("heroic_warrior")
     coordination = None if case == "out-of-combat" else _fight(character)
     provenance, effects = _begin(character, dice, coordination)

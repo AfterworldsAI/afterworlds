@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 
 import { api, ApiRequestError } from "./api/client";
-import type { RpgSheetEvidence, RpgSheetView } from "./api/client";
+import type {
+  RpgFeatPreferences,
+  RpgSheetEvidence,
+  RpgSheetView,
+} from "./api/client";
 import { BASE_AC_LABELS } from "./baseAcLabels";
 import type { BaseAc } from "./baseAcLabels";
 import { browserRandomSource } from "./browserRandom";
@@ -40,6 +44,8 @@ type Review = {
   exchange: LevelPick;
   // The level order recorded with it (level_order_ask), level 1 first.
   order?: string[];
+  // The hidden-roll preference a picked feat carries (feat_preference_offers).
+  prefs?: RpgFeatPreferences;
   proposal: NonNullable<RpgSheetView["proposal"]>;
 };
 type Method = "fixed" | "rolled";
@@ -69,9 +75,16 @@ type LevelPick = {
   // Heroic Warrior's hidden turn: decline its Heroic Inspiration (absent:
   // gained). Asked only by the level that gains it.
   decline_warrior?: boolean;
+  use_metabolism?: boolean;
+  // Tactical Mind: a hidden failed ability check spends Second Wind (absent:
+  // kept). Asked only by the level that gains it.
+  spend_tactical?: boolean;
   // A Fighting Style feat taken with the level, new or replacing the
   // Fighter's (absent: kept, or asked on the sheet afterwards).
   fighting_style?: string;
+  // Option keys of the offer's gain_choices (a further Weapon Mastery kind,
+  // Deft Explorer's Expertise): made with the level, which needs them.
+  choose?: string[];
 };
 // A hidden-check preference edit, bound to the sheet revision it started on.
 type StrengthDraft = { revision: number; skills: string[] };
@@ -329,7 +342,14 @@ function pickFields(p: LevelPick) {
     ...(p.decline_warrior
       ? { heroic_warrior_hidden_turn: "decline" as const }
       : {}),
+    ...(p.use_metabolism
+      ? { uncanny_metabolism_hidden_initiative: "use" as const }
+      : {}),
+    ...(p.spend_tactical
+      ? { tactical_mind_hidden_fail: "spend" as const }
+      : {}),
     ...(p.fighting_style ? { fighting_style: p.fighting_style } : {}),
+    ...(p.choose?.length ? { choose: p.choose } : {}),
   };
 }
 
@@ -424,6 +444,8 @@ export default function RpgSheetPanel({
   const [levelPicks, setLevelPicks] = useState<Record<string, LevelPick>>({});
   // The exchange picked in the repair form (grant_exchanges), by its keys.
   const [exchange, setExchange] = useState<LevelPick>({});
+  // Hidden-roll preferences for picked feats; none set keeps the default.
+  const [featPrefs, setFeatPrefs] = useState<RpgFeatPreferences>({});
   const [gainReview, setGainReview] = useState<GainReview | null>(null);
   const [dieResult, setDieResult] = useState("");
   // The standing hidden-check preference being edited, with the revision it
@@ -558,6 +580,23 @@ export default function RpgSheetPanel({
     offeredExchange.relinquish !== undefined ||
     !!offeredExchange.forgo ||
     offeredExchange.domain !== undefined;
+  // Feats picked in an offered choice whose pick carries a hidden-roll
+  // preference; only theirs are shown and sent (unset: the default).
+  const pickedOptions = choices
+    .flatMap((c) => c.options.map((o) => o.key))
+    .filter((k) => picked.includes(k));
+  const prefFeats = (view.feat_preference_offers ?? []).filter((feat) =>
+    pickedOptions.some((k) => k.endsWith(feat)),
+  );
+  const sentPrefs: RpgFeatPreferences = {
+    ...(prefFeats.includes("feats.alert") && featPrefs.alert_hidden_initiative
+      ? { alert_hidden_initiative: featPrefs.alert_hidden_initiative }
+      : {}),
+    ...(prefFeats.includes("feats.savage_attacker") &&
+    featPrefs.savage_attacker_hidden_hit
+      ? { savage_attacker_hidden_hit: featPrefs.savage_attacker_hidden_hit }
+      : {}),
+  };
   const grantRepair = (view.proposal?.grants ?? []).length > 0;
   const grantForm =
     choices.length > 0 ||
@@ -605,6 +644,7 @@ export default function RpgSheetPanel({
     remove: string[] = [],
     swap: LevelPick = {},
     levelOrder?: string[],
+    prefs: RpgFeatPreferences = {},
   ) {
     if (view === null || busy) return;
     setBusy(true);
@@ -615,6 +655,7 @@ export default function RpgSheetPanel({
         expected_sheet_revision: view.sheet_revision,
         hit_point_evidence: sent,
         ...edits(choose, remove, swap, levelOrder),
+        ...prefs,
         confirm: false,
       });
       setView(next);
@@ -626,6 +667,7 @@ export default function RpgSheetPanel({
           remove,
           exchange: swap,
           order: levelOrder,
+          prefs,
           proposal: next.proposal,
         });
       }
@@ -645,6 +687,7 @@ export default function RpgSheetPanel({
         expected_sheet_revision: review.revision,
         hit_point_evidence: review.evidence,
         ...edits(review.choose, review.remove, review.exchange, review.order),
+        ...review.prefs,
         confirm: true,
       });
       setReview(null);
@@ -653,6 +696,7 @@ export default function RpgSheetPanel({
       setPicked([]);
       setRemoving([]);
       setExchange({});
+      setFeatPrefs({});
       // The response's proposal is the one just applied, not one to offer.
       setView({ ...next, proposal: null });
       if (next.correction_held) {
@@ -1031,8 +1075,20 @@ export default function RpgSheetPanel({
             const levelPick = levelPicks[offer.class_record_key] ?? {};
             const setPick = (next: LevelPick) =>
               setLevelPicks((p) => ({ ...p, [offer.class_record_key]: next }));
+            const gainChoices = offer.gain_choices ?? [];
+            const gainPicks = levelPick.choose ?? [];
+            const madeIn = (c: (typeof gainChoices)[number]) =>
+              gainPicks.filter((k) => c.options.some((o) => o.key === k));
+            const toggleGain = (key: string) =>
+              setPick({
+                ...levelPick,
+                choose: gainPicks.includes(key)
+                  ? gainPicks.filter((k) => k !== key)
+                  : [...gainPicks, key],
+              });
             // Every choice this level asks for is made before it is reviewed.
             const picksMade =
+              gainChoices.every((c) => madeIn(c).length === c.remaining) &&
               (subclasses.length === 0 || !!levelPick.subclass) &&
               (primal.length === 0 || !!levelPick.primal_knowledge) &&
               (offeredExchanges.length === 0 ||
@@ -1082,6 +1138,31 @@ export default function RpgSheetPanel({
                     ))}
                   </fieldset>
                 )}
+                {gainChoices.map((c) => {
+                  const made = madeIn(c);
+                  return (
+                    <fieldset key={c.source}>
+                      <legend>
+                        {c.source}: choose {c.remaining} {c.kind} with this
+                        level
+                      </legend>
+                      {c.options.map((o) => (
+                        <label key={o.key}>
+                          <input
+                            type="checkbox"
+                            checked={made.includes(o.key)}
+                            disabled={
+                              !made.includes(o.key) &&
+                              made.length >= c.remaining
+                            }
+                            onChange={() => toggleGain(o.key)}
+                          />
+                          {o.label}
+                        </label>
+                      ))}
+                    </fieldset>
+                  );
+                })}
                 {subclasses.length > 0 && (
                   <fieldset>
                     <legend>Choose a subclass</legend>
@@ -1240,6 +1321,64 @@ export default function RpgSheetPanel({
                         }
                       />
                       Start the turn without it
+                    </label>
+                  </fieldset>
+                )}
+                {offer.uncanny_metabolism_preference_offered && (
+                  <fieldset className="rpg-uncanny-metabolism">
+                    <legend>
+                      Uncanny Metabolism: when you roll hidden Initiative
+                    </legend>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`level-metabolism-${offer.class_record_key}`}
+                        checked={!levelPick.use_metabolism}
+                        onChange={() =>
+                          setPick({ ...levelPick, use_metabolism: false })
+                        }
+                      />
+                      Save it for later
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`level-metabolism-${offer.class_record_key}`}
+                        checked={!!levelPick.use_metabolism}
+                        onChange={() =>
+                          setPick({ ...levelPick, use_metabolism: true })
+                        }
+                      />
+                      Use it whenever it regains anything
+                    </label>
+                  </fieldset>
+                )}
+                {offer.tactical_mind_preference_offered && (
+                  <fieldset className="rpg-tactical-mind">
+                    <legend>
+                      Tactical Mind: when a hidden ability check fails
+                    </legend>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`level-tactical-${offer.class_record_key}`}
+                        checked={!levelPick.spend_tactical}
+                        onChange={() =>
+                          setPick({ ...levelPick, spend_tactical: false })
+                        }
+                      />
+                      Keep Second Wind
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`level-tactical-${offer.class_record_key}`}
+                        checked={!!levelPick.spend_tactical}
+                        onChange={() =>
+                          setPick({ ...levelPick, spend_tactical: true })
+                        }
+                      />
+                      Spend a Second Wind use to add 1d10
                     </label>
                   </fieldset>
                 )}
@@ -1426,6 +1565,8 @@ export default function RpgSheetPanel({
               picked.filter((k) => offered.has(k)),
               removing.filter((k) => offered.has(k)),
               offeredExchange,
+              undefined,
+              sentPrefs,
             );
           }}
         >
@@ -1449,11 +1590,12 @@ export default function RpgSheetPanel({
                       ? "weapon"
                       : "weapons"
                     : choice.kind}
-                  {/* Origin, Order role, class cantrip, subclass and subclass
-                      preference choices (#231 AC2) are not proficiencies. */}
+                  {/* Origin, Order role, class cantrip, subclass, subclass
+                      preference, feat and feature option choices (#231) are
+                      not proficiencies. */}
                   {mastery ||
                   choice.options.every((o) =>
-                    /^(origin_choice|order_role|class_cantrip|subclass_pick|subclass_preference|fighting_style):/.test(
+                    /^(origin_choice|order_role|class_cantrip|subclass_pick|subclass_preference|fighting_style|feat_legality|feature_option):/.test(
                       o.key,
                     ),
                   )
@@ -1487,6 +1629,73 @@ export default function RpgSheetPanel({
               </fieldset>
             );
           })}
+          {prefFeats.includes("feats.alert") && (
+            <fieldset className="rpg-sheet-alert-swap" disabled={locked}>
+              <legend>Alert: when you roll a hidden Initiative</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="sheet-alert-swap"
+                  checked={!featPrefs.alert_hidden_initiative}
+                  onChange={() =>
+                    setFeatPrefs((p) => ({
+                      ...p,
+                      alert_hidden_initiative: undefined,
+                    }))
+                  }
+                />
+                Keep your own Initiative
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="sheet-alert-swap"
+                  checked={featPrefs.alert_hidden_initiative === "take_higher"}
+                  onChange={() =>
+                    setFeatPrefs((p) => ({
+                      ...p,
+                      alert_hidden_initiative: "take_higher",
+                    }))
+                  }
+                />
+                Swap to the highest willing ally's Initiative, and agree to any
+                swap that raises yours
+              </label>
+            </fieldset>
+          )}
+          {prefFeats.includes("feats.savage_attacker") && (
+            <fieldset className="rpg-sheet-savage-attacker" disabled={locked}>
+              <legend>Savage Attacker: when a hidden weapon attack hits</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="sheet-savage-attacker"
+                  checked={!featPrefs.savage_attacker_hidden_hit}
+                  onChange={() =>
+                    setFeatPrefs((p) => ({
+                      ...p,
+                      savage_attacker_hidden_hit: undefined,
+                    }))
+                  }
+                />
+                Do not use it
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="sheet-savage-attacker"
+                  checked={featPrefs.savage_attacker_hidden_hit === "use"}
+                  onChange={() =>
+                    setFeatPrefs((p) => ({
+                      ...p,
+                      savage_attacker_hidden_hit: "use",
+                    }))
+                  }
+                />
+                Roll the damage dice twice and use the higher roll
+              </label>
+            </fieldset>
+          )}
           {findings.map((finding) => (
             <fieldset key={finding.key} disabled={locked}>
               <legend>{finding.label}</legend>

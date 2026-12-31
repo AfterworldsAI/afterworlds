@@ -159,10 +159,10 @@ def test_check_and_report_require_a_baseline() -> None:
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
     assert header["oracle_sha256"] == (
-        "sha256:919da727a285b704fd216b4f9b7795d7364a26fb6f370e1c7ab3ca89628f392b"
+        "sha256:c9e8568306df99c6dc792ccdcaf6a16b99a5102a03bd1b172da01b8d345033f1"
     )
-    assert header["projection_uuid"] == "25e1654b-2db5-5d8a-b340-f0a060407f29"
-    assert header["representation_schema"] == "5d-representation-schema-39"
+    assert header["projection_uuid"] == "a79a4d5d-4490-53f1-8bd1-ae890ea198fa"
+    assert header["representation_schema"] == "5d-representation-schema-41"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
     assert (len(records), len(rows) - len(records)) == (1847, 3956)
@@ -240,8 +240,9 @@ def test_certificate_inputs_are_labelled_and_never_credit_a_row() -> None:
     supplement-bound operations marked; S1's authored component is not in the
     base binding and is listed in the header instead of being dropped."""
     statuses = [c.status for c in MANIFEST.values()]
-    # CRD Issue 15d adds join_encounter, then rage, then rest.
-    assert len(statuses) == 26
+    # CRD Issue 15d adds join_encounter, then rage, then rest (26); M2 adds
+    # 21 more (#231).
+    assert len(statuses) == 47
     assert statuses.count(CapabilityStatus.HELD) == 1
     assert MANIFEST[Operation.SAVING_THROW].status is CapabilityStatus.HELD
     rows, header = _membership().rows, _membership().header
@@ -307,7 +308,7 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         "classes.barbarian.feral_instinct/feral_instinct",
         *(
             f"glossary.short_rest/{c}"
-            for c in ("short_rest", "starting", "interruptions", "benefits")
+            for c in ("short_rest", "starting", "interruptions")
         ),
         *(
             f"glossary.long_rest/{c}"
@@ -316,7 +317,6 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
                 "starting",
                 "interruptions",
                 "resuming",
-                "benefits",
                 "frequency",
             )
         ),
@@ -334,28 +334,18 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         # priority findings, the AC1 contributors refused or executed by name,
         # and every creature profile's Initiative. Partial rows stay open.
         "character_origins.dwarf/dwarven_resilience",
-        "character_origins.goliath/giant_ancestry",
         "character_origins.halfling/luck",
         "character_origins.orc/relentless_endurance",
-        "classes.fighter.champion.remarkable_athlete/remarkable_athlete",
         "classes.fighter.champion.survivor/heroic_rally",
         "classes.monk.slow_fall/slow_fall",
         "classes.monk.unarmored_defense/unarmored_defense",
-        "classes.rogue.sneak_attack/sneak_attack",
         "classes.rogue.stroke_of_luck/stroke_of_luck",
         "classes.rogue.thief.thiefs_reflexes/thiefs_reflexes",
-        "feats.boon_of_the_night_spirit/shadowy_form",
         "glossary.falling/fall_damage",
         "magic_items.ring_of_feather_falling/ring_of_feather_falling",
         "character_origins.dragonborn/damage_resistance",
-        "character_origins.elf/fey_ancestry",
-        "character_origins.gnome/gnomish_cunning",
-        "character_origins.goliath/large_form",
-        "character_origins.goliath/powerful_build",
-        "character_origins.halfling/brave",
         "classes.barbarian.indomitable_might/indomitable_might",
         "classes.barbarian.path_of_the_berserker.mindless_rage/mindless_rage",
-        "classes.barbarian.path_of_the_berserker.retaliation/retaliation",
         "classes.bard.college_of_lore.cutting_words/cutting_words",
         "classes.bard.college_of_lore.peerless_skill/peerless_skill",
         "classes.bard.countercharm/countercharm",
@@ -363,11 +353,8 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         "classes.cleric.blessed_strikes/divine_strike",
         "classes.druid.circle_of_the_land.natures_ward/natures_ward",
         "classes.druid.elemental_fury/primal_strike",
-        "classes.fighter.champion.improved_critical/improved_critical",
         "classes.fighter.indomitable/indomitable",
         "classes.fighter.studied_attacks/studied_attacks",
-        "classes.fighter.tactical_mind/tactical_mind",
-        "classes.monk.deflect_attacks/deflect_attacks",
         "classes.monk.disciplined_survivor/disciplined_survivor",
         "classes.monk.evasion/evasion",
         "classes.paladin.aura_of_courage/aura_of_courage",
@@ -376,17 +363,14 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         "classes.rogue.elusive/elusive",
         "classes.rogue.evasion/evasion",
         "classes.rogue.reliable_talent/reliable_talent",
-        "classes.rogue.uncanny_dodge/uncanny_dodge",
         "classes.sorcerer.draconic_sorcery.elemental_affinity/elemental_affinity",
         "classes.warlock.fiend_patron.dark_ones_blessing/dark_ones_blessing",
         # Guarded on C24 (review-15d-m1/m1-combat-contributors/inventory/).
         "classes.fighter.champion.heroic_warrior/heroic_warrior",
         "classes.warlock.fiend_patron.fiendish_resilience/fiendish_resilience",
-        "feats.alert/initiative_proficiency",
         "feats.boon_of_combat_prowess/peerless_aim",
         "feats.boon_of_fate/improve_fate",
         "feats.boon_of_irresistible_offense/overwhelming_strike",
-        "feats.grappler/attack_advantage",
         "monsters.parts_of_a_stat_block/initiative",
         # Guarded at M1 playtest readiness (review-15d-m1/m1-playtest-inventory/).
         "classes.paladin.oath_of_devotion.aura_of_devotion/aura_of_devotion",
@@ -396,6 +380,9 @@ def test_every_priority_finding_is_an_open_milestone_1_row() -> None:
         # Reopened on C26 (review-15d-m1/m1-styles-inventory/): Archery
         # (guarded on C24) and the Troll's traits (at M1 playtest readiness)
         # now execute where they apply, so each is open with a partial proof.
+        # Reopened on the C29 candidate (#231 M2; .claude-pr/m2-scratch/
+        # inventory29.md): 18 rows whose C28/C29 typed facts changed the digest
+        # or whose refusal witness no longer holds; open, proof kept pending.
     }
     # Nothing in 15d is closed yet.
     assert not [r for r in inventory["rows"] if r["disposition"] in inv.CLOSED]

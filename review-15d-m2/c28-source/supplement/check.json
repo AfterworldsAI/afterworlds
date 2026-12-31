@@ -1,0 +1,39 @@
+{
+ "auto": 227,
+ "by_closes_and_disposition": {
+  "audit:typed_mixed:new_fact": 10,
+  "audit:typed_mixed:out": 1,
+  "audit:typed_mixed:runtime_only": 1,
+  "correction:out": 3,
+  "open_not_proposed:existing": 9,
+  "open_not_proposed:new_fact": 22,
+  "open_not_proposed:out": 1,
+  "open_not_proposed:runtime_only": 2,
+  "sibling:existing": 7,
+  "sibling:new_fact": 26,
+  "sibling:out": 32,
+  "sibling:runtime_only": 3
+ },
+ "failures": {},
+ "mutations_refused": {
+  "authority_quote_edited": true,
+  "auto_mechanism_lie": true,
+  "clause_with_markup": true,
+  "existing_without_fact": true,
+  "family_said_absent": true,
+  "json_path_wrong": true,
+  "open_row_dropped": true,
+  "prose_bound_on_typed": true,
+  "quote_edited": true,
+  "runtime_absent_widened": true,
+  "runtime_quote_edited": true,
+  "supersedes_dropped": true,
+  "swap_fact_misread": true,
+  "swap_param_misread": true,
+  "table_pair_swapped": true,
+  "unreviewed_hidden": true
+ },
+ "rows": 117,
+ "status": "pass",
+ "unreviewed": 220
+}

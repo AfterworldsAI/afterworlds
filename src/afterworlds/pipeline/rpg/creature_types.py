@@ -54,7 +54,7 @@ from afterworlds.pipeline.rpg.capability import (
     certify,
 )
 from afterworlds.pipeline.rpg.defense import facts_of, template
-from afterworlds.pipeline.rpg.mastery import MASTERY_EFFECTS
+from afterworlds.pipeline.rpg.mastery import EXECUTED_ELSEWHERE, MASTERY_EFFECTS
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import TurnCreature, TurnSubject
 from afterworlds.services.dnd5e_state.validation import species_open, species_options
@@ -132,7 +132,9 @@ def _ordinary(subject: TurnSubject, who: str) -> None:
                 f"{who} is in an assumed form ({effect.form_record_key}); its "
                 "creature type and species under it are not executed here",
             )
-        if effect.source.record_key not in MASTERY_EFFECTS:
+        # #231 M2: the reviewed effects executed elsewhere (Help, riders,
+        # species traits, Channel Divinity) change no creature type.
+        if effect.source.record_key not in MASTERY_EFFECTS | EXECUTED_ELSEWHERE:
             raise _refuse(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"active effect {effect.source.record_key} on {who} can change "

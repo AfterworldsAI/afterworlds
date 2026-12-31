@@ -76,6 +76,15 @@ class AdjudicationPassResult(BaseModel):
     heroic_inspiration_award: ResolvedAdjudicationRecord | None = None
     #: CRD Issue 15d: the depth of a Primal Knowledge specialty recall.
     specialty_recall: str | None = None
+    #: #231 M2 (OD-M2-1): the classed companion the GameMaster binds or
+    #: releases (``models.rpg.CompanionBindProposal`` /
+    #: ``CompanionReleaseProposal``), in a Turn that resolved no roll. The
+    #: orchestrator writes it with the delivery (``services.companions``).
+    companion_bind: Any = None
+    companion_release: Any = None
+    companion_resume: Any = None
+    #: #231 M2 (K-10): ``(CompanionAdvanceProposal, revision the Turn read)``.
+    companion_advance: Any = None
 
     provider: str | None = None
     model_identifier: str | None = None

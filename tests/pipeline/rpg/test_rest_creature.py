@@ -17,15 +17,17 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from afterworlds.ingestion.mechanical.representation import DamageType
+from afterworlds.ingestion.mechanical.representation import ConditionKind, DamageType
 from afterworlds.models.dnd5e_state import (
     ActiveTurn,
+    ConditionInstance,
     CreatureState,
     GrantSource,
     SubjectReference,
     TurnCoordination,
     UsageCounter,
 )
+from afterworlds.models.enums import ConditionVisibility
 from afterworlds.models.rpg import SubjectRef
 from afterworlds.pipeline.rpg import creature_effects, damage, economy, scene
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter, _initiative_stops
@@ -229,6 +231,38 @@ def test_the_gamemaster_answers_for_the_creature_and_untyped_benefits_refuse() -
     )
     assert "temporary Hit Points" in _refused(
         RefusalKind.UNSUPPORTED_CAPABILITY, temporary, _long(temporary)
+    )
+
+
+def test_a_creatures_long_rest_removes_one_exhaustion_level() -> None:
+    """CRD Issue 15d M2, P0-01, the creature path: the same typed removal
+    as a character's, recorded in the creature's own effects; dehydration's
+    level alone refuses by name."""
+    tired = ConditionInstance(
+        instance_id="ex",
+        condition=ConditionKind.EXHAUSTION,
+        visibility=ConditionVisibility.VISIBLE,
+        level=3,
+    )
+
+    resting = _start(_vrock(), "long")
+
+    def exhausted(*conditions: ConditionInstance) -> TurnCreature:
+        state = resting.stored.state.model_copy(update={"conditions": conditions})
+        return dataclasses.replace(
+            resting, stored=dataclasses.replace(resting.stored, state=state)
+        )
+
+    slept, record = _run(exhausted(tired), _long(resting))
+    assert [(c.instance_id, c.level) for c in slept.stored.state.conditions or ()] == [
+        ("ex", 2)
+    ]
+    assert json.loads(record.modifiers_json)["exhaustion"]["level_after"] == 2
+    thirst = tired.model_copy(
+        update={"source": GrantSource(record_key="glossary.dehydration")}
+    )
+    assert "dehydration or malnutrition" in _refused(
+        RefusalKind.UNSUPPORTED_CAPABILITY, exhausted(thirst), _long(resting)
     )
 
 

@@ -1003,8 +1003,8 @@ def decisions(
     else is a typed refusal."""
     if not triggers:
         for p in proposals:
-            if is_offer(p):
-                continue  # the Sojourner's own, checked with its move (M2b3c2)
+            if is_offer(p) or is_gm_answer(p):
+                continue  # checked with its move (M2b3c2; #231 M2)
             if p.reaction_to is not None or p.operation == _DECLINE:
                 raise AdjudicationRefusal(
                     RefusalKind.INVALID_SELECTION,
@@ -1216,13 +1216,73 @@ def is_offer(proposal: RollProposal) -> bool:
     """Whether *proposal* is a Reaction offered to the Sojourner on the
     creature move just before it: their Opportunity Attack, or their Ready's
     response (issue #211 M2c), a ``weapon_attack`` or ``close_door`` naming
-    a Reaction trigger."""
-    if proposal.reaction_to is None:
+    a Reaction trigger. A classed companion's answer is never the
+    Sojourner's (#231 M2, :func:`is_companion_answer`)."""
+    if proposal.reaction_to is None or proposal.actor is not None:
         return False
     if proposal.operation == "close_door":
         # A creature's readied door names the creature (issue #211 M2c).
         return proposal.subject is None
     return proposal.operation == "weapon_attack" and proposal.weapon_attack is not None
+
+
+def is_companion_answer(proposal: RollProposal) -> bool:
+    """Whether *proposal* is the GameMaster's answer for a classed companion
+    (its ``actor``) to a creature's move leaving its reach (#231 M2, A-44;
+    split at the exit, Owner 30 December 2026): its Opportunity Attack, a
+    ``weapon_attack``, or its ``decline_reaction``, naming the mover's
+    :func:`offer_for` between the move's two legs."""
+    return (
+        proposal.actor is not None
+        and proposal.reaction_to is not None
+        and proposal.reaction_to.startswith(OFFER_PREFIX)
+        and (
+            (
+                proposal.operation == "weapon_attack"
+                and proposal.weapon_attack is not None
+            )
+            or proposal.operation == _DECLINE
+        )
+    )
+
+
+def is_creature_answer(proposal: RollProposal) -> bool:
+    """Whether *proposal* is the GameMaster's creature's answer to a classed
+    companion's move leaving its reach (#231 M2, A-44's mirror; split at the
+    exit): its Opportunity Attack, a ``creature_attack``, or its
+    ``decline_reaction`` (the creature its subject), naming the companion's
+    :func:`offer_for` exactly, never a trigger of the Sojourner's own move
+    (``opportunity_attack:<token>:<step>:<square>``)."""
+    to = proposal.reaction_to
+    if proposal.actor is not None or to is None or not to.startswith(OFFER_PREFIX):
+        return False
+    if ":" in to[len(OFFER_PREFIX) :]:
+        return False
+    if proposal.operation == _ATTACK:
+        return proposal.creature_attack is not None
+    return (
+        proposal.operation == _DECLINE
+        and proposal.subject is not None
+        and proposal.subject.kind == "creature"
+    )
+
+
+def is_gm_answer(proposal: RollProposal) -> bool:
+    """A GameMaster-run reactor's answer to a move between its two legs:
+    a companion's (:func:`is_companion_answer`) or a creature's
+    (:func:`is_creature_answer`)."""
+    return is_companion_answer(proposal) or is_creature_answer(proposal)
+
+
+def answer_reactor(proposal: RollProposal) -> SubjectReference:
+    """Who answers in a :func:`is_gm_answer` *proposal*: the companion (its
+    ``actor``), the attacking creature, or the declining one."""
+    if proposal.actor is not None:
+        return _ref(proposal.actor)
+    if proposal.creature_attack is not None:
+        return _ref(proposal.creature_attack.attacker)
+    assert proposal.subject is not None  # noqa: S101 — a creature's decline
+    return _ref(proposal.subject)
 
 
 #: The ``reaction_to`` prefix of a readied response (issue #211 M2c).

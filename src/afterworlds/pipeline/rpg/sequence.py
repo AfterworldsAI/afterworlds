@@ -1294,6 +1294,9 @@ class ActionResolutionService:
             # A GameMaster's question pauses the sequence for its delivery
             # Turn (GameMasterDecisionRequired); none is asked here (15b-20).
             gamemaster=True,
+            # #231 M2 (A-41): a companion's choice is the GameMaster's on
+            # resume too, served from the ledger or asked at delivery.
+            gamemaster_runs=prepared.gamemaster_runs(),
             # The operations already resolved are not re-run, so their takes
             # are read back: a holder's one Reaction stays spent (#231 M1).
             _reacted={

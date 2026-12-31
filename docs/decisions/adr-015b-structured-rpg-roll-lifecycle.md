@@ -1181,6 +1181,19 @@ A decision is offered to the Sojourner only when its subject is a character they
 subject's choice is the GameMaster's (15b-44) and is never offered as a pending interaction. 15b-19
 stands: at most one pending interaction per sequence.
 
+**Amendment (CRD Issue 15d M2): an operation actor other than the hero.** *Status: proposed, pending
+Owner merge (#231 M2 candidate, amendment M-2, implementing OD-M2-1).* A `RollProposal` may name an
+`actor`, a character subject that must be an open classed companion of the story; null means the
+hero. It is admitted only for the operations the manifest lists as companion operations; any other
+refuses the whole Turn before any die. The sequence's `character_id` stays the hero. A die is the
+Sojourner's only when its roller is the hero, so every roll a companion makes is a backend roll
+whatever the story's `dice_handling`, and a hidden one stays off player surfaces. The decision
+subject decides who chooses: the Sojourner for the hero, the GameMaster for a companion. A
+companion's choice is never a pending interaction, and no Sojourner standing preference is read from
+or written to a companion's sheet. A Turn carrying companion operations may still pause for the
+hero's own eligible Reaction or a shown die the hero rolls; the companion operations before the pause
+commit with its checkpoint and are not re-run on resume.
+
 **Decision (15b-40): the interruption point.** When adjudication finds a trigger on a route, the
 move is resolved up to the trigger point and no further. For an Opportunity Attack that is the last
 square inside the reactor's reach, since the attack occurs right before the mover leaves it. For a
@@ -1269,6 +1282,12 @@ readied response by a creature or cast member is resolved in the same adjudicati
 to the Sojourner. Its decision is recorded as a decision event with the GameMaster as chooser, and its
 attack roll goes through the dice rails as a backend roll in the same sequence. If nothing material
 changes for the mover (15b-45), an ordinary move continues to the end of its route in the same Turn.
+
+*Amendment (CRD Issue 15d M2, M-2; status: proposed, pending Owner merge).* The proposed first
+sentence of 15b-44 reads: "An Opportunity Attack or readied response by a creature, a cast member or
+a **classed companion** (a character the GameMaster controls, ADR-015c amendment) is resolved in the
+same adjudication, with no question to the Sojourner." The accepted sentence above governs until the
+Owner merges this amendment.
 
 **Decision (15b-45): "keep going?", and the movement kinds.** For an ordinary move by the Sojourner's
 character, after a material change at an interruption, if continuing is still possible, the move stops
@@ -1739,6 +1758,19 @@ governs; it otherwise stands.
 `15b-d20-33` for sheet-legality and Hit Point maximum guards, each of which refuses before any die. The manifest stays `15b-manifest-24`, and the release stays C27. No 15b decision is amended.
 The versions named in 15b-55 are that amendment's record. See `issue-15d-srd-playability.md`, "M1
 readiness (owner play and legality)".
+
+**Version note (#231 M2 martial party; proposed, pending merge; no decision change).** Codex
+approved this note as technically consistent with the verified recording. It is not an
+Owner-approved version change. The certified release moves to the recorded and selected C29 (schema 41,
+projection `a79a4d5d-4490-53f1-8bd1-ae890ea198fa`). The single M2 bump moves both versions:
+`15b-manifest-25` and `15b-d20-34`. The manifest moves because M2 adds 21 executable operations, the
+grapple rule set, and the vision, hiding and Tremorsense rows on `contest`, `creature_attack`,
+`difficulty_check` and `weapon_attack`. The adapter moves for M2's runtime: classed companions and
+the martial features they execute. C29 itself moved no governing set: it types only creature Senses,
+which are certified per read. The prompt is v57 (v56, plus the engine-added Unarmed Strike ways of a
+Retaliation offer), which this branch changes from `main`. No 15b decision is amended by this note. The
+amendments M-2 above remain proposed pending Owner merge. See `issue-15d-srd-playability.md`, "M2
+(issue #231, milestone 2): martial party".
 
 **Parity.** Given the same inputs and dice seeds, play with the map view open and closed produces
 identical revisions, ledger events and outcomes. Opening the view reads the player view only.

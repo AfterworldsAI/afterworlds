@@ -1471,7 +1471,7 @@
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3
@@ -1479,7 +1479,12 @@
      "ability": "wisdom",
      "imposes": [
       "charmed"
-     ]
+     ],
+     "shows": [
+      "\"advantage\": [\"character_origins.elf/fey_ancestry\"]",
+      "2d20kh1"
+     ],
+     "note": "#231 M2: the typed Advantage executes (it was refused by name before)"
     },
     {
      "role": "inapplicable",
@@ -1536,7 +1541,7 @@
     {
      "role": "applicable",
      "kind": "save",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
@@ -1545,7 +1550,12 @@
      "ability": "wisdom",
      "imposes": [
       "frightened"
-     ]
+     ],
+     "shows": [
+      "\"advantage\": [\"character_origins.halfling/brave\"]",
+      "2d20kh1"
+     ],
+     "note": "#231 M2: the typed Advantage executes (it was refused by name before)"
     },
     {
      "role": "inapplicable",
@@ -2128,7 +2138,9 @@
      "attacker": "animals.wolf",
      "entry": "Bite",
      "target_light": "dim",
-     "shows": "resistance"
+     "selection": {"distance_ft": 5},
+     "shows": "resistance",
+     "note": "C29 types the wolf's Darkvision (60 ft), so in Dim Light the distance decides its sight: stated (within reach)"
     },
     {
      "role": "inapplicable",
@@ -2237,6 +2249,7 @@
      "attacker": "animals.wolf",
      "entry": "Bite",
      "target_light": "dim",
+     "selection": {"distance_ft": 5},
      "shows": "make the choice on the sheet first",
      "note": "case [0] with the Boon's own +1 (feats.md:169) unrecorded: the Bite reads the target's AC (Dexterity), which the open increase may raise, so it refuses before any die naming the Boon (open_increases); the Bite's most (a critical 2d6 + 2 = 14, animals.md:6918) takes Resistance in Dim Light (7), which cannot reach the stored maximum of a 7 of 7 Hit Point target, so open_maximum does not hold it"
     },
@@ -2821,7 +2834,8 @@
    "quote": "If you reduce the damage to 0",
    "path": "damage",
    "names": [
-    "classes.monk.deflect_attacks"
+    "classes.monk.deflect_attacks",
+    "Deflect Attacks"
    ],
    "cases": [
     {
@@ -2847,15 +2861,17 @@
      "entry": "Bite"
     }
    ],
-   "note": "The Monk 2's Unarmored Defense now runs on the C22 typed base (AC2), so the inapplicable pair shows Deflect Attacks itself is not over-refused."
+   "note": "The Monk 2's Unarmored Defense now runs on the C22 typed base (AC2), so the inapplicable pair shows Deflect Attacks itself is not over-refused. #231 M2 (hit_defense): the hit it can answer refuses before any die by its printed name until the GameMaster states hit_defense; executed with it in tests/pipeline/rpg/test_m2_hit_defense.py."
   },
   "uncanny_dodge": {
    "source": "classes.md:7012",
    "quote": "halve the attack's damage against you",
    "path": "damage",
    "names": [
-    "classes.rogue.uncanny_dodge"
+    "classes.rogue.uncanny_dodge",
+    "Uncanny Dodge"
    ],
+   "note": "#231 M2 (hit_defense): the hit it can answer refuses before any die by its printed name until the GameMaster states hit_defense; executed with it in tests/pipeline/rpg/test_m2_hit_defense.py.",
    "cases": [
     {
      "role": "applicable",
@@ -4839,15 +4855,19 @@
    "cases": [
     {
      "role": "applicable",
-     "kind": "check",
-     "expect": "refused_naming",
+     "kind": "rolled_check",
+     "expect": "executed",
      "subject": {
       "cls": "classes.fighter",
-      "level": 2,
-      "species": "human"
+      "level": 2
      },
      "ability": "strength",
-     "skill": "athletics"
+     "skill": "athletics",
+     "shows": [
+      "\"outcome\": \"failure\"",
+      "\"choice\": \"keep\""
+     ],
+     "note": "#231 M2: a failed check offers Tactical Mind after the die (no decision source here, so the roll is kept). The builder's own species: a changed species orphans its skill grant, which the check now reaches"
     },
     {
      "role": "inapplicable",
@@ -4863,6 +4883,18 @@
     },
     {
      "role": "inapplicable",
+     "kind": "rolled_check",
+     "expect": "silent",
+     "subject": {
+      "cls": "classes.fighter",
+      "level": 1
+     },
+     "ability": "strength",
+     "skill": "athletics",
+     "note": "a Fighter 1's failed check: nothing offered after the die (Tactical Mind is gained at 2)"
+    },
+    {
+     "role": "inapplicable",
      "kind": "initiative",
      "expect": "silent",
      "subject": {
@@ -4873,7 +4905,10 @@
      "note": "an Initiative roll cannot fail; refused before this batch"
     }
    ],
-   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open). Initiative rolls."
+   "evidence": [
+    "tests/pipeline/rpg/test_m2_tactical_mind.py"
+   ],
+   "guard": "Executed (#231 M2): a failed check offers it after the die; untyped, it still refuses before any die by name (test_m2_tactical_mind.py). The inapplicable cases roll. Initiative rolls."
   },
   "studied_attacks": {
    "source": "classes.md:4775",
@@ -4901,8 +4936,7 @@
     {
      "role": "inapplicable",
      "kind": "weapon_attack",
-     "expect": "refused_other",
-     "masked_by": "classes.fighter.champion.improved_critical",
+     "expect": "silent",
      "attacker_subject": {
       "cls": "classes.fighter",
       "sub": "classes.fighter.champion",
@@ -4913,10 +4947,10 @@
       "creature": "animals.wolf",
       "hp": 11
      },
-     "note": "Studied Attacks is gained at 13 and is not named; the Champion's Improved Critical refuses"
+     "note": "Studied Attacks is gained at 13 and is not named; the attack rolls (the Champion's Improved Critical, which refused it before, executes since #231 M2)"
     }
    ],
-   "guard": "Refused before any die naming the contributor. A Fighter 13 records its subclass (the SRD's is the Champion, #231 AC2), whose Improved Critical also refuses: the attack refusal names every contributor (attacks.py), so Improved Critical cannot hide Studied Attacks. The Fighter 12 control names Improved Critical only (#231 M1 guarded refusal, row open)."
+   "guard": "Refused before any die naming the contributor. A Fighter 13 records its subclass (the SRD's is the Champion, #231 AC2); the attack refusal names every contributor (attacks.py). Improved Critical executes since #231 M2, so the Fighter 12 control rolls (#231 M1 guarded refusal, row open)."
   },
   "improved_critical": {
    "source": "classes.md:4793",
@@ -4929,7 +4963,7 @@
     {
      "role": "applicable",
      "kind": "weapon_attack",
-     "expect": "refused_naming",
+     "expect": "executed",
      "attacker_subject": {
       "cls": "classes.fighter",
       "level": 3,
@@ -4939,7 +4973,8 @@
      "target": {
       "creature": "animals.wolf",
       "hp": 11
-     }
+     },
+     "shows": "\"critical_from\": 19"
     },
     {
      "role": "inapplicable",
@@ -4974,9 +5009,10 @@
     }
    ],
    "evidence": [
-    "tests/pipeline/rpg/test_m1_playability.py"
+    "tests/pipeline/rpg/test_m1_playability.py",
+    "tests/pipeline/rpg/test_m2_martial.py"
    ],
-   "guard": "Refused before any die naming the contributor; the inapplicable cases (a Fighter 2's attack; the Champion as target and saver) roll (#231 M1 guarded refusal, row open)."
+   "guard": "Executed (#231 M2 martial): the Champion's own attack scores a Critical Hit from 19; untyped (as C26), it still refuses before any die naming the contributor (test_m1_playability.py, test_m2_martial.py). The inapplicable cases (a Fighter 2's attack; the Champion as target and saver) roll."
   },
   "superior_critical": {
    "source": "classes.md:4811",
@@ -5006,10 +5042,10 @@
      "role": "inapplicable",
      "kind": "weapon_attack",
      "expect": "refused_other",
-     "masked_by": "classes.fighter.champion.improved_critical",
+     "masked_by": "classes.fighter.studied_attacks",
      "attacker_subject": {"cls": "classes.fighter", "sub": "classes.fighter.champion", "level": 14, "species": "human"},
      "target": {"creature": "animals.wolf", "hp": 11},
-     "note": "a Champion 14 has no Superior Critical: Improved Critical and Studied Attacks are named, not it"
+     "note": "a Champion 14 has no Superior Critical: Studied Attacks is named, not it (Improved Critical executes since #231 M2)"
     }
    ],
    "guard": "Refused before any die, by name: the attack refusal names every contributor, so Improved Critical (Champion 3) no longer masks it. Execution needs the crit range typed (row open)."
@@ -5037,17 +5073,16 @@
     {
      "role": "applicable",
      "kind": "check",
-     "expect": "refused_other",
+     "expect": "executed",
      "subject": {
       "cls": "classes.fighter",
       "level": 3,
-      "sub": "classes.fighter.champion",
-      "species": "human"
+      "sub": "classes.fighter.champion"
      },
      "ability": "strength",
      "skill": "athletics",
-     "masked_by": "classes.fighter.tactical_mind",
-     "note": "the Athletics Advantage is typed but Tactical Mind (M2) refuses every Fighter 2+ check first"
+     "shows": "classes.fighter.champion.remarkable_athlete/remarkable_athlete",
+     "note": "#231 M2 executes Tactical Mind, so its hold no longer masks the typed Athletics Advantage (the builder's own species: a changed one orphans its skill grant)"
     },
     {
      "role": "inapplicable",
@@ -5062,20 +5097,18 @@
     {
      "role": "inapplicable",
      "kind": "check",
-     "expect": "refused_other",
-     "masked_by": "classes.fighter.tactical_mind",
+     "expect": "silent",
      "subject": {
       "cls": "classes.fighter",
       "level": 3,
-      "sub": "classes.fighter.champion",
-      "species": "human"
+      "sub": "classes.fighter.champion"
      },
      "ability": "dexterity",
      "skill": "acrobatics",
-     "note": "not Athletics: Tactical Mind, not Remarkable Athlete, refuses it"
+     "note": "not Athletics: no Advantage (Tactical Mind, executed since #231 M2, no longer refuses it)"
     }
    ],
-   "guard": "Executed (C24 advantage): Advantage on Initiative; Athletics is masked by Tactical Mind's hold (test_champion_c24.py proves it beneath that hold). The critical-hit move stays prose and is masked by Improved Critical."
+   "guard": "Executed (C24 advantage): Advantage on Initiative and on Strength (Athletics) checks; Acrobatics rolls plain. Tactical Mind's hold masked Athletics until #231 M2 executed it. The critical-hit move stays prose."
   },
   "slow_fall": {
    "source": "classes.md:5117",
@@ -5512,13 +5545,17 @@
     {
      "role": "applicable",
      "kind": "initiative",
-     "expect": "refused_naming",
+     "expect": "executed",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
       "species": "human",
       "feat": "feats.alert"
-     }
+     },
+     "shows": [
+      "\"proficiency_bonus\": 2",
+      "feat:feats.alert"
+     ]
     },
     {
      "role": "inapplicable",
@@ -5531,7 +5568,10 @@
      }
     }
    ],
-   "guard": "Refused before any die naming the contributor; the inapplicable case rolls (#231 M1 guarded refusal, row open)."
+   "evidence": [
+    "tests/pipeline/rpg/test_m2_alert.py"
+   ],
+   "guard": "Executed (#231 M2): Initiative Proficiency adds the Proficiency Bonus, certified from the feat; the inapplicable case adds none. The swap at an encounter's start is test_m2_alert.py's. (Before M2: refused before any die naming the contributor.)"
   },
   "grappler": {
    "source": "feats.md:79",
@@ -5906,10 +5946,12 @@
    "quote": "you can also deal 1d10 Fire damage to that target",
    "path": "attack",
    "names": [
-    "character_origins.goliath"
+    "character_origins.goliath",
+    "\"giant_ancestry\""
    ],
    "evidence": [
-    "tests/pipeline/orchestrator/test_m1_priority_defenses.py"
+    "tests/pipeline/orchestrator/test_m1_priority_defenses.py",
+    "tests/pipeline/rpg/test_m2_giant_ancestry.py"
    ],
    "cases": [
     {
@@ -5930,7 +5972,7 @@
     {
      "role": "applicable",
      "kind": "weapon_attack",
-     "expect": "refused_naming",
+     "expect": "executed",
      "attacker_subject": {
       "cls": "classes.wizard",
       "level": 3,
@@ -5944,7 +5986,8 @@
       "creature": "animals.wolf",
       "hp": 11
      },
-     "note": "Fire's Burn adds 1d10 Fire to a hit (character-origins.md:265)"
+     "shows": "\"giant_ancestry\": {\"benefit\": \"fires_burn\", \"offered\": true",
+     "note": "Fire's Burn adds 1d10 Fire to a hit (character-origins.md:265): #231 M2 offers it after the hit (no decision source here, so not asked)"
     },
     {
      "role": "inapplicable",
@@ -5966,7 +6009,7 @@
      "note": "Cloud's Jaunt changes no attack (character-origins.md:263)"
     }
    ],
-   "guard": "Refused before any die naming the contributor when the recorded ancestry is Fire, Frost or Hill (which change the Goliath's hit) or none is recorded; Cloud, Stone and Storm change no attack it makes, and it rolls (#231 M1 guarded refusal, row open)."
+   "guard": "Refused before any die naming the contributor when no ancestry is recorded. #231 M2: a recorded Fire, Frost or Hill benefit is offered after the hit (test_m2_giant_ancestry.py; was refused by name). Cloud, Stone and Storm change no attack it makes, and it rolls."
   },
   "large_form": {
    "source": "character-origins.md:275",
@@ -5977,15 +6020,16 @@
    ],
    "cases": [
     {
-     "role": "applicable",
+     "role": "inapplicable",
      "kind": "check",
-     "expect": "refused_naming",
+     "expect": "silent",
      "subject": {
       "cls": "classes.wizard",
       "level": 5,
       "species": "goliath"
      },
-     "ability": "strength"
+     "ability": "strength",
+     "note": "#231 M2 records Large Form as a standing active effect: with none, it is not in effect and the check rolls plain (was refused by name, its state unrecorded); in effect, the Advantage is test_m2_species_active.py's"
     },
     {
      "role": "inapplicable",
@@ -6011,7 +6055,10 @@
      "note": "a Dexterity check; refused before this batch"
     }
    ],
-   "guard": "A Goliath 5+'s Strength check refuses before any die: whether Large Form is in effect is not recorded outside an active effect. Other checks, Initiative included, roll (#231 M1 guarded refusal; before this batch every Goliath check refused)."
+   "evidence": [
+    "tests/pipeline/rpg/test_m2_species_active.py"
+   ],
+   "guard": "#231 M2: Large Form is recorded as a standing active effect; while it stands a Strength check has its Advantage (test_m2_species_active.py), otherwise the check rolls plain. (M1: a Goliath 5+'s Strength check refused before any die, the state unrecorded; before that batch every Goliath check refused.)"
   },
   "powerful_build": {
    "source": "character-origins.md:277",
@@ -6224,16 +6271,20 @@
    "quote": "When you take damage from a creature within 60 feet of you",
    "path": "creature damage",
    "names": [
-    "giant_ancestry"
+    "giant_ancestry",
+    "storms_thunder"
    ],
    "evidence": [
-    "tests/pipeline/orchestrator/test_m1_priority_defenses.py"
+    "tests/pipeline/orchestrator/test_m1_priority_defenses.py",
+    "tests/pipeline/rpg/test_m2_giant_ancestry.py"
    ],
    "cases": [
     {
      "role": "applicable",
      "kind": "creature_attack",
-     "expect": "refused_naming",
+     "expect": "executed",
+     "shows": "\"storms_thunder\": {\"benefit\": \"storms_thunder\", \"offered\": true",
+     "note": "#231 M2: offered after the hit's damage (no decision source here, so not asked)",
      "subject": {
       "cls": "classes.wizard",
       "level": 3,
@@ -6264,7 +6315,7 @@
      "note": "Fire's Burn is the holder's own attack (goliath_attack)"
     }
    ],
-   "guard": "A creature's damage roll against the holder refuses before any die (damage.preflight); a fall is no creature's roll and keeps its own guards (#231 M1 guarded refusal, row open). A Goliath recording Storm Giant; unrecorded, every damage already refuses (stones_endurance)."
+   "guard": "#231 M2: a creature attack's hit offers it after the damage (species_traits.storm_plan); any other creature damage roll against the holder still refuses before any die (damage.preflight); a fall is no creature's roll and keeps its own guards. A Goliath recording Storm Giant; unrecorded, every damage already refuses (stones_endurance)."
   },
   "thaumaturge": {
    "source": "classes.md:2176",
@@ -6487,9 +6538,9 @@
     {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.stone_giant.stone_giant", "hp": 300, "spent": {"monsters.stone_giant.stone_giant/Deflect Missile": [1, 1]}}, "weapon": "equipment.weapons.dagger", "ability": "dexterity", "selection": {"range": "within_normal_range", "thrown": true, "hostiles_within_5_feet": [], "target_within_5_feet": false}, "shows": "\"outcome\": \"damaged\"", "note": "its typed Recharge spent: no Deflect Missile"},
     {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.rust_monster.rust_monster", "hp": 300}, "reaction": "this_turn", "shows": "\"outcome\": \"damaged\"", "note": "Reflexive Antennae with the Reaction taken"},
     {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.mummies.mummy_lord", "hp": 300, "conditions": ["incapacitated"]}, "weapon": "equipment.weapons.dagger", "ability": "dexterity", "selection": {"range": "within_normal_range", "thrown": true, "hostiles_within_5_feet": [], "target_within_5_feet": false}, "shows": "\"outcome\": \"damaged\"", "note": "Whirlwind of Sand with the holder Incapacitated"},
-    {"role": "inapplicable", "kind": "weapon_attack", "expect": "refused_other", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300, "conditions": ["blinded"]}, "masked_by": "sight that depends on a sense's range", "note": "a Blinded goblin cannot see the attacker, so Redirect Attack is out; the route's own sight rule refuses first (an over-hold, not a silent roll); the next case is the underlying observation"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300, "conditions": ["blinded"]}, "note": "a Blinded goblin cannot see the attacker, so Redirect Attack is out and the attack rolls (C29 types its senses, lifting the sight over-hold that refused it before); the next case is the underlying observation"},
     {"role": "inapplicable", "kind": "hit_reaction_seam", "expect": "silent", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300, "conditions": ["blinded"]}, "note": "underlying observation at the seam: Blinded, Redirect Attack is ruled out"},
-    {"role": "inapplicable", "kind": "weapon_attack", "expect": "refused_other", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300}, "attacker_conditions": ["invisible"], "masked_by": "sight that depends on a sense's range", "note": "an Invisible attacker (the Goblin Boss has Darkvision only, :7463): masked the same way"},
+    {"role": "inapplicable", "kind": "weapon_attack", "expect": "silent", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300}, "attacker_conditions": ["invisible"], "note": "an Invisible attacker (the Goblin Boss has Darkvision only, :7463): it cannot see the attacker, so Redirect Attack is out and the attack rolls (C29 types its senses; masked by the sight over-hold before)"},
     {"role": "inapplicable", "kind": "hit_reaction_seam", "expect": "silent", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300}, "attacker_conditions": ["invisible"], "note": "underlying observation at the seam: the attacker unseen"},
     {"role": "applicable", "kind": "hit_reaction_seam", "expect": "refused_naming", "target": {"creature": "monsters.goblins.goblin_boss", "hp": 300}, "shows": "the target's Redirect Attack", "note": "the seam's pair: a seen attacker is held"},
     {"role": "applicable", "kind": "shared_damage", "expect": "refused_naming", "contributor": "protection", "route": "creature_attack", "holder": "monsters.shield_guardian.shield_guardian", "stated": "named", "shows": "attributed to Protection by removal", "note": "Protection shape (a bystander's Reaction), :15147: a wolf's Bite (an attack roll) on a possible amulet wearer, the GameMaster naming the stored guardian (Bound's check passed over to isolate Protection; the both-live case is below)"},

@@ -281,8 +281,12 @@ def _disclosure(record: dict[str, Any]) -> str | None:
     none."""
     if "disclosure" not in record:
         return None
+    hero = record.get("character_sheet_id")
     judged = [d.get("knowledge") for d in record["defeated"]] + [
-        h.get("knowledge") for h in record["helpers"] if h["kind"] != "character"
+        h.get("knowledge")
+        for h in record["helpers"]
+        # #231 M2 (A-29): only the hero's own help is its own to know.
+        if not (h["kind"] == "character" and h["subject_id"] == hero)
     ]
     if any(k is not None and k.get("known") is not True for k in judged):
         return "hidden"
@@ -515,6 +519,8 @@ def _xp(
             sa.select(RpgSheetAdvancementORM)
             .where(
                 RpgSheetAdvancementORM.story_id == str(story_id),
+                # #231 M2 (A-43): the hero's awards, never a companion's.
+                RpgSheetAdvancementORM.sheet_id == sheet_id,
                 RpgSheetAdvancementORM.kind == "awarded",
             )
             .order_by(RpgSheetAdvancementORM.sequence)

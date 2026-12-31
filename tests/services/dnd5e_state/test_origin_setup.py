@@ -49,6 +49,7 @@ from tests.pipeline.rpg.test_champion_c24 import _legal, c24_index
 from tests.pipeline.rpg.test_order_cantrip_evidence import ALTERNATIVE, ROLES, _access
 from tests.services.dnd5e_state.builders import legal_character, real_index
 from tests.services.dnd5e_state.conftest import NOW, Table
+from tests.services.dnd5e_state.test_companion_bind import all_gold
 from tests.services.dnd5e_state.test_sheet_proficiencies import _propose, _setup_story
 from tests.services.dnd5e_state.test_sheet_repair import reloaded
 from tests.services.dnd5e_state.test_sheet_revision import (
@@ -152,7 +153,16 @@ def test_an_unmade_ancestry_is_offered_whole_and_the_players_pick_recorded(
         for k in Dnd5eCharacterState.model_fields
         if getattr(proposal, k) != getattr(inferred, k)
     }
-    assert changed == {"choices", "damage_responses"}
+    # ``ability_score_method``: the scripted player's stated "rolled" (#231 M2);
+    # ``currency``: the exact change of ``_propose``'s all-gold pick (C28).
+    assert changed == {
+        "ability_score_method",
+        "choices",
+        "currency",
+        "damage_responses",
+    }
+    assert proposal.ability_score_method == "rolled"
+    assert proposal.currency == all_gold(inferred)[0].currency
 
     with table.factory() as s, s.begin():
         rpg_setup.accept_character(s, story, picked.revision, now=NOW)
@@ -214,14 +224,24 @@ def _gm_proposes(
     character: dict[str, object],
     unresolved: list[str],
 ) -> None:
+    """As ``_propose``: the Sojourner's all-gold starting-equipment pick."""
+    state, picked = all_gold(Dnd5eCharacterState.model_validate(character))
+    character = {**character, "currency": state.model_dump(mode="json")["currency"]}
     envelope = RpgSetupEnvelope(
         schema_version=1,
         gm_text="Here is your character.",
         result=CharacterProposalResult(
             kind="character_proposal",
             path="gm_led",
-            character=character,
+            # The method the Sojourner stated (setup prompt v5): results they
+            # rolled and supplied, unless the sheet states its own.
+            character={
+                **character,
+                "ability_score_method": character.get("ability_score_method")
+                or "rolled",
+            },
             unresolved=unresolved,
+            starting_equipment=picked,
         ),
     )
     with table.factory() as s, s.begin():
@@ -553,7 +573,7 @@ def test_setup_names_the_unchosen_role_through_the_real_judge(
 
 def test_the_setup_prompt_v2_asks_for_the_players_own_choices() -> None:
     prompt = RpgSetupWriterService()._system_prompt
-    assert "*Version: v4*" in prompt
+    assert "*Version: v7*" in prompt
     assert "Never work one out from an effect they want" in prompt
     assert "classes.cleric.divine_order" in prompt and "cantrip_known" in prompt
     assert "A cantrip cited to the class itself does not choose a role" in prompt

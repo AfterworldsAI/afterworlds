@@ -142,6 +142,17 @@ def _offer(o: rpg_sheet.LevelOffer) -> RpgLevelOfferDTO:
         ],
         "primal_knowledge_specialize": _domains(o.primal_knowledge_specialize),
         "primal_strength_options": [s.value for s in o.primal_strength_options],
+        "gain_choices": [
+            RpgGrantChoiceDTO(
+                source=c.source,
+                kind=c.kind,
+                remaining=c.remaining,
+                options=[
+                    RpgGrantOptionDTO(key=x.key, label=x.label) for x in c.options
+                ],
+            )
+            for c in o.gain_choices
+        ],
     }
     return RpgLevelOfferDTO.model_validate(fields)
 
@@ -222,7 +233,11 @@ def _view(
                     RpgGrantOptionDTO(key=o.key, label=o.label) for o in c.options
                 ],
             )
-            for c in (*review.mastery_choices, *review.build_choices)
+            for c in (
+                *review.mastery_choices,
+                *review.build_choices,
+                *review.option_choices,
+            )
         ]
         + [
             RpgGrantChoiceDTO(
@@ -264,6 +279,20 @@ def _view(
             for c in review.subclass_choices
             for o in c.options
             for p in o.choices
+        ]
+        + [
+            # A standing feature option it opens (Hunter's Prey), likewise.
+            RpgGrantChoiceDTO(
+                source=f"{o.class_label} subclass {o.label}: {f.source}",
+                kind=f"{f.kind} (with this subclass)",
+                remaining=f.remaining,
+                options=[
+                    RpgGrantOptionDTO(key=x.key, label=x.label) for x in f.options
+                ],
+            )
+            for c in review.subclass_choices
+            for o in c.options
+            for f in o.feature_options
         ]
         + [
             # A preference is set with its subclass, in the same request.
@@ -349,6 +378,7 @@ def _view(
         heroic_inspiration=state.heroic_inspiration,
         heroic_inspiration_hidden_reroll=state.heroic_inspiration_hidden_reroll,
         heroic_inspiration_preference_offered=review.heroic_preference_offered,
+        feat_preference_offers=list(review.feat_preference_offers),
         asks=[RpgHitPointAskDTO(**vars(a)) for a in review.asks],
         proposal=(
             None if proposal is None else RpgSheetRepairProposalDTO(**vars(proposal))
@@ -434,6 +464,8 @@ def run_sheet_repair(
                 level_order=(
                     None if body.level_order is None else tuple(body.level_order)
                 ),
+                savage_attacker_hidden_hit=body.savage_attacker_hidden_hit,
+                alert_hidden_initiative=body.alert_hidden_initiative,
             )
             review = rpg_sheet.review(session, story_id, now=now())
         except StateServiceError as exc:
@@ -494,8 +526,13 @@ def run_sheet_advance(
                         body.heroic_inspiration_hidden_reroll
                     ),
                     heroic_warrior_hidden_turn=body.heroic_warrior_hidden_turn,
+                    uncanny_metabolism_hidden_initiative=(
+                        body.uncanny_metabolism_hidden_initiative
+                    ),
+                    tactical_mind_hidden_fail=body.tactical_mind_hidden_fail,
                     fighting_style=body.fighting_style,
                 ),
+                choose=tuple(body.choose),
             )
             review = rpg_sheet.review(session, story_id, now=now())
         except StateServiceError as exc:

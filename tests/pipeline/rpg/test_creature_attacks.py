@@ -294,7 +294,12 @@ def test_a_two_term_critical_at_0_hit_points_counts_two_failures() -> None:
 
 
 def _multiattack_turn(
-    bear: TurnCreature, entries: list[str], *, active: bool = True, **facts: Any
+    bear: TurnCreature,
+    entries: list[str],
+    *,
+    active: bool = True,
+    per_entry: dict[str, dict[str, Any]] | None = None,
+    **facts: Any,
 ) -> tuple[Any, Any]:
     from unittest.mock import MagicMock
 
@@ -322,9 +327,14 @@ def _multiattack_turn(
         next_instance=2,
     )
     proposals = [
-        _bite(bear, wizard, entry=e, multiattack=True, **facts).model_dump(
-            mode="json", exclude_none=True
-        )
+        _bite(
+            bear,
+            wizard,
+            entry=e,
+            multiattack=True,
+            **facts,
+            **(per_entry or {}).get(e, {}),
+        ).model_dump(mode="json", exclude_none=True)
         for e in entries
     ]
 

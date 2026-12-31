@@ -144,6 +144,8 @@ class RouteChoice:
     map_id: str = ""
     dash: bool = False
     disengage: bool = False
+    #: #231 M2-DSH-01: the Dash or Disengage taken as a Bonus Action.
+    bonus_action: bool = False
 
     def candidate(self, option_id: str) -> RouteCandidate | None:
         return next((c for c in self.candidates if c.option_id == option_id), None)
@@ -159,6 +161,8 @@ class RouteChoice:
             "candidates": [
                 {**c.as_json(), "passable": c.hop.passable} for c in self.candidates
             ],
+            # Only when set, so a choice asked before it keeps its digest.
+            **({"bonus_action": True} if self.bonus_action else {}),
         }
 
     @staticmethod
@@ -172,6 +176,7 @@ class RouteChoice:
             map_id=str(data.get("map_id", "")),
             dash=bool(data.get("dash", False)),
             disengage=bool(data.get("disengage", False)),
+            bonus_action=bool(data.get("bonus_action", False)),
             candidates=tuple(RouteCandidate.from_json(c) for c in raw),
         )
 
@@ -281,6 +286,7 @@ def coarse_ways(
     map_id: str,
     reaches: Mapping[str, tuple[int, ...]] | None = None,
     named: tuple[str, ...] = (),
+    bonus_action: bool = False,
 ) -> Settled:
     """The move into *area* on coarse facts, judged on *player*: settled,
     a choice for the Sojourner, or held with a player-safe reason.
@@ -336,7 +342,10 @@ def coarse_ways(
     first = candidates[0][0]
     if len({key for _, key in candidates}) == 1:
         return Settled(
-            intent=first.intent(dash=dash, disengage=disengage, source=source)
+            intent=replace(
+                first.intent(dash=dash, disengage=disengage, source=source),
+                bonus_action=bonus_action,
+            )
         )
     return Settled(
         choice=RouteChoice(
@@ -347,6 +356,7 @@ def coarse_ways(
             map_id=map_id,
             dash=dash,
             disengage=disengage,
+            bonus_action=bonus_action,
         )
     )
 

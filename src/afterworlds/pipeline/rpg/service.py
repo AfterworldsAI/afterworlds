@@ -39,7 +39,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Never
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
@@ -60,6 +60,10 @@ from afterworlds.models.dnd5e_state import (
 from afterworlds.models.enums import DiceHandling, RollVisibility
 from afterworlds.models.rpg import (
     AdjudicationProposalOutput,
+    CompanionAdvanceProposal,
+    CompanionBindProposal,
+    CompanionReleaseProposal,
+    CompanionResumeProposal,
     ContestResolution,
     CreatureMoveRef,
     DiceResult,
@@ -92,6 +96,7 @@ from afterworlds.pipeline.provider._models import (
     ProviderToolDefinition,
 )
 from afterworlds.pipeline.rpg import (
+    attacks,
     aura_reach,
     auras,
     burst,
@@ -99,6 +104,7 @@ from afterworlds.pipeline.rpg import (
     capability,
     checks,
     committed,
+    condition_qualifiers,
     created_turns,
     creature_attacks,
     creature_effects,
@@ -108,6 +114,8 @@ from afterworlds.pipeline.rpg import (
     encounter_rewards,
     encounters,
     fiend,
+    grapple_moves,
+    grapple_ops,
     hit_reactions,
     inspiration,
     orc,
@@ -121,6 +129,8 @@ from afterworlds.pipeline.rpg import (
     troll_limbs,
 )
 from afterworlds.pipeline.rpg.caller import (
+    DECIDE_CHOICE_TOOL_NAME,
+    DECIDE_CHOICE_TOOL_SPEC,
     DECIDE_REACTION_TOOL_NAME,
     DECIDE_REACTION_TOOL_SPEC,
     DETERMINE_REDUCTION_TOOL_NAME,
@@ -128,12 +138,16 @@ from afterworlds.pipeline.rpg.caller import (
     DETERMINE_SUNLIGHT_TOOL_SPEC,
     PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME,
     PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC,
+    ChoiceQuestion,
     ReactionQuestion,
+    choice_question_block,
     determine_reduction_tool_spec,
+    parse_choice_decision,
     parse_reaction_decisions,
     reaction_question_block,
 )
 from afterworlds.pipeline.rpg.capability import (
+    COMPANION_OPERATIONS,
     AdjudicationRefusal,
     Operation,
     RefusalKind,
@@ -157,6 +171,7 @@ from afterworlds.pipeline.rpg.models import (
     PreflightGapError,
 )
 from afterworlds.pipeline.rpg.steps import (
+    CHOICE,
     INAPPLICABLE,
     AcceptedDecision,
     CompletedSequence,
@@ -198,6 +213,7 @@ if TYPE_CHECKING:
         CreatureMovePlanner,
     )
     from afterworlds.pipeline.rpg.dice import DiceService
+    from afterworlds.pipeline.rpg.movement import MoveOutcome
 
 logger = logging.getLogger(__name__)
 
@@ -407,6 +423,11 @@ def _ledger(
         sel = proposal.weapon_attack
         if sel is not None and sel.cleave:
             _cleave_follows(proposals, index)
+        if sel is not None and sel.extra == "horde_breaker":
+            # #231 M2 martial: Horde Breaker follows its attack directly.
+            from afterworlds.pipeline.rpg import riders
+
+            riders.horde_follows(proposals, index)
         creature = proposal.creature_attack
         if creature is not None:
             settled = _charge(
@@ -422,11 +443,48 @@ def _ledger(
             if creature.follows_up:
                 creature_attacks.check_follow_up(seen, index, actor, subjects)
             document = _route_spent(document, creature.attacker)[0]
-        document = _spend(document, proposal, actor, subjects, index, openers)
+        document = _spend(
+            document, proposal, *_resolver_of(proposal, actor, subjects), index, openers
+        )
         if proposal.operation == _MOVE:
             document = _planned_move(
-                document, proposal, index, subjects, planner, plans
+                document,
+                proposal,
+                index,
+                subjects,
+                planner,
+                plans,
+                _answered_before(proposals, index),
             )
+        answer = reactions.is_gm_answer(proposal)
+        if answer and proposal.operation in (
+            Operation.WEAPON_ATTACK.value,
+            Operation.CREATURE_ATTACK.value,
+        ):
+            # #231 M2 (A-44 and its mirror): the answering reactor's
+            # Opportunity Attack spends its Reaction, so a second answer by it
+            # in the Turn is refused.
+            reactor = reactions.answer_reactor(proposal)
+            from afterworlds.pipeline.rpg.creature_moves import _can_react
+
+            answering = subjects.get((reactor.kind, str(reactor.subject_id)))
+            if answering is None or not _can_react(document, reactor, answering):
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{proposal.check_label!r}: that reactor can't take an "
+                    "Opportunity Attack now (its Reaction spent, or it is down, "
+                    "Incapacitated or Blinded)",
+                )
+            try:
+                document, _ = react(
+                    document,
+                    reactor,
+                    every_turn=reactions.per_turn_holder(answering),
+                )
+            except EdgeRefused as exc:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION, str(exc)
+                ) from exc
         # The Sojourner's Retaliation is spent only if triggered and taken
         # (the resolve tail), and a Turn may offer it after each hit: checked
         # before any die by retaliation.check_turn, never spent here.
@@ -461,7 +519,7 @@ def _ledger(
             and proposal.subject is not None
         )
         if (
-            (creature is not None and proposal.reaction_to is not None)
+            (creature is not None and proposal.reaction_to is not None and not answer)
             or offered
             or door
         ):
@@ -507,11 +565,53 @@ def _ledger(
     return document
 
 
+def _move_paid(
+    document: TurnCoordination, sheet: TurnCharacter, moved: MoveOutcome | None
+) -> TurnCoordination:
+    """*document* after the Sojourner's own move's Dash and Disengage (#231
+    M2-DSH-01). The move resolved before adjudication and commits first
+    (orchestrator ``_moved_on``), so the Turn's operations are checked on
+    the action (or Bonus Action) it took, and a conflict is refused before
+    any die. Outside an encounter nothing is spent."""
+    if (
+        moved is None
+        or not moved.movement_spent_ft
+        or not (moved.dash or moved.disengage)
+        or document.active is None
+    ):
+        return document
+    by = SubjectReference(kind="character", subject_id=sheet.subject_id)
+    grants, held = (
+        economy.movement_grants(sheet) if moved.bonus_action else (frozenset(), {})
+    )
+    for use in economy.movement_actions(
+        by,
+        economy._used(document, by),
+        moved.dash,
+        moved.disengage,
+        bonus=moved.bonus_action,
+        grants=grants,
+        held=held,
+        package=moved.focus_step,
+    ):
+        try:
+            document = take_use(document, use.by, use.key)
+        except EdgeRefused as exc:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"the Sojourner's move took its Dash or Disengage: {exc}",
+            ) from exc
+    return document
+
+
 def _move_ref(plan: CreatureMovePlan, aware_of: tuple[str, ...]) -> CreatureMoveRef:
     out = plan.outcome
     return CreatureMoveRef(
         aware_of=tuple(sorted(set(aware_of))),
-        mover=SubjectRef(kind="creature", subject_id=plan.mover.subject_id),
+        mover=SubjectRef(
+            kind="character" if plan.mover.kind == "character" else "creature",
+            subject_id=plan.mover.subject_id,
+        ),
         token_id=plan.token_id,
         travelled=tuple(coords.label(s) for s in out.travelled),
         movement_spent_ft=out.movement_spent_ft,
@@ -923,7 +1023,18 @@ def _check_offer(
     if problem is None:
         item = next((i for i in sheet.items if i.item_id == sel.weapon_item_id), None)
         reach = None
-        if item is not None and sheet.index is not None:
+        if grapple_ops.live(offer, sheet.index):
+            # #231 M2 P1-04: "one melee attack with a weapon or an Unarmed
+            # Strike" (rules-glossary.md:1121); a Grapple or a Shove's Prone.
+            from afterworlds.pipeline.rpg.grapple import _reach_ft
+
+            assert sheet.index is not None  # noqa: S101 — live read it
+            reach = _reach_ft(sheet.index)
+        elif sel.unarmed_strike == "damage_option":
+            # #231 M2: an Unarmed Strike's Damage; its typed 5-foot reach is
+            # checked with the attack (attacks._unarmed).
+            reach = 5
+        elif item is not None and sheet.index is not None:
             try:
                 weapon = _weapon(sheet.index, item)
             except AdjudicationRefusal:
@@ -1030,9 +1141,14 @@ def _planned_move(
     subjects: dict[tuple[str, str], TurnSubject],
     planner: CreatureMovePlanner | None,
     plans: dict[int, CreatureMovePlan] | None,
+    answered: tuple[SubjectReference, ...] = (),
 ) -> TurnCoordination:
     """*document* after the ``creature_move`` at *index* spends its movement,
-    planned on the map before any die (issue #211 M2b3c1)."""
+    planned on the map before any die (issue #211 M2b3c1). A classed
+    companion moves the same way when it is the proposal's ``actor`` (#231
+    M2, K-08). *answered* are the companions whose answers just before it
+    split a creature's move at their exit (A-44): planned exempt from them,
+    the leg must leave each one's reach at its first step."""
     move = proposal.creature_move
     if move is None:
         raise AdjudicationRefusal(
@@ -1044,11 +1160,20 @@ def _planned_move(
             "a creature moves on the scene's map, and no map is read this Turn",
         )
     creature = subjects.get((move.mover.kind, str(move.mover.subject_id)))
-    if not isinstance(creature, TurnCreature):
+    companion = (
+        isinstance(creature, TurnCharacter)
+        and creature.zero_hit_point_treatment is not None
+        and proposal.actor is not None
+        and (proposal.actor.kind, proposal.actor.subject_id)
+        == ("character", creature.subject_id)
+    )
+    if not (isinstance(creature, TurnCreature) or companion):
         raise AdjudicationRefusal(
-            RefusalKind.INVALID_SELECTION, "creature_move moves a creature"
+            RefusalKind.INVALID_SELECTION,
+            "creature_move moves a creature, or a companion named as its actor",
         )
-    ref = SubjectReference(kind="creature", subject_id=creature.subject_id)
+    assert isinstance(creature, TurnCreature | TurnCharacter)  # noqa: S101
+    ref = SubjectReference(kind=move.mover.kind, subject_id=creature.subject_id)
     try:
         spent = spent_ft(document, ref)
     except EdgeRefused as exc:
@@ -1058,12 +1183,32 @@ def _planned_move(
             RefusalKind.INVALID_SELECTION,
             "a creature moves on the map on its turn in an encounter",
         )
-    if move.entry is not None:
+    if move.entry is not None and isinstance(creature, TurnCreature):
         # Committed movement (issue #211 M2c3): the entry's own move, which
         # spends a use of it and none of the creature's turn movement.
         creature_effects.usable(creature, move.entry)
         spent = 0
-    plan = planner(move, creature, spent, document, tuple(plans.values()))
+    plan = (
+        planner(
+            move,
+            creature,
+            spent,
+            document,
+            tuple(plans.values()),
+            exempt=frozenset(answered),
+        )
+        if answered
+        else planner(move, creature, spent, document, tuple(plans.values()))
+    )
+    for reactor in answered:
+        if reactor not in plan.exits:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{proposal.check_label!r} follows an answer to "
+                f"{plan.token_id}'s move, so it must leave the answering "
+                "reactor's reach at its first step, where it sees it; this "
+                "one doesn't, so no Opportunity Attack is on offer there",
+            )
     plans[index] = plan
     try:
         document, _ = record_move(
@@ -1075,6 +1220,207 @@ def _planned_move(
     except EdgeRefused as exc:
         raise AdjudicationRefusal(RefusalKind.INVALID_SELECTION, str(exc)) from exc
     return document
+
+
+def _answered_before(
+    proposals: Sequence[RollProposal], index: int
+) -> tuple[SubjectReference, ...]:
+    """The GameMaster-run reactors whose answers come just before the
+    operation at *index* (#231 M2, A-44 and its mirror), in order: each
+    companion, or creature answering a companion's move."""
+    out: list[SubjectReference] = []
+    at = index - 1
+    while at >= 0 and reactions.is_gm_answer(proposals[at]):
+        out.insert(0, reactions.answer_reactor(proposals[at]))
+        at -= 1
+    return tuple(out)
+
+
+def _halts(
+    records: Sequence[ResolvedAdjudicationRecord],
+    proposals: Sequence[RollProposal],
+    index: int,
+) -> bool:
+    """Whether a companion's taken Opportunity Attack just before the leg at
+    *index* stopped its mover there (#231 M2, A-44; ADR-015b 15b-45)."""
+    count = len(_answered_before(proposals, index))
+    return any(
+        r.reaction is not None and r.reaction.taken and r.reaction.move_goes_on is False
+        for r in records[index - count : index]
+    )
+
+
+def _answer_reaction(
+    record: ResolvedAdjudicationRecord,
+    proposal: RollProposal,
+    proposals: Sequence[RollProposal],
+    index: int,
+) -> ResolvedAdjudicationRecord:
+    """*record*, a GameMaster-run reactor's taken Opportunity Attack on a
+    move (#231 M2, A-44 and its mirror), with its Reaction: spent by its
+    reactor, and whether the mover goes on along the next leg, by that leg's
+    ``after_hit`` (ADR-015b 15b-45)."""
+    attack = proposal.weapon_attack or proposal.creature_attack
+    assert attack is not None  # noqa: S101 — a taken answer
+    assert proposal.reaction_to is not None  # noqa: S101 — an answer
+    reactor = reactions.answer_reactor(proposal)
+    after = index + 1
+    while after < len(proposals) and reactions.is_gm_answer(proposals[after]):
+        after += 1
+    leg = proposals[after].creature_move if after < len(proposals) else None
+    return record.model_copy(
+        update={
+            "reaction": ReactionRef(
+                trigger_id=proposal.reaction_to,
+                reactor=SubjectRef(kind=reactor.kind, subject_id=reactor.subject_id),  # type: ignore[arg-type]
+                taken=True,
+                move_goes_on=reactions.move_goes_on(
+                    record,
+                    SubjectRef(
+                        kind=attack.target.kind, subject_id=attack.target.subject_id
+                    ),
+                    None if leg is None else leg.after_hit,
+                ),
+            )
+        }
+    )
+
+
+def _companion_answers(
+    proposals: list[RollProposal],
+    moves: dict[int, CreatureMovePlan],
+    delivered: int,
+) -> None:
+    """The GameMaster's answers for classed companions to a creature's move
+    leaving their reach (#231 M2, A-44; split at the exit, Owner 30 December
+    2026), checked before any die. Each comes between two legs of one
+    creature's move: the leg to the edge of the companion's reach, then the
+    rest, which leaves it at its first step (checked as that leg is
+    planned). Each names the mover's offer, once per companion; an attack
+    is a melee attack within reach on the mover, and the next leg says with
+    ``after_hit`` whether the mover keeps going if hit. After a taken
+    answer, the mover's own actions come in a later Turn: only its further
+    legs and its ``end_turn`` follow, as for the Sojourner's offer."""
+    taken_on: dict[str, int] = {}
+    for index, proposal in enumerate(proposals):
+        mover = proposal.creature_move.mover if proposal.creature_move else None
+        actor_of = _acting(proposal) or (
+            None
+            if proposal.subject is None or proposal.operation not in _EDGE_OPERATIONS
+            else (proposal.subject.kind, str(proposal.subject.subject_id))
+        )
+        for key, at in taken_on.items():
+            if index <= at or index < delivered:
+                continue
+            if (
+                actor_of is not None
+                and actor_of[1] == key
+                and proposal.operation != "end_turn"
+            ):
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{proposal.check_label!r}: an Opportunity Attack "
+                    "interrupted this mover's move, so its other actions come "
+                    "in a later Turn",
+                )
+        if mover is not None or not reactions.is_gm_answer(proposal):
+            continue
+        if index < delivered:
+            continue
+        label = proposal.check_label
+        # A companion answers a creature's move; a creature, a companion's.
+        companion = reactions.is_companion_answer(proposal)
+        first = index
+        while first > 0 and reactions.is_gm_answer(proposals[first - 1]):
+            first -= 1
+        last = index
+        while last + 1 < len(proposals) and reactions.is_gm_answer(proposals[last + 1]):
+            last += 1
+        # The leg to the edge may be none: a creature that starts its move
+        # beside the companion leaves its reach at its first step.
+        legs = (first - 1, last + 1)
+        sel = [
+            proposals[i].creature_move if 0 <= i < len(proposals) else None
+            for i in legs
+        ]
+        if (
+            sel[1] is None
+            or (
+                sel[0] is not None
+                and (sel[0].mover.kind, sel[0].mover.subject_id)
+                != (sel[1].mover.kind, sel[1].mover.subject_id)
+            )
+            or sel[1].mover.kind != ("creature" if companion else "character")
+            or legs[1] not in moves
+        ):
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{label!r} answers "
+                + (
+                    "a creature's move for a companion"
+                    if companion
+                    else "a companion's move for a creature"
+                )
+                + ", so it comes right before the leg of that move that leaves "
+                "the answering reactor's reach at its first step, after any "
+                "leg to the edge",
+            )
+        plan = moves[legs[1]]
+        wanted = reactions.offer_for(plan.token_id)
+        if proposal.reaction_to != wanted:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{label!r} answers {plan.token_id}'s move: its reaction_to "
+                f"is {wanted!r}",
+            )
+        reactor = reactions.answer_reactor(proposal)
+        answering = [
+            reactions.answer_reactor(proposals[i]) for i in range(first, last + 1)
+        ]
+        if answering.count(reactor) > 1:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{label!r}: a reactor answers one exit once",
+            )
+        leaving = SubjectReference(
+            kind=sel[1].mover.kind, subject_id=sel[1].mover.subject_id
+        )
+        if proposal.operation == Operation.DECLINE_REACTION.value:
+            if companion and (
+                proposal.subject is None or reactions._ref(proposal.subject) != reactor
+            ):
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"{label!r} declines the companion's own Opportunity "
+                    "Attack: its subject is the companion",
+                )
+            continue
+        attack = proposal.weapon_attack
+        if attack is not None and (
+            reactions._ref(attack.target) != leaving or not _melee(attack)
+        ):
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{label!r}: an Opportunity Attack is one melee attack within "
+                f"reach on {plan.token_id}, the creature leaving",
+            )
+        if not companion:
+            # The creature's attack is checked as on the Sojourner's own
+            # move: its eligible entries, the band at the interruption point.
+            trigger = next((t for t in plan.triggers if t.reactor == reactor), None)
+            if trigger is None:
+                raise PreflightGapError(
+                    "an answered creature's trigger was not planned"
+                )
+            reactions._check(proposal, trigger, leaving)
+        if sel[1].after_hit is None:
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"{proposals[legs[1]].check_label!r}: say with after_hit "
+                f"whether {plan.token_id} keeps going or stops if the "
+                "Opportunity Attack hits it",
+            )
+        taken_on[str(sel[1].mover.subject_id)] = legs[1]
 
 
 def _moves_alone(
@@ -1133,14 +1479,24 @@ def _moves_alone(
             )
         if reactions.is_offer(proposal):
             continue  # the Sojourner's own, checked with its move (M2b3c2)
-        if proposal.operation not in _WITH_MOVES or proposal.reaction_to:
+        # #231 M2 (K-06): a classed companion's operations, checked by
+        # _companion_actor, ride a creature's move; the checks below keep any
+        # question for the Sojourner after the last move.
+        # A creature's answer to a companion's move rides it (A-44's mirror).
+        if (
+            proposal.actor is None
+            and not reactions.is_creature_answer(proposal)
+            and (proposal.operation not in _WITH_MOVES or proposal.reaction_to)
+        ):
             raise AdjudicationRefusal(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"{proposal.operation!r} can't share a Turn with a creature's "
                 "move yet: a creature's move comes with its own turn's edges, "
                 "attacks and effects only",
             )
-        if index < last_move and adapter.may_ask_after_dice(proposal, sheet):
+        if index < last_move and adapter.may_ask_after_dice(
+            proposal, sheet  # the Sojourner is asked; a companion's is the GM's
+        ):
             raise AdjudicationRefusal(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"{proposal.check_label!r} could ask the Sojourner their Relentless "
@@ -1158,7 +1514,9 @@ def _moves_alone(
             and ref is not None
             and (ref.kind, str(ref.subject_id)) == actor
         )
-        if own_turn or actor in adapter.savers(proposal, sheet, subjects):
+        if own_turn or actor in adapter.savers(
+            proposal, *_resolver_of(proposal, sheet, subjects)
+        ):
             raise AdjudicationRefusal(
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 f"{proposal.check_label!r} could ask the Sojourner for a die "
@@ -1376,6 +1734,94 @@ def _encounter_checked(
     if proposal.operation == "end_encounter":
         return encounters.apply(document, EncounterEvent(kind="end"))[0]
     return encounters.apply(document, encounters.leave_event(proposal))[0]
+
+
+def _gamemaster_creatures(proposal: RollProposal) -> bool:
+    """Whether *proposal* is a GameMaster creature's own operation (its
+    attack, move, effect or turn edge) or the hero's Reaction offer on one,
+    which may ride a companion's Turn (#231 M2, K-06)."""
+    if proposal.reaction_to is not None:
+        return True
+    if proposal.operation in (
+        Operation.CREATURE_ATTACK.value,
+        Operation.CREATURE_SAVE_EFFECT.value,
+        Operation.DECLINE_REACTION.value,
+    ):
+        return True
+    if proposal.operation == Operation.CREATURE_MOVE.value:
+        return (
+            proposal.creature_move is not None
+            and proposal.creature_move.mover.kind == "creature"
+        )
+    return (
+        proposal.operation in _EDGE_OPERATIONS
+        and proposal.subject is not None
+        and proposal.subject.kind == "creature"
+    )
+
+
+def _offer_group(
+    proposal: RollProposal,
+    offered: dict[str, set[tuple[str, str]]],
+    moved: set[tuple[str, str]],
+) -> str | None:
+    """A Retaliation offer's group (its ``reaction_to``): its offers are
+    alternatives, only one taken, so a Shove's push in one moves nothing its
+    siblings state. Every other group's held moves join *moved* now, before
+    *proposal* is read (an operation after the offers sees any push)."""
+    group = proposal.reaction_to if retaliation.is_offer(proposal) else None
+    for key in [k for k in offered if k != group]:
+        moved |= offered.pop(key)
+    if group is not None:
+        offered.setdefault(group, set())
+    return group
+
+
+def _resolver_of(
+    proposal: RollProposal,
+    current: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+) -> tuple[TurnCharacter, dict[tuple[str, str], TurnSubject]]:
+    """Who resolves *proposal* (#231 M2, K-04): its open classed companion
+    ``actor`` as the Turn has advanced it, with the hero among the other
+    subjects; otherwise the hero and *subjects* unchanged."""
+    actor = proposal.actor
+    if (
+        actor is None
+        or (actor.kind == "character" and actor.subject_id == current.subject_id)
+        # A-20: rest.py reads a companion's rest as the subject the hero's
+        # Turn names (its own episode and sheet; A-21 give-to-hero needs both).
+        or proposal.operation == Operation.REST.value
+    ):
+        return current, subjects
+    key = (actor.kind, str(actor.subject_id))
+    found = subjects.get(key)
+    if not isinstance(found, TurnCharacter) or found.zero_hit_point_treatment is None:
+        from afterworlds.services.companions import NOT_A_COMPANION
+
+        raise AdjudicationRefusal(RefusalKind.INVALID_SELECTION, NOT_A_COMPANION)
+    around = {k: v for k, v in subjects.items() if k != key}
+    around[("character", str(current.subject_id))] = current
+    return found, around
+
+
+def _addressed(
+    record: ResolvedAdjudicationRecord, acting: TurnCharacter, hero: TurnCharacter
+) -> ResolvedAdjudicationRecord:
+    """*record* with every effect the adapter left unaddressed (the actor's)
+    naming *acting*, when that is a companion: the delivery and the Turn's
+    later operations apply it to the companion, never to the hero."""
+    if acting is hero:
+        return record
+    address = {"subject_kind": "character", "subject_id": acting.subject_id}
+    return record.model_copy(
+        update={
+            "sheet_effects": tuple(
+                e if e.subject_id is not None else e.model_copy(update=address)
+                for e in record.sheet_effects
+            )
+        }
+    )
 
 
 def _uses(
@@ -1625,6 +2071,11 @@ _REACTION_TOOL_DEF = ProviderToolDefinition(
     description=DECIDE_REACTION_TOOL_SPEC["description"],
     input_schema=DECIDE_REACTION_TOOL_SPEC["input_schema"],
 )
+_CHOICE_TOOL_DEF = ProviderToolDefinition(
+    name=DECIDE_CHOICE_TOOL_NAME,
+    description=DECIDE_CHOICE_TOOL_SPEC["description"],
+    input_schema=DECIDE_CHOICE_TOOL_SPEC["input_schema"],
+)
 
 
 # ---------------------------------------------------------------------------
@@ -1723,6 +2174,19 @@ class PreparedTurn:
     answering: dict[int, tuple[reaction_choices.Answering, ...]] = field(
         default_factory=dict
     )
+    #: #231 M2-DSH-01: the coordination the operations resolve on, after the
+    #: Sojourner's move's Dash or Disengage (:func:`_move_paid`), which
+    #: commits first; ``None``: the coordination read.
+    opening: TurnCoordination | None = None
+
+    def gamemaster_runs(self) -> frozenset[tuple[str, str]]:
+        """The open classed companions the turn read (#231 M2, A-41): their
+        choices are the GameMaster's, on the first run and on resume."""
+        return frozenset(
+            ("character", str(s.subject_id))
+            for s in self.subjects.values()
+            if isinstance(s, TurnCharacter) and s.zero_hit_point_treatment is not None
+        )
 
     def reads(self) -> dict[str, Any]:
         """What the turn's work rests on, canonically: every subject's
@@ -1796,8 +2260,27 @@ class RpgAdjudicationPassService:
         template_loader: (
             Callable[[UUID, frozenset[str]], list[TurnSubject]] | None
         ) = None,
+        companion_checker: (
+            Callable[
+                [
+                    UUID,
+                    UUID,
+                    CompanionBindProposal
+                    | CompanionReleaseProposal
+                    | CompanionResumeProposal
+                    | CompanionAdvanceProposal,
+                ],
+                list[str],
+            ]
+            | None
+        ) = None,
     ) -> None:
         self._adapter = adapter
+        #: Judges the GameMaster's companion bind or release (story, the
+        #: story's package, proposal) without writing: the problems, empty
+        #: when it can be delivered (#231 M2, ``services.companions``).
+        #: Without one a bind or release is refused.
+        self._companion_checker = companion_checker
         #: Reads every creature of a story recording one of the templates
         #: (#231 M1: Bound and Confer Fire Resistance holders, wherever they
         #: stand, :meth:`_load_shared_holders`).
@@ -2148,6 +2631,43 @@ class RpgAdjudicationPassService:
                     ),
                 }
             )
+        if (
+            result.companion_bind is not None
+            or result.companion_release is not None
+            or result.companion_resume is not None
+            or result.companion_advance is not None
+        ):
+            # #231 M2: what the narration may say; the sheet stays off it.
+            joined = result.companion_bind
+            result = result.model_copy(
+                update={
+                    "writer_views": (
+                        *result.writer_views,
+                        WriterAdjudicationView(
+                            check_label="Party",
+                            visibility=RollVisibility.SHOWN,
+                            player_facing_summary=(
+                                f"{joined.name} joins the party, a companion "
+                                "the GameMaster runs."
+                                if joined is not None
+                                else (
+                                    "A companion the GameMaster runs returns to "
+                                    "the party."
+                                    if result.companion_resume is not None
+                                    else (
+                                        "A companion the GameMaster runs gains "
+                                        "a level."
+                                        if result.companion_advance is not None
+                                        else "A companion the GameMaster runs "
+                                        "leaves the party; their story stays "
+                                        "recorded."
+                                    )
+                                )
+                            ),
+                        ),
+                    )
+                }
+            )
         award = result.experience_award
         # A share of 0 changes nothing the Sojourner owns: nothing to say.
         # An encounter's pool, helpers and defeats are never published
@@ -2186,6 +2706,8 @@ class RpgAdjudicationPassService:
         map_tokens: encounters.MapTokens | None = None,
         placement: aura_reach.Placement | None = None,
         fell: bool = False,
+        hero_move: MoveOutcome | None = None,
+        map_flight: bool | None = None,
     ) -> AdjudicationPassResult:
         """Execute one adjudication pass and return a typed result.
 
@@ -2219,6 +2741,11 @@ class RpgAdjudicationPassService:
         operation's stated range is checked before any die (#231 M1,
         :mod:`.aura_reach`); a Turn interrupted for Opportunity Attacks reads
         none (its rolls are made mid-move, not where the map shows).
+
+        *map_flight*: ``None`` off the map; on a map scene, whether it binds
+        flight geometry (:func:`.flight.bound`). A species trait the map
+        can't carry out refuses before anything is spent (#231 M2,
+        :func:`.species_traits.refuse_on_map`).
 
         *fell*: the Turn's move fell, its damage judged on the Hit Points the
         Turn read, so an operation that can change the mover's Hit Points or
@@ -2307,7 +2834,63 @@ class RpgAdjudicationPassService:
             )
             for p in output.rolls
         ]
+        # #231 M2: a Retaliation group's left-out Unarmed Strike ways are added
+        # from the typed binding after the raw bound above, so the bound counts
+        # what the GameMaster wrote and a derived way is never one of its five.
+        # Stored with the sequence as expanded: a resume never re-derives.
+        loader = self._subject_loader
+
+        def target_of(ref: SubjectRef) -> TurnSubject | None:
+            # Only its size is read here; an unreadable target is refused by
+            # the Turn's own subject read, before any die.
+            try:
+                return None if loader is None else loader(story_id, ref)
+            except Exception:  # noqa: BLE001
+                return None
+
+        proposals = retaliation.expand(proposals, sheet, target_of)
+        # #231 M2 (K-03, K-04): each roll naming a companion ``actor`` resolves
+        # on its own sheet (``resolve_turn``, first run and resume alike); the
+        # Turn's sheet, sequence character, dice owner, Writer "you" and
+        # visible state stay the hero's.
+        companion = self._companion_actor(
+            story_id,
+            proposals,
+            output,
+            fell=fell,
+            triggers=triggers,
+            sequences=sequences,
+        )
+        if companion is not None:
+            # Its dice are the engine's whatever the dice handling (A-42).
+            proposals = [
+                (
+                    p.model_copy(update={"visibility": RollVisibility.SHOWN})
+                    if p.actor is not None and p.visibility is RollVisibility.PLAYER
+                    else p
+                )
+                for p in proposals
+            ]
+        elif any(
+            p.operation in (Operation.BEGIN_TURN.value, Operation.END_TURN.value)
+            and p.subject is not None
+            and p.subject.kind == "character"
+            and p.subject.subject_id != sheet.subject_id
+            for p in proposals
+        ):
+            # #231 M2 (A-46): another character's turn is a companion's, run
+            # in its own Turn; here its rules would resolve on the hero.
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                "a companion's turn begins and ends in a Turn of its own: name "
+                "it as every roll's actor",
+            )
         proposed[:] = proposals  # the caller withholds a hidden Turn's refusal
+        from afterworlds.pipeline.rpg import purchase  # #231 M2 gear
+
+        purchase.authorized(
+            proposals, sheet, built_context.volatile_suffix.current_input
+        )
         if not sequences and any(
             p.visibility is RollVisibility.PLAYER for p in proposals
         ):
@@ -2336,6 +2919,69 @@ class RpgAdjudicationPassService:
                 RefusalKind.INVALID_SELECTION,
                 "Experience Points are awarded in a Turn that proposes no roll",
             )
+        # #231 M2 (OD-M2-1): a companion is bound or released in a Turn that
+        # proposes no roll, judged here without writing; the delivery creates
+        # or ends it in the Turn's transaction, judged again there.
+        named = [
+            p
+            for p in (
+                output.companion_bind,
+                output.companion_release,
+                output.companion_resume,
+                output.companion_advance,
+            )
+            if p is not None
+        ]
+        registering = named[0] if named else None
+        advancing: tuple[Any, int] | None = None
+        if registering is not None:
+            if len(named) > 1:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    "bind, release, resume or advance one companion per Turn",
+                )
+            if output.companion_advance is not None and (
+                award is not None or creature_award is not None
+            ):
+                # The level is judged on the total the Turn read.
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    "a companion advances in a Turn without an Experience award",
+                )
+            if output.rolls or triggers:
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    "a classed companion is bound or released in a Turn that "
+                    "proposes no roll",
+                )
+            if self._companion_checker is None:
+                raise AdjudicationRefusal(
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                    "classed companions cannot be registered here",
+                )
+            problems = self._companion_checker(
+                story_id, sheet.stored.binding.package_uuid, registering
+            )
+            if problems:
+                verb = (
+                    "bound"
+                    if output.companion_bind
+                    else (
+                        "released"
+                        if output.companion_release
+                        else "resumed" if output.companion_resume else "advanced"
+                    )
+                )
+                raise AdjudicationRefusal(
+                    RefusalKind.INVALID_SELECTION,
+                    f"the companion cannot be {verb}: " + "; ".join(problems[:12]),
+                )
+            if output.companion_advance is not None:
+                # A-27: the level is written on the revision this Turn read.
+                leveled = self._companion_read(
+                    story_id, output.companion_advance.subject
+                )
+                advancing = (output.companion_advance, leveled.stored.revision)
         # #231 M1: the GameMaster's Heroic Inspiration award comes after the
         # Turn's operations. Everything that could refuse it is checked here,
         # before any die; it is given when the Turn's last operation resolves
@@ -2352,10 +2998,56 @@ class RpgAdjudicationPassService:
                 )
             checked = inspiration.check(sheet)
 
+        moved_at: list[int] = []  # each creature_moves plan's operation
+        pushes: grapple_moves.Pushes = {}  # #231 M2 P1-04, by operation
+        withdraws: dict[int, Any] = {}  # #231 M2 party lane (.withdraw)
+
         def finished(done: AdjudicationPassResult) -> AdjudicationPassResult:
             """The Turn, with the award last: settled on the holding its
             operations left (a spend, a gain). A paused Turn's sequence holds
             it, privately, for its final delivery (ADR-015b)."""
+            if (
+                moved_at
+                and done.proposals
+                and len(moved_at) == len(done.creature_moves)
+            ):
+                # #231 M2 (A-44): a leg a companion's Opportunity Attack
+                # stopped is no move on the map, nor in the Writer's facts.
+                done = done.model_copy(
+                    update={
+                        "creature_moves": tuple(
+                            plan
+                            for i, plan in zip(
+                                moved_at, done.creature_moves, strict=True
+                            )
+                            if i >= len(done.proposals)
+                            or done.proposals[i].creature_move is not None
+                        )
+                    }
+                )
+            if pushes:  # #231 M2 P1-04: a push that moved its target, mapped
+                done = done.model_copy(
+                    update={
+                        "creature_moves": (
+                            *done.creature_moves,
+                            *grapple_moves.kept(pushes, done.proposals),
+                        ),
+                        "proposals": grapple_moves.with_ends(done.proposals, pushes),
+                    }
+                )
+            if withdraws and done.sequence is None:
+                # A paid Withdraw, staged with the Turn that delivers its
+                # record; a paused one is planned again on its resume.
+                from afterworlds.pipeline.rpg import withdraw
+
+                done = done.model_copy(
+                    update={
+                        "creature_moves": (
+                            *done.creature_moves,
+                            *withdraw.kept(withdraws, done.proposals),
+                        )
+                    }
+                )
             if inspiring is None or checked is None:
                 return done
             if done.sequence is not None:
@@ -2388,6 +3080,10 @@ class RpgAdjudicationPassService:
                 if award is None or award.amount is None
                 else rpg_sheet.ExperienceAward(amount=award.amount, reason=award.reason)
             ),
+            companion_bind=output.companion_bind,
+            companion_release=output.companion_release,
+            companion_resume=output.companion_resume,
+            companion_advance=advancing,
             provider=result.provider_name,
             model_identifier=result.model_identifier,
             model_tier=result.model_tier.value,
@@ -2436,6 +3132,11 @@ class RpgAdjudicationPassService:
         proposals, usage = self._sunlight_determined(
             story_id, sheet, proposals, request, provider, usage
         )
+        from afterworlds.pipeline.rpg import hazards, species_traits
+
+        species_traits.refuse_on_map(proposals, map_flight)
+        # #231 M2 gear: a map scene's areas are the mapper's (none held yet).
+        hazards.refuse_on_map(proposals, map_flight is not None)
         prepared = self.prepare_turn(
             story_id,
             sheet,
@@ -2446,6 +3147,7 @@ class RpgAdjudicationPassService:
             charge_read=charge_read,
             interrupted=bool(triggers),
             placement=None if triggers else placement,
+            hero_move=hero_move,
         )
         _moves_alone(
             prepared,
@@ -2459,12 +3161,105 @@ class RpgAdjudicationPassService:
             session_state.dice_handling is DiceHandling.PLAYER_ROLLS,
             triggers,
         )
-        usage = usage.model_copy(
-            update={
-                "creature_moves": tuple(
-                    prepared.moves[i] for i in sorted(prepared.moves)
+        # #231 M2 P1-04: each mapped push planned before any die, and no move
+        # leaving a grapple out of range (grapple_moves).
+        base = getattr(creature_moves, "base", None)
+        if base is not None:
+            # The Sojourner's own move: as resolved, or, when Opportunity
+            # Attacks interrupt it, the whole of it as intended (its legs
+            # resumed later are parts of it).
+            if (
+                triggers
+                and base.mover is not None
+                and base.mover.profile.dragging is not None
+            ):
+                raise AdjudicationRefusal(
+                    RefusalKind.UNSUPPORTED_CAPABILITY, grapple_moves.DRAG_INTERRUPTED
                 )
-            }
+            hero_leg = (
+                grapple_moves.leg_of(base, hero_move)
+                if hero_move is not None
+                else grapple_moves.intended_leg(base) if triggers else None
+            )
+            grapple_moves.check_ranges(
+                [
+                    *((hero_leg,) if hero_leg is not None else ()),
+                    *(
+                        grapple_moves.leg_of(
+                            prepared.moves[i].after, prepared.moves[i].outcome
+                        )
+                        for i in sorted(prepared.moves)
+                    ),
+                ],
+                sheet,
+                prepared.subjects,
+                read=grapple_moves.reader(self._subject_loader, story_id),
+                released=grapple_moves.released_in(prepared.proposals),
+            )
+        if any(grapple_moves.push_of(p) for p in prepared.proposals):
+            pushes.update(
+                grapple_moves.plan_pushes(
+                    prepared.proposals,
+                    0,
+                    {
+                        i: SubjectReference(
+                            kind="character",
+                            subject_id=_resolver_of(p, sheet, prepared.subjects)[
+                                0
+                            ].subject_id,
+                        )
+                        for i, p in enumerate(prepared.proposals)
+                        if grapple_moves.push_of(p) is not None
+                    },
+                    creature_moves,
+                    prepared.moves,
+                    (
+                        0
+                        if triggers
+                        else grapple_moves.first_pause(
+                            prepared.proposals,
+                            sheet,
+                            prepared.subjects,
+                            prepared.answering,
+                            self._adapter,
+                            session_state.dice_handling is DiceHandling.PLAYER_ROLLS,
+                            _resolver_of,
+                        )
+                    ),
+                    everyone={
+                        ("character", str(sheet.subject_id)): sheet,
+                        **prepared.subjects,
+                    },
+                    read=grapple_moves.reader(self._subject_loader, story_id),
+                )
+            )
+        from afterworlds.pipeline.rpg import withdraw
+
+        if any(withdraw.route_of(p) for p in prepared.proposals):
+            # #231 M2 party lane: each Withdraw planned before any die.
+            withdraws.update(
+                withdraw.plan_turn(
+                    prepared.proposals,
+                    0,
+                    {
+                        i: _resolver_of(p, sheet, prepared.subjects)[0]
+                        for i, p in enumerate(prepared.proposals)
+                    },
+                    creature_moves,
+                    prepared.moves,
+                    prepared.opening
+                    or (
+                        prepared.coordination.document
+                        if prepared.coordination is not None
+                        else None
+                    ),
+                    hero_paused=bool(triggers),
+                    pushes=any(grapple_moves.push_of(p) for p in prepared.proposals),
+                )
+            )
+        moved_at[:] = sorted(prepared.moves)
+        usage = usage.model_copy(
+            update={"creature_moves": tuple(prepared.moves[i] for i in moved_at)}
         )
         if triggers:
             return finished(
@@ -2498,9 +3293,11 @@ class RpgAdjudicationPassService:
         dice = SequenceDice(
             backend=dice_service,
             sequence_id=uuid4(),
+            # K-04: the sequence character is the hero, whoever acts.
             actor=("character", str(sheet.subject_id)),
             player_rolls=session_state.dice_handling is DiceHandling.PLAYER_ROLLS,
             gamemaster=True,
+            gamemaster_runs=prepared.gamemaster_runs(),
         )
         records = []
         read = {
@@ -2527,11 +3324,18 @@ class RpgAdjudicationPassService:
                 except GameMasterDecisionRequired as need:
                     snapshot, op, index = need.decision
                     drawn = sum(1 for s in dice.new_steps if s.roll is not None)
+                    if dice.gamemaster_runs:
+                        # #231 M2 (A-41): a companion's choice may need no die
+                        # (a rest's swap, a duplicate); still bounded, by the
+                        # Turn's operations.
+                        drawn += len(prepared.proposals)
                     gamemaster_question_due(
                         snapshot,
                         answered,
                         drawn,
-                        gamemaster_per_roll(prepared, (*asked, snapshot)),
+                        # A companion's own choices add one each per roll.
+                        gamemaster_per_roll(prepared, (*asked, snapshot))
+                        + len(dice.gamemaster_runs),
                     )
                     option, usage = self._ask_reaction(request, provider, need, usage)
                     answered.add(snapshot.decision_id)
@@ -2710,7 +3514,9 @@ class RpgAdjudicationPassService:
             )
             return (
                 proposal.sunlight,
-                self._adapter.sunlight_rollers(proposal, sheet, subjects)[1],
+                self._adapter.sunlight_rollers(
+                    proposal, *_resolver_of(proposal, sheet, subjects)
+                )[1],
                 recorded[at],
             )
 
@@ -2877,6 +3683,175 @@ class RpgAdjudicationPassService:
             ) from exc
 
     @staticmethod
+    def _ask_choice(
+        request: ProviderCallRequest,
+        provider: ProviderAdapter,
+        snapshot: MechanicalDecisionSnapshot,
+        facts: dict[str, Any],
+        usage: AdjudicationPassResult,
+    ) -> tuple[str, AdjudicationPassResult]:
+        """The GameMaster's answer to a classed companion's own choice (#231
+        M2, K-06), asked as a Reaction question is (:meth:`_ask_reaction`):
+        on the pass's own request, its failures typed, nothing defaulted."""
+        try:
+            asked = ChoiceQuestion.model_validate(facts)
+        except ValidationError as exc:
+            raise PreflightGapError("a companion's choice carries no facts") from exc
+        clarification = request.model_copy(
+            update={
+                "rendered_blocks": [
+                    *request.rendered_blocks,
+                    RenderedBlock(text=choice_question_block(asked)),
+                ],
+                "tool_definitions": [_CHOICE_TOOL_DEF],
+                "forced_tool_name": DECIDE_CHOICE_TOOL_NAME,
+            }
+        )
+        try:
+            result = provider.call(clarification)
+        except ProviderRefusalError:
+            raise
+        except Exception as exc:
+            raise AdjudicationPassError(
+                f"Adjudication provider call failed: {exc}"
+            ) from exc
+        usage = _summed(usage, result)
+        part = next(
+            (
+                p
+                for p in result.content_parts
+                if isinstance(p, ProviderToolCallPart)
+                and p.tool_name == DECIDE_CHOICE_TOOL_NAME
+            ),
+            None,
+        )
+        if part is None:
+            raise AdjudicationPassError("Companion choice missing tool-use block")
+        try:
+            option = parse_choice_decision(part.tool_input, asked)
+        except ValueError as exc:
+            raise AdjudicationPassError(
+                f"Companion choice failed schema validation: {exc}"
+            ) from exc
+        if option not in {o.option_id for o in snapshot.options}:
+            raise AdjudicationPassError("the companion's choice was not offered")
+        if usage.provider is None:
+            usage = usage.model_copy(
+                update={
+                    "provider": result.provider_name,
+                    "model_identifier": result.model_identifier,
+                    "model_tier": result.model_tier.value,
+                }
+            )
+        return option, usage
+
+    def _companion_actor(
+        self,
+        story_id: UUID,
+        proposals: list[RollProposal],
+        output: AdjudicationProposalOutput,
+        *,
+        fell: bool,
+        triggers: tuple[reactions.OpportunityTrigger, ...],
+        sequences: bool,
+    ) -> TurnCharacter | None:
+        """The open classed companion acting in this Turn (#231 M2, K-03),
+        read through the subject loader, or ``None`` (the hero acts). Every
+        refusal is before any die; one text for an id that is not an open
+        companion of the story, whatever the reason (ADR-021 D8)."""
+        named = {
+            (p.actor.kind, p.actor.subject_id) for p in proposals if p.actor is not None
+        }
+        if not named:
+            return None
+
+        from afterworlds.services.companions import NOT_A_COMPANION
+
+        def refuse(
+            text: str, kind: RefusalKind = RefusalKind.INVALID_SELECTION
+        ) -> Never:
+            raise AdjudicationRefusal(kind, text)
+
+        # A-44: several companions may answer one creature's move; only one
+        # acts otherwise in the Turn.
+        acting = {
+            (p.actor.kind, p.actor.subject_id)
+            for p in proposals
+            if p.actor is not None and not reactions.is_companion_answer(p)
+        }
+        if len(acting) > 1 or any(
+            p.actor is None and not _gamemaster_creatures(p) for p in proposals
+        ):
+            # K-06, U-1: beside a companion's turn only the GameMaster's
+            # creatures' operations may ride (a goblin's move after it, which
+            # may pause for the hero's own Reaction); the hero acts in its own.
+            refuse(
+                "a companion's operations are a Turn of their own: every roll of "
+                "the Turn names the same actor, or is a GameMaster creature's "
+                "or a companion's answer to its move"
+            )
+        read: dict[UUID, TurnCharacter] = {}
+        for kind, subject_id in sorted(named, key=lambda n: (n[0], str(n[1]))):
+            if kind != "character" or self._subject_loader is None:
+                refuse(NOT_A_COMPANION)
+            try:
+                loaded = self._subject_loader(
+                    story_id, SubjectRef(kind="character", subject_id=subject_id)
+                )
+            except Exception:  # noqa: BLE001 - any id not read refuses alike
+                refuse(NOT_A_COMPANION)
+            if (
+                not isinstance(loaded, TurnCharacter)
+                or loaded.zero_hit_point_treatment is None
+            ):
+                refuse(NOT_A_COMPANION)
+            read[subject_id] = loaded
+        (_, first_id), *_ = sorted(acting or named, key=lambda n: str(n[1]))
+        found = read[first_id]
+        for p in proposals:
+            if p.actor is None:
+                continue  # a GameMaster creature's, checked as ever
+            own = read[p.actor.subject_id]
+            if p.operation not in COMPANION_OPERATIONS:
+                refuse(
+                    f"{p.check_label!r}: a classed companion cannot take "
+                    f"{p.operation} yet; the whole Turn is refused before any die",
+                    RefusalKind.UNSUPPORTED_CAPABILITY,
+                )
+            if p.operation in _EDGE_OPERATIONS and (
+                p.subject is None or p.subject.subject_id != own.subject_id
+            ):
+                # A-46: a companion's Turn marks only its own turn's edges.
+                refuse(f"{p.check_label!r} marks a turn that is not the companion's")
+            moving = p.creature_move
+            if moving is not None and (
+                moving.mover.kind != "character"
+                or moving.mover.subject_id != own.subject_id
+            ):
+                refuse(f"{p.check_label!r}: a companion moves only itself")
+            if p.operation == Operation.REST.value and (
+                p.subject is None or p.subject.subject_id != own.subject_id
+            ):
+                refuse(
+                    f"{p.check_label!r}: a companion's rest step names it as its "
+                    "subject"
+                )
+        if not sequences:
+            refuse(
+                "a companion's choices are asked of the GameMaster through an "
+                "action-resolution sequence, and none can be persisted here",
+                RefusalKind.UNSUPPORTED_CAPABILITY,
+            )
+        if fell or triggers:
+            refuse("a companion acts in a Turn without the Sojourner's move")
+        if (
+            output.heroic_inspiration_award is not None
+            or output.specialty_recall is not None
+        ):
+            refuse("that is the Sojourner's character's, not in a companion's Turn")
+        return found
+
+    @staticmethod
     def _ask_reaction(
         request: ProviderCallRequest,
         provider: ProviderAdapter,
@@ -2893,6 +3868,10 @@ class RpgAdjudicationPassService:
         facts = need.question
         if facts is None:
             raise PreflightGapError("a GameMaster's question carries no facts")
+        if facts.get("kind") == CHOICE:
+            return RpgAdjudicationPassService._ask_choice(
+                request, provider, snapshot, facts, usage
+            )
         asked = ReactionQuestion.model_validate({"question": 0, **facts})
         clarification = request.model_copy(
             update={
@@ -3100,6 +4079,7 @@ class RpgAdjudicationPassService:
         charge_read: ChargeReader | None = None,
         interrupted: bool = False,
         placement: aura_reach.Placement | None = None,
+        hero_move: MoveOutcome | None = None,
     ) -> PreparedTurn:
         """Read every subject the proposals name and check every proposal
         before any die is rolled (CRD Issues 2b, 15c). Dice-free and
@@ -3138,7 +4118,10 @@ class RpgAdjudicationPassService:
         discovery = None
         scans = (
             any(p.operation in _EDGE_OPERATIONS for p in proposals)
-            or any(self._aura_savers(p, sheet, subjects) for p in proposals)
+            or any(
+                self._aura_savers(p, *_resolver_of(p, sheet, subjects))
+                for p in proposals
+            )
             # #231 M1: :meth:`_burst` scans the story for every roller; a
             # sphinx's absence is as material as an aura holder's.
             or (
@@ -3167,7 +4150,14 @@ class RpgAdjudicationPassService:
         # order before any die is rolled.
         openers = self._multiattacks(proposals, subjects)
         if coordination is None and any(
-            _coordinated(p) or _uses(TurnCoordination(), p, sheet, subjects, i, openers)
+            _coordinated(p)
+            or _uses(
+                TurnCoordination(),
+                p,
+                *_resolver_of(p, sheet, subjects),
+                i,
+                openers,
+            )
             for i, p in enumerate(proposals)
         ):
             raise AdjudicationRefusal(
@@ -3177,14 +4167,22 @@ class RpgAdjudicationPassService:
             )
         moves: dict[int, CreatureMovePlan] = {}
         documents: dict[int, TurnCoordination] = {}
+        opening: TurnCoordination | None = None
         if delivered and any(p.operation == _MOVE for p in proposals[delivered:]):
             # A move a checkpoint applied (issue #211 M2b3c2) is in the state
             # read; one still ahead would need planning again.
             raise PreflightGapError("a creature's move was held by a sequence")
         if coordination is not None:
             charged: dict[int, RollProposal] = {}
+            # #231 M2 martial: the hero's own move commits after adjudication,
+            # so its feet are not yet in the document Steady Aim reads.
+            from afterworlds.pipeline.rpg import riders
+
+            riders.refuse_aim_after_move(proposals[delivered:], hero_move)
+            paid = _move_paid(coordination.document, sheet, hero_move)
+            opening = None if paid is coordination.document else paid
             _ledger(
-                coordination.document,
+                paid,
                 proposals,
                 sheet,
                 subjects,
@@ -3199,6 +4197,7 @@ class RpgAdjudicationPassService:
             )
             proposals = [charged.get(i, p) for i, p in enumerate(proposals)]
         _offered(proposals, moves, sheet, delivered, decisions)
+        _companion_answers(proposals, moves, delivered)
         # CRD Issue 15d (#231): the Sojourner's Retaliation after each
         # creature operation that can damage them from within 5 feet.
         retaliation.check_turn(
@@ -3215,10 +4214,23 @@ class RpgAdjudicationPassService:
             # CRD Issue 15d: post-roll rerolls, their overrides and shapes
             # refused before any die; without a sequence none can be asked.
             rerolls.preflight(sheet, subjects, sequences=decisions)
+        # #231 M2 P1-04: the hero's own save or escape check is asked.
+        grapple_ops.check_asks(ahead, sheet, subjects, decisions, _resolver_of)
         if decisions:
             _decisions_offered(proposals)
         # #231 M1: the map each operation's stated range is checked on.
         placed = self._placements(placement, ahead, moves, delivered)
+        # #231 M2 everyday: an attack's or Hide's unstated distance, measured.
+        from afterworlds.pipeline.rpg import vision as _seen
+
+        proposals = [
+            *proposals[:delivered],
+            *(
+                _seen.with_map_distance(p, sheet, subjects.values(), placed[i])
+                for i, p in enumerate(ahead)
+            ),
+        ]
+        ahead = proposals[delivered:]
         # #231 M1, WS-D: a combatant's start-of-turn aura or Aura of Authority.
         covering = self._roster_holds(
             story_id, sheet, proposals, subjects, standing, delivered, placed
@@ -3295,8 +4307,61 @@ class RpgAdjudicationPassService:
         # reads: `changed`, less a turn the mover opens without a death save
         # (issue #211 M2b3c1), which leaves it as the Turn read it.
         reprice: set[tuple[str, str]] = set()
+        # #231 M2 S6: subjects changed by anything but a companion's answer to
+        # a move; the answered leg lapses unless the move goes on unchanged.
+        unanswered: set[tuple[str, str]] = set()
         ahead_sheet, ahead_subjects = sheet, subjects
+        offered: dict[str, set[tuple[str, str]]] = {}
         for offset, proposal in enumerate(ahead):
+            group = _offer_group(proposal, offered, moved)
+            # #231 M2: a stated source sight the scene's map contradicts.
+            condition_qualifiers.check_map(
+                placed[offset], proposal.source_sight, [sheet, *subjects.values()]
+            )
+            # #231 M2: a named Sneak Attack ally the map places too far.
+            attacks.check_sneak_map(
+                proposal, [sheet, *subjects.values()], placed[offset]
+            )
+            # #231 M2 martial: a Horde Breaker creature the map places beyond
+            # 5 feet of the turn's recorded original target.
+            from afterworlds.pipeline.rpg import riders as _riders
+
+            _riders.check_horde_map(
+                proposal,
+                documents.get(delivered + offset),
+                [sheet, *subjects.values()],
+                placed[offset],
+            )
+            # #231 M2 D4: a healing recipient the map places beyond reach.
+            from afterworlds.pipeline.rpg import recovery as _recovery
+
+            _recovery.check_map(proposal, sheet, subjects.values(), placed[offset])
+            # #231 M2: a redirect creature the map places beyond its range.
+            from afterworlds.pipeline.rpg import hit_defense as _hit_defense
+
+            _hit_defense.check_map(
+                proposal, (sheet, *subjects.values()), placed[offset]
+            )
+            # #231 M2 everyday: a Help enemy the map places beyond 5 feet.
+            from afterworlds.pipeline.rpg import everyday as _everyday
+
+            _everyday.check_map(proposal, sheet, subjects.values(), placed[offset])
+            # #231 M2 everyday: a Hide's stated cover a clear line contradicts.
+            from afterworlds.pipeline.rpg import hide as _hide
+
+            _hide.check_map(proposal, sheet, subjects.values(), placed[offset])
+            # #231 M2 everyday: an attack after this Turn's hide states sight.
+            _hide.same_turn(proposal, ahead[:offset], sheet, subjects.values())
+            # #231 M2 everyday: an attack's stated distance the map contradicts.
+            from afterworlds.pipeline.rpg import vision as _vision
+
+            _vision.check_map(proposal, sheet, subjects.values(), placed[offset])
+            # #231 M2 Paladin: a Divine Sense range the map contradicts.
+            from afterworlds.pipeline.rpg import channel_divinity as _divinity
+
+            _divinity.check_map(proposal, sheet, subjects.values(), placed[offset])
+            # #231 M2 martial: a Poison's end of turn needs a later Turn.
+            _riders.poison_then_edge(proposal, proposals[: delivered + offset])
             # Whether a subject is dying, knocked out or has a recovery
             # instance is not monotone like conditions: an earlier operation
             # of this turn can falsify it after its dice. Such an operation
@@ -3313,7 +4378,9 @@ class RpgAdjudicationPassService:
             # Its preflight judged the drop to 0 on the Turn's Hit Points: a
             # later one is judged on what the earlier ones' bounds can leave
             # (#231 M1), and refused only when they could already drop it.
-            orcs = self._adapter.relentless_targets(proposal, sheet, subjects)
+            orcs = self._adapter.relentless_targets(
+                proposal, *_resolver_of(proposal, sheet, subjects)
+            )
             lowered: list[tuple[tuple[str, str], str, int]] = []
             for key in sorted(orcs & damaged):
                 hp = (
@@ -3337,9 +4404,13 @@ class RpgAdjudicationPassService:
                 )
             damaged |= orcs
             # Likewise a held prose trait (#231 M1, WS-D, prose_holds).
-            held = touched & self._adapter.prose_held_targets(proposal, sheet, subjects)
+            held = touched & self._adapter.prose_held_targets(
+                proposal, *_resolver_of(proposal, sheet, subjects)
+            )
             # And a drop Dark One's Blessing turns on (#231 M1, C24, fiend).
-            blessed = touched & fiend.judged_on_hit_points(proposal, sheet, subjects)
+            blessed = touched & fiend.judged_on_hit_points(
+                proposal, *_resolver_of(proposal, sheet, subjects)
+            )
             if blessed:
                 kind, subject_id = sorted(blessed)[0]
                 raise AdjudicationRefusal(
@@ -3362,7 +4433,10 @@ class RpgAdjudicationPassService:
             if proposal.creature_move is not None:
                 mover = proposal.creature_move.mover
                 mover_key: tuple[str, str] = (mover.kind, str(mover.subject_id))
-                if mover_key in reprice or mover_key in possible or mover_key in moved:
+                if mover_key in moved or (
+                    mover_key in unanswered
+                    and (mover_key in reprice or mover_key in possible)
+                ):
                     # Its plan priced it as the Turn read it.
                     raise AdjudicationRefusal(
                         RefusalKind.INVALID_SELECTION,
@@ -3371,10 +4445,20 @@ class RpgAdjudicationPassService:
                         "turn can change; its move needs a later turn",
                     )
             changes = self._adapter.lifecycle_changes(proposal)
-            saving = self._aura_savers(proposal, sheet, subjects, changed)
+            saving = self._aura_savers(
+                proposal, *_resolver_of(proposal, sheet, subjects), changed
+            )
             changed |= changes
-            reprice |= changes - self._adapter.plain_opening(proposal, sheet, subjects)
-            spatial = self._adapter.spatial_subjects(proposal, sheet)
+            repriced = changes - self._adapter.plain_opening(
+                proposal, *_resolver_of(proposal, sheet, subjects)
+            )
+            reprice |= repriced
+            answer = reactions.is_gm_answer(proposal)
+            if not answer:
+                unanswered |= repriced
+            spatial = self._adapter.spatial_subjects(
+                proposal, _resolver_of(proposal, sheet, subjects)[0]
+            )
             if saving:
                 # "Out of range" of each aura holder is consumed too.
                 spatial |= aura_holders
@@ -3418,7 +4502,9 @@ class RpgAdjudicationPassService:
                 # it: code checked its distance at the interruption point.
                 target = proposal.weapon_attack.target
                 spatial = spatial - {(target.kind, str(target.subject_id))}
-            rollers, needing = self._adapter.sunlight_rollers(proposal, sheet, subjects)
+            rollers, needing = self._adapter.sunlight_rollers(
+                proposal, *_resolver_of(proposal, sheet, subjects)
+            )
             encounters.check_roll(
                 proposal.sunlight, rollers, needing, recorded[delivered + offset]
             )
@@ -3437,7 +4523,9 @@ class RpgAdjudicationPassService:
                     f"{sorted(stale)[0][0]} {sorted(stale)[0][1]}, which an earlier "
                     "operation of this turn can move; they need a later turn",
                 )
-            moved |= self._adapter.moved_subjects(proposal)
+            (moved if group is None else offered[group]).update(
+                self._adapter.moved_subjects(proposal)
+            )
             plan = moves.get(delivered + offset)
             if plan is not None and plan.outcome.status != "completed":
                 # It ran into a party member it didn't know of (issue #211
@@ -3489,6 +4577,8 @@ class RpgAdjudicationPassService:
                         for key, target, left in lowered
                     ),
                 )
+            # #231 M2 (K-04): a companion's roll is checked on its own sheet.
+            doer, doer_subjects = _resolver_of(proposal, view, view_subjects)
             try:
                 with (
                     orc.judging() as judged,
@@ -3503,8 +4593,8 @@ class RpgAdjudicationPassService:
                 ):
                     self._adapter.require_supported(
                         proposal,
-                        view,
-                        view_subjects,
+                        doer,
+                        doer_subjects,
                         documents.get(delivered + offset),
                     )
                 for key in orcs:
@@ -3527,8 +4617,22 @@ class RpgAdjudicationPassService:
             # later proposals are checked on the state after them, on the
             # turn the ledger found active (CRD Issue 15d, Rage).
             previewed = self._adapter.preview_effects(
-                proposal, view, view_subjects, documents.get(delivered + offset)
+                proposal, doer, doer_subjects, documents.get(delivered + offset)
             )
+            if doer is not view:
+                previewed = tuple(
+                    (
+                        e
+                        if e.subject_id is not None
+                        else e.model_copy(
+                            update={
+                                "subject_kind": "character",
+                                "subject_id": doer.subject_id,
+                            }
+                        )
+                    )
+                    for e in previewed
+                )
             if previewed:
                 ahead_sheet, ahead_subjects = advanced(
                     ahead_sheet, ahead_subjects, previewed
@@ -3536,7 +4640,7 @@ class RpgAdjudicationPassService:
             added = {
                 key: set(kinds)
                 for key, kinds in self._adapter.possible_conditions(
-                    proposal, view, view_subjects
+                    proposal, doer, doer_subjects
                 ).items()
             }
             sel = proposal.weapon_attack
@@ -3552,6 +4656,8 @@ class RpgAdjudicationPassService:
                 elif who in offer_only:
                     offer_only[who] -= kinds
                 possible.setdefault(who, set()).update(kinds)
+                if not answer:
+                    unanswered.add(who)
         return PreparedTurn(
             proposals=proposals,
             sheet=sheet,
@@ -3561,6 +4667,7 @@ class RpgAdjudicationPassService:
             openers=openers,
             moves=moves,
             answering=answering,
+            opening=opening,
         )
 
     def resolve_turn(
@@ -3609,6 +4716,8 @@ class RpgAdjudicationPassService:
         # their revisions and applies every effect to them in order.
         current, current_subjects = sheet, dict(subjects)
         document = coordination.document if coordination is not None else None
+        if prepared.opening is not None:
+            document = prepared.opening
         begun = False
         method = getattr(type(dice_service), "operation", None)
         operation = None if method is None else lambda i, h: method(dice_service, i, h)
@@ -3617,6 +4726,8 @@ class RpgAdjudicationPassService:
         triggered = _triggered(proposals)
         mover = SubjectReference(kind="character", subject_id=sheet.subject_id)
         kept: set[int] = set()
+        # #231 M2 (A-44): movers a companion's Opportunity Attack stopped.
+        halted: dict[str, bool] = {}
         if delivered and document is not None:
             # #231 M1: a checkpoint's turn start is in the state read.
             reactions.renew_in_run(dice_service, document, current_subjects)
@@ -3637,6 +4748,22 @@ class RpgAdjudicationPassService:
                 continue
             if index < done:
                 record = records[index]
+            elif index in prepared.moves and (
+                halted.get(str(prepared.moves[index].mover.subject_id))
+                or _halts(records, proposals, index)
+            ):
+                # #231 M2 (A-44): a companion's Opportunity Attack stopped the
+                # mover at the edge of its reach (15b-45): the rest of its move
+                # never comes, its token stays, and nothing of it is spent.
+                plan = prepared.moves[index]
+                halted[str(plan.mover.subject_id)] = True
+                seen = RollVisibility.SHOWN if plan.seen_from else RollVisibility.HIDDEN
+                record = self._adapter.not_triggered(
+                    proposal.model_copy(update={"visibility": seen}),
+                    gm_cheating,
+                    "lapsed",
+                )
+                records.append(record)
             elif index in prepared.moves:
                 plan = prepared.moves[index]
                 assert proposal.creature_move is not None
@@ -3652,6 +4779,22 @@ class RpgAdjudicationPassService:
                     record = record.model_copy(
                         update={"turn_uses": tuple(_use_refs(spent))}
                     )
+                    if any(u.key == economy.STEPPED for u in spent):
+                        # #231 M2 party lane: a companion's paid Step of the
+                        # Wind writes its Focus Point with the move, read from
+                        # the Turn's advanced sheet (other spends compose).
+                        stepper = current_subjects.get(
+                            ("character", str(proposal.creature_move.mover.subject_id))
+                        )
+                        assert isinstance(stepper, TurnCharacter)  # noqa: S101
+                        record = record.model_copy(
+                            update={
+                                "sheet_effects": (
+                                    *record.sheet_effects,
+                                    economy.step_for_focus(stepper),
+                                )
+                            }
+                        )
                 entry = proposal.creature_move.entry
                 moving = current_subjects.get(
                     ("creature", str(proposal.creature_move.mover.subject_id))
@@ -3679,6 +4822,15 @@ class RpgAdjudicationPassService:
                     operation,
                 )
                 records.append(record)
+            elif reactions.is_offer(proposal) and (
+                (at := _move_index(proposals, index)) in prepared.moves
+                and halted.get(str(prepared.moves[at].mover.subject_id))
+                and records[at].creature_move is None
+            ):
+                # #231 M2 (K-06): a companion's hit at the same exit stopped the
+                # mover, so its leg lapsed: the Sojourner is never asked.
+                record = self._adapter.not_triggered(proposal, gm_cheating, "lapsed")
+                records.append(record)
             elif reactions.is_offer(proposal):
                 moved_at = _move_index(proposals, index)
                 before = proposals[moved_at].creature_move if moved_at >= 0 else None
@@ -3697,12 +4849,15 @@ class RpgAdjudicationPassService:
                 )
                 records.append(record)
             else:
+                # #231 M2 (K-04): a companion's roll resolves on its own sheet,
+                # first run and resume alike; the hero is then a subject.
+                acting, around = _resolver_of(proposal, current, current_subjects)
                 record, skipped = self._resolve_one(
                     proposal,
                     index,
                     records,
-                    current,
-                    current_subjects,
+                    acting,
+                    around,
                     document,
                     gm_cheating,
                     dice_service,
@@ -3712,6 +4867,13 @@ class RpgAdjudicationPassService:
                     ends,
                     prepared.answering.get(index, ()),
                 )
+                record = _addressed(record, acting, current)
+                if (
+                    not skipped
+                    and reactions.is_gm_answer(proposal)
+                    and (proposal.weapon_attack or proposal.creature_attack) is not None
+                ):
+                    record = _answer_reaction(record, proposal, proposals, index)
                 if (
                     record.door_closed is not None
                     and record.reaction is not None
@@ -3727,19 +4889,30 @@ class RpgAdjudicationPassService:
                 if document is not None and not skipped:
                     # A Cleave or follow-up attack that is not triggered takes
                     # no use.
-                    spent = _uses(document, proposal, current, subjects, index, openers)
+                    spent = _uses(
+                        document,
+                        proposal,
+                        acting,
+                        subjects if acting is current else around,
+                        index,
+                        openers,
+                    )
                     if spent:
                         record = record.model_copy(
                             update={
-                                "turn_uses": tuple(
-                                    TurnUseRef(
-                                        by=SubjectRef(
-                                            kind=u.by.kind,  # type: ignore[arg-type]
-                                            subject_id=u.by.subject_id,
-                                        ),
-                                        key=u.key,
-                                    )
-                                    for u in spent
+                                "turn_uses": (
+                                    *(
+                                        TurnUseRef(
+                                            by=SubjectRef(
+                                                kind=u.by.kind,  # type: ignore[arg-type]
+                                                subject_id=u.by.subject_id,
+                                            ),
+                                            key=u.key,
+                                        )
+                                        for u in spent
+                                    ),
+                                    # Taken after its die (Sneak Attack, #231 M2).
+                                    *record.turn_uses,
                                 )
                             }
                         )
@@ -3764,6 +4937,15 @@ class RpgAdjudicationPassService:
                     update={
                         "sheet_effects": troll_limbs.stamp(
                             record.sheet_effects, document, current_subjects
+                        )
+                    }
+                )
+                # #231 M2 P1-04: a grapple ends when its grappler becomes
+                # Incapacitated (rules-glossary.md:842), on this same state.
+                record = records[index] = record.model_copy(
+                    update={
+                        "sheet_effects": grapple_ops.ended(
+                            record.sheet_effects, current, current_subjects
                         )
                     }
                 )
@@ -4254,13 +5436,20 @@ class RpgAdjudicationPassService:
                 }
         standing.pop(("character", str(sheet.sheet_id)), None)
         for proposal in proposals:
-            named = [proposal.subject]
+            # #231 M2 (K-04): a companion actor is a read subject, so its
+            # revision and holdings are rechecked at commit and on resume.
+            named = [proposal.subject, proposal.actor]
             if proposal.creature_move is not None:
                 named.append(proposal.creature_move.mover)
             weapon, creature = proposal.weapon_attack, proposal.creature_attack
             area = proposal.creature_save_effect
             if weapon is not None:
-                named += [weapon.target, *(weapon.hostiles_within_5_feet or ())]
+                named += [
+                    weapon.target,
+                    *(weapon.hostiles_within_5_feet or ()),
+                    # #231 M2 martial: a named Sneak Attack ally is read too.
+                    *(weapon.allies_within_5_feet_of_target or ()),
+                ]
             if creature is not None:
                 named += [
                     creature.attacker,
@@ -4281,6 +5470,37 @@ class RpgAdjudicationPassService:
                 # A Ready for one creature, or held by one, names one in this
                 # story, read before the action is spent (issue #211 M2c).
                 named += [proposal.ready.by, proposal.ready.holder]
+            if proposal.help is not None:  # #231 M2 everyday
+                named += [proposal.help.enemy, *proposal.help.allies]
+            if proposal.hide is not None:  # #231 M2 everyday
+                named += list(proposal.hide.enemies)
+                if proposal.hide.hider is not None:
+                    named.append(proposal.hide.hider)
+            if proposal.find is not None:  # #231 M2 everyday
+                named += [proposal.find.seeker, proposal.find.hider]
+            if proposal.grapple_end is not None:  # #231 M2 P1-04
+                named += [proposal.grapple_end.grappled, proposal.grapple_end.grappler]
+            if proposal.hit_defense is not None:  # #231 M2 Deflect Attacks
+                named += list(proposal.hit_defense.redirect_within)
+            if proposal.item_grant is not None:  # #231 M2 gear
+                named.append(proposal.item_grant.recipient)
+            if proposal.purchase is not None:  # #231 M2 gear
+                named.append(proposal.purchase.buyer)
+            if proposal.thrown is not None:  # #231 M2 gear
+                named.append(proposal.thrown.target)
+            if proposal.net_escape is not None:  # #231 M2 gear
+                named += [proposal.net_escape.restrained, proposal.net_escape.escaper]
+            if proposal.burning is not None:  # #231 M2 gear
+                named.append(proposal.burning.subject)
+            if proposal.hazard is not None:  # #231 M2 gear
+                named += [proposal.hazard.placer, proposal.hazard.subject]
+            if proposal.gear_use is not None:  # #231 M2 gear: Oil on a creature
+                named.append(proposal.gear_use.subject)
+            divine = proposal.channel_divinity  # #231 M2 Paladin: Divine Sense
+            if divine is not None and divine.within_range is not None:
+                named += list(divine.within_range)
+            # #231 M2: a grapple Cloud's Jaunt ends is written on its creature.
+            named += list(proposal.jaunt_out_of_reach or ())
             for ref in named:
                 if ref is None:
                     continue
@@ -4371,11 +5591,40 @@ class RpgAdjudicationPassService:
         if self._reward_reader is None:
             raise refused
         settlement = self._reward_reader(story_id, sheet.sheet_id, proposal)
+        # #231 M2 (A-24, A-28): every other character helper is an open
+        # companion, read now so its share is credited on this revision.
+        companions = []
+        for kind, helper in settlement.helpers:
+            if kind != "character" or helper == sheet.sheet_id:
+                continue
+            try:
+                read = self._companion_read(
+                    story_id, SubjectRef(kind="character", subject_id=helper)
+                )
+            except AdjudicationRefusal:
+                raise refused from None
+            companions.append((helper, read.stored.revision))
         return rpg_sheet.ExperienceAward(
             amount=rpg_sheet.character_share(settlement, sheet.sheet_id),
             reason=proposal.reason,
             settlement=settlement,
+            companions=tuple(companions),
         )
+
+    def _companion_read(self, story_id: UUID, ref: SubjectRef) -> TurnCharacter:
+        """*ref* read as an open classed companion of the story, or refused
+        with :data:`companions.NOT_A_COMPANION`."""
+        from afterworlds.services.companions import NOT_A_COMPANION
+
+        read: object = None
+        if ref.kind == "character" and self._subject_loader is not None:
+            try:
+                read = self._subject_loader(story_id, ref)
+            except Exception:  # noqa: BLE001 - refused below, whatever failed
+                read = None
+        if not isinstance(read, TurnCharacter) or read.zero_hit_point_treatment is None:
+            raise AdjudicationRefusal(RefusalKind.INVALID_SELECTION, NOT_A_COMPANION)
+        return read
 
     def _exists(self, story_id: UUID, ref: SubjectRef) -> bool:
         """Whether *ref* already names a subject of the story."""
@@ -4474,22 +5723,24 @@ class RpgAdjudicationPassService:
             prior.append(frozenset(i for _, i in dropped))
             # A Turn forcing no save brings only zero-HP saves, which fewer
             # auras can change.
-            forced = self._adapter.savers(p, sheet, subjects)
+            forced = self._adapter.savers(p, *_resolver_of(p, sheet, subjects))
             relevant = bystanders.AURAS if forced else bystanders.ZERO_HP_AURAS
-            savers = self._aura_savers(p, sheet, subjects, dropped)
+            savers = self._aura_savers(p, *_resolver_of(p, sheet, subjects), dropped)
             # A hit applying Charmed or Frightened with no save: only the
             # auras giving Immunity to it bear on its target (#231 M1).
             covered, immune = bystanders.condition_targets(p, subjects)
             # A roller already Charmed or Frightened: an aura covering it
             # leaves that condition with no effect (#231 M1).
-            rolling, suppressing = bystanders.conditioned(p, sheet, subjects, savers)
+            rolling, suppressing = bystanders.conditioned(
+                p, *_resolver_of(p, sheet, subjects), savers
+            )
             # One area effect's saves are simultaneous (``playing-the-game.md``
             # :1168): its own damage cannot change the holder for them, so only
             # earlier operations unsettle it. A zero-HP save it may bring
             # follows that damage and keeps the Turn-wide read (``None``).
             same = p.creature_save_effect is not None
             simultaneous = [s for s in savers if same and s in forced]
-            zero = bystanders.zero_hp_savers(p, sheet, subjects)
+            zero = bystanders.zero_hp_savers(p, *_resolver_of(p, sheet, subjects))
             later = [s for s in savers if s not in simultaneous or s in zero]
             forcing.append(
                 (
@@ -4551,10 +5802,12 @@ class RpgAdjudicationPassService:
         about, the only ones it covers (:func:`.auras.cover`). A turn's own
         subject is included: its death save may follow a drop the reading
         before the Turn can't show."""
-        savers = self._aura_savers(proposal, sheet, subjects)
+        savers = self._aura_savers(proposal, *_resolver_of(proposal, sheet, subjects))
         covered, _ = bystanders.condition_targets(proposal, subjects)
         try:
-            rolling, _ = bystanders.conditioned(proposal, sheet, subjects, savers)
+            rolling, _ = bystanders.conditioned(
+                proposal, *_resolver_of(proposal, sheet, subjects), savers
+            )
         except AdjudicationRefusal:
             # Its own untyped aura: refused by :meth:`_auras` before any die;
             # here it only decides another's cover, which it then has none of.
@@ -4581,13 +5834,17 @@ class RpgAdjudicationPassService:
             return [None] * len(ahead)
         out: list[aura_reach.Placement | None] = []
         moved: set[tuple[str, str]] = set()
+        offered: dict[str, set[tuple[str, str]]] = {}
         for offset, proposal in enumerate(ahead):
+            group = _offer_group(proposal, offered, moved)
             here = set(moved)
             effect = proposal.creature_save_effect
             if effect is not None and effect.follows_move:
                 here.add((effect.source.kind, str(effect.source.subject_id)))
             out.append(placement.without(here))
-            moved |= self._adapter.moved_subjects(proposal)
+            (moved if group is None else offered[group]).update(
+                self._adapter.moved_subjects(proposal)
+            )
             if proposal.creature_move is not None:
                 mover = proposal.creature_move.mover
                 moved.add((mover.kind, str(mover.subject_id)))
@@ -4622,7 +5879,12 @@ class RpgAdjudicationPassService:
         rolls: list[tuple[str | None, set[str]]] = []
         dropped: set[tuple[str, str]] = set()
         for p in proposals:
-            rollers = {i for _, i in self._aura_savers(p, sheet, subjects, dropped)}
+            rollers = {
+                i
+                for _, i in self._aura_savers(
+                    p, *_resolver_of(p, sheet, subjects), dropped
+                )
+            }
             dropped |= self._adapter.lifecycle_changes(p)
             if p.weapon_attack is not None or p.operation in _SHEET_SAVES:
                 rollers.add(str(sheet.subject_id))
@@ -4745,9 +6007,9 @@ class RpgAdjudicationPassService:
         rolls: list[set[tuple[str, str]]] = []
         dropped: set[tuple[str, str]] = set()
         for p in proposals:
-            savers = self._aura_savers(p, sheet, subjects, dropped)
+            savers = self._aura_savers(p, *_resolver_of(p, sheet, subjects), dropped)
             dropped |= self._adapter.lifecycle_changes(p)
-            rolls.append(burst.rollers(p, sheet, subjects, savers))
+            rolls.append(burst.rollers(p, *_resolver_of(p, sheet, subjects), savers))
         # Holders are read for the whole Turn, delivered operations included,
         # so a resumed sequence rests on the reads it paused with. A stated
         # ``reaction_coverage`` is always checked against them, even unneeded.
@@ -4805,7 +6067,9 @@ class RpgAdjudicationPassService:
             # A plain turn opening wakes no one (its timed lapses: *edges*).
             changed |= self._adapter.lifecycle_changes(
                 proposal
-            ) - self._adapter.plain_opening(proposal, sheet, subjects)
+            ) - self._adapter.plain_opening(
+                proposal, *_resolver_of(proposal, sheet, subjects)
+            )
             selection = (
                 proposal.weapon_attack
                 or proposal.creature_attack
@@ -4834,7 +6098,8 @@ class RpgAdjudicationPassService:
             # A shared Initiative roll is one roll: answering any member
             # answers the whole group, so it is never silently skipped.
             bearing, exact = burst.grouped(
-                bearing, burst.shared_rolls(proposal, sheet, subjects)
+                bearing,
+                burst.shared_rolls(proposal, *_resolver_of(proposal, sheet, subjects)),
             )
             plans = (
                 self._answering(
@@ -5106,8 +6371,12 @@ class RpgAdjudicationPassService:
         could bring (:func:`.bystanders.zero_hp_savers`). *dropped*: subjects
         an earlier operation of the Turn could drop to 0, whose ``begin_turn``
         may then bring a death save the Turn's reading can't show."""
-        forced = self._adapter.savers(proposal, sheet, subjects)
-        more = bystanders.zero_hp_savers(proposal, sheet, subjects)
+        forced = self._adapter.savers(
+            proposal, *_resolver_of(proposal, sheet, subjects)
+        )
+        more = bystanders.zero_hp_savers(
+            proposal, *_resolver_of(proposal, sheet, subjects)
+        )
         ref = proposal.subject
         if proposal.operation == "begin_turn" and ref is not None:
             key = (ref.kind, str(ref.subject_id))

@@ -254,6 +254,11 @@ def _could_drop(
     if most is None:
         return True
     assert victim.index is not None  # noqa: S101 - a resolved subject
+    # A coating of Oil adds its Fire on top of the hit's own whenever the hit
+    # can deal Fire (typed, or a type chosen at use), after Fire's own typed
+    # response (damage.oil_most: nothing on a Fire-immune target).
+    types = tuple(types)
+    oil = damage.oil_most(victim, light) if damage.fire_possible(types) else 0
     taken = [
         (
             most * 2
@@ -264,7 +269,7 @@ def _could_drop(
         )
         for t in types
     ]
-    return max(taken, default=most) >= hp.current + (hp.temporary or 0)
+    return max(taken, default=most) + oil >= hp.current + (hp.temporary or 0)
 
 
 def _relevant(holder: TurnCharacter, own: bool) -> bool:

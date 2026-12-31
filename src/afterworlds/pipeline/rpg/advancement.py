@@ -58,7 +58,7 @@ rule's component and schema, so play reads it as any other mastery choice.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 from afterworlds.ingestion.mechanical.representation import (
@@ -82,9 +82,18 @@ from afterworlds.models.dnd5e_state import (
     RecordChoice,
     SkillGrant,
     SkillSpecialization,
+    SlotLevel,
+    SpellSlotPool,
     UsageCounter,
+    VocabularyChoice,
 )
-from afterworlds.pipeline.rpg import fighting_style, grants, proficiency_legality
+from afterworlds.pipeline.rpg import (
+    feature_options,
+    fighting_style,
+    grants,
+    mastery_legality,
+    proficiency_legality,
+)
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.pipeline.rpg.rerolls import HIDDEN_NATURAL_1
 from afterworlds.services.dnd5e_state.authority import (
@@ -101,6 +110,8 @@ from afterworlds.services.dnd5e_state.validation import (
     heroic_inspiration_preference_offered,
     heroic_warrior_preference_offered,
     primal_strength_options,
+    tactical_mind_preference_offered,
+    uncanny_metabolism_preference_offered,
 )
 
 __all__ = [
@@ -109,6 +120,8 @@ __all__ = [
     "REVIEWED_LEVELS",
     "REVIEWED_SUBCLASSES",
     "SPECIES_LEVEL_GRANTS",
+    "LINEAGE_SPELLS",
+    "species_grants",
     "LevelChoices",
     "LevelPicks",
     "SUBCLASS_KEY",
@@ -161,11 +174,25 @@ LEVEL_ADVANCEMENT = ("character_creation.level_advancement", "character_advancem
 #: reviewed, though its Fighting Style is typed from C26; Rogue's Weapon
 #: Mastery, whose proficiency restriction is not executed, Expertise,
 #: Thieves' Cant, Divine or Primal Order, spells, Eldritch Invocations);
-#: every level 3 but Barbarian's (subclass; :data:`REVIEWED_SUBCLASSES`),
-#: 4 (Ability Score Improvement); Barbarian 5 and
-#: Monk 2 (Speed); casters (cantrips, prepared spells, slots); Paladin and
-#: Ranger 2 (Fighting Style, Deft Explorer); every level above 5 (not
-#: reviewed).
+#: every level above 5 (not reviewed); full casters (cantrips, prepared
+#: spells, slots).
+#:
+#: CRD Issue 15d M2 (P0-02, #231; OD-2 of 27 December 2026) admits the
+#: other levels 2-5 of the six martial classes, each feature reviewed to
+#: execute or refuse by name in play. The subclass is picked with the gain
+#: (:data:`REVIEWED_SUBCLASSES`). A further Weapon Mastery kind and Deft
+#: Explorer's Expertise, which the sheet's revision gate requires, are made
+#: with the gain (the offer's ``gain_choices``, ``rpg_sheet._gain_choices``);
+#: an Ability Score Improvement is asked on the sheet afterwards (an unmade
+#: feat blocks the next level, ``rpg_sheet._blocking``). Fast and Unarmored
+#: Movement are applied when the character moves
+#: (``spatial_turn.granted_speeds``); Slow Fall by the fall; Extra Attack,
+#: Deflect Attacks and Tactical Mind are guarded; Focus, Uncanny
+#: Metabolism, Stunning Strike, Steady Aim, Channel Divinity and Second
+#: Wind have no operation yet, so nothing spends their counters. Paladin
+#: and Ranger casting is M3: prepared spells stay unchosen, Paladin's Smite,
+#: Faithful Steed and Favored Enemy are spells whose casting refuses, and a
+#: single-class slot table is recorded with the gain (:func:`gained`).
 REVIEWED_LEVELS: Mapping[tuple[str, int], frozenset[str]] = {
     ("classes.monk", 1): frozenset(
         {"classes.monk.martial_arts", "classes.monk.unarmored_defense"}
@@ -219,7 +246,107 @@ REVIEWED_LEVELS: Mapping[tuple[str, int], frozenset[str]] = {
     ("classes.rogue", 5): frozenset(
         {"classes.rogue.cunning_strike", "classes.rogue.uncanny_dodge"}
     ),
+    # CRD Issue 15d M2, P0-02 (see above).
+    ("classes.barbarian", 4): frozenset(
+        {"classes.barbarian.ability_score_improvement", "rages", "weapon_mastery"}
+    ),
+    ("classes.barbarian", 5): frozenset(
+        {
+            "classes.barbarian.extra_attack",
+            "classes.barbarian.fast_movement",
+            "rages",
+            "weapon_mastery",
+        }
+    ),
+    ("classes.fighter", 3): frozenset(
+        {"classes.fighter.fighter_subclass", "second_wind", "weapon_mastery"}
+    ),
+    ("classes.fighter", 4): frozenset(
+        {"classes.fighter.ability_score_improvement", "second_wind", "weapon_mastery"}
+    ),
+    ("classes.monk", 2): frozenset(
+        {
+            "classes.monk.monks_focus",
+            "classes.monk.unarmored_movement",
+            "classes.monk.uncanny_metabolism",
+            "focus_points",
+        }
+    ),
+    ("classes.monk", 3): frozenset(
+        {"classes.monk.deflect_attacks", "classes.monk.monk_subclass", "focus_points"}
+    ),
+    ("classes.monk", 4): frozenset(
+        {
+            "classes.monk.ability_score_improvement",
+            "classes.monk.slow_fall",
+            "focus_points",
+        }
+    ),
+    ("classes.monk", 5): frozenset(
+        {"classes.monk.extra_attack", "classes.monk.stunning_strike", "focus_points"}
+    ),
+    ("classes.paladin", 2): frozenset(
+        {
+            "classes.paladin.fighting_style",
+            "classes.paladin.paladins_smite",
+            "prepared_spells",
+        }
+    ),
+    ("classes.paladin", 3): frozenset(
+        {
+            "channel_divinity",
+            "classes.paladin.channel_divinity",
+            "classes.paladin.paladin_subclass",
+            "prepared_spells",
+        }
+    ),
+    ("classes.paladin", 4): frozenset(
+        {
+            "channel_divinity",
+            "classes.paladin.ability_score_improvement",
+            "prepared_spells",
+        }
+    ),
+    ("classes.paladin", 5): frozenset(
+        {
+            "channel_divinity",
+            "classes.paladin.extra_attack",
+            "classes.paladin.faithful_steed",
+            "prepared_spells",
+        }
+    ),
+    ("classes.ranger", 2): frozenset(
+        {
+            "classes.ranger.deft_explorer",
+            "classes.ranger.fighting_style",
+            "favored_enemy",
+            "prepared_spells",
+        }
+    ),
+    ("classes.ranger", 3): frozenset(
+        {"classes.ranger.ranger_subclass", "favored_enemy", "prepared_spells"}
+    ),
+    ("classes.ranger", 4): frozenset(
+        {
+            "classes.ranger.ability_score_improvement",
+            "favored_enemy",
+            "prepared_spells",
+        }
+    ),
+    ("classes.ranger", 5): frozenset(
+        {"classes.ranger.extra_attack", "favored_enemy", "prepared_spells"}
+    ),
+    ("classes.rogue", 3): frozenset(
+        {"classes.rogue.rogue_subclass", "classes.rogue.steady_aim"}
+    ),
+    ("classes.rogue", 4): frozenset({"classes.rogue.ability_score_improvement"}),
 }
+
+#: Entitlements a gained level may grow that this path leaves unchosen: a
+#: Paladin's or Ranger's prepared spells (casting is M3, OD-2; play refuses
+#: what they could reach, as an unchosen subclass is held only where it
+#: applies, ``checks.refuse_unchosen_subclass``).
+DEFERRED_KNOWN_COUNTS = frozenset({"prepared_spells"})
 
 #: The subclass entitlement each admitted level brings, with every subclass
 #: the player may choose there and the subclass features it gives at that
@@ -239,6 +366,89 @@ REVIEWED_SUBCLASSES: Mapping[
             )
         },
     ),
+    # CRD Issue 15d M2, P0-02. Improved Critical and Hunter's Prey are guarded
+    # on every attack; Remarkable Athlete executes; Open Hand Technique rides
+    # Flurry of Blows and Sacred Weapon is a Channel Divinity, neither with an
+    # operation; Oath of Devotion spells, Hunter's Lore and Hunter's Prey's
+    # option are named unrecorded (:data:`UNRECORDED_ACQUISITIONS`).
+    ("classes.fighter", 3): (
+        "classes.fighter.fighter_subclass",
+        {
+            "classes.fighter.champion": frozenset(
+                {
+                    "classes.fighter.champion.improved_critical",
+                    "classes.fighter.champion.remarkable_athlete",
+                }
+            )
+        },
+    ),
+    ("classes.monk", 3): (
+        "classes.monk.monk_subclass",
+        {
+            "classes.monk.warrior_of_the_open_hand": frozenset(
+                {"classes.monk.warrior_of_the_open_hand.open_hand_technique"}
+            )
+        },
+    ),
+    ("classes.paladin", 3): (
+        "classes.paladin.paladin_subclass",
+        {
+            "classes.paladin.oath_of_devotion": frozenset(
+                {
+                    "classes.paladin.oath_of_devotion.oath_of_devotion_spells",
+                    "classes.paladin.oath_of_devotion.sacred_weapon",
+                }
+            )
+        },
+    ),
+    ("classes.ranger", 3): (
+        "classes.ranger.ranger_subclass",
+        {
+            "classes.ranger.hunter": frozenset(
+                {
+                    "classes.ranger.hunter.hunters_lore",
+                    "classes.ranger.hunter.hunters_prey",
+                }
+            )
+        },
+    ),
+    ("classes.rogue", 3): (
+        "classes.rogue.rogue_subclass",
+        {
+            "classes.rogue.thief": frozenset(
+                {
+                    "classes.rogue.thief.fast_hands",
+                    "classes.rogue.thief.second_story_work",
+                }
+            )
+        },
+    ),
+}
+
+#: Subclass features reviewed but not yet executed or guarded in play, so a
+#: subclass bringing one is not offered (CRD Issue 15d M2): its gain would
+#: give a silently wrong result. Second-Story Work's Jumper ("determine your
+#: jump distance using your Dexterity") is prose in C27, and movement prices
+#: every jump from Strength; it waits for a typed fact and its movement
+#: consumer (C28).
+HELD_SUBCLASS_FEATURES: Mapping[str, str] = {
+    "classes.rogue.thief.second_story_work": (
+        "Second-Story Work's Jumper (jump distance from Dexterity), which "
+        "movement does not apply yet"
+    ),
+}
+
+
+def _jumper_typed(index: AuthorityIndex) -> bool:
+    from afterworlds.pipeline.rpg.spatial_turn import jumper_typed
+
+    return jumper_typed(index)
+
+
+#: A hold lifts only on a binding its consumer executes (#231 M2): the same
+#: qualified gate play reads, so a gained feature is never priced silently.
+HOLD_LIFTED_BY: Mapping[str, Callable[[AuthorityIndex], bool]] = {
+    "classes.rogue.thief.second_story_work": _jumper_typed,
 }
 
 #: What each species grants when the *character* level (every class
@@ -247,9 +457,12 @@ REVIEWED_SUBCLASSES: Mapping[
 #: (December 2026). The bound package states these traits only in prose.
 #: Elven Lineage and Fiendish Legacy teach a spell at 3 and 5, always
 #: prepared and castable once per Long Rest without a slot; Draconic Flight
-#: and Large Form are once-per-Long-Rest uses from 5. The sheet records no
-#: species spell or species use, so reaching one of these levels is refused
-#: whichever class takes it. Dwarven Toughness is applied per level by
+#: and Large Form are once-per-Long-Rest uses from 5. Each is fixed by the
+#: recorded species (and lineage or legacy choice) and the character level,
+#: so the gain takes no choice: it is admitted and named in what the gain
+#: records (:func:`gained`), and its use is refused by name until spellcasting
+#: (M3) or its operation exists (CRD Issue 15d M2, P0-02; contract-notes
+#: section 3). Dwarven Toughness is applied per level by
 #: ``sheet_legality.stated_maximum``; Breath Weapon's damage (5, 11, 17) and
 #: Proficiency Bonus uses change no recorded field and are applied in play,
 #: if at all, from the level. A species not listed is refused at every level.
@@ -267,6 +480,60 @@ SPECIES_LEVEL_GRANTS: Mapping[str, Mapping[int, str]] = {
         5: "a Fiendish Legacy spell",
     },
 }
+#: The exact spell each recorded lineage or legacy choice teaches at
+#: character levels 3 and 5 (``character-origins.md``:208-225 Elven
+#: Lineages, :353-370 Fiendish Legacies), reviewed December 2026. Prose in
+#: the bound package, so code-owned; :func:`species_grants` reads it.
+LINEAGE_SPELLS: Mapping[tuple[str, str], Mapping[str, Mapping[int, str]]] = {
+    ("character_origins.elf", "elven_lineage"): {
+        "drow": {3: "Faerie Fire", 5: "Darkness"},
+        "high_elf": {3: "Detect Magic", 5: "Misty Step"},
+        "wood_elf": {3: "Longstrider", 5: "Pass without Trace"},
+    },
+    ("character_origins.tiefling", "fiendish_legacy"): {
+        "abyssal": {3: "Ray of Sickness", 5: "Hold Person"},
+        "chthonic": {3: "False Life", 5: "Ray of Enfeeblement"},
+        "infernal": {3: "Hellish Rebuke", 5: "Darkness"},
+    },
+}
+
+
+def species_grants(
+    state: Dnd5eCharacterState, index: AuthorityIndex | None = None
+) -> tuple[tuple[int, str, str | None], ...]:
+    """Every species grant the recorded species, its lineage or legacy
+    choice and the character level have reached, as (character level, the
+    grant, why using it is held, ``None`` when it is usable under *index*:
+    :func:`.species_traits.held`), recovered from the stored sheet alone."""
+    from afterworlds.pipeline.rpg import species_traits
+
+    if state.species is None:
+        return ()
+    species = state.species.record_key
+    picked = {
+        s.vocabulary: s.value
+        for c in state.choices or ()
+        for s in c.selected
+        if isinstance(s, VocabularyChoice)
+    }
+    out = []
+    for level, grant in sorted(SPECIES_LEVEL_GRANTS.get(species, {}).items()):
+        if level > len(state.level_history or ()):
+            continue
+        trait = (species, grant.lower().replace(" ", "_"))
+        hold: str | None = (
+            "the rules release is not read here"
+            if index is None
+            else species_traits.held(index, trait)
+        )
+        spell = None
+        for (record, vocabulary), table in LINEAGE_SPELLS.items():
+            if record == species:
+                hold = "it is a spell, and spellcasting is not supported yet (M3)"
+                spell = table.get(picked.get(vocabulary, ""), {}).get(level)
+        out.append((level, f"{spell} ({grant})" if spell else grant, hold))
+    return tuple(out)
+
 
 MULTICLASSING = "character_creation.multiclassing"
 
@@ -360,6 +627,14 @@ def gain_refusal(
         if isinstance(found, str):
             return found
         grown = []
+    # A further mastery kind of a class held is chosen on the sheet
+    # afterwards (``mastery_legality.choices``: fewer is still to choose).
+    grown = [
+        k
+        for k in grown
+        if k not in DEFERRED_KNOWN_COUNTS
+        and not (k == "weapon_mastery" and class_key in held)
+    ]
     if grown:
         return (
             f"Level {level} in this class adds a choice of "
@@ -402,11 +677,11 @@ def gain_refusal(
             f"{character_level} has not been reviewed, so this sheet cannot "
             "record it yet."
         )
-    if character_level in granted:
+    if index.slot_progression(class_key) and set(held) - {class_key}:
+        # Only a single class's slots are its table's (``validation._slot_totals``).
         return (
-            f"Character level {character_level} brings "
-            f"{granted[character_level]} from this character's species, which "
-            "this sheet cannot record yet."
+            f"Level {level} in this class changes a multiclass character's spell "
+            "slots, which this sheet cannot record yet."
         )
     chosen = _level_choices(index, state, class_key, level)
     return chosen if isinstance(chosen, str) else None
@@ -734,6 +1009,9 @@ UNRECORDED_ACQUISITIONS: Mapping[str, str] = {
         "always-prepared spells"
     ),
     "classes.ranger.hunter.hunters_prey": "a feature option of your choice",
+    # A class feature, named with its gain (CRD Issue 15d M2): its languages
+    # component is prose in C27, so the sheet cannot ask for them yet.
+    "classes.ranger.deft_explorer": "two languages of your choice",
     "classes.sorcerer.draconic_sorcery.draconic_spells": "always-prepared spells",
     "classes.sorcerer.draconic_sorcery.elemental_affinity": (
         "a damage type of your choice and its Resistance"
@@ -780,6 +1058,9 @@ class SubclassOption:
     #: skills), made with the pick by their grant keys: the revision gate
     #: refuses the pick without them.
     choices: tuple[proficiency_legality.OpenChoice, ...] = ()
+    #: Standing feature options the subclass's gained features open (Hunter's
+    #: Prey), chosen with the pick by ``feature_options`` key (#231 M2).
+    feature_options: tuple[mastery_legality.Choice, ...] = ()
 
     @property
     def key(self) -> str:
@@ -850,6 +1131,7 @@ def subclass_choices(
                 if feature in index.members.get(sub, ())
                 and (level := _gain_level(index, feature)) is not None
                 and level <= c.level
+                and feature_options.unrecorded(index, feature)
             )
             preferences = tuple(
                 field
@@ -863,7 +1145,12 @@ def subclass_choices(
             )
             options.append(
                 SubclassOption(
-                    c.class_record_key, sub, unrecorded, preferences, choices
+                    c.class_record_key,
+                    sub,
+                    unrecorded,
+                    preferences,
+                    choices,
+                    feature_options.choices(index, picked),
                 )
             )
         if options:
@@ -1141,6 +1428,12 @@ class LevelChoices:
     #: The level gains Heroic Warrior: its standing hidden-turn preference
     #: (#231 Owner guidance), asked of every gainer, Human or not.
     warrior_preference: bool = False
+    #: The level gains Uncanny Metabolism (Monk 2): its standing
+    #: hidden-Initiative preference (#231 M2, as Persistent Rage's).
+    metabolism_preference: bool = False
+    #: The level gains Tactical Mind (Fighter 2): its standing hidden
+    #: failed-check preference (absent keeps Second Wind).
+    tactical_preference: bool = False
     #: Fighting Style feats the level may take (optional: unmade, the sheet
     #: asks afterwards), and the feat a Fighter level would replace (``None``:
     #: a style the level newly brings).
@@ -1181,6 +1474,12 @@ class LevelPicks:
     #: With ``warrior_preference``: decline Heroic Warrior's Heroic
     #: Inspiration as a hidden turn begins (``"decline"``); ``None`` takes it.
     heroic_warrior_hidden_turn: str | None = None
+    #: With ``metabolism_preference``: use Uncanny Metabolism on a hidden
+    #: Initiative (``"use"``); ``None`` saves it for later.
+    uncanny_metabolism_hidden_initiative: str | None = None
+    #: With ``tactical_preference``: spend Second Wind on a hidden failed
+    #: ability check (``"spend"``); ``None`` keeps it.
+    tactical_mind_hidden_fail: str | None = None
     #: One of ``LevelChoices.fighting_style``, or ``None``.
     fighting_style: str | None = None
 
@@ -1236,7 +1535,16 @@ def _level_choices(
     if not takes_primal and (reviewed is None or reviewed[0] not in stated):
         return None
     subclasses: list[str] = []
+    holds: list[str] = []
     for key, features in sorted(reviewed[1].items()) if reviewed else ():
+        if held := [
+            HELD_SUBCLASS_FEATURES[f]
+            for f in sorted(features)
+            if f in HELD_SUBCLASS_FEATURES
+            and not (f in HOLD_LIFTED_BY and HOLD_LIFTED_BY[f](index))
+        ]:
+            holds.append(f"{_printed(key)} brings {held[0]}")
+            continue
         bound = {
             k
             for k, record in index.records.items()
@@ -1250,6 +1558,11 @@ def _level_choices(
         touched = any(k in index.overridden for k in (key, *features))
         if index.is_member(class_key, key) and bound == features and not touched:
             subclasses.append(key)
+    if reviewed is not None and not subclasses and holds:
+        return (
+            f"Level {level} in this class brings a subclass: "
+            f"{'; '.join(holds)}, so this sheet cannot record it yet."
+        )
     if reviewed is not None and not subclasses:
         return (
             f"Level {level} in this class brings a subclass, and this story's "
@@ -1322,6 +1635,14 @@ def level_choices(
         index, state
     ) and heroic_warrior_preference_offered(index, raised):
         found = replace(found or LevelChoices(), warrior_preference=True)
+    if not uncanny_metabolism_preference_offered(
+        index, state
+    ) and uncanny_metabolism_preference_offered(index, raised):
+        found = replace(found or LevelChoices(), metabolism_preference=True)
+    if not tactical_mind_preference_offered(
+        index, state
+    ) and tactical_mind_preference_offered(index, raised):
+        found = replace(found or LevelChoices(), tactical_preference=True)
     style = fighting_style.level_offer(index, state, class_key, level)
     if style is not None and style.options:
         found = replace(
@@ -1369,6 +1690,27 @@ def picks_refusal(found: LevelChoices | None, picks: LevelPicks) -> str | None:
             if not found.warrior_preference
             else "Heroic Warrior's hidden-turn preference is to decline, or "
             "unset to gain Heroic Inspiration."
+        )
+    if picks.uncanny_metabolism_hidden_initiative not in (
+        None,
+        *(("use",) if found.metabolism_preference else ()),
+    ):
+        return (
+            "This level offers no Uncanny Metabolism hidden-Initiative "
+            "preference to set."
+            if not found.metabolism_preference
+            else "Uncanny Metabolism's hidden-Initiative preference is to use "
+            "it, or unset to save it for later."
+        )
+    if picks.tactical_mind_hidden_fail not in (
+        None,
+        *(("spend",) if found.tactical_preference else ()),
+    ):
+        return (
+            "This level offers no Tactical Mind hidden-check preference to set."
+            if not found.tactical_preference
+            else "Tactical Mind's hidden-check preference is to spend Second "
+            "Wind on a failed check, or unset to keep it."
         )
     if found.subclasses and picks.subclass not in found.subclasses:
         named = ", ".join(_printed(k) for k in found.subclasses)
@@ -1553,12 +1895,31 @@ def gained(
                     expended=0,
                 )
             )
+    # #231 M2 D4: the Lay on Hands pool, recorded full when the feature is
+    # gained and grown after (never assumed later, :mod:`.recovery`).
+    from afterworlds.pipeline.rpg import recovery
+
+    counters = recovery.gained_pool(index, counters, class_key, gained.level)
+    # The class's slot table at the new level (single class: ``gain_refusal``
+    # refuses a multiclass caster's); a spent slot stays spent.
+    slots = {
+        r.slot_level: r.slots
+        for r in index.slot_progression(class_key)
+        if r.character_level == gained.level
+    }
+    slot_pools = state.spell_slot_pools
+    if slots and slot_pools is not None:
+        slot_pools = tuple(
+            _with_slots(p, slots) if p.source.record_key == class_key else p
+            for p in slot_pools
+        )
     gained_level = state.model_copy(
         update={
             "classes": classes,
             "level_history": (*state.level_history, class_key),
             "hit_point_gains": (*state.hit_point_gains, gain),
             "hit_point_dice": tuple(pools),
+            "spell_slot_pools": slot_pools,
             "choices": choices,
             "usage_counters": (
                 tuple(counters)
@@ -1569,8 +1930,38 @@ def gained(
     )
     result = proficiency_legality.with_grants(gained_level, entered)
     told: list[str] = []
+    reached = len(state.level_history) + 1
+    for level, grant, hold in species_grants(gained_level, index):
+        if level == reached:
+            told.append(
+                f"Character level {reached} brings {grant} from this character's "
+                + (f"species; using it is held: {hold}" if hold else "species")
+            )
     if picks.subclass is not None:
         told.append(f"{_title(class_key)} subclass {_printed(picks.subclass)} chosen")
+    # What the level's class and subclass features have the character choose
+    # or learn that no field records yet: named, never recorded or executed.
+    at_level = {
+        e.entitlement_key
+        for e in index.progression(class_key)
+        if e.level == gained.level
+    }
+    sub = picks.subclass or gained.subclass_record_key
+    for feature, what in UNRECORDED_ACQUISITIONS.items():
+        if feature in at_level or (
+            sub is not None
+            and feature.startswith(f"{sub}.")
+            and _gain_level(index, feature) == gained.level
+        ):
+            told.append(
+                f"{_printed(feature)} ({_title(class_key)} {gained.level}): "
+                + (
+                    f"{what} is not recorded"
+                    if feature_options.unrecorded(index, feature)
+                    # Typed: the sheet offers it next (``option_choices``).
+                    else f"{what}, chosen on the sheet"
+                )
+            )
     if found is not None and picks.primal_knowledge is not None:
         (pick,) = (
             g
@@ -1612,12 +2003,36 @@ def gained(
         told.append(
             "Hidden turns begin without taking Heroic Warrior's Heroic Inspiration"
         )
+    if picks.uncanny_metabolism_hidden_initiative is not None:
+        result = result.model_copy(
+            update={"uncanny_metabolism_hidden_initiative": "use"}
+        )
+        told.append(
+            "Hidden Initiative rolls use Uncanny Metabolism where it gains anything"
+        )
+    if picks.tactical_mind_hidden_fail is not None:
+        result = result.model_copy(update={"tactical_mind_hidden_fail": "spend"})
+        told.append("Hidden failed ability checks spend Second Wind on Tactical Mind")
     if picks.fighting_style is not None:
         result, style = fighting_style.level_gained(
             index, state, result, class_key, gained.level, picks.fighting_style
         )
         told.append(style)
     return result, tuple(told)
+
+
+def _with_slots(pool: SpellSlotPool, slots: Mapping[int, int]) -> SpellSlotPool:
+    """*pool* with the totals *slots* states per slot level; what was spent
+    stays spent, up to the new total."""
+    spent = {s.level: s.expended for s in pool.levels}
+    return pool.model_copy(
+        update={
+            "levels": tuple(
+                SlotLevel(level=n, total=total, expended=min(total, spent.get(n, 0)))
+                for n, total in sorted(slots.items())
+            )
+        }
+    )
 
 
 def strength_refusal(options: tuple[Skill, ...], chosen: tuple[str, ...]) -> str | None:

@@ -33,6 +33,7 @@ from afterworlds.pipeline.rpg import feat_legality as fl
 from afterworlds.services import rpg_setup
 from tests.pipeline.rpg.test_rage import selected_index
 from tests.services.dnd5e_state.conftest import NOW, Table
+from tests.services.dnd5e_state.test_companion_bind import all_gold
 from tests.services.dnd5e_state.test_m1_build_choice_guards import _sage
 from tests.services.dnd5e_state.test_m1_feat_legality import ASI_FEAT, _wizard
 from tests.services.dnd5e_state.test_origin_setup import (
@@ -130,8 +131,12 @@ def test_the_feat_increase_is_picked_at_setup_and_the_maximum_restated(
     recorded = _proposal(table, node)
     (record,) = [c for c in recorded.choices or () if c.source.record_key == ASI_FEAT]
     assert record.schema_id and fl.choices(selected_index(), recorded) == ()
-    # Only the pick's own entries moved; every earlier choice is kept.
-    gm = _wizard_4()
+    # Only the pick's own entries moved; every earlier choice is kept. The GM's
+    # sheet as ``_propose`` states it: the all-gold change and stated method.
+    gm, _ = all_gold(_wizard_4())
+    gm = gm.model_copy(
+        update={"ability_score_method": gm.ability_score_method or "rolled"}
+    )
     changed = {
         k
         for k in Dnd5eCharacterState.model_fields

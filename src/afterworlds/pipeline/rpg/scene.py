@@ -146,6 +146,15 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
         out["specialties"] = list(specialty.specialties(subject))
         # It can change other creatures' saves (an aura, Improve Fate).
         out["save_aura"] = bool(bystanders.aura_holders([subject]))
+        # #231 M2 (K-10): an open companion's next level and the keys of
+        # every choice it takes, for companion_advance; absent when it has
+        # not the Experience Points (or its sheet is not in order).
+        if subject.zero_hit_point_treatment is not None and subject.index is not None:
+            from afterworlds.services.companions import level_offers
+
+            offers = level_offers(subject.index, state)
+            if offers:
+                out["next_level"] = offers
         # #231 M1: a drop it is near or makes can give it Temporary Hit
         # Points (Dark One's Blessing, or a sheet that could hold it).
         try:
@@ -159,6 +168,31 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
             for i in subject.items
             if i.record_key.startswith("equipment.weapons.")
         ]
+        # #231 M2 gear: held armor and Shields, worn or not, for don_doff.
+        # Record keys and the worn flag only, never an Armor Class.
+        armor = [
+            {"item_id": str(i.item_id), "record": i.record_key, "worn": i.equipped}
+            for i in subject.items
+            if i.record_key.startswith("equipment.armor.")
+        ]
+        if armor:
+            out["armor"] = armor
+        # #231 M2 gear: held adventuring gear, for a check's aid_item_id.
+        gear = [
+            {
+                "item_id": str(i.item_id),
+                "item": f"{i.record_key}/{i.component_key}",
+                "quantity": i.quantity,
+            }
+            for i in subject.items
+            if i.record_key.startswith("equipment.adventuring_gear")
+        ]
+        if gear:
+            out["gear"] = gear
+        from afterworlds.pipeline.rpg import channel_divinity, light  # #231 M2
+
+        if lit := light.shown(subject) + channel_divinity.shown(subject):
+            out["light"] = lit
         # Held tools, with a Gaming Set's or Musical Instrument's kind.
         out["tools"] = [
             {"tool": f"{i.record_key}/{i.component_key}", "kind": i.tool_variant}
@@ -199,6 +233,16 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
         )
         if death.stable_recovery is not None:
             out["stable_recovery_instance_id"] = death.stable_recovery.instance_id
+    from afterworlds.pipeline.rpg import burning, hazards, thrown  # #231 M2 gear
+
+    if burning.burning(subject) is not None:
+        out["burning"] = True
+    if (oil := thrown.oiled(subject)) is not None:
+        out["oiled"] = oil[0].instance_id  # its drying is attested by this id
+    if hazards.speed_zero(subject):
+        out["speed_zero_until_its_next_turn"] = True
+    if placed := hazards.shown(subject):
+        out["hazards_placed"] = placed  # instance ids to name; no squares
     out["conditions"] = [
         {
             "instance_id": c.instance_id,
@@ -208,6 +252,13 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
                 f"{c.source.record_key}/{c.source.component_key or '-'}"
                 if c.source is not None
                 else None
+            ),
+            # #231 M2: an attested-timed one (Poison), for its end_turn's
+            # attestation of the total since it was applied.
+            **(
+                {"elapsed_seconds": c.elapsed_seconds}
+                if getattr(c, "elapsed_seconds", None) is not None
+                else {}
             ),
         }
         for c in state.conditions or ()
@@ -221,6 +272,30 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
     ]
     if raging:
         out["rage"] = raging
+    # #231 M2 gear: a change of armor in progress, for the GameMaster's
+    # attestation of the time spent on it (``don_doff`` ``elapsed``).
+    changing = [
+        {
+            "instance_id": e.instance_id,
+            "item_id": str(e.item_id),
+            "elapsed_seconds": e.elapsed_seconds,
+        }
+        for e in state.active_effects or ()
+        if (e.source.record_key, e.source.component_key)
+        == ("equipment.armor.category", "category")
+    ]
+    if changing:
+        out["armor_change"] = changing
+    # #231 M2 gear: the item_grant keys already received (each once only).
+    granted = getattr(state, "item_grants", None)
+    if granted:
+        out["item_grant_keys"] = [g.grant_key for g in granted]
+    bought = getattr(state, "purchases", None)
+    if bought:
+        out["purchase_keys"] = [p.purchase_key for p in bought]
+    purse = getattr(state, "currency", None)
+    if purse:
+        out["currency"] = {str(k): v for k, v in purse.items()}
     # The rests last finished, for a rest's once-only id and Long Rest timing.
     anchors = getattr(state, "rest_anchors", None)
     if anchors is not None:
