@@ -750,10 +750,12 @@ def walk(
         that isn't there or hasn't the height."""
         squares = [s for s in cover(square) if known.on_map(s)]
         if square not in chosen:
-            return heights.footing(known, squares, here_ft, body)
-        z = chosen[square]
-        there = z in heights.footholds(known, squares)
-        return z if there and heights.room_to_stand(known, squares, z, body) else None
+            z = heights.footing(known, squares, here_ft, body)
+        else:
+            z = chosen[square]
+            if z not in heights.footholds(known, squares):
+                return None
+        return z if heights.room_to_stand(known, squares, z, body) else None
 
     def refuse(reason: str, at: Square) -> Walk:
         return Walk(

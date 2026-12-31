@@ -181,7 +181,7 @@ def footing(snap: Snapshot, squares: Sequence[Square], near_ft: int, body: int) 
     if all(len(found) == 1 for found in each):
         return top
     options = footholds(snap, squares)
-    fits = [h for h in options if clear_of_levels(snap, squares, h, body)]
+    fits = [h for h in options if room_to_stand(snap, squares, h, body)]
     return min(fits or [top], key=lambda h: (abs(h - near_ft), h))
 
 

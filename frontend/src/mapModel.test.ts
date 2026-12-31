@@ -213,6 +213,14 @@ describe("heights on the map (issue #211, flight)", () => {
     }
     expect(footingsAt(low, sq("C1"))).toEqual([5]);
     expect(footingsAt(withGallery, sq("C1"))).toEqual([0, 10]);
+    // On top only with the height for it beneath the ceiling.
+    const [area] = snap.areas;
+    const indoors = (ceiling_ft: number): MapSnapshot => ({
+      ...withGallery,
+      areas: [{ ...area!, bounds: [0, 0, 20, 20], ceiling_ft }],
+    });
+    expect(footingsAt(indoors(12), sq("C1"))).toEqual([0]);
+    expect(footingsAt(indoors(15), sq("C1"))).toEqual([0, 10]);
     // 9 ft is room for a person and not for an ogre.
     expect(footingsAt(withGallery, sq("C1"), 2)).toEqual([10]);
   });

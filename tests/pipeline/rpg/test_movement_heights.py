@@ -350,6 +350,48 @@ def test_a_wide_mover_may_stand_on_what_part_of_it_is_over() -> None:
     assert z(after(snap, done)) == 15
 
 
+def under_a_ceiling(ceiling: int) -> Snapshot:
+    """A 5 ft balcony at B5, open 4 ft beneath, under a ceiling."""
+    low = Level(
+        level_id="low",
+        kind="balcony",
+        label="low",
+        squares=sq("B5"),
+        height_ft=5,
+        underside_ft=4,
+    )
+    snap = scene(token("hero", "A5", 0, "party"))
+    return snap.model_copy(
+        update={
+            "levels": (low,),
+            "areas": tuple(
+                a.model_copy(update={"ceiling_ft": ceiling}) for a in snap.areas
+            ),
+        }
+    )
+
+
+def test_no_one_walks_where_there_is_no_height_to_stand() -> None:
+    """Neither beneath nor on top (Codex review of PR 267)."""
+    snap = under_a_ceiling(8)
+    assert go(snap, "A5", "B5").refused == NO_ROOM
+    assert "B5" not in allowance(snap, HERO, rules()).costs
+    assert go(under_a_ceiling(10), "A5", "B5").refused is None
+
+
+def test_a_walk_goes_beneath_a_balcony_with_no_room_on_top() -> None:
+    snap = scene(token("hero", "G5", 0, "party"))
+    snap = snap.model_copy(
+        update={
+            "areas": tuple(a.model_copy(update={"ceiling_ft": 12}) for a in snap.areas)
+        }
+    )
+    [hero] = snap.tokens
+    top = snap.model_copy(update={"tokens": (hero.model_copy(update={"z_ft": 8}),)})
+    # Nearer the top, but there are only 2 ft above it.
+    assert heights.footing(top, sq("H5"), 8, 5) == 0
+
+
 def test_a_chosen_top_needs_the_height_to_stand() -> None:
     snap = scene(WALKER)
     low = snap.model_copy(
@@ -424,6 +466,22 @@ def test_a_claim_is_held_to_the_distance_up_and_down() -> None:
     check_claim(snap, SpatialClaim("hero", "guard", distance_ft=10))
     with pytest.raises(ClaimContradictsGeometry):
         check_claim(snap, SpatialClaim("hero", "guard", distance_ft=5))
+
+
+def test_a_claim_of_cover_is_held_to_what_a_thing_screens() -> None:
+    pillar = thing("pillar", "F5", 3).model_copy(
+        update={"cover_geometry": "full", "blocks_sight": "full"}
+    )
+    snap = ground().model_copy(
+        update={
+            "tokens": (token("hero", "E5", 0, "party"), token("g", "G5", 0, "hostile")),
+            "features": (pillar,),
+        }
+    )
+    check_claim(snap, SpatialClaim("hero", "g", cover="half"))
+    for wrong in ("none", "total"):
+        with pytest.raises(ClaimContradictsGeometry):
+            check_claim(snap, SpatialClaim("hero", "g", cover=wrong))
 
 
 def test_a_jumped_pit_is_crossed_at_the_height_of_its_edge() -> None:

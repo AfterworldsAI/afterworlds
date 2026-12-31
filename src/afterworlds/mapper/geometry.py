@@ -236,6 +236,12 @@ def transparency(snap: Snapshot, *, limited: bool = True) -> npt.NDArray[np.bool
     return grid
 
 
+def screens_by_height(feature: Feature) -> bool:
+    """Whether how much *feature* covers is worked out from how high it is
+    (``SightLine.screened``), not taken from its ``cover_geometry``."""
+    return feature.blocks_sight == "full" and _limited_thing(feature)
+
+
 def _limited_thing(feature: Feature) -> bool:
     return isinstance(feature.top_ft, int) or feature.bottom_ft is not None
 
@@ -273,7 +279,7 @@ class _Relief:
         self.things: dict[Square, list[_Part]] = {}
         self.lines: dict[tuple[int, int], list[_Part]] = {}
         for f in snap.features:
-            if f.blocks_sight == "full" and _limited_thing(f):
+            if screens_by_height(f):
                 top = f.top_ft if isinstance(f.top_ft, int) else _HIGH
                 for s in f.squares:
                     low = f.bottom_ft if f.bottom_ft is not None else _LOW
@@ -662,7 +668,7 @@ def sight_line(
                 elif low > heights.surfaces(snap, sq)[-1] + _STANDING_FT:
                     unknown.append(f"top:{f.feature_id}")
                 through.append(f"feature:{f.feature_id}")
-                if f.blocks_sight == "full" and _limited_thing(f):
+                if screens_by_height(f):
                     continue  # how much it screens is worked out below
                 worst = _worse(worst, f.cover_geometry)
             for t in snap.tokens:

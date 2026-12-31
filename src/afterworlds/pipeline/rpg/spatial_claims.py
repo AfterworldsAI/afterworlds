@@ -24,7 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from afterworlds.mapper.geometry import sight_between
+from afterworlds.mapper.geometry import screens_by_height, sight_between
 from afterworlds.mapper.heights import distance_between_ft
 from afterworlds.mapper.models import Snapshot
 
@@ -87,7 +87,7 @@ def check_claim(truth: Snapshot, claim: SpatialClaim) -> None:
     for item in line.passes_through:
         if item.startswith("feature:"):
             feature = truth.feature(item.split(":", 1)[1])
-            if feature is not None:
+            if feature is not None and not screens_by_height(feature):
                 degree = _FROM_GEOMETRY[feature.cover_geometry]
                 if _ORDER.index(degree) > _ORDER.index(objects):
                     objects = degree

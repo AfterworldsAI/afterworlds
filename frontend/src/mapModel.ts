@@ -520,6 +520,14 @@ export function surfaceBelow(
   return each.length > 0 ? Math.max(...each) : 0;
 }
 
+/** The known ceiling over *sq*. */
+function ceilingOver(snap: MapSnapshot, [c, r]: Square): number | undefined {
+  return snap.areas.find(
+    ({ bounds: [c0, r0, w, h] }) =>
+      c >= c0 && c < c0 + w && r >= r0 && r < r0 + h,
+  )?.ceiling_ft;
+}
+
 /** The heights a walker *footprint* squares across can stand at on *sq*,
  * lowest first: each surface with the space above it for their whole body.
  * Where none has, the top one, as on the server. */
@@ -531,7 +539,13 @@ export function footingsAt(
   const squares = squaresUnder(snap, sq, footprint);
   const each = squares.flatMap((s) => surfacesAt(snap, s));
   const body = footprint * FEET_PER_SQUARE;
+  const floor = Math.max(...squares.map((s) => surfacesAt(snap, s)[0] ?? 0));
+  const ceiling = Math.min(
+    ...squares.map((s) => ceilingOver(snap, s) ?? Infinity),
+  );
   const fits = (z: number) =>
+    // Above the floor a low ceiling leaves no room; on it, it is a crawl.
+    (z <= floor || z + body <= ceiling) &&
     !squares.some((s) =>
       snap.levels.some(
         (lv) =>

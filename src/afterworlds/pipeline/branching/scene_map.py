@@ -42,7 +42,6 @@ from afterworlds.mapper.models import (
     Square,
     Token,
     door_sides,
-    token_squares,
 )
 from afterworlds.mapper.narration import slug
 from afterworlds.mapper.updates import UpdateRefused, footprint_free
@@ -197,6 +196,10 @@ def step_refusal(
     span = None if z_ft is None else (z_ft, z_ft + heights.body_ft(1))
     if _solid(snap, b, span):
         return SOLID
+    if z_ft is not None and not heights.room_to_stand(
+        snap, [b], z_ft, heights.body_ft(1)
+    ):
+        return flight.TOO_LOW
     if b in _pit_squares(snap) and b not in floor:
         return PIT_IN_WAY
     if a[0] == b[0] or a[1] == b[1]:
@@ -261,13 +264,6 @@ def _air_refusal(
         reason = step_refusal(
             snap, a.square, b.square, floor=floor, z_ft=b.z_ft, from_ft=a.z_ft
         )
-        if reason is None and not heights.room_to_stand(
-            snap,
-            token_squares(token.model_copy(update={"square": b.square})),
-            b.z_ft,
-            heights.body_ft(token.footprint),
-        ):
-            reason = flight.TOO_LOW
         if reason is not None:
             first = flight.path_refusal(snap, token, path[: i + 1], judged=True)
             return first if first is not None and first[0] < i else (i, reason)
@@ -585,6 +581,7 @@ def settle(
         if (
             not truth.on_map(b)
             or _solid(truth, b, span)
+            or not heights.room_to_stand(truth, [b], z, heights.body_ft(1))
             or (b in pits and b not in floor)
         ):
             break

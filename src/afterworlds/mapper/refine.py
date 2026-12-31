@@ -416,6 +416,23 @@ def _beside_order(
     return out
 
 
+def _flat(snap: Snapshot, thing: str) -> Snapshot:
+    """*snap* with *thing* of no stated height, so what lies across the floor
+    between two creatures counts however low or high it is."""
+    return snap.model_copy(
+        update={
+            "features": tuple(
+                (
+                    f.model_copy(update={"top_ft": None, "bottom_ft": None})
+                    if f.feature_id == thing
+                    else f
+                )
+                for f in snap.features
+            )
+        }
+    )
+
+
 def _check_room(snap: Snapshot, token: Token) -> None:
     for s in token_squares(token):
         if not snap.on_map(s) or snap.char(s) in "# _":
@@ -453,7 +470,7 @@ def _check_coarse(
             a, b = after.token(rel.subject), after.token(rel.object)
             if a is None or b is None or a.square is None or b.square is None:
                 continue
-            line = sight_line(after, a.square, b.square)
+            line = sight_line(_flat(after, rel.via), a.square, b.square)
             if f"feature:{rel.via}" not in line.passes_through:
                 raise RefinementFailed(
                     f"{rel.via} would no longer lie between {rel.subject} and"

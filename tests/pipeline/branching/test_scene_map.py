@@ -906,6 +906,17 @@ def test_a_way_on_top_is_offered_past_a_shorter_way_beneath() -> None:
     assert offered.routes["E9"][-4:] == ("B9", "C9", "D9", "E9")
 
 
+def test_no_line_is_drawn_where_there_is_no_height_to_stand() -> None:
+    from tests.pipeline.rpg.test_movement_heights import under_a_ceiling
+
+    low, enough = under_a_ceiling(8), under_a_ceiling(10)
+    assert "B5" not in judged_allowance(low, low.tokens[0]).routes
+    assert "B5" in judged_allowance(enough, enough.tokens[0]).routes
+    line = replace(_move("A5", "B5"), token_id="hero")
+    assert settle(low, line, [], revision=0).update is None
+    assert settle(enough, line, [], revision=0).update is not None
+
+
 @pytest.mark.parametrize(
     ("low", "z_ft"),
     [({"height_ft": 5, "underside_ft": 4}, (0, 0)), ({"ceiling_ft": 12}, (0, 10))],

@@ -233,10 +233,16 @@ def test_refinement_keeps_a_door_on_its_named_wall() -> None:
     assert "west wall" in exc.value.reason
 
 
-def test_refinement_keeps_an_across_relation() -> None:
+@pytest.mark.parametrize("top_ft", [None, 1])
+def test_refinement_keeps_an_across_relation(top_ft: int | None) -> None:
+    """However low the table is: between is across the floor."""
     snap = _room()
     table = Feature(
-        feature_id="table", kind="table", squares=((3, 3),), cover_geometry="half"
+        feature_id="table",
+        kind="table",
+        squares=((3, 3),),
+        cover_geometry="half",
+        top_ft=top_ft,
     )
     snap = snap.model_copy(update={"features": (table,)})
     snap = apply(
