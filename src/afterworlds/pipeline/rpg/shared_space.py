@@ -311,11 +311,10 @@ def at_turn_end(
     if not sharers:
         return TurnEndSharing("alone")
     certificate = read(subject.index)
-    mine = _sizes(token_id, subject, sizes)
-    verdicts = [_verdict(mine, _theirs(t, o, sizes)) for t, o in living]
-    if all(v is False for v in verdicts):
+    decided = _decides(_sizes(token_id, subject, sizes), living, sizes)
+    if decided is False:
         return TurnEndSharing("exempt", sharers=sharers, certificate=certificate)
-    status: Status = "owed" if True in verdicts else "unsettled"
+    status: Status = "owed" if decided else "unsettled"
     moot = _moot(subject)
     if moot is not None:
         return TurnEndSharing(status, moot, sharers, certificate=certificate)
@@ -362,6 +361,21 @@ def _verdict(
     if theirs is None:
         answers.add(False)
     return answers.pop() if len(answers) == 1 else None
+
+
+def _decides(
+    mine: tuple[CreatureSize, ...],
+    living: Sequence[tuple[Any, TurnSubject | None]],
+    known: Mapping[str, CreatureSize],
+) -> bool | None:
+    """Prone at one end on one map, against every living creature there
+    (token, instance or ``None``): owed where any one owes it, whatever the
+    others are; not where none does; otherwise not known. The one reading
+    :func:`at_turn_end`, :func:`preflight` and :func:`to_determine` share."""
+    verdicts = [_verdict(mine, _theirs(t, o, known)) for t, o in living]
+    if True in verdicts:
+        return True
+    return None if None in verdicts else False
 
 
 def _sizes(
@@ -555,20 +569,25 @@ def preflight(
             if all(shared):
                 _read_or_hide(subject, [t for s in shared for t in s])
             continue
-        maps = _resumed_maps(scene, index, landed, stops)
-        sharing = [
-            t for truth in maps for t in _living_sharers(truth, mine, hero, subjects)
+        per_map = [
+            _living_sharers(truth, mine, hero, subjects)
+            for truth in _resumed_maps(scene, index, landed, stops)
         ]
+        sharing = [t for there in per_map for t in there]
         if not sharing:
             continue
         _read_or_hide(subject, sharing)
         own = scene.base.token_by_ref(mine)
         sizes = _sizes(None if own is None else own.token_id, subject, scene.known)
+        # Each map on its own: a creature owing the Prone on one map settles
+        # that map only, never an unknown on another.
         verdicts = {
-            _verdict(sizes, _theirs(t, _by_ref(t.ref, hero, subjects), scene.known))
-            for t in sharing
+            _decides(
+                sizes, [(t, _by_ref(t.ref, hero, subjects)) for t in there], scene.known
+            )
+            for there in per_map
         }
-        if verdicts == {False} or _moot(subject) is not None:
+        if verdicts <= {False} or _moot(subject) is not None:
             continue
         if None in verdicts:
             _hide(sharing, AdjudicationRefusal(RefusalKind.MISSING_STATE, UNKNOWN))
@@ -672,11 +691,9 @@ def to_determine(
                 (t, _by_ref(t.ref, hero, subjects))
                 for t in _living_sharers(truth, mine, hero, subjects)
             ]
-            # One creature that already owes the Prone settles this map
-            # (:func:`at_turn_end`: owed where any one is): ask nothing on it.
-            if any(
-                _verdict(sizes, _theirs(t, o, scene.known)) is True for t, o in living
-            ):
+            # A map already decided (:func:`_decides`: owed where any one is,
+            # or owed by none) needs no size: ask nothing on it.
+            if _decides(sizes, living, scene.known) is not None:
                 continue
             for t, other in living:
                 if _verdict(sizes, _theirs(t, other, scene.known)) is not None:

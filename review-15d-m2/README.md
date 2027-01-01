@@ -75,7 +75,7 @@ The GameMaster-established sizes above are now implemented: ADR-015b 15b-56, wit
 * **Bystander sizes.** After the "when needed" fix, Codex independently checked the G8 and H8 cases:
   * G8: no size is asked where Medium Wren already decides the Prone;
   * H8: the size is asked where the bystander alone decides.
-* **Inventory.** The row `play.combat/ending_in_occupied_space` now links 139 tests. The row remains open.
+* **Inventory.** The row `play.combat/ending_in_occupied_space` now links 142 tests. The row remains open.
 
 **Earlier snapshot (before the bystander-size change):**
 

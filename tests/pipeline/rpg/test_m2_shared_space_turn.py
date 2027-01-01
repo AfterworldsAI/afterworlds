@@ -438,8 +438,8 @@ def test_a_place_the_interrupted_move_may_stop_counts() -> None:
     assert caught.value.detail == shared_space.LATER
 
 
-def _with_story_bystander(yard: _Yard) -> _Yard:
-    """*yard* with a hidden creature the narration placed at G8 (``story:``,
+def _with_story_bystander(yard: _Yard, at: str = "G8") -> _Yard:
+    """*yard* with a hidden creature the narration placed at *at* (``story:``,
     no instance): only the GameMaster can settle its size."""
     bystander = Token(
         token_id="bystander",
@@ -447,7 +447,7 @@ def _with_story_bystander(yard: _Yard) -> _Yard:
         ref="story:bystander",
         side="hostile",
         label="Bystander",
-        square=coords.parse("G8"),
+        square=coords.parse(at),
         hidden=True,
     )
     snap = yard.snap.model_copy(update={"tokens": (*yard.snap.tokens, bystander)})
@@ -477,6 +477,55 @@ def test_the_same_bystander_alone_is_asked_for() -> None:
     and its size decides, so it is asked for."""
     yard = _with_story_bystander(_yard(wren_at="H8"))
     assert _asks(yard) == {0: {"bystander": ("story:bystander", shared_space._ORDER)}}
+
+
+def test_a_resumed_end_another_creature_decides_is_not_held_by_an_unknown() -> None:
+    """PR #269 P2: resumed, the Small goblin ending in Medium Wren's space
+    owes Prone whatever the story bystander's size, so the preflight agrees
+    with :func:`to_determine` (nothing asked) and :func:`at_turn_end` (owed):
+    no refusal for the unknown. A later operation still refuses (LATER)."""
+    yard = _with_story_bystander(_yard(wren_at="G8"))
+    end = [_op("end_turn", yard.goblin)]
+    _preflight(yard, end, pause_at=0)
+    assert (
+        shared_space.to_determine(
+            _scene(yard), end, yard.hero, _subjects(yard), pause_at=0
+        )
+        == {}
+    )
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _preflight(yard, [*end, _op("attack", yard.wren)], pause_at=0)
+    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
+    assert caught.value.detail == spatial_turn.MOVE_REFUSED  # hidden: player-safe
+
+
+def test_a_resumed_end_the_unknown_alone_decides_still_refuses() -> None:
+    """Control: Wren away (H8), the story bystander alone decides, so the
+    resumed end refuses unknown, naming nothing (it is hidden)."""
+    yard = _with_story_bystander(_yard(wren_at="H8"))
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _preflight(yard, [_op("end_turn", yard.goblin)], pause_at=0)
+    assert caught.value.kind is RefusalKind.MISSING_STATE
+    assert caught.value.detail == spatial_turn.MOVE_REFUSED
+
+
+def test_a_decided_map_does_not_mask_an_unknown_on_another() -> None:
+    """Each candidate map on its own: on the base map Wren at G8 decides the
+    goblin's Prone, but where the goblin may stop (H8) only the story
+    bystander shares, and its size decides there. The resume still refuses,
+    and the GameMaster is asked for that size."""
+    yard = _with_story_bystander(_yard(wren_at="G8"), at="H8")
+    end = [_op("end_turn", yard.goblin)]
+    stops = ((fixture.GOBLIN, coords.parse("H8")),)
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _preflight(yard, end, pause_at=0, stops=stops)
+    assert caught.value.kind is RefusalKind.MISSING_STATE
+    assert caught.value.detail == spatial_turn.MOVE_REFUSED
+    asks = shared_space.to_determine(
+        _scene(yard), end, yard.hero, _subjects(yard), pause_at=0, stops=stops
+    )
+    assert asks == {0: {"bystander": ("story:bystander", shared_space._ORDER)}}
+    _preflight(yard, end, pause_at=0)  # without that stop, nothing refuses
 
 
 def test_a_c30_bound_resumed_end_refuses_now() -> None:
