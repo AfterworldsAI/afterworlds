@@ -36,8 +36,11 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
+from collections.abc import Callable
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -46,8 +49,11 @@ import keyring
 import pytest
 from sqlalchemy import text
 
+from afterworlds.entitlement.enums import EntitlementEventType
+from afterworlds.entitlement.payloads import SubscriptionCreditGrantPayload
 from afterworlds.models.dnd5e_state import Currency
-from afterworlds.pipeline.rpg import starting_equipment
+from afterworlds.persistence.crud.node import list_turns_by_story
+from afterworlds.pipeline.rpg import advancement, starting_equipment
 from afterworlds.pipeline.rpg.capability import CERTIFIED_RELEASE
 from afterworlds.services import companions
 from afterworlds.services.dnd5e_state import coordination, holdings
@@ -132,6 +138,139 @@ FIGHTS = {
     "E4": ("Goblin scouts", (("Goblin J", GOBLIN), ("Goblin K", GOBLIN)), 299),
     "E5": ("Frog in the reeds", (("Reed Frog", FROG),), 315),
 }
+OGRE = "monsters.ogre.ogre"
+OWLBEAR = "monsters.owlbear.owlbear"
+HOBGOBLIN = "monsters.hobgoblins.hobgoblin_warrior"
+CAPTAIN = "monsters.hobgoblins.hobgoblin_captain"
+ETTIN = "monsters.ettin.ettin"
+BUGBEAR = "monsters.bugbears.bugbear_warrior"
+ATTACK |= {
+    OGRE: "Greatclub",
+    OWLBEAR: "Rend",
+    HOBGOBLIN: "Longsword",
+    CAPTAIN: "Greatsword",
+    ETTIN: "Battleaxe",
+    BUGBEAR: "Light Hammer",
+    WOLF: "Bite",
+}
+
+
+def _roster(*foes: tuple[int, str, str]) -> tuple[tuple[str, str], ...]:
+    """Named foes from (count, name, template): a lone foe keeps its name,
+    several are lettered (``Ogre A``, ``Ogre B``)."""
+    return tuple(
+        (name if count == 1 else f"{name} {'ABCDEF'[i]}", template)
+        for count, name, template in foes
+        for i in range(count)
+    )
+
+
+#: The extended route (``extended``): owner-route.md's E6-E22 ledger to level
+#: 5, each foe its printed XP, each total the ledger's. ALTERNATE as E2: each
+#: Goblin Boss (200 XP, the M4 Redirect Attack hold) is a Dire Wolf (200 XP),
+#: so every pool, share and total is the ledger's. E23 (not in the ledger)
+#: is the level-5 party's first fight, paid by its own settlement.
+LATER = {
+    "E6": ("Ogre at the bridge", _roster((1, "Ogre", OGRE)), 465),
+    "E7": (
+        "Hobgoblin column (alternate: a Dire Wolf for the Goblin Boss)",
+        _roster((1, "Camp Wolf", DIRE_WOLF), (4, "Hobgoblin", HOBGOBLIN)),
+        665,
+    ),
+    "E8": (
+        "Ogre and outriders",
+        _roster((1, "Ogre", OGRE), (1, "Goblin", GOBLIN), (1, "Wolf", WOLF)),
+        848,
+    ),
+    "E9": ("Dire Wolf on the ridge", _roster((1, "Dire Wolf", DIRE_WOLF)), 914),
+    "E10": (
+        "Owlbear and Ogre",
+        _roster((1, "Owlbear", OWLBEAR), (1, "Ogre", OGRE)),
+        1297,
+    ),
+    "E11": (
+        "Hobgoblin warband",
+        _roster((1, "Captain", CAPTAIN), (5, "Hobgoblin", HOBGOBLIN)),
+        1697,
+    ),
+    "E12": (
+        "Ettin and its wolf",
+        _roster((1, "Ettin", ETTIN), (1, "Wolf", WOLF)),
+        2080,
+    ),
+    "E13": (
+        "The owlbear's den",
+        _roster(
+            (1, "Owlbear", OWLBEAR),
+            (1, "Bugbear", BUGBEAR),
+            (1, "Dire Wolf", DIRE_WOLF),
+        ),
+        2446,
+    ),
+    "E14": (
+        "Ogre brothers (alternate: a Dire Wolf for the Goblin Boss)",
+        _roster((2, "Ogre", OGRE), (1, "Dire Wolf", DIRE_WOLF)),
+        2812,
+    ),
+    "E15": (
+        "Ettin's hunt (alternate: a Dire Wolf for the Goblin Boss)",
+        _roster((1, "Ettin", ETTIN), (1, "Dire Wolf", DIRE_WOLF), (1, "Wolf", WOLF)),
+        3262,
+    ),
+    "E16": (
+        "Owlbears at the mill",
+        _roster((2, "Owlbear", OWLBEAR), (2, "Goblin", GOBLIN)),
+        3762,
+    ),
+    "E17": (
+        "Captain's ambush",
+        _roster(
+            (1, "Captain", CAPTAIN), (1, "Owlbear", OWLBEAR), (1, "Goblin", GOBLIN)
+        ),
+        4245,
+    ),
+    "E18": ("Ogre camp", _roster((3, "Ogre", OGRE), (3, "Goblin", GOBLIN)), 4745),
+    "E19": (
+        "Ettin and hobgoblins",
+        _roster((1, "Ettin", ETTIN), (4, "Hobgoblin", HOBGOBLIN)),
+        5245,
+    ),
+    "E20": (
+        "Two captains",
+        _roster((2, "Captain", CAPTAIN), (1, "Wolf", WOLF)),
+        5728,
+    ),
+    "E21": (
+        "The ruined keep",
+        _roster(
+            (1, "Owlbear", OWLBEAR),
+            (1, "Ogre", OGRE),
+            (1, "Bugbear", BUGBEAR),
+            (3, "Goblin", GOBLIN),
+        ),
+        6228,
+    ),
+    "E22": (
+        "The keep's lord (alternate: a Dire Wolf for the Goblin Boss)",
+        _roster((1, "Ettin", ETTIN), (2, "Dire Wolf", DIRE_WOLF)),
+        6728,
+    ),
+    "E23": (
+        "Road patrol (after the ledger: the level-5 party)",
+        _roster((1, "Ogre", OGRE), (1, "Hobgoblin", HOBGOBLIN)),
+        6911,
+    ),
+}
+FIGHTS |= LATER
+#: owner-route.md's itinerary after RS1 to the hero's level-5 die request:
+#: Long Rests (LR, each night), encounters (E) and levels (A). Two
+#: encounters a day from E15, as the route's D8-D11.
+SCHEDULE = (
+    *("LR2", "E6", "LR3", "E7", "E8", "LR4", "E9", "A3"),
+    *("E10", "LR5", "E11", "E12", "LR6", "E13", "E14", "A4"),
+    *("LR7", "E15", "E16", "LR8", "E17", "E18", "LR9", "E19", "E20"),
+    *("LR10", "E21", "E22", "A5"),
+)
 #: Each encounter's share: what its settlement adds to each helper's total.
 GAIN = {
     eid: total - ([0, *(f[2] for f in FIGHTS.values())][n])
@@ -145,11 +284,61 @@ REDIRECT = "the target's Redirect Attack can answer this attack roll with a Reac
 STRIKES = {
     "E1": (("Goblin C", "Brakka"), ("Frog", "Oska")),
     "E2": (("Goblin F", "Brakka"),),
+    # The extended route: a foe strikes where the party's recovery or a
+    # level-5 Reaction (Wren's Uncanny Dodge, the GameMaster's choice) shows.
+    # The Ogre on full-HP Oska (G1, fixed): see ``BLOWS``. Never the Bugbear
+    # Warrior: its Light Hammer's printed rider is a creature special not
+    # executed before M4 (G2, a documented limitation).
+    "E6": (("Ogre", "Oska"),),
+    "E10": (("Owlbear", "Brakka"),),
+    "E13": (("Owlbear", "Wren"),),
+    "E18": (("Ogre A", "Wren"),),
+    "E23": (("Hobgoblin", "Wren"), ("Ogre", "Brakka")),
 }
+#: A strike whose foe dice (scripted) are a 20 and 8 on each damage die: the
+#: Ogre's Critical Hit (4d8 + 4 = 36) drops level-2 Oska (23 HP) to 0, and the
+#: GameMaster keeps him at 1 with Relentless Endurance; LR3 restores its use.
+BLOWS = {"E6": "Ogre"}
 #: owner-route.md's optional events, each at its first legal turn: Oska's
 #: Rage in E1 (regained one at SR1); Wren Helps Oska's attack and Brakka uses
 #: Second Wind in E2 (owner-route.md rows E1, SR1, E2).
-EVENTS = {"E1": ("rage",), "E2": ("help", "second_wind", "potion")}
+EVENTS = {
+    "E1": ("rage",),
+    "E2": ("help", "second_wind", "potion"),
+    # The extended route's class features, each at its first legal turn:
+    # Brakka's 19 (Champion's Improved Critical, then Remarkable Athlete's
+    # move) and Oska's Rage with Reckless Attack (Berserker's Frenzy) at
+    # level 3; Brakka's Action Surge at 4; at 5 Brakka's and Oska's Extra
+    # Attack and Wren's Uncanny Dodge (``STRIKES``), with Oska's Rage again.
+    "E10": ("crit", "rage"),
+    "E12": ("surge",),
+    "E23": ("rage",),
+}
+#: Each party member's cast id (``m2_owner_sheets``: the builds' vectors,
+#: whose levels 2-5 give every level's picks and expected numbers).
+MEMBER = {"Brakka": "F", "Wren": "R", "Oska": "B"}
+#: An upper bound on one hit's damage with the route's dice (the player's
+#: highest faces; backend damage dice show ``Dice.other`` = 2): Brakka's
+#: Greatsword (12 + Strength 4, a Critical Hit's dice doubled) and Oska's
+#: Greataxe (2 + Strength 4 + Rage 2 + Frenzy's 3d6 at 2). A further attack
+#: in the same Turn never names a foe the attacks before may have felled.
+BOUND = {"greatsword": 16, "greatsword_critical": 30, "greataxe": 15}
+
+
+def level_features(state: Any) -> list[str]:
+    """The features *state*'s top class level brings, as the product's
+    reviewed tables admit them (``advancement.REVIEWED_LEVELS`` and the
+    subclass's at that level). Neither the gain's record nor the Writer
+    lists features, so each is proved where the route plays it."""
+    found: list[str] = []
+    for held in state.classes or ():
+        key = (held.class_record_key, held.level)
+        found += sorted(advancement.REVIEWED_LEVELS.get(key, ()))
+        _, subclasses = advancement.REVIEWED_SUBCLASSES.get(key, ("", {}))
+        found += sorted(subclasses.get(held.subclass_record_key or "", ()))
+    return [f for f in found if "." in f]  # features, not counters
+
+
 POTION = "equipment.adventuring_gear.potion_of_healing"
 #: The GameMaster's anatomy facts an entry needs: a frog grapples with its
 #: one mouth (its stat block doesn't print how many parts grapple).
@@ -168,6 +357,16 @@ def _recover(operation: str, **fields: Any) -> dict[str, Any]:
         "visibility": "shown",
         "operation": operation,
         **fields,
+    }
+
+
+def _feature(operation: str, label: str) -> dict[str, Any]:
+    """A shown class-feature operation with no selection (Action Surge)."""
+    return {
+        "check_label": label,
+        "subsystem_tag": "feature",
+        "visibility": "shown",
+        "operation": operation,
     }
 
 
@@ -215,6 +414,77 @@ def choice_question(texts: list[str]) -> dict[str, Any]:
     return question
 
 
+def next_level(texts: list[str], class_record_key: str) -> dict[str, Any]:
+    """The open companion's ``next_level`` offer in *class_record_key*, as
+    the GameMaster's own request shows it (``scene``: K-10, the keys of every
+    choice the level takes). A companion's classes here are distinct."""
+    joined = "\n".join(texts)
+    decoder = json.JSONDecoder()
+    for found in re.finditer(r'"next_level":\s*', joined):
+        offers, _ = decoder.raw_decode(joined, found.end())
+        for offer in offers:
+            if offer.get("class_record_key") == class_record_key:
+                return dict(offer)
+    raise ValueError(f"no next_level offer for {class_record_key} in the request")
+
+
+ABILITIES = (
+    "strength",
+    "dexterity",
+    "constitution",
+    "intelligence",
+    "wisdom",
+    "charisma",
+)
+
+
+def prefer(options: list[str], want: list[str], n: int) -> list[str]:
+    """The *n* options that best match the build's *want* terms (record keys,
+    ability names): each wanted term an option names counts for it, each
+    other ability it names against it; ties keep the offered order."""
+
+    def score(option: str) -> int:
+        low = option.lower()
+        hits = sum(1 for w in want if w and w.lower() in low)
+        others = sum(1 for a in ABILITIES if a in low and a not in want)
+        return hits - others
+
+    return sorted(options, key=lambda o: -score(o))[:n]
+
+
+def gm_level_fields(offer: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
+    """The GameMaster's ``companion_advance`` fields for *offer*, picked as
+    the builds' vector *plan* for the level (its subclass, Primal Knowledge
+    skill, feat and increases, further mastery), each from the keys offered
+    and nothing else; a choice the plan does not name takes the first key."""
+    feat = plan.get("feat") or {}
+    want = [
+        plan.get("subclass") or "",
+        plan.get("primal_knowledge") or "",
+        feat.get("key") or "",
+        *plan.get("add_masteries", ()),
+        *(feat.get("increases") or {}),
+    ]
+    fields: dict[str, Any] = {}
+    if "subclass" in offer:
+        [fields["subclass"]] = prefer(list(offer["subclass"]), want, 1)
+        choices = offer["subclass"][fields["subclass"]]["picks"]
+    else:
+        choices = offer.get("picks", [])
+    if offer.get("primal_knowledge"):
+        [fields["primal_knowledge"]] = prefer(offer["primal_knowledge"], want, 1)
+    picks: list[str] = []
+    for choice in choices:
+        chosen = prefer(choice["options"], want, choice["remaining"])
+        picks += chosen
+        for key in chosen:
+            for then in choice.get("then", {}).get(key, []):
+                picks += prefer(then["options"], want, then["remaining"])
+    if picks:
+        fields["picks"] = picks
+    return fields
+
+
 def _declines(label: str) -> bool:
     """The default for a choice after a roll: keep the roll, spend nothing."""
     return any(
@@ -230,7 +500,9 @@ def _default_faces(roll: dict[str, Any], term: dict[str, Any], d20: str) -> str:
     if "second wind" in roll["display_label"].lower():
         # A low default leaves Brakka hurt, so the Potion found next has a use.
         return " ".join(["1"] * count)
-    return d20 if sides == 20 else " ".join([str(sides)] * count)
+    # Each d20 of an Advantage roll (2d20kh1: Remarkable Athlete's
+    # Initiative) shows *d20* too.
+    return " ".join([d20 if sides == 20 else str(sides)] * count)
 
 
 def _default_option(options: dict[str, dict[str, Any]]) -> str:
@@ -380,15 +652,37 @@ class Route(Playtest):
         self.watch = False  # record each Turn's starting point (E2-HOLD)
         self.records: dict[str, Any] = {}
         self.members: list[str] = []  # the party's sheets, for ``_records``
+        #: The extended route (levels 3-5, ``levels``) after RS1; off, the
+        #: quick route ends at RS1 as before.
+        self.extended = False
+        self.resume_at = 0  # SCHEDULE's first step (a store saved before it)
+        self.shown: set[str] = set()  # level-5 features checked once
+        self.lines: list[str] = []  # the last Turn's Writer lines
+        self._frenzy = False
+        self._captains: list[str] = []
+        self._endured = ""  # who spent Relentless Endurance, until a Long Rest
+        self._gain: dict[str, Any] | None = None  # the hero's last level_gain
         self.provider.responders["decide_companion_choice"] = self._companion_choice
 
     def _companion_choice(self, texts: list[str]) -> Reply:
         """The scripted GameMaster's choice for a companion it runs (#231 M2:
         companion choices are the GameMaster's, never the Sojourner's): keep,
-        decline or stay put where offered, else the first option."""
+        decline or stay put where offered, else the first option. Its
+        exceptions, as they would: a hit on Wren is halved by her Uncanny
+        Dodge, and Oska dropped to 0 stays up at 1 (Relentless Endurance)."""
         question = choice_question(texts)
         options = question["options"]
-        pick = next((o for o in options if _declines(json.dumps(o))), options[0])
+        dodge = [
+            o
+            for o in options
+            if "uncanny_dodge" in str(o["option_id"])
+            or o["option_id"] == "relentless_endurance"
+        ]
+        pick = (
+            dodge[0]
+            if dodge
+            else next((o for o in options if _declines(json.dumps(o))), options[0])
+        )
         self.out(
             f"    The GameMaster decides for a companion: {question.get('prompt')}"
             f" -> {pick['option_id']}"
@@ -411,10 +705,16 @@ class Route(Playtest):
         """Transcript lengths of every other story (browser wrong-story check)."""
         stories = self.s.client.get("/api/stories").json()["stories"]
         return {
-            str(x["story_id"]): len(self.s.transcript(str(x["story_id"])))
+            str(x["story_id"]): self._turns(str(x["story_id"]))
             for x in stories
             if str(x["story_id"]) != story
         }
+
+    def _turns(self, story: str) -> int:
+        """How many Turns *story* has delivered (backend read: the
+        transcript API pages, and the long route passes a page)."""
+        with self.s.session_factory() as session:
+            return len(list_turns_by_story(session, UUID(story), limit=10**6))
 
     def _pending(self, story: str) -> dict[str, Any] | None:
         """The pending roll or decision a delivered Turn opened, if any."""
@@ -456,6 +756,42 @@ class Route(Playtest):
                 {"story": story},
             ).all()
         return {str(e): json.loads(p) for e, p in rows}
+
+    def _hit_defenses(self, story: str) -> list[dict[str, Any]]:
+        """Every ``hit_defense`` record in the story's roll audit."""
+        with self.s.session_factory() as session:
+            rows = session.execute(
+                text("SELECT modifiers_json FROM rpg_roll_audit WHERE story_id = :s"),
+                {"s": story},
+            ).scalars()
+            found: list[dict[str, Any]] = []
+
+            def walk(node: Any) -> None:
+                if isinstance(node, dict):
+                    if isinstance(node.get("hit_defense"), dict):
+                        found.append(node["hit_defense"])
+                    for v in node.values():
+                        walk(v)
+                elif isinstance(node, list):
+                    for v in node:
+                        walk(v)
+
+            for raw in rows:
+                walk(json.loads(raw or "null"))
+        return found
+
+    def _stored_text(self, story: str) -> str:
+        """The story's accepted events and audited rolls, as one text (a
+        backend read, for a rider's dice wherever the product keeps them)."""
+        with self.s.session_factory() as session:
+            audit = session.execute(
+                text(
+                    "SELECT check_label, modifiers_json, sheet_effects_json"
+                    " FROM rpg_roll_audit WHERE story_id = :story"
+                ),
+                {"story": story},
+            ).all()
+        return json.dumps([self._ledger(story), [list(r) for r in audit]])
 
     def _entered_default(
         self, story: str, now: dict[str, Any], d20: str, seen: dict[str, Any]
@@ -609,7 +945,7 @@ class Route(Playtest):
         self,
         key: str,
         story: str,
-        tool_input: dict[str, Any],
+        tool_input: dict[str, Any] | Callable[[list[str]], dict[str, Any]],
         said: str,
         *,
         d20: tuple[int, ...] = (),
@@ -618,13 +954,23 @@ class Route(Playtest):
         """The GameMaster's proposal for one player message (sent here, or by
         the Owner in the browser), then any player roll it asks for. None when
         a Turn was delivered, else the refusal verbatim. Backend dice (foes,
-        companions) take *d20*."""
+        companions) take *d20*. A callable *tool_input* is the GameMaster
+        answering from its own request (the scene it is shown), once."""
         if self.watch:
             self.records = self._records(story)  # this Turn's starting point
-        self.provider.push("rpg_adjudication", Reply(tool_input=tool_input))
+        if callable(tool_input):
+            read = tool_input
+
+            def once(texts: list[str]) -> Reply:
+                del self.provider.responders["rpg_adjudication"]
+                return Reply(tool_input=read(texts))
+
+            self.provider.responders["rpg_adjudication"] = once
+        else:
+            self.provider.push("rpg_adjudication", Reply(tool_input=tool_input))
         self.dice.d20[:] = list(d20)
         calls = len(self.provider.calls_for("rpg_adjudication"))
-        before = len(self.s.transcript(story))
+        before = self._turns(story)
         summary: str | None = None
         if self.browser:
             others = self._elsewhere(story)
@@ -642,8 +988,19 @@ class Route(Playtest):
                 f"/api/stories/{story}/turns", json={"user_input": said}
             )
             assert resp.status_code == 200, resp.text
-            summary = resp.json().get("pipeline_error_summary")
-        if self.provider._queues.get("rpg_adjudication"):  # noqa: SLF001
+            body = resp.json()
+            # An undelivered Turn with no pipeline error names its disposition
+            # (hosted credits exhausted, for one), never a bare "not delivered".
+            summary = body.get("pipeline_error_summary") or (
+                None
+                if body.get("disposition") == "delivered"
+                else f"{body.get('disposition')}: {json.dumps(body)[:400]}"
+            )
+        if self.provider._queues.get(
+            "rpg_adjudication"
+        ) or self.provider.responders.pop(  # noqa: SLF001
+            "rpg_adjudication", None
+        ):
             raise RuntimeError("the GameMaster's queued proposal was not consumed")
         roll = self._pending(story)
         if roll is not None:
@@ -653,7 +1010,7 @@ class Route(Playtest):
                 return refused
             if any(x.startswith("Roll needed") for x in _shown(self.s)):
                 return "the roll's result was not delivered"
-        if len(self.s.transcript(story)) > before:
+        if self._turns(story) > before:
             return None
         if self.browser:
             moved = {k for k, n in self._elsewhere(story).items() if n != others.get(k)}
@@ -720,6 +1077,17 @@ class Route(Playtest):
         with _served(self.db, self.port) as client:
             self.s = Spine(client, self.provider)  # type: ignore[arg-type]
             self.reload(story, sheet, party, kept)
+            if not self.extended:
+                return
+            pending = self.to_level_five(story, sheet, party)
+        # RS-DIE: a restart between the hero's stored die request and its face.
+        with _served(self.db, self.port) as client:
+            self.s = Spine(client, self.provider)  # type: ignore[arg-type]
+            self.level_five(story, sheet, party, pending)
+            kept = self.snapshot(story, sheet, party)
+        with _served(self.db, self.port) as client:
+            self.s = Spine(client, self.provider)  # type: ignore[arg-type]
+            self.reload_at_five(story, sheet, party, kept)
 
     def create(self) -> tuple[str, str]:
         self.step("C1. Create the hero: Brakka, Human Criminal Fighter 1")
@@ -1065,7 +1433,7 @@ class Route(Playtest):
                 text("SELECT creature_id, document FROM dnd5e_creatures")
             ).all()
         return {
-            "turns": len(self.s.transcript(story)),
+            "turns": self._turns(story),
             **counts,
             "dice thrown": len(self.thrown),
             "pending": self._interaction(story),
@@ -1116,6 +1484,10 @@ class Route(Playtest):
         # The GameMaster's statement (code derives no allegiance): every foe
         # the party swings at is its enemy (an attack on one extends Rage).
         roll["weapon_attack"]["target_is_enemy"] = True
+        if self._captains:
+            # The GameMaster's aura statement: a Hobgoblin Captain's Aura of
+            # Authority covers only its allies, never the party's attacks.
+            roll["weapon_attack"]["auras_in_range"] = []
         if record.endswith("shortsword"):  # Finesse: Wren uses her Dexterity
             roll["weapon_attack"]["ability"] = "dexterity"
             # The GameMaster's scene facts for Sneak Attack: in reach, and no
@@ -1149,7 +1521,8 @@ class Route(Playtest):
         opening: list[dict[str, Any]] = []
         helped = ""  # the foe Wren's Help is held on, until Oska attacks it
         self._oska = party["Oska"]
-        for turn in range(1, 31):
+        self._captains = [f for n, f in foes.items() if n.startswith("Captain")]
+        for turn in range(1, 201):
             standing = [f for f in foes.values() if self._hp(f) > 0]
             if not standing:
                 self.must(
@@ -1172,8 +1545,10 @@ class Route(Playtest):
             who = encounter.next_subject
             subject = str(who.subject_id)
             after: tuple[str, str, int] | None = None  # an event to check
+            also: tuple[str, str, int] | None = None  # a second one
             name = next((n for n, f in foes.items() if f == subject), None)
             self.out(f"    Round {encounter.round}: {name or subject}'s turn")
+            face = "15"
             if subject == sheet:
                 labels = {str(i): f for i, f in enumerate(standing, 1)}
                 names = {f: n for n, f in foes.items()}
@@ -1198,11 +1573,38 @@ class Route(Playtest):
                     rolls.append(_recover("healing_item", healing_item_id=item))
                     said = "I gulp the potion, then " + said[2:]
                     after = ("potion", sheet, hp.current)
-                rolls.append(
-                    self._swing(
-                        sheet, "equipment.weapons.greatsword", labels[pick], 2, False
-                    )
+                bound = BOUND["greatsword"]
+                if "crit" in events:
+                    events.discard("crit")  # a 19: Champion's Improved Critical
+                    face, bound = "19", BOUND["greatsword_critical"]
+                    after = ("crit", sheet, 0)
+                # Extra Attack (Fighter 5): two attacks in the Attack action;
+                # Action Surge (the player's choice) takes one more action.
+                swings = 2 if self._level(sheet) >= 5 else 1
+                surge = "surge" in events and self.choose(
+                    f"{key}-surge-{turn}",
+                    "Use Action Surge for one more action this turn? [y/n]",
+                    "y",
+                    "[yn]",
                 )
+                if surge:
+                    events.discard("surge")
+                if surge == "y":
+                    rolls.append(_feature("action_surge", "Action Surge"))
+                    said = "I surge forward: " + said
+                    after = ("surge", sheet, self._used(sheet, "action_surge"))
+                    swings *= 2
+                aimed = self._aim(
+                    [labels[pick], *(f for f in standing if f != labels[pick])],
+                    swings,
+                    bound,
+                )
+                if swings > 1 and after is None and "extra" not in self.shown:
+                    after = ("extra", sheet, len(aimed))
+                rolls += [
+                    self._swing(sheet, "equipment.weapons.greatsword", t, 2, False)
+                    for t in aimed
+                ]
                 opening = [_edge_roll("end_turn", sheet, "character")]
                 d20: tuple[int, ...] = ()
             elif subject in weapons:
@@ -1215,15 +1617,27 @@ class Route(Playtest):
                     self.writer()
                 record, hands = weapons[subject]
                 me = {"actor": _ref(subject, "character")}
+                # Extra Attack (Barbarian 5): Oska's two attacks.
+                swings = (
+                    2 if subject == party["Oska"] and self._level(subject) >= 5 else 1
+                )
                 act: list[dict[str, Any]] = [
-                    self._swing(subject, record, standing[0], hands, True)
+                    self._swing(subject, record, t, hands, True)
+                    for t in self._aim(standing, swings, BOUND["greataxe"])
                 ]
                 said = "The party fights on."
+                if swings > 1 and "oska_extra" not in self.shown:
+                    also = ("oska_extra", subject, len(act))  # beside any Rage
                 if subject == party["Oska"] and "rage" in events:
                     events.discard("rage")
                     act.insert(0, _rage("enter") | me)
                     said = "Oska roars into a Rage and swings."
                     after = ("rages", subject, self._used(subject, "rages"))
+                    if eid in LATER and self._level(subject) >= 3:
+                        # Reckless Attack while raging: Berserker's Frenzy.
+                        act[1]["weapon_attack"]["reckless_attack"] = True
+                        said = "Oska roars into a Rage and swings recklessly."
+                        self._frenzy = True
                 elif subject == party["Wren"] and "help" in events:
                     events.discard("help")
                     act = [_help(standing[0], party["Oska"]) | me]
@@ -1238,20 +1652,32 @@ class Route(Playtest):
                     *act,
                     _edge_roll("end_turn", subject, "character") | me,
                 ]
-                opening, d20 = [], (15, 15)
+                # Later fights: two d20s for each of Extra Attack's attacks
+                # (Reckless Attack's Advantage).
+                opening, d20 = [], (15, 15) if eid not in LATER else (15,) * 4
             elif subject in strikes and self._hp(subject) > 0:
                 template, target = strikes.pop(subject)
                 facts = GRASP.get(template, {})
+                strike = _creature_attack(subject, ATTACK[template], target, **facts)
+                if target == party["Wren"] and self._level(target) >= 5:
+                    # The GameMaster's scene fact for Uncanny Dodge (in bright
+                    # light, face to face); taking it is the GameMaster's call.
+                    strike["hit_defense"] = {"sees_attacker": True}
+                    after = ("dodge", target, self._hp_of(target))
                 rolls = [
                     *opening,
                     _edge_roll("begin_turn", subject),
-                    _creature_attack(subject, ATTACK[template], target, **facts),
+                    strike,
                     _edge_roll("end_turn", subject),
                 ]
                 hit = "me" if target == sheet else name_of(party, target)
                 said = f"{name} attacks {hit}."
-                after = ("struck", target, self._hp_of(target))
+                after = after or ("struck", target, self._hp_of(target))
                 opening, d20 = [], (18,)
+                if BLOWS.get(eid) == name:
+                    # The foe's dice (scripted): a 20, then 8 on each damage die.
+                    d20, self.dice.other = (20,), 8
+                    after = ("endured", target, self._hp_of(target))
             else:
                 rolls = [
                     *opening,
@@ -1261,16 +1687,19 @@ class Route(Playtest):
                 said = "The fight goes on."
                 opening, d20 = [], ()
             refused = self.act(
-                f"{key}-{turn}", story, {"rolls": rolls}, said, d20=d20, face="15"
+                f"{key}-{turn}", story, {"rolls": rolls}, said, d20=d20, face=face
             )
+            self.dice.other = 2  # after a ``BLOWS`` strike's 8s
             if refused is not None:
                 return f"{name or subject}'s turn {turn}: {refused}"
-            self.writer()
+            self.lines = self.writer()
             if after is not None:
                 self.event(*after)
                 if after[0] == "help":
                     helped = after[1]
-        return "no foe fell within 30 turns"
+            if also is not None:
+                self.event(*also)
+        return "no foe fell within 200 turns"
 
     def event(self, kind: str, who: str, before: int) -> None:
         """The stored effect of one optional event (backend reads)."""
@@ -1298,6 +1727,88 @@ class Route(Playtest):
             self.check(
                 "Oska's Rage spent a use", self._used(who, "rages") == before + 1
             )
+            if self._frenzy:
+                self._frenzy = False
+                self.check(
+                    "Frenzy: Oska's reckless raging hit rolled its dice (stored"
+                    " records)",
+                    # its dice (``"frenzy": {"dice": ...}``) or their roll's
+                    # label, not Frenzy's mere citation
+                    re.search(
+                        r"frenzy\W+dice|Frenzy damage",
+                        self._stored_text(self.bound or ""),
+                    )
+                    is not None,
+                )
+        elif kind == "crit":
+            self.check(
+                "a 19 is a critical success (Champion's Improved Critical)",
+                any(
+                    "Greatsword attack" in x and "critical success" in x
+                    for x in self.lines
+                ),
+            )
+            self.check(
+                "Remarkable Athlete's move was offered and answered (ledger read)",
+                any(
+                    p.get("kind") == "mechanical_decision"
+                    and "athlete" in json.dumps(p).lower()
+                    for p in self._ledger(self.bound or "").values()
+                ),
+            )
+        elif kind == "surge":
+            self.check(
+                "Action Surge spent its use",
+                self._used(who, "action_surge") == before + 1,
+            )
+            self.check(
+                "two Greatsword attacks in the surged Turn (Writer's lines)",
+                sum("Greatsword attack" in x for x in self.lines) >= 2,
+            )
+        elif kind in ("extra", "oska_extra"):
+            self.shown.add(kind)
+            weapon = "Greatsword" if kind == "extra" else "Greataxe"
+            name = "Brakka" if kind == "extra" else "Oska"
+            self.out(f"    {name} aims {before} attacks (Extra Attack)")
+            self.check(
+                f"{name}'s Extra Attack: two {weapon} attacks in one Attack action"
+                " (Writer's lines)",
+                before == 2 and sum(f"{weapon} attack" in x for x in self.lines) >= 2,
+            )
+        elif kind == "dodge":
+            now = self._hp_of(who)
+            self.out(f"    Wren: {before} -> {now} HP (Uncanny Dodge)")
+            # A companion's Reaction is the attack's record (the roll audit's
+            # ``hit_defense``), not a ledger decision as the hero's is.
+            taken = [
+                d
+                for d in self._hit_defenses(self.bound or "")
+                if d.get("chooser") == "gamemaster"
+                and d.get("decision") == "take:classes.rogue.uncanny_dodge"
+            ]
+            self.out(f"    Uncanny Dodge (roll audit): {taken}")
+            self.check(
+                "the GameMaster took Wren's Uncanny Dodge (roll audit)", bool(taken)
+            )
+            self.check(
+                "the hit's damage was halved, rounded down (roll audit)",
+                bool(taken) and taken[-1]["after"] == taken[-1]["before"] // 2,
+            )
+            self.check("Wren's Hit Points fell by the halved damage", now < before)
+        elif kind == "endured":
+            now = self._hp_of(who)
+            self.out(f"    Oska: {before} -> {now} HP (Relentless Endurance)")
+            self.check(
+                "the Ogre's attack on Oska at full Hit Points is resolved, not"
+                " refused before any die (G1)",
+                now < before,
+            )
+            self.check("the GameMaster keeps Oska up at 1 Hit Point", now == 1)
+            self.check(
+                "Relentless Endurance's use is spent",
+                self._used(who, "relentless_endurance") == 1,
+            )
+            self._endured = who
         elif kind == "struck":
             now = self._hp_of(who)
             self.out(f"    Struck: {before} -> {now} HP (backend read)")
@@ -1651,7 +2162,7 @@ class Route(Playtest):
                 n: _stored(self.s, x).state.model_dump(mode="json")
                 for n, x in {"Brakka": sheet, **party}.items()
             },
-            "turns": len(self.s.transcript(story)),
+            "turns": self._turns(story),
         }
 
     def reload(
@@ -1693,6 +2204,448 @@ class Route(Playtest):
             _stored(self.s, sheet).state.heroic_inspiration is True,
         )
 
+    # -- the extended route: levels 3-5 (owner-route.md E6-E22, RS2) --------
+
+    def _level(self, who: str) -> int:
+        return len(_stored(self.s, who).state.level_history or ())
+
+    def _aim(self, standing: list[str], swings: int, bound: int) -> list[str]:
+        """Targets for *swings* attacks in one Turn, in *standing*'s order:
+        the next attack moves on once the ones before could have felled the
+        foe (*bound* damage each), and none is aimed past the last foe."""
+        left = {f: self._hp(f) for f in standing}
+        aimed: list[str] = []
+        for _ in range(swings):
+            alive = [f for f in standing if left[f] > 0]
+            if not alive:
+                break
+            aimed.append(alive[0])
+            left[alive[0]] -= bound
+        return aimed
+
+    def to_level_five(self, story: str, sheet: str, party: dict[str, str]) -> bool:
+        """owner-route.md after RS1: every encounter settled through the
+        delivered path, a Long Rest each night, levels 3 and 4 for all three,
+        then E22's 6,728 XP and the hero's level 5 die request. True when
+        that request is stored for the player to answer after a restart."""
+        members = {"Brakka": sheet, **party}
+        # TEST-ONLY: a hosted top-up on the temp store for the long route's
+        # several hundred Turns (as C1's seed; exhaustion stops play).
+        self.s._events(  # noqa: SLF001
+            (
+                EntitlementEventType.SUBSCRIPTION_CREDIT_GRANT,
+                SubscriptionCreditGrantPayload(hosted_credit_delta=Decimal(10**7)),
+            )
+        )
+
+        pending = False
+        for step in SCHEDULE[self.resume_at :]:
+            if step.startswith("LR"):
+                self.night(story, step, members)
+            elif step.startswith("E"):
+                self.encounter(story, sheet, party, step, *FIGHTS[step])
+            else:  # A3, A4, A5
+                pending = self.level_up(story, sheet, party, int(step[1:]))
+        return pending
+
+    def level_five(
+        self, story: str, sheet: str, party: dict[str, str], pending: bool
+    ) -> None:
+        """After RS-DIE: the hero's stored level-5 request answered with the
+        player's face, the companions' level 5, LR11, then E23 with the
+        level-5 features."""
+        if pending:
+            self.hero_die(story, sheet, 5)
+        for name in ("Wren", "Oska"):
+            self.companion_level(story, party[name], name, 5)
+        self.night(story, "LR11", {"Brakka": sheet, **party})
+        self.encounter(story, sheet, party, "E23", *FIGHTS["E23"])
+        for kind in ("extra", "oska_extra"):
+            if kind not in self.shown:
+                self.block(f"E23 {kind}", "no turn with two attacks came")
+
+    def night(self, story: str, label: str, members: dict[str, str]) -> None:
+        """Each member's Long Rest as its own subject, eight hours, six
+        asleep. A later one starts 16 hours (the route's nights, 21:00) after
+        the member's last Long Rest ended, the GameMaster attesting that time
+        naming it (the rest the member's sheet records)."""
+        self.step(f"{label}. Long Rest, eight hours, each member its own subject")
+        if self.waiting is not None:
+            self.block(label, f"needs {self.waiting}")
+            return
+        for name, who in members.items():
+            anchors = _stored(self.s, who).state.rest_anchors
+            begun = anchors.begun if anchors else 0
+            last = anchors.last_long_rest_marker if anchors else None
+            ref = _ref(who, "character")
+            me = {} if name == "Brakka" else {"actor": ref, "subject": ref}
+            start = _rest("start", rest="long") | me
+            if last is not None:
+                start["attestation"] = {
+                    "instance_id": last,
+                    "elapsed_seconds": 16 * HOUR,
+                }
+            tag = f"{label.lower()}-{name.lower()}"
+            self.must(tag, story, {"rolls": [start]}, f"{name} beds down.")
+            finish = _rest(
+                "finish",
+                f"rest-{begun + 1}.1",
+                seconds=8 * HOUR,
+                rest_options="decline",
+                rest_activity=SLEPT,
+            )
+            self.must(f"{tag}-end", story, {"rolls": [finish | me]}, f"{name} wakes.")
+            self.writer()
+            hp = _stored(self.s, who).state.hit_points
+            self.check(f"{name}'s Hit Points restored", hp.current == hp.maximum)
+            if who == self._endured:
+                self._endured = ""
+                self.check(
+                    "the Long Rest restores Relentless Endurance's use",
+                    self._used(who, "relentless_endurance") == 0,
+                )
+
+    def _plan(self, name: str, level: int) -> dict[str, Any]:
+        """The builds' vector for *name* at *level*: its picks and numbers."""
+        plan: dict[str, Any] = cast.vector(MEMBER[name])["levels"][level - 1]
+        assert plan["level"] == level, plan
+        return plan
+
+    def level_up(
+        self, story: str, sheet: str, party: dict[str, str], level: int
+    ) -> bool:
+        """Level *level* for the hero (the player's advance) and, in
+        delivered Turns, each companion (the GameMaster's). True when the
+        hero's level waits on the player's own die (a stored request)."""
+        if self.waiting is not None:
+            self.block(f"A{level}F, A{level}R, A{level}B", f"needs {self.waiting}")
+            return False
+        pending = self.hero_level(story, sheet, level)
+        if level < 5:  # level 5's companions follow the restart (level_five)
+            for name in ("Wren", "Oska"):
+                self.companion_level(story, party[name], name, level)
+        return pending
+
+    def _one_of(self, key: str, what: str, options: list[str], want: list[str]) -> str:
+        """The player's pick of one of *options* (record keys); the default
+        is the build's (*want*)."""
+        labels = {str(i): o for i, o in enumerate(options, 1)}
+        [best] = prefer(options, want, 1)
+        default = next(i for i, o in labels.items() if o == best)
+        pick = self.choose(
+            key,
+            f"{what}: " + "; ".join(f"[{i}] {o}" for i, o in labels.items()),
+            default,
+            "|".join(labels),
+        )
+        return labels[pick]
+
+    def hero_level(self, story: str, sheet: str, level: int) -> bool:
+        """The player's level *level* for Brakka on the sheet: preview, then
+        confirm with the level's choices (subclass, a further mastery kind),
+        then any feat the level opens, made on the sheet. Under
+        ``player_rolls`` a rolled gain stores the die request first (True)."""
+        plan = self._plan("Brakka", level)
+        self.step(f"A{level}F. Brakka reaches level {level} (the player's choices)")
+        view = _sheet(self.s, story)
+        self.check(f"level {level} offered", bool(view["advancement_available"]))
+        offers = [
+            o for o in view["offers"] if o["class_record_key"] == "classes.fighter"
+        ]
+        if not offers or offers[0]["refusal"] is not None:
+            self.stop(f"A{level}F", str(offers and offers[0]["refusal"]))
+            return False
+        [offer] = offers
+        want = [
+            plan.get("subclass") or "",
+            *plan.get("add_masteries", ()),
+        ]
+        body: dict[str, Any] = {
+            "expected_sheet_revision": view["sheet_revision"],
+            "class_record_key": "classes.fighter",
+            "method": plan["hp"]["method"],
+        }
+        if offer["subclass_options"]:
+            body["subclass"] = self._one_of(
+                f"a{level}-subclass",
+                "Brakka's subclass",
+                list(offer["subclass_options"]),
+                want,
+            )
+        choose: list[str] = []
+        for n, choice in enumerate(offer["gain_choices"]):
+            keys = {o["key"]: o["label"] for o in choice["options"]}
+            for _ in range(choice["remaining"]):
+                left = [k for k in keys if k not in choose]
+                choose.append(
+                    self._one_of(
+                        f"a{level}-choice-{n}",
+                        f"{choice['source']} ({choice['kind']})",
+                        left,
+                        want,
+                    )
+                )
+        body["choose"] = choose
+        method = self.choose(
+            f"a{level}-method",
+            "Hit Points: [fixed] or [rolled] (your own die)?",
+            plan["hp"]["method"],
+            "fixed|rolled",
+        )
+        body["method"] = method
+        hp, at = self._hp_of(sheet), view["sheet_revision"]
+        kept = _stored(self.s, sheet).state.model_dump(mode="json")
+        preview = _post(self.s, story, "advance", {**body, "confirm": False})
+        self.out(f"    Preview: {preview.status_code} {preview.text[:400]}")
+        self.check(
+            f"a Fighter {level} preview is offered and changes nothing (backend read)",
+            preview.status_code == 200
+            and _sheet(self.s, story)["sheet_revision"] == at
+            and _stored(self.s, sheet).state.model_dump(mode="json") == kept,
+        )
+        if self.here(
+            f"level-{level}",
+            f"Level up: {body.get('subclass') or ''} {choose}, {method}",
+        ):
+            gained = _post(self.s, story, "advance", {**body, "confirm": True})
+            if gained.status_code != 200:
+                self.stop(f"A{level}F", f"{gained.status_code} {gained.text}")
+                return False
+            self._gain = gained.json().get("level_gain")
+        if method == "rolled":
+            request = _sheet(self.s, story)["die_request"]
+            self.out(f"    Stored die request (the sheet's view): {request}")
+            self.check(
+                f"level {level} waits on the player's die, nothing gained yet",
+                request is not None and self._level(sheet) == level - 1,
+            )
+            return request is not None
+        self.gained(story, sheet, level, hp)
+        return False
+
+    def hero_die(self, story: str, sheet: str, level: int) -> None:
+        """After the restart: the player's face against the one stored
+        request; the level, with the choices stored with the request."""
+        plan = self._plan("Brakka", level)
+        self.step(f"A{level}F. After the restart, Brakka's stored die is answered")
+        view = _sheet(self.s, story)
+        request = view["die_request"]
+        self.check("the die request survived the restart", request is not None)
+        if request is None:
+            self.stop(f"A{level}F die", "no stored request after the restart")
+            return
+        face = self.choose(
+            f"a{level}-die",
+            f"Your {request.get('die') or 'd10'}: the face rolled",
+            str(plan["hp"]["roll"]),
+            "10|[1-9]",
+        )
+        hp = self._hp_of(sheet)
+        if self.here(f"level-{level}-die", f"enter {face} in the level panel"):
+            gained = _post(
+                self.s,
+                story,
+                "advance",
+                {
+                    "expected_sheet_revision": view["sheet_revision"],
+                    "class_record_key": "classes.fighter",
+                    "method": "rolled",
+                    "confirm": True,
+                    "roll": int(face),
+                },
+            )
+            if gained.status_code != 200:
+                self.stop(f"A{level}F die", f"{gained.status_code} {gained.text}")
+                return
+            self._gain = gained.json().get("level_gain")
+            self.check(
+                f"the level used the player's {face} (the gain's record)",
+                (self._gain or {}).get("roll") == int(face),
+            )
+        self.gained(story, sheet, level, hp)
+
+    def gained(self, story: str, sheet: str, level: int, hp: int) -> None:
+        """What the hero's level *level* left: the builds' numbers, then any
+        feat it opens, made on the sheet (backend reads)."""
+        plan = self._plan("Brakka", level)
+        self.reads(story)
+        after = _stored(self.s, sheet).state
+        self.check(f"Brakka is level {level}", self._level(sheet) == level)
+        self.check("current HP unchanged", after.hit_points.current == hp)
+        self.out(f"    Brakka's level {level} brings: {level_features(after)}")
+        self._gain = None
+        if plan.get("feat"):
+            self.hero_feat(story, sheet, plan)
+            after = _stored(self.s, sheet).state
+        expect = plan["expect"]
+        self.out(f"    Brakka: maximum {after.hit_points.maximum} (backend read)")
+        self.check(
+            f"Brakka: maximum {expect['hp_max']} (the build's)",
+            after.hit_points.maximum == expect["hp_max"],
+        )
+        if plan.get("subclass"):
+            self.check(
+                f"Brakka is a {plan['subclass'].rsplit('.', 1)[-1].title()}",
+                (after.classes or ())[0].subclass_record_key == plan["subclass"],
+            )
+
+    def hero_feat(self, story: str, sheet: str, plan: dict[str, Any]) -> None:
+        """Level 4's feat on the sheet (the sheet's repair, as in the app):
+        the player's feat, then each choice it opens (its increase)."""
+        feat = plan["feat"]
+        want = [feat["key"], *(feat.get("increases") or {})]
+        for n in range(4):
+            view = _sheet(self.s, story)
+            open_ = [
+                c
+                for c in view["grant_choices"]
+                if "feat" in c["kind"] or "ability score" in c["kind"]
+            ]
+            if not open_:
+                break
+            choice = open_[0]
+            labels = {o["label"]: o["key"] for o in choice["options"]}
+            [best] = prefer(list(labels.values()), want, 1)
+            label = self._one_of(
+                f"a4-feat-{n}",
+                f"On the sheet, {choice['source']} ({choice['kind']})",
+                list(labels),
+                [next(k for k, v in labels.items() if v == best)],
+            )
+            repair = {
+                "expected_sheet_revision": view["sheet_revision"],
+                "choose": [labels[label]],
+            }
+            if self.here(f"a4-feat-{n}", f"on the sheet, pick {label}, Confirm repair"):
+                preview = _post(self.s, story, "repair", {**repair, "confirm": False})
+                self.out(f"    Preview: {preview.status_code} {preview.text[:300]}")
+                fixed = _post(self.s, story, "repair", {**repair, "confirm": True})
+                if fixed.status_code != 200:
+                    self.stop("A4F feat", f"{fixed.status_code} {fixed.text}")
+                    return
+        view = _sheet(self.s, story)
+        self.check(
+            "level 4's feat made: no feat or increase left open, no problems",
+            not [
+                c
+                for c in view["grant_choices"]
+                if "feat" in c["kind"] or "ability score" in c["kind"]
+            ]
+            and view["problems"] == [],
+        )
+        feats = [f.feat_record_key for f in _stored(self.s, sheet).state.feats or ()]
+        self.check(f"Brakka took {feat['key']}", feat["key"] in feats)
+
+    def companion_level(self, story: str, who: str, name: str, level: int) -> None:
+        """The GameMaster's ``companion_advance`` for *name*: its fields read
+        from the ``next_level`` offer in its own request (the scene), picked
+        as the builds' vector; a backend die where the vector rolls."""
+        plan = self._plan(name, level)
+        cls = cast.vector(MEMBER[name])["class_key"]
+        self.step(f"A{level}{MEMBER[name]}. The GameMaster levels {name} to {level}")
+        hp = self._hp_of(who)
+
+        def propose(texts: list[str]) -> dict[str, Any]:
+            offer = next_level(texts, cls)
+            fields = gm_level_fields(offer, plan)
+            self.out(f"    The GameMaster's scene offers: {json.dumps(offer)[:600]}")
+            self.out(f"    The GameMaster picks: {fields}")
+            return {
+                "rolls": [],
+                "companion_advance": {
+                    "subject": _ref(who, "character"),
+                    "class_record_key": cls,
+                    "hit_points": plan["hp"]["method"],
+                    "reason": f"{name} has {self._xp(who)} Experience Points",
+                    **fields,
+                },
+            }
+
+        self.dice.other = int(plan["hp"].get("roll") or 2)  # the backend die
+        try:
+            refused = self.act(
+                f"advance-{name.lower()}-{level}",
+                story,
+                propose,
+                f"{name} has grown stronger.",
+            )
+        except ValueError as exc:  # nothing offered in the scene
+            refused = str(exc)
+        finally:
+            self.dice.other = 2
+        if refused is not None:
+            self.block(f"A{level} {name}", refused)
+            return
+        self.writer()
+        after = _stored(self.s, who).state
+        self.out(f"    {name}'s level {level} brings: {level_features(after)}")
+        expect = plan["expect"]
+        self.out(f"    {name}: maximum {after.hit_points.maximum} (backend read)")
+        self.check(f"{name} is level {level}", self._level(who) == level)
+        self.check(
+            f"{name}: maximum {expect['hp_max']} (the build's)",
+            after.hit_points.maximum == expect["hp_max"],
+        )
+        self.check(f"{name}: current HP unchanged", after.hit_points.current == hp)
+        if plan.get("subclass"):
+            self.check(
+                f"{name} takes {plan['subclass'].rsplit('.', 1)[-1]}",
+                (after.classes or ())[0].subclass_record_key == plan["subclass"],
+            )
+        if plan.get("primal_knowledge"):
+            skill = plan["primal_knowledge"]
+            self.check(
+                f"{name}'s Primal Knowledge: {skill} (the build's)",
+                any(
+                    g.skill.value == skill
+                    and g.source.record_key == "classes.barbarian.primal_knowledge"
+                    for g in after.skill_proficiencies or ()
+                ),
+            )
+
+    def reload_at_five(
+        self, story: str, sheet: str, party: dict[str, str], kept: dict[str, Any]
+    ) -> None:
+        """RS2: the level-5 party after a restart, then play continues."""
+        self.step("RS2. Restart at level 5 over the same store; reload; continue")
+        if self.browser:
+            self.ask(
+                "browser-reload-5",
+                f'Reload the app and open "{TITLE}"; press Enter',
+                "",
+            )
+        self.reads(story)
+        now = self.snapshot(story, sheet, party)
+        self.check("same sidebar at level 5", now["visible"] == kept["visible"])
+        self.check("same hero sheet at level 5", now["sheet"] == kept["sheet"])
+        for name in kept["stored"]:
+            self.check(
+                f"{name}'s level-5 sheet unchanged",
+                now["stored"][name] == kept["stored"][name],
+            )
+        members = {"Brakka": sheet, **party}
+        for name, who in members.items():
+            self.check(f"{name} is level 5 after the restart", self._level(who) == 5)
+        total = FIGHTS["E23"][2]
+        if self.waiting is None:
+            self.check(
+                f"each member has {total} XP after the restart",
+                {self._xp(w) for w in members.values()} == {total},
+            )
+        with self.s.session_factory() as session:
+            found = companions.open_companions(session, UUID(story))
+        self.check(
+            "both companions still bound at level 5",
+            {v.label: str(k) for k, v in found.items()} == party,
+        )
+        climb = _check("Athletics check", "strength", "athletics")
+        self.must("climb-at-5", story, {"rolls": [climb]}, "I climb the keep's wall.")
+        lines = self.writer()
+        self.check(
+            "play continues at level 5: the climb is delivered",
+            any("Athletics" in x for x in lines),
+        )
+
 
 def run(
     store: Path,
@@ -1702,18 +2655,21 @@ def run(
     port: int | None = None,
     *,
     follows_hints: bool = False,
+    extended: bool = False,
 ) -> Route:
     """Play the M2 route on a copy of the published *store* in the empty
     directory *work* (the caller disposes of it). Everything else this
     changes (environment, dice, keyring, provider transport) is restored on
     return. *follows_hints* is for ``e2e_server.py`` only: the browser is a
-    spec entering every suggested default, which the runner verifies."""
+    spec entering every suggested default, which the runner verifies.
+    *extended* plays on from RS1 to level 5 (``Route.to_level_five``)."""
     db = work / "store.db"
     shutil.copyfile(store, db)
     mp = pytest.MonkeyPatch()
     previous = keyring.get_keyring()
     game = Route(db, port or _free_port(), ask, out)
     game.follows_hints = follows_hints
+    game.extended = extended
     try:
         for name in (
             "AFTERWORLDS_FAKE_PROVIDER",

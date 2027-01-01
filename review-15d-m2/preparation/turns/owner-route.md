@@ -233,6 +233,22 @@ The foes are illustrative GameMaster inputs. Each value is the XP its stat block
 * **R 5: Uncanny Dodge.** A companion Reaction, decided by the GameMaster (contract A-17).
 * **Passive Perception against Hide: HID-05.** The source leaves it to the GameMaster's judgment, captured as a scripted input (vector status `decision`). It is not an Owner question.
 
+## As played by the M2 runner (`play.py --to-level-5`, C31)
+
+The party lane's scripted runner plays this route in one story on the selected release. This section records where that play departs from the plan above; `route.json` and the ledger above are unchanged. Evidence and counts are in [../../m2-owner-play/README.md](../../m2-owner-play/README.md).
+
+* **The Goblin Boss is never fought.** Its Redirect Attack is an M4 creature-Reaction gap, so an attack on it is refused before any die (kept as the E2-HOLD regression). E2 uses six Goblin Warriors (300 XP). E7, E14, E15 and E22 replace each Goblin Boss with a Dire Wolf worth the same 200 XP. Every pool, share and total above is unchanged.
+* **E23 follows the ledger:** a road patrol (an Ogre and a Hobgoblin Warrior, 550 XP, 183 each) played by the level-5 party. RS2 therefore compares 6,911 XP each, not 6,728.
+* **S1 is not played.** The product still has no typed default DC or attitude for the Influence check.
+* **Level-1 skills as bound.** Skill picks come from the test builders' legal cohort (`m2_owner_sheets`), except where a cohort class pick would repeat another source's skill.
+  * **F:** Acrobatics and Animal Handling (class); Sleight of Hand and Stealth (Criminal); Arcana (Human, Skillful); Athletics, Deception and History (Skilled). The build plans Athletics and Perception, Insight, and Arcana, History and Investigation.
+  * **R:** Acrobatics, Athletics, Deception and Insight (class); Sleight of Hand and Stealth (Criminal); Expertise in Acrobatics and Athletics. The build plans Acrobatics, Deception, Investigation and Perception, with Expertise in Perception and Stealth.
+  * **B:** Perception and Survival (class, the build's picks); Athletics and Intimidation (Soldier). The cohort's picks were Animal Handling and Athletics, which repeated the Soldier's Athletics. SRD 5.2.1 doesn't forbid the repeat, but it gains nothing (`playing-the-game.md` 474). The build's picks are on the Barbarian list (`classes.md` 23) and repeat nothing. So at A3, Primal Knowledge takes Animal Handling, as planned.
+* **E6 exercises Relentless Endurance (G1, fixed).** The Ogre's Greatclub on full-HP B is resolved, not refused before any die. The foe's scripted dice make it a Critical Hit for 36, which drops B to 0. The GameMaster takes Relentless Endurance: B stays at 1 HP and the use is spent. LR3 restores it.
+* **The Bugbear Warrior never attacks (G2, a kept limitation).** Its Light Hammer is refused as "prints mechanics not executed here". It is a creature special scheduled for M4. The party still fights and defeats the Bugbears in E13 and E21, and the E13 strike on R is the Owlbear's.
+* **The Hobgoblin Captain:** on the party's attacks the GameMaster states `auras_in_range: []`, because Aura of Authority covers only the Captain's allies.
+* **Not exercised:** Tactical Mind, Tactical Shift's half-Speed move, Fast Movement's Speed, Cunning Strike, a companion Opportunity Attack, and the browser mode of the extended route.
+
 ## What the Owner can exercise today
 
 * **There are no companions today.** No in-play bind exists, so the Owner plays the hero F alone.

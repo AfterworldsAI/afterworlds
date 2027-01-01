@@ -103,6 +103,7 @@ from afterworlds.services.dnd5e_state.errors import (
 from afterworlds.services.rules_authority.outcomes import AuthorityOutcome
 
 if TYPE_CHECKING:
+    from afterworlds.mapper.models import Revision
     from afterworlds.models.dnd5e_state import SubjectReference, TurnCoordination
     from afterworlds.models.rpg import RpgVisibleState, SheetEffect
     from afterworlds.models.session import (
@@ -1599,44 +1600,6 @@ class OrchestratorService:
             if session_state.play_status is RpgPlayStatus.IN_PLAY and sheet is not None:
                 # Use local to narrow from DiceService | None for the lambda capture.
                 _dice_svc = self._rpg_dice_service
-                # Issue #211 M2b3c1: GameMaster creatures move on the map as
-                # the Sojourner's own move leaves it, and the GameMaster sees
-                # the whole map, party members the party hides included.
-                _planner: CreatureMovePlanner | None = None
-                _gm_map: str | None = None
-                _ready_check: ReadyChecker | None = None
-                _charge_read: ChargeReader | None = None
-                _map_tokens: encounters.MapTokens | None = None
-                _placement: aura_reach.Placement | None = None
-                _map_flight: bool | None = None
-                if _scene is not None:
-                    assert self._spatial is not None  # noqa: S101 — set with _scene
-                    _base = (
-                        self._spatial.scene_after(_scene, movement)
-                        if movement is not None
-                        else _scene
-                    )
-                    _planner = self._spatial.creature_planner(_base)
-                    _gm_map = self._spatial.gamemaster_map(_base)
-                    _ready_check = self._spatial.ready_checker(_base)
-                    _charge_read = self._spatial.charge_reader(_base)
-                    _map_tokens = encounters.MapTokens(
-                        _base.record.map_id,
-                        {t.token_id: t.ref for t in _base.truth.tokens},
-                        frozenset(
-                            t.token_id
-                            for t in _base.truth.tokens
-                            if t.hidden and t.side != "party"
-                        ),
-                    )
-                    # #231 M1: stated ranges are checked on the landed map.
-                    _placement = aura_reach.Placement(_base.truth, _base.player)
-                    # #231 M2: whether this scene's service binds flight
-                    # geometry (Duet's, unbound today), so a Draconic Flight
-                    # start never spends for a flight the map can't carry.
-                    _map_flight = rpg_flight.bound(
-                        getattr(self._spatial, "flight_geometry", None)
-                    )
                 _route = _scene.route_choice if _scene is not None else None
                 # CRD Issue 15d (Owner ruling of 2026-12-07): a sheet
                 # correction held for the GameMaster is settled first, in a
@@ -1678,12 +1641,122 @@ class OrchestratorService:
                         input_safety_result=input_safety,
                         planner_result=planner_result,
                     )
+                # #231 M2 R7: a flight lost before this Turn (Draconic Flight's
+                # 10 minutes run out between Turns) fell when it was lost, so
+                # the fall comes first: the Turn's operations read the sheet
+                # and the map it leaves (as a paid Step of the Wind's spend).
+                _first: AdjudicationPassResult | None = None
+                _fell_first = False
+                if (
+                    _scene is not None
+                    and _scene.intent is None
+                    and _scene.mover is not None
+                    and _route is None
+                    and _held is None
+                    and self._spatial is not None
+                    and self._spatial.aloft(_scene, None)
+                ):
+                    from afterworlds.pipeline.rpg.spatial_turn import (
+                        loss_cause as _lost_before,
+                    )
+
+                    if _lost_before(sheet, _scene.mover.profile) is not None:
+                        try:
+                            _early = _fall_first(
+                                self._spatial,
+                                _scene,
+                                sheet,
+                                _fall_guarded(
+                                    _dice_svc,
+                                    _scene,
+                                    lambda: sheet,
+                                    lambda: (
+                                        self._coordination_now(story_id).document,
+                                        (),
+                                    ),
+                                    self._fall_shared(story_id),
+                                ),
+                                read=lambda: self._coordination_now(story_id),
+                                gm_cheating=session_state.gm_cheating,
+                                player_rolls=(
+                                    session_state.dice_handling
+                                    is DiceHandling.PLAYER_ROLLS
+                                ),
+                                backend=_dice_svc,
+                            )
+                        except Exception as exc:  # noqa: BLE001
+                            # A fall refused before its die reads neutrally.
+                            return self._pipeline_error(
+                                intent_result,
+                                latency,
+                                turn_start,
+                                _moved(exc),
+                                input_safety_result=input_safety,
+                                planner_result=planner_result,
+                            )
+                        if isinstance(_early, str):
+                            return self._pipeline_error(
+                                intent_result,
+                                latency,
+                                turn_start,
+                                f"movement resolution failed: {_early}",
+                                input_safety_result=input_safety,
+                                planner_result=planner_result,
+                            )
+                        if _early is not None:
+                            movement, _first = _early
+                            _fell_first = True
+                # Issue #211 M2b3c1: GameMaster creatures move on the map as
+                # the Sojourner's own move leaves it, and the GameMaster sees
+                # the whole map, party members the party hides included.
+                _planner: CreatureMovePlanner | None = None
+                _gm_map: str | None = None
+                _ready_check: ReadyChecker | None = None
+                _charge_read: ChargeReader | None = None
+                _map_tokens: encounters.MapTokens | None = None
+                _placement: aura_reach.Placement | None = None
+                _map_flight: bool | None = None
+                if _scene is not None:
+                    assert self._spatial is not None  # noqa: S101 — set with _scene
+                    _base = (
+                        self._spatial.scene_after(_scene, movement)
+                        if movement is not None
+                        else _scene
+                    )
+                    _planner = self._spatial.creature_planner(_base)
+                    _gm_map = self._spatial.gamemaster_map(_base)
+                    _ready_check = self._spatial.ready_checker(_base)
+                    _charge_read = self._spatial.charge_reader(_base)
+                    _map_tokens = encounters.MapTokens(
+                        _base.record.map_id,
+                        {t.token_id: t.ref for t in _base.truth.tokens},
+                        frozenset(
+                            t.token_id
+                            for t in _base.truth.tokens
+                            if t.hidden and t.side != "party"
+                        ),
+                    )
+                    # #231 M1: stated ranges are checked on the landed map.
+                    _placement = aura_reach.Placement(_base.truth, _base.player)
+                    # #231 M2: whether this scene's service binds flight
+                    # geometry (Duet's, unbound today), so a Draconic Flight
+                    # start never spends for a flight the map can't carry.
+                    _map_flight = rpg_flight.bound(
+                        getattr(self._spatial, "flight_geometry", None)
+                    )
 
                 # #231 M2: a paid Step of the Wind's Focus Point is spent as
                 # the move resolved, before the Turn's operations: they read
                 # the pool after it, so their own Focus writes compose with
                 # its record (``_with_focus_step``). None left: no die rolls.
                 _adj_sheet = sheet
+                if _first is not None:
+                    # The fall that came first, as the Turn's operations read it.
+                    from afterworlds.services.dnd5e_state.turn import (
+                        with_effects as _first_effects,
+                    )
+
+                    _adj_sheet = _first_effects(sheet, _own_effects(sheet, _first))
                 if (
                     movement is not None
                     and movement.focus_step
@@ -1741,8 +1814,9 @@ class OrchestratorService:
                         map_tokens=_map_tokens,
                         placement=_placement,
                         fell=movement is not None and movement.fall is not None,
-                        # #231 M2-DSH-01: its Dash checked before any die.
-                        hero_move=movement,
+                        # #231 M2-DSH-01: its Dash checked before any die. A
+                        # fall that came first is no move of the Sojourner's.
+                        hero_move=None if _fell_first else movement,
                         map_flight=_map_flight,
                     )
 
@@ -1789,6 +1863,33 @@ class OrchestratorService:
                     )
                 # All except branches return; adj_result is set at this point.
                 assert adj_result is not None  # noqa: S101 — mypy narrowing
+                if _first is not None:
+                    if (
+                        adj_result.sequence is not None
+                        or adj_result.completed_sequence is not None
+                    ):
+                        # As Step of the Wind's record: a sequence's ledger
+                        # doesn't join a record the Turn resolved before it.
+                        return self._pipeline_error(
+                            intent_result,
+                            latency,
+                            turn_start,
+                            "movement resolution failed: a fall from flight lost "
+                            "before this Turn, in a Turn that starts or completes "
+                            "an action sequence, is not recorded yet",
+                            input_safety_result=input_safety,
+                            planner_result=planner_result,
+                        )
+                    adj_result = adj_result.model_copy(
+                        update={
+                            "proposals": (*_first.proposals, *adj_result.proposals),
+                            "writer_views": (
+                                *_first.writer_views,
+                                *adj_result.writer_views,
+                            ),
+                        }
+                    )
+                    fall_recorded = True
                 if triggers:
                     assert _scene is not None  # noqa: S101 — set with triggers
                     stop = next(
@@ -1900,6 +2001,7 @@ class OrchestratorService:
                                     is DiceHandling.PLAYER_ROLLS
                                 ),
                                 backend=_dice_svc,
+                                shared=self._fall_shared(story_id),
                             )
                         except Exception as exc:  # noqa: BLE001
                             _here = f"{exc}"
@@ -1940,7 +2042,22 @@ class OrchestratorService:
                     adj_result = stepped
                     focus_recorded = True
                 _fall_after_records = False
-                _flight_lost = False
+                _flight_lost = _fell_first
+                if (
+                    _first is not None
+                    and movement is not None
+                    and _shared_landing_held(
+                        _scene, movement, sheet, adj_result, judged=True
+                    )
+                ):
+                    return self._pipeline_error(
+                        intent_result,
+                        latency,
+                        turn_start,
+                        f"movement resolution failed: {_shared_landing_refused()}",
+                        input_safety_result=input_safety,
+                        planner_result=planner_result,
+                    )
                 if (
                     _scene is not None
                     and _scene.mover is not None
@@ -1979,6 +2096,11 @@ class OrchestratorService:
                                     _proposals,
                                 ),
                                 self._fall_shared(story_id),
+                            ),
+                            # ADR-015b: the fall names the mover as roller;
+                            # in a player-rolled story the die is theirs.
+                            own_die=(
+                                session_state.dice_handling is DiceHandling.PLAYER_ROLLS
                             ),
                         )
                     except Exception as exc:  # noqa: BLE001
@@ -2346,6 +2468,16 @@ class OrchestratorService:
                 self._spatial.stage_first(
                     session, _scene, turn_id=writer_turn_id, node_id=node_id
                 )
+                # #231 M2: a fall these records brought (the Sojourner made no
+                # move first) came after the creatures' moves were planned on
+                # the Turn's revision, so it follows them (as it follows the
+                # records), on the revision they stage.
+                _late = (
+                    movement is not None
+                    and bool(plans)
+                    and plans[0].scene.revision.revision == _scene.revision.revision
+                    and bool(self._spatial.updates_for(_scene, movement))
+                )
                 if movement is not None:
                     moved = _encounter_move(_scene, movement)
                     if moved is not None and not _edges_committed(
@@ -2354,6 +2486,7 @@ class OrchestratorService:
                         # No adjudication read the coordination this Turn:
                         # the move's spend commits alone (15b-48).
                         self._commit_move(session, story_id, moved, writer_turn_id)
+                if movement is not None and not _late:
                     self._spatial.stage(
                         session,
                         _scene,
@@ -2385,13 +2518,37 @@ class OrchestratorService:
                                 else None
                             ),
                         )
+                _planned: Revision | None = None
                 for plan in plans:
                     # Issue #211 M2b3c2: a move stopped for the Sojourner's
                     # Opportunity Attack is held by its sequence (15b-40).
+                    _planned = (
+                        self._spatial.stage(
+                            session,
+                            plan.scene,
+                            plan.outcome,
+                            turn_id=writer_turn_id,
+                            node_id=node_id,
+                            sequence_id=(
+                                adj_result.sequence.sequence_id
+                                if adj_result is not None
+                                and adj_result.sequence is not None
+                                else None
+                            ),
+                        )
+                        or _planned
+                    )
+                if _late:
+                    assert movement is not None  # noqa: S101 — _late checks it
+                    if _creature_doors(adj_result):
+                        # A readied door shuts as the mover enters: a fall
+                        # enters nothing, so none is owed; never drop one.
+                        raise RuntimeError("a fall can't shut a readied door")
+                    _on, _landing = _landing_on(_scene, _planned, movement)
                     self._spatial.stage(
                         session,
-                        plan.scene,
-                        plan.outcome,
+                        _on,
+                        _landing,
                         turn_id=writer_turn_id,
                         node_id=node_id,
                         sequence_id=(
@@ -4699,6 +4856,17 @@ class OrchestratorService:
             text = self._spatial.creature_moves_text((push_plan,))
             if text is not None:
                 ctx.pass_forward_ledger.add("rpg_creature_movement", text)
+        # #231 M2 (C31): a turn end this resume resolved, judged on the map
+        # the rest of its paused move leaves (shared_space.settle_resumed).
+        try:
+            adj_result = self._shared_ends(
+                story_id, delivery, adj_result, rest, creature_rest, withdrawn, pushed
+            )
+        except AdjudicationPassError as exc:
+            return failed(
+                "adjudication pass failed: "
+                f"{_told(exc, None, delivery.prepared.sheet)}"
+            )
         if delivery.due is not None:
             # Issue #211 M2b3: the Turn of a resumed move's later pause, a
             # delivery checkpoint (ADR-015b 15b-50). It narrates what resolved
@@ -4754,7 +4922,20 @@ class OrchestratorService:
                     ),
                 }
             )
-        if (
+        if delivery.narrate and delivery.fallen:
+            # #231 M2: the Turn that held the flier's fall, owed again (its
+            # narration failed): its landing, staged again with no die.
+            if self._spatial is None:
+                return failed("no spatial service is wired")
+            try:
+                relanded = self._held_landing(story_id, delivery, adj_result, legs)
+            except Exception as exc:  # noqa: BLE001
+                relanded = f"{exc}"
+            if isinstance(relanded, str):
+                return failed(f"movement resolution failed: {relanded}")
+            legs = relanded
+            movement, scene = _joined(legs), legs[0][0]
+        elif (
             delivery.continuation is not None
             and not delivery.landed
             and not delivery.narrate
@@ -4773,6 +4954,13 @@ class OrchestratorService:
             if fell is not None:
                 delivery, adj_result, legs = fell
                 movement, scene = _joined(legs), legs[0][0]
+        if legs and (
+            creature_rest is not None or withdrawn is not None or pushed is not None
+        ):
+            # #231 M2: a landing these falls added is staged with the legs,
+            # which such a write returns before; refused, never dropped (as
+            # the same pairs are refused above, before the fall).
+            return failed("a sequence paused a move and holds another creature's move")
         if delivery.award is not None and not delivery.checkpointed:
             # #231 M1 (ADR-015b): the paused Turn's GameMaster Heroic
             # Inspiration award, given after the sequence's last operation on
@@ -5076,6 +5264,64 @@ class OrchestratorService:
             feature=withdraw.move_feature(prepared.proposals[due[0]]),
         )
 
+    def _shared_ends(
+        self,
+        story_id: UUID,
+        delivery: Any,
+        adj_result: AdjudicationPassResult,
+        rest: _Rest,
+        creature_rest: _CreatureRest | None,
+        withdrawn: Any,
+        pushed: Any,
+    ) -> AdjudicationPassResult:
+        """*adj_result* with each turn end this resume resolved judged
+        (#231 M2, :func:`.rpg.shared_space.settle_resumed`) on the stored map
+        with the rest of the paused move (the Sojourner's, a creature's, a
+        Withdraw or a push) landed before the operations after it. Sharers
+        are the Turn's reads (the encounter's roster, admitted with the Turn
+        as on its first run); the announce Turn's preflight refused every end
+        that could refuse here. Raises ``AdjudicationRefusal``."""
+        from afterworlds.pipeline.rpg import shared_space, withdraw
+
+        records = adj_result.proposals
+        if self._spatial is None or not any(
+            shared_space.ends_turn(r) and not shared_space.judged(r) for r in records
+        ):
+            return adj_result
+        base = self._spatial.prepare(story_id, "")
+        if base is None:
+            return adj_result  # no map: the rule isn't read off the map
+        start = base.truth
+        if rest.legs and rest.movement is not None:
+            start = self._spatial.scene_after(rest.legs[0][0], rest.movement).truth
+        landed: list[tuple[int, Any]] = []
+        if creature_rest is not None and creature_rest.plan is not None:
+            landed.append((-1, creature_rest.plan))
+        if withdrawn is not None:
+            at = next(i for i, r in enumerate(records) if withdraw.withdrew(r))
+            landed.append((at, withdrawn))
+        if pushed is not None:
+            landed.append((pushed[0] - delivery.delivered, pushed[1]))
+        # #231 M2 (15b-56): the sizes remembered, and those the announce Turn
+        # determined, which its persisted proposals carry.
+        stored = delivery.prepared.coordination
+        known = shared_space.remembered(
+            [
+                *(() if stored is None else stored.document.sizes),
+                *(s for p in delivery.prepared.proposals for s in p.bystander_sizes),
+            ],
+            base.record.map_id,
+            start,
+        )
+        settled = shared_space.settle_resumed(
+            records,
+            lambda at: shared_space.moved(start, [x for x in landed if x[0] < at]),
+            delivery.prepared.sheet,
+            delivery.prepared.subjects,
+            known,
+        )
+        return adj_result.model_copy(update={"proposals": settled})
+
     def _push_rest(self, story_id: UUID, delivery: Any) -> Any:
         """The Retaliation push this resume delivers (#231 M2,
         :func:`.rpg.grapple_moves.push_rest`): ``(index, plan, grapple
@@ -5335,9 +5581,13 @@ class OrchestratorService:
             player_rolls=delivery.player_rolls,
             backend=self._rpg_dice_service,
             rolls=delivery.landing,
+            shared=self._fall_shared(story_id),
+            auras=self._fall_scan(story_id, scene, adj_result),
         )
         if fell is None and delivery.landing:
             return "the fall on the sequence's ledger no longer comes"
+        if isinstance(fell, _FallAsks):
+            return self._hold_fall(delivery, adj_result, legs, scene, fell)
         if fell is None or isinstance(fell, str):
             return fell
         record, view, lost, steps = fell
@@ -5370,6 +5620,139 @@ class OrchestratorService:
             ),
             (*legs[:-1], (scene, lost)),
         )
+
+    def _fall_scan(
+        self, story_id: UUID, scene: SceneTurn, adj_result: AdjudicationPassResult
+    ) -> Callable[[TurnCharacter, MoveOutcome], Any] | None:
+        """The aura scan before a resumed fall's Relentless Rage question
+        (CRD Issue 15d), on the map as its landing leaves it: the story it
+        read, or a refusal (``RpgAdjudicationPassService.fall_auras``)."""
+        service = self._rpg_adjudication_service
+        if service is None or self._spatial is None:
+            return None
+        spatial = self._spatial
+        read = adj_result.coordination
+
+        def scan(mover: TurnCharacter, lost: MoveOutcome) -> Any:
+            tokens = spatial.scene_after(scene, lost).truth.tokens
+            return service.fall_auras(
+                story_id,
+                mover,
+                tokens,
+                None if read is None else read.document,
+                adj_result.proposals,
+            )
+
+        return scan
+
+    def _hold_fall(
+        self,
+        delivery: Delivery,
+        adj_result: AdjudicationPassResult,
+        legs: tuple[tuple[SceneTurn, MoveOutcome], ...],
+        scene: SceneTurn,
+        asks: _FallAsks,
+    ) -> (
+        tuple[
+            Delivery,
+            AdjudicationPassResult,
+            tuple[tuple[SceneTurn, MoveOutcome], ...],
+        ]
+        | str
+    ):
+        """#231 M2 (ADR-015b 15b-50): the flier's fall at the final delivery
+        asks the Sojourner, so this Turn becomes a delivery checkpoint: the
+        fall is held on the sequence (:meth:`ActionResolutionService.hold_fall`,
+        before anything is narrated), and this Turn narrates what resolved
+        and the question, applies it and lands the flier. A later pause's Turn
+        already asks one question, so there the Turn refuses."""
+        from dataclasses import replace
+
+        from afterworlds.pipeline.rpg.falls import fall_stored
+
+        if delivery.checkpointed or delivery.paused is not None:
+            return _TWO_QUESTIONS
+        assert self._rpg_sequence_service is not None  # noqa: S101
+        revision, asked = self._rpg_sequence_service.hold_fall(
+            delivery.bundle.sequence_id,
+            delivery.revision,
+            fall_stored(asks.fall),
+            asks.steps,
+            asks.pause,
+            discovery=asks.scan,
+        )
+        return (
+            replace(
+                delivery,
+                revision=revision,
+                narrate=True,
+                fallen=True,
+                announcement=asked,
+            ),
+            adj_result.model_copy(
+                update={
+                    "writer_views": (*adj_result.writer_views, asked),
+                    "discovery": adj_result.discovery or asks.scan,
+                }
+            ),
+            (*legs[:-1], (scene, asks.landing)),
+        )
+
+    def _held_landing(
+        self,
+        story_id: UUID,
+        delivery: Delivery,
+        adj_result: AdjudicationPassResult,
+        legs: tuple[tuple[SceneTurn, MoveOutcome], ...],
+    ) -> tuple[tuple[SceneTurn, MoveOutcome], ...] | str:
+        """#231 M2: a retry of the Turn that held the flier's fall
+        (:meth:`_hold_fall`): the move walked as it walked, and the landing
+        staged again where it leaves the flier, with no die (the fall's is
+        the held sequence's), guarded as when it was held."""
+        from dataclasses import replace
+
+        from afterworlds.services.dnd5e_state.turn import with_effects
+
+        assert self._spatial is not None  # noqa: S101 — caller checks
+        if self._rpg_dice_service is None:
+            return "no dice service is wired"
+        if legs:
+            scene, movement = legs[-1][0], legs[-1][1]
+        else:
+            here = self._spatial.prepare(story_id, "")
+            if here is None:
+                return "the paused move's map is gone"
+            scene, movement = here, None
+        if scene.mover is None:
+            return "the held fall's mover is not on the map"
+        sheet = delivery.prepared.sheet
+        mine = _own_effects(sheet, adj_result)
+        after = with_effects(sheet, mine)
+        read = adj_result.coordination
+        lost = self._spatial.aloft_fall(
+            scene,
+            movement,
+            after,
+            _priced_mover(scene.mover, sheet, mine, scene.mover.profile.spent_ft),
+            _fall_guarded(
+                self._rpg_dice_service,
+                scene,
+                lambda: after,
+                lambda: (
+                    None if read is None else read.document,
+                    adj_result.proposals,
+                ),
+                self._fall_shared(story_id),
+            ),
+            own_die=True,
+        )
+        if isinstance(lost, str):
+            return lost
+        if lost is None or lost.fall is None:
+            return "the fall the sequence holds no longer comes"
+        if _shared_landing_held(scene, lost, sheet, adj_result):  # as when held
+            return _shared_landing_refused()
+        return (*legs[:-1], (scene, replace(lost, fall=None)))
 
     def _remainder(self, story_id: UUID, delivery: Any) -> _Rest | None:
         """The rest of the move a sequence paused (issue #211 M2b2,
@@ -6848,7 +7231,7 @@ class OrchestratorService:
         from datetime import UTC, datetime
 
         from afterworlds.models.dnd5e_state import SubjectReference
-        from afterworlds.pipeline.rpg import reactions
+        from afterworlds.pipeline.rpg import reactions, shared_space
         from afterworlds.pipeline.rpg.service import readied_action
         from afterworlds.services.dnd5e_state import coordination
 
@@ -6896,6 +7279,14 @@ class OrchestratorService:
                     document, encounters.findings(record.sunlight)
                 )
                 edges.append(event)
+            if record.bystander_sizes:
+                # #231 M2 (15b-56): the sizes the GameMaster determined for a
+                # turn's end, remembered for their tokens on that map.
+                document, remembered = coordination.remember_sizes(
+                    document, shared_space.findings(record)
+                )
+                if remembered is not None:
+                    edges.append(remembered)
             if record.encounter_event is not None:
                 document, event = encounters.apply(document, record.encounter_event)
                 edges.append(event)
@@ -8347,10 +8738,38 @@ def _moved(exc: Exception, failed: str = "movement resolution failed") -> str:
     return f"{failed}: [unsupported_capability] {MOVE_REFUSED}"
 
 
+def _landing_on(
+    scene: SceneTurn, staged: Revision | None, landing: MoveOutcome
+) -> tuple[SceneTurn, MoveOutcome]:
+    """#231 M2: a fall's *landing*, derived on *scene*'s revision, on the one
+    this Turn's transaction staged after it (*staged*: the creatures' moves;
+    ``None``: they staged nothing). Only that own revision is taken: the
+    mapper still stages on it alone (an outside write since is refused) and
+    checks each update again on its truth."""
+    from dataclasses import replace
+
+    from afterworlds.mapper.views import player_snapshot
+
+    if staged is None:
+        return scene, landing
+    on = replace(
+        scene,
+        revision=staged,
+        player=player_snapshot(staged.snapshot),
+        staged_first=(),
+        before=None,
+    )
+    moved = tuple(
+        u.model_copy(update={"base_revision": staged.revision}) for u in landing.updates
+    )
+    return on, replace(landing, updates=moved)
+
+
 def _shared_landing_refused() -> str:
-    """#231 M2: a fall held for an untyped shared landing, as the party reads
-    it. The creature there may be one they can't see, so it reads as any move
-    held on what the party can't see (15b-55); the precise reason is logged."""
+    """#231 M2: a fall held for a shared landing no turn end can judge
+    (:func:`_shared_landing_held`), as the party reads it. The creature there
+    may be one they can't see, so it reads as any move held on what the party
+    can't see (15b-55); the precise reason is logged."""
     from afterworlds.pipeline.rpg.spatial_turn import MOVE_REFUSED, SHARED_LANDING
 
     logger.warning("a fall was held: %s", SHARED_LANDING)
@@ -8599,7 +9018,10 @@ def _with_fall(
         rerolls.bind(dice, mover, {})
     except AdjudicationRefusal as exc:
         return f"the fall's damage could not be adjudicated: {exc}"
-    if fall.expression:
+    # #231 M2: a flight's fall left undrawn (the Sojourner's own die in a
+    # player-rolled story, ``aloft_fall(own_die=True)``) is requested by the
+    # operation itself, so it pauses for them as any die they own.
+    if fall.expression and fall.raw_rolls:
         dice.accept = AcceptedRoll(
             build_snapshot(
                 fall.expression,
@@ -8685,6 +9107,61 @@ def _with_fall(
     )
 
 
+def _fall_first(
+    spatial: Any,
+    scene: Any,
+    sheet: TurnCharacter,
+    dice: DiceService,
+    *,
+    read: Callable[[], Any],
+    gm_cheating: bool,
+    player_rolls: bool,
+    backend: DiceService,
+) -> tuple[MoveOutcome, AdjudicationPassResult | None] | str | None:
+    """#231 M2 R7: the Sojourner, aloft at the Turn's start on a flight
+    already lost (its cause predates the Turn), falls first, straight down,
+    its die on *dice* (the fall's guards, :func:`_fall_guarded`). The landed
+    move (its ``fall`` cleared) and the fall's record and view, judged on
+    the sheet as read, for the Turn to put before its operations. A fall
+    whose damage would ask the Sojourner (a reroll, Slow Fall, Relentless
+    Rage, or the Sojourner's own die in a player-rolled story, left undrawn)
+    comes back as the move with its fall, so the Turn records it as before
+    (:func:`_with_fall`, whose Hit Point pairing then holds). ``None`` when
+    it stays up; a refusal as :meth:`aloft_fall`'s."""
+    from dataclasses import replace
+
+    lost = spatial.aloft_fall(
+        scene, None, sheet, scene.mover, dice, own_die=player_rolls
+    )
+    if lost is None or isinstance(lost, str):
+        return lost
+    assert lost.fall is not None  # noqa: S101 — aloft_fall sets it
+    fell = _with_fall(
+        AdjudicationPassResult(
+            proposals=(),
+            writer_views=(),
+            # Slow Fall's Reaction, in an encounter, as the Turn commits it.
+            coordination=read() if lost.fall.encounter else None,
+        ),
+        lost,
+        scene.mover.roller,
+        sheet,
+        gm_cheating=gm_cheating,
+        player_rolls=player_rolls,
+        backend=backend,
+        # Scanned only before Relentless Rage's question, and a fall that
+        # asks is recorded by the Turn's own path, which scans it there.
+        auras=lambda _mover: None,
+    )
+    if isinstance(fell, str):
+        return fell
+    if fell.sequence is not None or any(r.reactions_taken for r in fell.proposals):
+        # Asked, or a Reaction taken (Slow Fall): the pass reads coordination
+        # as stored, so the Turn's own path records it, once, as before.
+        return lost, None
+    return replace(lost, fall=None), fell
+
+
 def _landed_fall(
     spatial: Any,
     scene: Any,
@@ -8695,6 +9172,7 @@ def _landed_fall(
     gm_cheating: bool,
     player_rolls: bool,
     backend: DiceService,
+    shared: Callable[[Any, Any], None] | None = None,
 ) -> tuple[AdjudicationPassResult, MoveOutcome] | str | None:
     """#231 M2 R7 at a paused move's announce Turn (ADR-015b 15b-50): the
     operations resolved before the pause (an Opportunity Attack's hit) leave
@@ -8724,7 +9202,11 @@ def _landed_fall(
         gm_cheating=gm_cheating,
         player_rolls=player_rolls,
         backend=backend,
+        shared=shared,
     )
+    if isinstance(fell, _FallAsks):
+        # The announce Turn's pause already asks one question.
+        return _TWO_QUESTIONS
     if fell is None or isinstance(fell, str):
         return fell
     record, view, lost, steps = fell
@@ -8752,7 +9234,7 @@ def _landed_fall(
 
 
 def _fall_aloft(
-    spatial: Any,
+    spatial: SpatialTurnService,
     scene: Any,
     movement: MoveOutcome | None,
     sheet: TurnCharacter,
@@ -8764,22 +9246,29 @@ def _fall_aloft(
     player_rolls: bool,
     backend: DiceService,
     rolls: tuple[Any, ...] = (),
-) -> tuple[Any, Any, MoveOutcome, list[Any]] | str | None:
+    shared: Callable[[Any, Any], None] | None = None,
+    auras: Callable[[TurnCharacter, MoveOutcome], Any] | None = None,
+) -> tuple[Any, Any, MoveOutcome, list[Any]] | _FallAsks | str | None:
     """#231 M2 R7 at a delivery of a paused move (ADR-015b 15b-50): the
     records this Turn narrates (*adj_result*) leave the flier aloft without
     flight where *movement* (or, with none, its place) leaves it, so it falls
     there as the sequence's operation *op*, its die drawn under that
     operation (*rolls*: those already on the ledger, served, never drawn
-    again). The record, its view, the move with the landing staged (``fall``
-    cleared) and the new steps. ``None`` when it stays up; a refusal (the
-    Turn rolls back) where the delivery can't carry the fall: a question its
-    damage or die would ask (Relentless Rage, Slow Fall, a reroll, the
-    Sojourner's own die), or rules it can't read."""
+    again; the Sojourner's own in a player-rolled story). The record, its
+    view, the move with the landing staged (``fall`` cleared) and the new
+    steps; or, where the fall asks a question (the Sojourner's die, a
+    reroll, Slow Fall, Relentless Rage), :class:`_FallAsks` for the caller
+    to hold or refuse. ``None`` when it stays up; a refusal (the Turn rolls
+    back) where it can't be decided. Before its die, the fall's guards
+    (:func:`_fall_guarded`: its protections, Slow Fall's Reaction, *shared*
+    landing traits) refuse as the ordinary Turn's do; *auras* scans, before
+    Relentless Rage's question, a save an aura could change (its result is
+    :attr:`_FallAsks.scan`)."""
     from dataclasses import replace
 
     from afterworlds.pipeline.rpg import rerolls
     from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
-    from afterworlds.pipeline.rpg.falls import fall_record
+    from afterworlds.pipeline.rpg.falls import fall_operation, relentless_asked
     from afterworlds.pipeline.rpg.models import PlayerInputRequired
     from afterworlds.pipeline.rpg.steps import SequenceDice
     from afterworlds.services.dnd5e_state.turn import with_effects
@@ -8796,35 +9285,47 @@ def _fall_aloft(
         rolls={op: list(rolls)} if rolls else {},
     )
     read = adj_result.coordination
+    document = read.document if read is not None else None
+    guard = _fall_guarded(
+        dice, scene, lambda: after, lambda: (document, adj_result.proposals), shared
+    )
+    lost: MoveOutcome | str | None = None
+    scan: Any = None
     try:
         rerolls.bind(dice, after, {})
         with dice.operation(op, False):
-            lost: MoveOutcome | str | None = spatial.aloft_fall(
+            lost = spatial.aloft_fall(
                 scene,
                 movement,
                 after,
                 _priced_mover(scene.mover, sheet, mine, scene.mover.profile.spent_ft),
-                dice,
+                guard,
+                own_die=True,  # drawn below, on the ledger, by its owner
             )
             if not isinstance(lost, MoveOutcome):
                 return lost
             assert lost.fall is not None  # noqa: S101 — aloft_fall sets it
-            record, view = fall_record(
+            if auras is not None and relentless_asked(lost.fall, after):
+                scan = auras(after, lost)
+            record, view = fall_operation(
                 lost.fall,
                 after,
+                dice,
                 gm_cheating=gm_cheating,
-                dice=dice,
-                coordination=(
-                    read.document if read is not None and lost.fall.encounter else None
-                ),
+                coordination=document if lost.fall.encounter else None,
                 records=adj_result.proposals,
             )
         record = rerolls.claim(record, dice, op)
         dice.unclaimed()
-    except PlayerInputRequired:
-        return (
-            "the fall at this pause asks a question (a die, a save or a "
-            "Reaction), and the pause already asks one"
+    except PlayerInputRequired as pause:
+        dice.unclaimed(paused=True)
+        assert isinstance(lost, MoveOutcome) and lost.fall is not None  # noqa: S101
+        # Its Prone waits on the answer (Slow Fall can leave no damage), so
+        # the landing is judged without it, as the ordinary Turn's is.
+        if _shared_landing_held(scene, lost, sheet, adj_result):
+            return _shared_landing_refused()
+        return _FallAsks(
+            lost.fall, pause, list(dice.new_steps), replace(lost, fall=None), scan
         )
     except AdjudicationRefusal as exc:
         return f"the fall's damage could not be adjudicated: {exc}"
@@ -8836,19 +9337,75 @@ def _fall_aloft(
     return record, view, replace(lost, fall=None), list(dice.new_steps)
 
 
+#: A fall's question at a pause that already asks one (#231 M2).
+_TWO_QUESTIONS = (
+    "the fall at this pause asks a question (a die, a save or a Reaction), and "
+    "the pause already asks one"
+)
+
+
+@dataclass(frozen=True)
+class _FallAsks:
+    """#231 M2: a flight's fall at a delivery that asks the Sojourner (its
+    die, a reroll, Slow Fall, Relentless Rage): the fall as staged (its die
+    undrawn), the pause, the steps drawn before it, the landing (``fall``
+    cleared) and the aura scan its save rests on (``None``: none)."""
+
+    fall: Any
+    pause: Any
+    steps: list[Any]
+    landing: MoveOutcome
+    scan: Any = None
+
+
 def _shared_landing_held(
     scene: Any,
     outcome: MoveOutcome,
     sheet: TurnCharacter,
     adj_result: AdjudicationPassResult,
+    *,
+    judged: bool = False,
 ) -> bool:
-    """#231 M2: a flight-loss fall whose landing would owe the untyped
-    end-of-turn Prone of ``playing-the-game.md:1015``
+    """#231 M2: a flight-loss fall whose landing would owe the end-of-turn
+    Prone of ``playing-the-game.md:1015`` where no turn end can judge it
     (:func:`.spatial_turn.shared_landing_owed`), judged on the sheet this
-    Turn's records, the fall's included, leave."""
+    Turn's records, the fall's included, leave.
+
+    Where the release types the rule (C31, :func:`.shared_space.read`) the
+    landing is left to the Sojourner's own turn end, which judges it on the
+    map as it then stands (moved clear or not), so nothing is held. The one
+    order not supported: the Sojourner's own end in these records after a
+    record that changed them (what may have brought the fall). The fall then
+    landed before that end, which was judged without it (the fall resolves
+    after the records), so held. An end before every such record (another
+    creature's turn knocks them down) leaves the landing to their next end.
+    *judged*: the fall came first, on the map the records resolved on."""
+    from afterworlds.pipeline.rpg import shared_space
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
     from afterworlds.pipeline.rpg.spatial_turn import shared_landing_owed
     from afterworlds.services.dnd5e_state.turn import with_effects
 
+    try:
+        shared_space.read(sheet.index)
+        typed = True
+    except AdjudicationRefusal:
+        typed = False
+    records = adj_result.proposals
+    ends = [
+        i
+        for i, r in enumerate(records)
+        if shared_space.ends_turn(r)
+        and r.turn_edge is not None
+        and r.turn_edge.subject.kind == "character"
+        and r.turn_edge.subject.subject_id == sheet.subject_id
+    ]
+    caused_before_end = bool(ends) and any(
+        e.subject_kind in (None, "character") and e.subject_id in (None, sheet.sheet_id)
+        for r in records[: ends[-1]]
+        for e in r.sheet_effects
+    )
+    if typed and (judged or not caused_before_end):
+        return False
     after = with_effects(sheet, _own_effects(sheet, adj_result))
     prone = any(
         c.condition.value == "prone" for c in after.stored.state.conditions or ()

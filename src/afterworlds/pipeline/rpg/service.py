@@ -45,9 +45,10 @@ from uuid import UUID, uuid4
 from pydantic import ValidationError
 
 from afterworlds.entitlement.enums import PipelinePassId
-from afterworlds.ingestion.mechanical.representation import ConditionKind
+from afterworlds.ingestion.mechanical.representation import ConditionKind, CreatureSize
 from afterworlds.mapper import coords
 from afterworlds.mapper.models import Token
+from afterworlds.mapper.views import STORY_REF
 from afterworlds.models.context import AssembledContext
 from afterworlds.models.dnd5e_state import (
     Encounter,
@@ -60,6 +61,7 @@ from afterworlds.models.dnd5e_state import (
 from afterworlds.models.enums import DiceHandling, RollVisibility
 from afterworlds.models.rpg import (
     AdjudicationProposalOutput,
+    BystanderSize,
     CompanionAdvanceProposal,
     CompanionBindProposal,
     CompanionReleaseProposal,
@@ -124,6 +126,7 @@ from afterworlds.pipeline.rpg import (
     reactions,
     rerolls,
     retaliation,
+    shared_space,
     specialty,
     split,
     troll_limbs,
@@ -134,6 +137,8 @@ from afterworlds.pipeline.rpg.caller import (
     DECIDE_REACTION_TOOL_NAME,
     DECIDE_REACTION_TOOL_SPEC,
     DETERMINE_REDUCTION_TOOL_NAME,
+    DETERMINE_SIZES_TOOL_NAME,
+    DETERMINE_SIZES_TOOL_SPEC,
     DETERMINE_SUNLIGHT_TOOL_NAME,
     DETERMINE_SUNLIGHT_TOOL_SPEC,
     PRODUCE_ADJUDICATION_PROPOSALS_TOOL_NAME,
@@ -1684,6 +1689,13 @@ def _can_continue(mover: TurnCharacter) -> bool:
     return limited is not None and cut is not None and limited.walk_ft > cut
 
 
+def _grounds(mover: TurnCharacter) -> bool:
+    """#231 M2: whether *mover*, aloft, now falls (:func:`.spatial_turn.grounds`)."""
+    from afterworlds.pipeline.rpg.spatial_turn import grounds
+
+    return grounds(mover)
+
+
 def _keep_going(
     dice_service: DiceService,
     proposal: RollProposal,
@@ -2080,6 +2092,11 @@ _SUNLIGHT_TOOL_DEF = ProviderToolDefinition(
     name=DETERMINE_SUNLIGHT_TOOL_NAME,
     description=DETERMINE_SUNLIGHT_TOOL_SPEC["description"],
     input_schema=DETERMINE_SUNLIGHT_TOOL_SPEC["input_schema"],
+)
+_SIZES_TOOL_DEF = ProviderToolDefinition(
+    name=DETERMINE_SIZES_TOOL_NAME,
+    description=DETERMINE_SIZES_TOOL_SPEC["description"],
+    input_schema=DETERMINE_SIZES_TOOL_SPEC["input_schema"],
 )
 _REACTION_TOOL_DEF = ProviderToolDefinition(
     name=DECIDE_REACTION_TOOL_NAME,
@@ -3166,6 +3183,10 @@ class RpgAdjudicationPassService:
         species_traits.refuse_on_map(proposals, map_flight)
         # #231 M2 gear: a map scene's areas are the mapper's (none held yet).
         hazards.refuse_on_map(proposals, map_flight is not None)
+        # #231 M2 (15b-56): code-owned, before anything is read.
+        proposals = self._name_bystanders(
+            story_id, proposals, getattr(creature_moves, "base", None)
+        )
         prepared = self.prepare_turn(
             story_id,
             sheet,
@@ -3308,6 +3329,65 @@ class RpgAdjudicationPassService:
         usage = usage.model_copy(
             update={"creature_moves": tuple(prepared.moves[i] for i in moved_at)}
         )
+        # #231 M2 (C31): each turn end judged on the map the Turn leaves then.
+        shared = (
+            None
+            if base is None
+            else shared_space.Scene(base.truth, prepared.moves, pushes, withdraws)
+        )
+        if (
+            base is not None
+            and shared is not None
+            and any(p.operation == "end_turn" for p in prepared.proposals)
+        ):
+            # Before any die and any durable pause: what could only refuse
+            # later, a resume included, refuses now.
+            pause_at = (
+                0
+                if triggers
+                else (
+                    grapple_moves.first_pause(
+                        prepared.proposals,
+                        sheet,
+                        prepared.subjects,
+                        prepared.answering,
+                        self._adapter,
+                        session_state.dice_handling is DiceHandling.PLAYER_ROLLS,
+                        _resolver_of,
+                    )
+                    if sequences
+                    else None
+                )
+            )
+            hero_token = None if base.mover is None else base.mover.profile.token_id
+            stops = tuple(
+                (hero_token, t.square) for t in triggers if hero_token is not None
+            )
+            # #231 M2 (15b-56, Owner decision A): a size nothing typed settles
+            # is the GameMaster's, asked for privately before any die.
+            shared, usage = self._sizes_determined(
+                prepared,
+                shared,
+                base.record.map_id,
+                sheet,
+                request,
+                provider,
+                usage,
+                pause_at=pause_at,
+                stops=stops,
+            )
+            shared_space.preflight(
+                shared,
+                prepared.proposals,
+                sheet,
+                prepared.subjects,
+                pause_at=pause_at,
+                stops=stops,
+            )
+        # An interrupted move's Turn isn't judged in its first run: where the
+        # move stops is known only as its Reactions resolve. A stop that asks
+        # the Sojourner pauses, and its resume judges the end with the rest
+        # landed (orchestrator ``_shared_ends``).
         if triggers:
             return finished(
                 self._interrupted(
@@ -3319,12 +3399,17 @@ class RpgAdjudicationPassService:
                     sequences,
                     frozenset(t.trigger_id for t in triggers if t.last),
                     frozenset(t.trigger_id for t in triggers if t.bars),
+                    frozenset(t.trigger_id for t in triggers if t.aloft),
                 )
             )
         if not sequences:
             records: list[ResolvedAdjudicationRecord] = []
             views = self.resolve_turn(
-                prepared, session_state.gm_cheating, dice_service, records
+                prepared,
+                session_state.gm_cheating,
+                dice_service,
+                records,
+                shared=shared,
             )
             return finished(
                 usage.model_copy(
@@ -3366,7 +3451,11 @@ class RpgAdjudicationPassService:
             while True:
                 try:
                     return self.resolve_turn(
-                        prepared, session_state.gm_cheating, dice, records
+                        prepared,
+                        session_state.gm_cheating,
+                        dice,
+                        records,
+                        shared=shared,
                     )
                 except GameMasterDecisionRequired as need:
                     snapshot, op, index = need.decision
@@ -3731,6 +3820,165 @@ class RpgAdjudicationPassService:
                 f"Sunlight clarification failed schema validation: {exc}"
             ) from exc
 
+    def _sizes_determined(
+        self,
+        prepared: PreparedTurn,
+        scene: shared_space.Scene,
+        map_id: UUID,
+        sheet: TurnCharacter,
+        request: ProviderCallRequest,
+        provider: ProviderAdapter,
+        usage: AdjudicationPassResult,
+        *,
+        pause_at: int | None,
+        stops: tuple[tuple[str, Any], ...],
+    ) -> tuple[shared_space.Scene, AdjudicationPassResult]:
+        """*scene* knowing the sizes the GameMaster determined, and *usage*
+        with what asking cost (#231 M2, ADR-015b 15b-56; Owner decision A of
+        1 January 2027: "Have the GM privately establish and remember the
+        bystander's size when needed").
+
+        The story's coordination remembers each size determined before, for
+        its token on this map while the token keeps its ref. Where a turn's
+        end in a shared space still turns on a size nothing typed settles (a
+        story-placed token's, or a stat block's choice of printed sizes,
+        :func:`.shared_space.to_determine`), the GameMaster is asked once,
+        privately, before any die and on the context it just read, for
+        those tokens alone; never the Sojourner. Each answer is carried on
+        the ``end_turn`` it decides, with the map and ref code-owned, so a
+        sequence that pauses this Turn resumes on it with no second
+        question, and the Turn's commit remembers it. An answer that is
+        absent, malformed, for a token not asked, twice for one, or outside
+        the sizes listed is the pass's typed failure, naming no token. A
+        refused Turn commits nothing: the next one asks again."""
+        document = prepared.coordination.document if prepared.coordination else None
+        before = () if document is None else document.sizes
+        scene = replace(
+            scene, known=shared_space.remembered(before, map_id, scene.base)
+        )
+        asks = shared_space.to_determine(
+            scene,
+            prepared.proposals,
+            sheet,
+            prepared.subjects,
+            pause_at=pause_at,
+            stops=stops,
+        )
+        if not asks:
+            return scene, usage
+        tokens = {t: a for per in asks.values() for t, a in per.items()}
+        listed = [
+            {
+                "token": token_id,
+                "label": "" if (t := scene.base.token(token_id)) is None else t.label,
+                "placed_by": (
+                    "story" if ref.startswith(STORY_REF) else "stat block instance"
+                ),
+                "sizes": [s.value for s in sizes],
+            }
+            for token_id, (ref, sizes) in sorted(tokens.items())
+        ]
+        answers, usage = self._ask_sizes(request, provider, listed, usage)
+        given = {a.token: a for a in answers}
+        if len(given) != len(answers) or given.keys() != tokens.keys():
+            raise AdjudicationPassError(
+                "Size clarification did not answer each listed token exactly once"
+            )
+        if any(CreatureSize(a.size) not in tokens[a.token][1] for a in answers):
+            raise AdjudicationPassError(
+                "Size clarification gave a size not listed for its token"
+            )
+        for index, per in asks.items():
+            prepared.proposals[index] = prepared.proposals[index].model_copy(
+                update={
+                    "bystander_sizes": tuple(
+                        given[t].model_copy(update={"map_id": map_id, "ref": ref})
+                        for t, (ref, _) in sorted(per.items())
+                    )
+                }
+            )
+        stated = [s for p in prepared.proposals for s in p.bystander_sizes]
+        return (
+            replace(
+                scene,
+                known=shared_space.remembered([*before, *stated], map_id, scene.base),
+            ),
+            usage,
+        )
+
+    @staticmethod
+    def _ask_sizes(
+        request: ProviderCallRequest,
+        provider: ProviderAdapter,
+        listed: list[dict[str, Any]],
+        usage: AdjudicationPassResult,
+    ) -> tuple[list[BystanderSize], AdjudicationPassResult]:
+        """The GameMaster's one private clarification of *listed* tokens'
+        sizes, and *usage* with this call's tokens and latency added. A
+        provider failure or refusal, a missing tool block and an ill-formed
+        answer are each the pass's typed failure; what it logs and raises
+        names no token, size or basis."""
+        clarification = request.model_copy(
+            update={
+                "rendered_blocks": [
+                    *request.rendered_blocks,
+                    RenderedBlock(
+                        text=(
+                            "[Size clarification] A turn in your proposal ends "
+                            "where these creatures on the map may share its "
+                            "space, and whether it ends Prone turns on their "
+                            "size, which nothing recorded settles:\n"
+                            f"{json.dumps(listed, sort_keys=True)}\n"
+                            "State each one's size from what the story has "
+                            "already established about it (its kind, how it "
+                            "was described), choosing only among the sizes "
+                            "listed with it, with the basis you relied on. "
+                            "The size is remembered for that creature on this "
+                            "map, and the engine applies the rule. This is "
+                            "private: do not ask the Sojourner or mention it."
+                        )
+                    ),
+                ],
+                "tool_definitions": [_SIZES_TOOL_DEF],
+                "forced_tool_name": DETERMINE_SIZES_TOOL_NAME,
+                "max_output_tokens": ADJUDICATION_CLARIFICATION_MAX_TOKENS,
+            }
+        )
+        try:
+            result = provider.call(clarification)
+        except ProviderRefusalError:
+            raise
+        except Exception as exc:
+            raise AdjudicationPassError(
+                f"Adjudication provider call failed: {type(exc).__name__}"
+            ) from exc
+        _refuse_cut_off(result)
+        usage = _summed(usage, result)
+        part = next(
+            (
+                part
+                for part in result.content_parts
+                if isinstance(part, ProviderToolCallPart)
+                and part.tool_name == DETERMINE_SIZES_TOOL_NAME
+            ),
+            None,
+        )
+        if part is None:
+            raise AdjudicationPassError("Size clarification missing tool-use block")
+        answer = part.tool_input.get("sizes")
+        if not isinstance(answer, list):
+            raise AdjudicationPassError("Size clarification failed schema validation")
+        try:
+            return [BystanderSize.model_validate(raw) for raw in answer], usage
+        except ValidationError as exc:
+            logger.warning(
+                "Size clarification failed BystanderSize validation: errors=%d",
+                exc.error_count(),
+            )
+            raise AdjudicationPassError(
+                "Size clarification failed schema validation"
+            ) from None
+
     @staticmethod
     def _ask_choice(
         request: ProviderCallRequest,
@@ -4024,9 +4272,11 @@ class RpgAdjudicationPassService:
         sequences: bool,
         ends: frozenset[str] = frozenset(),
         barring: frozenset[str] = frozenset(),
+        aloft: frozenset[str] = frozenset(),
     ) -> AdjudicationPassResult:
         """A Turn whose move triggered Opportunity Attacks, or a creature's
-        readied attack (issue #211 M2c).
+        readied attack (issue #211 M2c). *aloft*: the triggers whose
+        interruption point the mover's flight reaches aloft (#231 M2).
 
         Its Reaction decisions resolve in trigger order with creature dice.
         Two things can pause it for the Sojourner (issue #211 M2b2): an
@@ -4060,6 +4310,7 @@ class RpgAdjudicationPassService:
                 records,
                 ends=ends,
                 barring=barring,
+                aloft=aloft,
             )
         except PlayerInputRequired as pause:
             assert isinstance(dice, SequenceDice)  # only a sequence pauses
@@ -4189,6 +4440,7 @@ class RpgAdjudicationPassService:
         self._load_blessing_holders(story_id, sheet, proposals, subjects)
         self._load_shared_holders(story_id, proposals, subjects)
         self._load_limb_holders(story_id, proposals, subjects)
+        self._load_sharers(story_id, sheet, proposals, subjects, coordination)
         standing = coordination.document.encounter if coordination else None
         # CRD Issue 15d: no roll reads the encounter's sunlight finding
         # unasked. Each operation carries the GameMaster's determination for
@@ -4431,9 +4683,12 @@ class RpgAdjudicationPassService:
             # Its preflight judged the drop to 0 on the Turn's Hit Points: a
             # later one is judged on what the earlier ones' bounds can leave
             # (#231 M1), and refused only when they could already drop it.
-            orcs = self._adapter.relentless_targets(
-                proposal, *_resolver_of(proposal, sheet, subjects)
-            )
+            # #231 M2 G1: read as the preflight below reads it, so a companion
+            # no GameMaster can be asked for (an interrupted move) is summed.
+            with deciding(decisions and not interrupted):
+                orcs = self._adapter.relentless_targets(
+                    proposal, *_resolver_of(proposal, sheet, subjects)
+                )
             lowered: list[tuple[tuple[str, str], str, int]] = []
             for key in sorted(orcs & damaged):
                 hp = (
@@ -4735,9 +4990,14 @@ class RpgAdjudicationPassService:
         ends: frozenset[str] = frozenset(),
         barring: frozenset[str] = frozenset(),
         unpushable: Mapping[int, str] | None = None,
+        aloft: frozenset[str] = frozenset(),
+        shared: shared_space.Scene | None = None,
     ) -> list[WriterAdjudicationView]:
         """Resolve the prepared operations in order; return their Writer
-        views. *unpushable*: the Retaliation ways whose push couldn't be made
+        views. *shared*: the Turn's map (first run), on which each
+        ``end_turn`` judges ending a turn in another creature's space
+        (:mod:`.shared_space`); a resume judges it where the rest of its move
+        is planned. *unpushable*: the Retaliation ways whose push couldn't be made
         as the Turn paused (``SequenceStart.unpushable``); one chosen is
         refused before its die. *records* holds what is already resolved:
         those operations are folded from their records, never resolved
@@ -4757,7 +5017,11 @@ class RpgAdjudicationPassService:
         nothing is left to keep going along, so a hit there asks nothing
         (ADR-015b 15b-45). *barring* are a creature's readied doors that
         stand across the rest of the route (M2c): shut, the door changes the
-        move as a hit would, and the record says so."""
+        move as a hit would, and the record says so. *aloft* are the triggers
+        the mover's flight meets aloft (#231 M2): a hit there that leaves it
+        unable to stay up (:func:`.spatial_turn.grounds`) drops it, and the
+        rest of the flight lapses, so the move ends there with its fall and
+        asks nothing (15b-45: no route left)."""
         proposals, sheet = prepared.proposals, prepared.sheet
         subjects, openers = prepared.subjects, prepared.openers
         coordination = prepared.coordination
@@ -4925,6 +5189,30 @@ class RpgAdjudicationPassService:
                     prepared.answering.get(index, ()),
                 )
                 record = _addressed(record, acting, current)
+                if (
+                    not skipped
+                    and proposal.bystander_sizes
+                    and shared_space.ends_turn(record)
+                ):
+                    # #231 M2 (15b-56): the sizes determined for this end,
+                    # remembered with the Turn that resolves it.
+                    record = record.model_copy(
+                        update={"bystander_sizes": proposal.bystander_sizes}
+                    )
+                if (
+                    shared is not None
+                    and not skipped
+                    and shared_space.ends_turn(record)
+                ):
+                    # #231 M2 (C31): after the edge's expiry and repeat saves,
+                    # on the map the operations before it leave.
+                    record = shared_space.settle(
+                        record,
+                        shared.truth_at(index, records),
+                        current,
+                        current_subjects,
+                        known=shared.known,
+                    )
                 if (
                     not skipped
                     and reactions.is_gm_answer(proposal)
@@ -5133,6 +5421,7 @@ class RpgAdjudicationPassService:
                 and reactions.stopped_by(records[:index], mover, frozenset(kept), ends)
                 is None
                 and _can_continue(current)
+                and not (proposal.reaction_to in aloft and _grounds(current))
                 and _keep_going(dice_service, proposal, index, current, operation)
             ):
                 kept.add(index)
@@ -6319,6 +6608,88 @@ class RpgAdjudicationPassService:
             return
         for creature in self._shared_holders(story_id):
             subjects.setdefault(("creature", str(creature.subject_id)), creature)
+
+    def _name_bystanders(
+        self, story_id: UUID, proposals: list[RollProposal], base: Any
+    ) -> list[RollProposal]:
+        """*proposals* with each ``end_turn`` naming the story's creature and
+        character instances standing on the Turn's map (*base*, a scene
+        Turn; ``None``: no map) as its ``bystanders`` (#231 M2, ADR-015b
+        15b-56): any of them may share the space the turn ends in, in the
+        fight's order or not, and its own size and life decide the Prone.
+        Code-owned and set before anything is read: a model's
+        ``bystanders`` and ``bystander_sizes`` are discarded (sizes are
+        asked for on demand, :meth:`_sizes_determined`). A token whose ref
+        names no instance of the story is not named: it stays unknown and
+        refuses where it matters. Kept with the Turn's proposals, so a
+        resumed sequence reads the same ones."""
+        if not any(p.operation == "end_turn" for p in proposals):
+            return proposals
+        named: list[SubjectRef] = []
+        for token in () if base is None else base.truth.tokens:
+            kind, _, sid = token.ref.partition(":")
+            if kind not in ("creature", "character"):
+                continue
+            try:
+                ref = SubjectRef(kind=kind, subject_id=UUID(sid))
+            except ValueError:
+                continue
+            if ref not in named and self._exists(story_id, ref):
+                named.append(ref)
+        return [
+            (
+                p.model_copy(update={"bystanders": tuple(named), "bystander_sizes": ()})
+                if p.operation == "end_turn"
+                else p
+            )
+            for p in proposals
+        ]
+
+    def _load_sharers(
+        self,
+        story_id: UUID,
+        sheet: TurnCharacter,
+        proposals: list[RollProposal],
+        subjects: dict[tuple[str, str], TurnSubject],
+        coordination: StoredCoordination | None,
+    ) -> None:
+        """Add every combatant of the encounter's recorded order, and each
+        ``end_turn``'s ``bystanders`` (the other instances on the Turn's map,
+        :meth:`_name_bystanders`), when the Turn ends a turn (#231 M2,
+        :mod:`.shared_space`): any of them may share the space the turn ends
+        in, and its size or death decides the Prone. Read like any other
+        subject, from the coordination and the proposals alone (no map), so
+        a first run and its resume read the same ones and each revision is
+        rechecked at commit. One that can't be read fails closed, unnamed,
+        before any die (as the other holders): skipped, a resume that could
+        read it would find its reads changed and never get past them."""
+        encounter = coordination.document.encounter if coordination else None
+        ends = [p for p in proposals if p.operation == "end_turn"]
+        if self._subject_loader is None or not ends:
+            return
+        candidates = [
+            *(
+                SubjectRef(
+                    kind=e.subject.kind,  # type: ignore[arg-type]
+                    subject_id=e.subject.subject_id,
+                )
+                for e in (() if encounter is None else encounter.order)
+            ),
+            *(ref for p in ends for ref in p.bystanders),
+        ]
+        for candidate in candidates:
+            key = (candidate.kind, str(candidate.subject_id))
+            if key == ("character", str(sheet.subject_id)) or key in subjects:
+                continue
+            try:
+                found = self._subject_loader(story_id, candidate)
+            except Exception as exc:  # noqa: BLE001 - fail closed, unnamed
+                raise AdjudicationRefusal(
+                    RefusalKind.MISSING_STATE,
+                    "a combatant could not be read, so whether a turn's end in "
+                    "a shared space leaves it Prone is unknown",
+                ) from exc
+            subjects[key] = found
 
     def _load_limb_holders(
         self,

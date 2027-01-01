@@ -1,5 +1,5 @@
-inventory sha256:aaf30becb9ef  oracle srd-5-2-1-corpus-8781d4e0-a3b-c30.json sha256:b3f831e140b9
-binding adapter 15b-d20-34 manifest 15b-manifest-25 projection 47a65e5a-ddde-50d2-9429-46f00ee1d200
+inventory sha256:9cd0d582ead0  oracle srd-5-2-1-corpus-8781d4e0-a3b-c31.json sha256:5c662d236625
+binding adapter 15b-d20-35 manifest 15b-manifest-25 projection 89a0913e-2c1d-5c0c-a9ad-f3fdb9884120
 identities: oracle 1847+3956=5803, inventory rows 5803, errors 0
 tags {'M1': 430, 'M2': 1960, 'M3': 1141, 'M4': 2272}  dispositions {'guarded_refusal': 72, 'open': 5731}
 
@@ -19,7 +19,7 @@ M2 work areas (scope M2 or split): rows | evidence guard / linked-open / cert-in
   class.ranger             27 |   0 /   2 /   0 /  10 /  15 |   2 |   0
   class.ranger.casting      1 |   0 /   0 /   0 /   1 /   0 |   0 |   0
   class.rogue              38 |   0 /   5 /   0 /  12 /  21 |   3 |   0
-  combat                  128 |   0 /   0 /  42 /   9 /  77 |   0 |   0
+  combat                  128 |   0 /   1 /  41 /   9 /  77 |   0 |   0
   conditions               68 |   0 /   1 /  49 /   5 /  13 |   0 |   0
   creature-stat-block      54 |   1 /   1 /   1 /   1 /  50 |   0 |   0
   d20                      81 |   2 /   2 /  29 /   8 /  40 |   0 |   0
@@ -37,7 +37,7 @@ M2 work areas (scope M2 or split): rows | evidence guard / linked-open / cert-in
   senses-light             30 |   0 /   0 /   9 /   9 /  12 |   0 |   0
   tools                    47 |   0 /   0 /  26 /   1 /  20 |   0 |   0
   weapons-armor           164 |   0 /   0 /  87 /  20 /  57 |   0 |   0
-  TOTAL                  1287 |  28 /  64 / 305 / 178 / 712 |  20 |   1
+  TOTAL                  1287 |  28 /  65 / 304 / 178 / 712 |  20 |   1
 
 M2-tagged rows out of M2 scope, by target and area:
   out:M3   areas                        8

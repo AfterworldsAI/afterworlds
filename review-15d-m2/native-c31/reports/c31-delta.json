@@ -1,0 +1,147 @@
+{
+ "c30_sha256": "b3f831e140b9fbfb6324bf2d0507313490f7135f147e7a8b89bc12e07817a848",
+ "checks": {
+  "acceptance_batch": {
+   "anchor": {
+    "batch_id": "combat-damage-breaking",
+    "proposal_identity": "f7609a218a2c481c35ad3937d134f1d8e98a184dc1255e829759fe2e7df35cd8",
+    "schema_hash": "8c448039678479f9790a9a3170cbc611a6dd44ca9c152c18dd0ff7aaa9d8ba77",
+    "schema_version": "5d-representation-schema-43"
+   },
+   "rule": "SIMULATION ONLY - CRD Issue 15d C31 native preview; not an Owner acceptance or authorization"
+  },
+  "acceptance_moved": {
+   "batches": [
+    "combat-damage-breaking"
+   ],
+   "records": [
+    "combat-damage-breaking"
+   ],
+   "review_unit_records": [
+    "combat-damage-breaking"
+   ],
+   "schema_anchors": [
+    "combat-damage-breaking"
+   ]
+  },
+  "component": {
+   "after": {
+    "applies_when": {
+     "any_of": [],
+     "comparison": null,
+     "kind": "ends_turn_in_occupied_space",
+     "negated": false,
+     "phase": null,
+     "quantity": null,
+     "trigger": null,
+     "value": null
+    },
+    "fact_qualifiers": [
+     {
+      "applies_when": {
+       "any_of": [
+        {
+         "at_least": null,
+         "at_most": null,
+         "category": "tiny",
+         "measured": "subject",
+         "reference": null,
+         "relation": null
+        },
+        {
+         "at_least": 1,
+         "at_most": null,
+         "category": null,
+         "measured": "subject",
+         "reference": "counterpart",
+         "relation": "larger"
+        }
+       ],
+       "comparison": null,
+       "kind": "size_comparison",
+       "negated": true,
+       "phase": null,
+       "quantity": null,
+       "trigger": null,
+       "value": null
+      },
+      "fact_key": "e756f5850569798d",
+      "option_key": ""
+     }
+    ],
+    "facts": [
+     {
+      "condition": "prone",
+      "effect": "applies",
+      "family": "condition_effect"
+     }
+    ],
+    "handling": "mixed",
+    "irreducibility_reason_code": null,
+    "options": [],
+    "prose_retention_reason_code": "no_identified_structured_use",
+    "record_key": "play.combat",
+    "semantic_key": "ending_in_occupied_space"
+   },
+   "before": {
+    "applies_when": null,
+    "fact_qualifiers": [],
+    "facts": [
+     {
+      "condition": "prone",
+      "effect": "applies",
+      "family": "condition_effect"
+     }
+    ],
+    "handling": "mixed",
+    "irreducibility_reason_code": null,
+    "options": [],
+    "prose_retention_reason_code": "no_identified_structured_use",
+    "record_key": "play.combat",
+    "semantic_key": "ending_in_occupied_space"
+   },
+   "claim_added": {
+    "role": "contextual",
+    "span_id": "6db8d972-cebb-5d14-b32c-c305d0faaa02",
+    "target_key": [
+     "play.combat",
+     "ending_in_occupied_space",
+     "e756f5850569798d",
+     ""
+    ],
+    "target_kind": "fact_qualifier"
+   }
+  },
+  "enum_delta": {
+   "ApplicabilityKind": [
+    "ends_turn_in_occupied_space"
+   ]
+  },
+  "schema": {
+   "c30": {
+    "hash": "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177",
+    "version": "5d-representation-schema-42"
+   },
+   "c31": {
+    "hash": "8c448039678479f9790a9a3170cbc611a6dd44ca9c152c18dd0ff7aaa9d8ba77",
+    "version": "5d-representation-schema-43"
+   }
+  },
+  "schema_keys_moved": [
+   "hash",
+   "version"
+  ],
+  "srd": {
+   "line": 1015,
+   "sentence": "If you somehow end a turn in a space with another creature, you have the Prone condition (see \"Rules Glossary\") unless you are Tiny or are of a larger size than the other creature."
+  },
+  "top_level_moved": [
+   "acceptance",
+   "representation",
+   "representation_schema"
+  ]
+ },
+ "preview_sha256": "bc3edacda9c69a0332ccaec635304339fc2f05ea06c6ce621495e089523013e2",
+ "result": "all checks passed",
+ "review_only": "not an acceptance, recording, publication or activation"
+}

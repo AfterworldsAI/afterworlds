@@ -161,6 +161,8 @@ __all__ = [
     "SCHEMA_41_VERSION",
     "SCHEMA_42_HASH",
     "SCHEMA_42_VERSION",
+    "SCHEMA_43_HASH",
+    "SCHEMA_43_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -258,6 +260,8 @@ SCHEMA_41_VERSION = "5d-representation-schema-41"
 SCHEMA_41_HASH = "6dd5c8e09ee746ad28869393c2671a42b2c93db4108d6c8a60d579a94448f7b7"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_42_VERSION = "5d-representation-schema-42"
 SCHEMA_42_HASH = "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_43_VERSION = "5d-representation-schema-43"
+SCHEMA_43_HASH = "8c448039678479f9790a9a3170cbc611a6dd44ca9c152c18dd0ff7aaa9d8ba77"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1416,6 +1420,26 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "under both contracts, which verify_lift proves element by "
             "element rather than asserting. The policy contract does not "
             "move with it."
+        ),
+    ),
+    (SCHEMA_42_VERSION, SCHEMA_42_HASH): SchemaLift(
+        lift_id="5d-lift-schema-42-to-43",
+        from_version=SCHEMA_42_VERSION,
+        from_hash=SCHEMA_42_HASH,
+        to_version=SCHEMA_43_VERSION,
+        to_hash=SCHEMA_43_HASH,
+        rationale=(
+            "Schema 43 (CRD Issue 15d C31, #231 M2, ending a turn in another "
+            "creature's space) admits one member on the accepted "
+            "ApplicabilityKind vocabulary (ends_turn_in_occupied_space), which "
+            "establishes its component's counterpart; the introduction "
+            "manifest enumerates it with its whole vocabulary. No accepted "
+            "component states the member, so every accepted payload -- and "
+            "its fact key and provenance coordinate -- is byte-identical under "
+            "both contracts, which verify_lift proves element by element "
+            "rather than asserting. A schema-42 declaration carrying it is "
+            "refused, never flattened. It adds no family, field, value object "
+            "or component key, and the policy contract does not move with it."
         ),
     ),
 }

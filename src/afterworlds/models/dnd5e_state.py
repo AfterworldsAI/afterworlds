@@ -1270,6 +1270,22 @@ class SunlightFinding(_Model):
     basis: str = Field(min_length=1, max_length=400)
 
 
+class SizeFinding(_Model):
+    """A map token's size as the GameMaster privately determined it, on
+    demand, where a turn's end in a shared space turned on it (CRD Issue
+    15d, #231 M2; Owner decision A, 1 January 2027; ADR-015b 15b-56): a
+    story-placed token, or an instance printing more than one size. Scoped
+    to the token on its map while it keeps ``ref`` (bound to an instance,
+    the instance's own size governs). Once remembered it never changes.
+    ``basis`` is backend and GameMaster only."""
+
+    map_id: UUID
+    token: str = Field(min_length=1)
+    ref: str = Field(min_length=1)
+    size: CreatureSize
+    basis: str = Field(min_length=1, max_length=400)
+
+
 class ReactionSpent(_Model):
     """A Reaction a combatant took (ADR-015b 15b-42, 15b-48): spent until the
     start of its own next turn (``glossary.reaction`` › ``reaction``).
@@ -1490,7 +1506,9 @@ class TurnCoordination(_Model):
     starting and ending an encounter) and the movement a delivered Turn
     spends. Outside an encounter nothing schedules whose turn is next; inside
     one, a turn begins only for the next combatant in the recorded order.
-    Holds no hit points, conditions, effects or pending state.
+    Holds no hit points, conditions, effects or pending state. ``sizes``
+    holds the map tokens' sizes the GameMaster determined (#231 M2,
+    :class:`SizeFinding`), in or out of a fight.
     """
 
     active: ActiveTurn | None = None
@@ -1499,6 +1517,16 @@ class TurnCoordination(_Model):
     #: clears them.
     uses: tuple[TurnUse, ...] = ()
     encounter: Encounter | None = None
+    sizes: tuple[SizeFinding, ...] = ()
+
+    @model_serializer(mode="wrap")
+    def _legacy_form(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # No size remembered: dumps as stored before the field, so a paused
+        # sequence's exact reads still match (sequence.py _read).
+        out: dict[str, Any] = handler(self)
+        if not self.sizes:
+            out.pop("sizes", None)
+        return out
 
 
 class ZeroHitPointTreatment(_Model):

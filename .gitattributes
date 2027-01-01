@@ -44,3 +44,11 @@ review-15d-m1/native-c25/schema37.patch -text -whitespace
 review-15d-m2/native-c28/schema40.patch -text -whitespace
 review-15d-m2/native-c29/schema41.patch -text -whitespace
 review-15d-m2/native-c30/schema42.patch -text -whitespace
+review-15d-m2/native-c31/schema43.patch -text -whitespace
+
+# Signed-off C31 raw evidence, pinned by sha256 as written (CRLF, from Python
+# text mode on Windows). The *.json rule above would store it as LF and break
+# the approved digests, so keep the bytes and let whitespace checks accept CR.
+review-15d-m2/native-c31/controls/c31-native-controls.json -text whitespace=cr-at-eol
+review-15d-m2/native-c31/reports/c31-delta.json -text whitespace=cr-at-eol
+review-15d-m2/native-c31/reports/c31-preview.json -text whitespace=cr-at-eol

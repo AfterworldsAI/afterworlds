@@ -728,6 +728,27 @@ class TokenBinding(BaseModel):
     map_id: UUID | None = None
 
 
+class BystanderSize(BaseModel):
+    """The GameMaster's private determination of one map token's size where
+    a turn's end in a shared space turns on it (CRD Issue 15d, #231 M2;
+    Owner decision A, 1 January 2027; ADR-015b 15b-56): a story-placed token
+    (``story:<token>``), which has no instance behind it, or an instance
+    whose stat block prints more than one size and records none. Asked for
+    on demand (``determine_sizes``), never proposed; the engine applies
+    what follows. ``token`` is the token's id on the map, ``basis`` the
+    established facts relied on. ``map_id`` and ``ref`` are code-owned: the
+    map the Turn read and the token's ref there. Backend and GameMaster
+    only: it never reaches a party surface, the Writer, a log or an error."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    token: str = Field(min_length=1)
+    size: Literal["tiny", "small", "medium", "large", "huge", "gargantuan"]
+    basis: str = Field(min_length=1, max_length=400)
+    map_id: UUID | None = None
+    ref: str | None = Field(default=None, min_length=1)
+
+
 class HitDefense(BaseModel):
     """The GameMaster's scene facts for an attacked character's defensive
     Reaction (#231 M2): whether it can see the attacker (Uncanny Dodge), and
@@ -1324,6 +1345,13 @@ class RollProposal(BaseModel):
     #: as ``WeaponAttackSelection``'s ``athlete_route`` / ``athlete_move``.
     tactical_route: tuple[str, ...] | None = Field(default=None, min_length=1)
     tactical_move: StrictBool | None = None
+    #: CRD Issue 15d (#231 M2, ADR-015b 15b-56), code-owned on ``end_turn``:
+    #: the sizes the GameMaster determined on demand for this end
+    #: (:class:`BystanderSize`), and the other creature instances standing on
+    #: the Turn's map, read as possible sharers of its space. Never proposed:
+    #: whatever a model put here is discarded before anything is read.
+    bystander_sizes: tuple[BystanderSize, ...] = ()
+    bystanders: tuple[SubjectRef, ...] = ()
 
     @field_validator("sunlight", "riding", "source_sight", mode="before")
     @classmethod
@@ -1348,6 +1376,8 @@ class RollProposal(BaseModel):
                 "Tactical Shift's move is tactical_route on a map, tactical_move "
                 "off it (or false, declined), not both"
             )
+        if (self.bystander_sizes or self.bystanders) and self.operation != "end_turn":
+            raise ValueError("bystander sizes and bystanders are an end_turn's")
         return self
 
 
@@ -1938,6 +1968,10 @@ class ResolvedAdjudicationRecord(BaseModel):
     #: template typed one Reaction on every turn of combat when it resolved
     #: (#231 M1, C27 Reactive): committed with ``every_turn=True``.
     reactions_every_turn: tuple[SubjectRef, ...] = ()
+    #: #231 M2 (ADR-015b 15b-56): on an ``end_turn`` record, the sizes the
+    #: GameMaster determined for the end (its proposal's), remembered on the
+    #: story's coordination with the Turn as a ``size`` event.
+    bystander_sizes: tuple[BystanderSize, ...] = ()
 
 
 # ---------------------------------------------------------------------------

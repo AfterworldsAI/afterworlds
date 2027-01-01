@@ -850,6 +850,7 @@ def test_lifting_to_the_current_build_runs_every_later_succession() -> None:
         "5d-lift-schema-39-to-40",
         "5d-lift-schema-40-to-41",
         "5d-lift-schema-41-to-42",
+        "5d-lift-schema-42-to-43",
     ]
 
 

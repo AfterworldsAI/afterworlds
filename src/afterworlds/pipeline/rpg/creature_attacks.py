@@ -75,6 +75,7 @@ from afterworlds.pipeline.rpg import (
     hit_defense,
     hit_reactions,
     open_maximum,
+    orc,
     prose_holds,
     roster,
     vision,
@@ -955,6 +956,8 @@ def prepare(
             retaliation=offered,
             kills_at_zero=hit_clauses.dies_at_zero,
             hit_types=[t.damage_type for t in terms],
+            # #231 M2: a classed companion's is the GameMaster's (K-06).
+            endurance=relentless or orc.gm_asks(target),
         )
 
     for term in terms:

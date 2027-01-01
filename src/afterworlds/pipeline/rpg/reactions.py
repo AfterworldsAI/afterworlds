@@ -165,6 +165,10 @@ class OpportunityTrigger:
     #: Whether that door stands across the rest of the route from here, so
     #: that shutting it changes the move.
     bars: bool = False
+    #: #231 M2: whether the mover's flight is aloft at the interruption point,
+    #: so a hit there that leaves it unable to stay up ends the move with its
+    #: fall, with no route left to keep going along (ADR-015b 15b-45).
+    aloft: bool = False
 
     @property
     def on_entry(self) -> bool:

@@ -24,6 +24,12 @@ trait, you can't do so again until you finish a Long Rest."*
   preference decides (#231 Owner hidden-roll guidance, as Persistent Rage's
   Initiative); absent, as on every sheet today, it is saved and the drop
   stands (:func:`_hidden_choice`).
+* A classed companion's use (#231 M2, OD-M2-1, K-06) is the GameMaster's,
+  asked in the same adjudication, hidden or not: it holds no preference.
+  A creature's attack, save effect or a Deflect redirect offers it where the
+  Turn can ask (:func:`gm_asks`); elsewhere, and for an unregistered sheet,
+  the pre-die hold stands. A companion bound as a monster dies outright at 0,
+  so the trait is inapplicable to it (:func:`holds`).
 """
 
 from __future__ import annotations
@@ -57,6 +63,7 @@ __all__ = [
     "USE",
     "asks",
     "before_damage",
+    "gm_asks",
     "judged_on_hit_points",
     "judging",
     "relentless_endurance",
@@ -86,8 +93,16 @@ def _value(v: object) -> object:
 
 
 def holds(target: TurnSubject) -> bool:
-    """Whether *target* is an Orc character (the trait is the species')."""
+    """Whether *target* is an Orc character (the trait is the species') whose
+    drop to 0 the trait can answer. A classed companion the GameMaster bound
+    as a monster dies at 0 (``playing-the-game.md``:1209-1215, Monster Death:
+    Instant Death), which is being "killed outright": the trait never applies,
+    so nothing holds or offers it (#231 M2 G1, Owner ruling 31 Dec 2026). The
+    GameMaster's treat-as-character exception keeps it."""
     if not isinstance(target, TurnCharacter):
+        return False
+    treatment = target.zero_hit_point_treatment
+    if treatment is not None and not treatment.as_character:
         return False
     species = target.stored.state.species
     return species is not None and species.record_key == _ORC
@@ -179,6 +194,27 @@ def _typed(target: TurnSubject) -> bool:
     return target.index is not None and terms(target.index) is not None
 
 
+def _companion(target: TurnSubject) -> bool:
+    """A classed companion the GameMaster runs (#231 M2, OD-M2-1): its use is
+    the GameMaster's to choose (a monster-treated one never :func:`holds`)."""
+    return getattr(target, "zero_hit_point_treatment", None) is not None
+
+
+def gm_asks(target: TurnSubject) -> bool:
+    """Whether a drop of *target* to 0 can ask the GameMaster its use (K-06,
+    A-41): an Orc companion, where the Turn can ask a post-roll decision. An
+    unregistered sheet never is one, so its pre-die hold stands."""
+    from afterworlds.pipeline.rpg import steps
+
+    return holds(target) and _companion(target) and steps.can_decide()
+
+
+def _offered(target: TurnSubject, offered: bool) -> bool:
+    """A route's offer, less a companion's where the GameMaster can't be
+    asked (its resolution would reach ``decide_gm`` after the dice)."""
+    return offered and (not _companion(target) or gm_asks(target))
+
+
 def judged_on_hit_points(target: TurnSubject, offered: bool) -> bool:
     """Whether damage to *target*, above 0 Hit Points, is judged on its Hit
     Points before any die: an Orc whose trait is untyped, or typed with a use
@@ -192,7 +228,7 @@ def judged_on_hit_points(target: TurnSubject, offered: bool) -> bool:
         return False
     if not _typed(target):
         return True
-    return not offered and _available(target) is not None
+    return not _offered(target, offered) and _available(target) is not None
 
 
 def unanswered(target: TurnSubject, offered: bool) -> bool:
@@ -214,6 +250,7 @@ def before_damage(target: TurnCharacter, most: int | None, offered: bool) -> Non
     assert hp is not None  # noqa: S101 - the damage preflight checked
     if hp.current <= 0:
         return
+    offered = _offered(target, offered)
     if _typed(target):
         if _available(target) is None:
             return  # spent: a drop to 0 is an ordinary one
@@ -302,7 +339,12 @@ def relentless_endurance(
     if counter.expended >= found.uses:
         record["result"] = "spent"
         return effects, record
-    if _hidden(dice):
+    companion = _companion(character)
+    if companion:
+        record["chooser"] = "gamemaster"
+    # A companion holds no standing preference: the GameMaster decides its
+    # use, hidden or not (K-06, as Rage's regain); the prompt names no die.
+    if _hidden(dice) and not companion:
         record["chosen_by"] = "standing_preference"
         chosen = _hidden_choice(character)
         if chosen is None:

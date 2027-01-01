@@ -1,6 +1,6 @@
 # M2 Owner route: hands-on runner (#231)
 
-One story, **"M2 Ford"**, played on the **selected release** (`capability.CERTIFIED_RELEASE`: C30 today, schema 42, projection `47a65e5a-…`, certified locally only), following `../preparation/turns/owner-route.md`. That route document is read only; this runner does not change it.
+One story, **"M2 Ford"**, played on the **selected release** (`capability.CERTIFIED_RELEASE`: C31 today, schema 43, projection `89a0913e-…`, certified locally only), following `../preparation/turns/owner-route.md`. That document's plan and `route.json` are unchanged; its "As played" section records where this runner departs from them.
 
 **This is not M2 acceptance.**
 * The runner reports what the selected release does today.
@@ -10,7 +10,11 @@ One story, **"M2 Ford"**, played on the **selected release** (`capability.CERTIF
 
 ## Current evidence (local logs, not acceptance)
 
-Both current runs used the integrated working tree on the selected C30, on a disposable store (31 Dec, Pacific). Nobody on the route reaches Champion (Fighter 3) or Tactical Shift (Fighter 5), so the half-Speed moves are never offered here. All logs are under `.claude-pr/m2-owner/`, not in the repo.
+Both current runs used the integrated working tree on the selected C30, on a disposable store (31 Dec, Pacific). The quick route stops at level 2, so nobody on it reaches Champion (Fighter 3) or Tactical Shift (Fighter 5). The extended route (below) reaches both, but it never offers Tactical Shift's half-Speed move. All logs are under `.claude-pr/m2-owner/`, not in the repo.
+
+**Extended route to level 5, on C31 (1 Jan, party lane):** `venv/Scripts/python.exe -m pytest --no-cov -rA tests/ingestion/mechanical/test_m2_owner_play.py`, with `M2_EXTENDED_ROUTE=1` and `M2_OWNER_STORE`/`CRD21_G1_STORE` pointing at `.claude-pr/m2-owner/store31/store.db` (copied, never written). Result: **10 passed in 2,201 s**, including `test_the_extended_route_reaches_level_5_and_survives_two_restarts` (it passed; it was not skipped) and the quick route. The log is `.claude-pr/m2-next/party/pytest-c31.log`. The test's transcript assertions (every check passes, nothing blocked) cover E6's Relentless Endurance, Oska's planned skills and both restarts.
+
+**Earlier extended runs (31 Dec, C30, disposable copies), superseded by C31:** these logs are in `.claude-pr/m2-next/party/`. `run6.log` resumed from a level-2→3 checkpoint of the same route and played through RS2. Its one failure and its one blocked step were both runner checks, fixed since. `run7.log` replays A5 to RS2: 49 checks passed, none failed, none blocked. `run8.log` is a whole run from a fresh copy of the C30 fixture, through RS2: **374 checks passed, none failed or unchecked, 0 blocked steps**. The extended test's assertions hold on its transcript (checked with `assert_log.py`; the test's opt-in couldn't be set in that session). All three runs are C30 (projection `47a65e5a-…`), and all three came before G1's fix and the level-1 skill change.
 
 * **Terminal (C30):** `terminal-integration30.log` reports 105 checks passed, none failed or unchecked, and 0 blocked steps.
 * **Browser (C30):** `browser-integration30.log` reports 126 checks passed in the built app, none failed or unchecked, and 0 blocked steps; the Playwright spec passed.
@@ -22,7 +26,9 @@ Both current runs used the integrated working tree on the selected C30, on a dis
 
 Double-click `play-m2.cmd`, or run:
 
-    venv\Scripts\python.exe review-15d-m2/m2-owner-play/play.py [--port 8025] [--store path\to\store.db]
+    venv\Scripts\python.exe review-15d-m2/m2-owner-play/play.py [--port 8025] [--store path\to\store.db] [--to-level-5]
+
+* **`--to-level-5`** plays the quick route, then continues the same story to level 5 (about 35 minutes, terminal defaults). Without it the quick route is unchanged.
 
 * **Store.**
   * Without `--store` (or `M2_OWNER_STORE`), the runner first builds a published store of the selected release. This takes about 15 minutes.
@@ -62,7 +68,32 @@ Double-click `play-m2.cmd`, or run:
 | A2F, A2R/A2B | Level 2: Brakka (fixed, max 20), Wren (rolled, max 13), Oska (fixed, max 23). | Delivered on C30 (and earlier on C29). |
 | RS1 | Restart the server over the same store, reload, then climb again. | Delivered. The sidebar, all three stored sheets, the companions and the transcript are identical, and play continues. Heroic Inspiration is offered, kept and still held. |
 
-**Where the events are legal.** The product decides, and the runner only asks where the rules allow. A Potion out of combat is refused (`healing_item` takes the drinker's own Bonus Action, on its turn), so it is drunk on Brakka's turn in E2. A rest is never started while combat runs. Second Wind and the Potion are used only while Brakka is hurt. Each event the fight ends before is reported **BLOCKED** ("the fight ended before its turn") and is never skipped silently. On C30, as on C29, all of them play. Levels 3–5 are covered by product tests, not by this route.
+**Where the events are legal.** The product decides, and the runner only asks where the rules allow. A Potion out of combat is refused (`healing_item` takes the drinker's own Bonus Action, on its turn), so it is drunk on Brakka's turn in E2. A rest is never started while combat runs. Second Wind and the Potion are used only while Brakka is hurt. Each event the fight ends before is reported **BLOCKED** ("the fight ended before its turn") and is never skipped silently. On C30, as on C29, all of them play. Levels 3–5 are played only with `--to-level-5` (below).
+
+## To level 5 (`--to-level-5`)
+
+After RS1 the story follows owner-route.md's itinerary: Long Rests LR2–LR11, encounters E6–E22 and the level-ups A3, A4 and A5. Each Goblin Boss is replaced by a Dire Wolf worth the same 200 XP, because the Boss's Redirect Attack is the M4 gap above. Then comes E23, a road patrol after the ledger that the level-5 party plays, and finally RS2. Every encounter is settled by `experience_award` (`basis: creatures`, policy B). The three members' totals run 465, 665, … 6,728, then 6,911. No sheet is seeded and no award is invented.
+
+| Step | What happens |
+| --- | --- |
+| E6 | The Ogre attacks Oska at full HP (23). The attack is resolved, where before G1's fix it was refused before any die. The foe's scripted dice make it a Critical Hit for 36, which drops him to 0. The GameMaster takes **Relentless Endurance** (`[Companion choice]`, never the Sojourner): Oska stays at 1 HP and the use is spent. LR3 restores it. |
+| A3 | Brakka takes **Champion** (the player's choice). From the `next_level` offer its own request shows, the GameMaster levels Wren (**Thief**) and Oska (**Berserker**, Hit Points rolled, Primal Knowledge **Animal Handling** as the build plans). Maximum HP is 28 / 20 / 29, as the builds give. |
+| E10 | Brakka's 19 is a **critical success** (Improved Critical) and the damage becomes 4d6. **Remarkable Athlete's** move is offered and taken. Oska enters a Rage and attacks recklessly, and his hit rolls **Frenzy's** dice (stored records). |
+| E11, E17, E20 | With a Hobgoblin Captain in the fight, the GameMaster states `auras_in_range: []` on the party's attacks, because Aura of Authority covers only the Captain's allies. |
+| E12 | Brakka uses **Action Surge** (the player's y/n): the use is spent and two Greatsword attacks land in one Turn. |
+| A4 | Brakka picks a Weapon Mastery, then takes the **Grappler** feat and +1 Strength on the sheet (`repair`). The GameMaster takes Wren's ASI (Dex +2) and Oska's ASI (Str and Con +1) plus his new mastery. Maximum HP is 36 / 27 / 42. |
+| A5 | Brakka rolls his own Hit Point Die (`rolled`). The stored die request **survives a server restart** and is then answered with 7. The companions reach level 5. Maximum HP is 45 / 34 / 52. |
+| E23 | **Extra Attack** for Brakka and Oska (two attacks in one Attack action). The Hobgoblin hits Wren and the GameMaster takes **Uncanny Dodge**: 5 damage becomes 2 (roll audit). |
+| RS2 | Restart, reload: the same sidebar and sheets, all three at level 5 with 6,911 XP each, the companions still bound, and a climb is delivered. |
+
+**Level-1 skills as bound.** `m2_owner_sheets` takes skill picks from the test builders' legal cohort, not the builds, with one exception: a class pick that would repeat another source's skill takes the build's picks.
+* **Oska:** Perception and Survival (class, as planned) beside the Soldier's Athletics and Intimidation. The cohort had given him Athletics a second time. SRD 5.2.1 allows a repeat, but it gains nothing (`playing-the-game.md` 474).
+* **Brakka:** Acrobatics and Animal Handling (class); Sleight of Hand and Stealth (Criminal); Arcana (Skillful); Athletics, Deception and History (Skilled).
+* **Wren:** Acrobatics, Athletics, Deception and Insight (class); Sleight of Hand and Stealth (Criminal); Expertise in Acrobatics and Athletics.
+
+Brakka's and Wren's sets repeat nothing but differ from the builds' plan. `owner-route.md`'s "As played" section lists both.
+
+**A limitation kept on this route (G2, M4):** the Bugbear Warrior never attacks, because its **Light Hammer** is refused as "prints mechanics not executed here", a creature special scheduled for M4. The party still fights and defeats the Bugbears (E13, E21). G1 (Orc Relentless Endurance) is fixed and played at E6.
 
 **What you can't see yet.** The app has no player surface that lists companions. Only the transcript tells you that Wren and Oska joined. The runner confirms the bind through a labelled backend read. This is product work outside this runner.
 
@@ -80,14 +111,14 @@ Following M1's precedent (`frontend/e2e/m1-owner-play.spec.ts`), `frontend/e2e/m
 Each roll prompt names the terminal's default (`faces …`, `choose …` or `narrate`), so the browser enters the same dice the terminal would. The runner's checks must all pass with nothing blocked.
 
     npm --prefix frontend run build
-    set M2_OWNER_STORE=D:\...\afterworlds\.claude-pr\m2-owner\store30\store.db
+    set M2_OWNER_STORE=D:\...\afterworlds\.claude-pr\m2-owner\store31\store.db
     npm --prefix frontend run e2e -- --config playwright.m2-owner-play.config.ts
 
-The store must be a built store of the selected release (C30 today); play on a superseded release's store, such as `store29`, is refused by certification on its projection. The store is copied, never written.
+The store must be a built store of the selected release (C31 today); play on a superseded release's store, such as `store30`, is refused by certification on its projection. The store is copied, never written.
 
 ## Pending previews
 
-A pending candidate cannot be served behind the app without stubbing its binding or certificates, and this runner never does that. Preview behaviour stays at rig level as **fixture diagnostics only**, never selected play. Once a candidate is recorded and selected, this runner plays it. The scripted test pins the route's outcome on C30 (carried over from C29: C30 moved no fact) and skips on any other selection until someone re-pins it.
+A pending candidate cannot be served behind the app without stubbing its binding or certificates, and this runner never does that. Preview behaviour stays at rig level as **fixture diagnostics only**, never selected play. Once a candidate is recorded and selected, this runner plays it. The scripted test pins the route's outcome on C31 (C30 plus the turn-end shared-space clause; the route shares no space at a turn's end) and skips on any other selection until someone re-pins it. The extended test also skips unless `M2_EXTENDED_ROUTE=1`.
 
 ## Files
 

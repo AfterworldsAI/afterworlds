@@ -479,11 +479,19 @@ def _redirect_check(
                 "executable here",
             )
         saves.prepare(creature, AbilityScore(str(redirect.save_ability)), dc, source)
+        from afterworlds.pipeline.rpg import orc
+
         relentless = creature is actor
         kinds = tuple(dict.fromkeys(damage_types))
         for damage_type in kinds:
             preflight(
-                creature, damage_type, most=most, relentless=relentless, hit_types=kinds
+                creature,
+                damage_type,
+                most=most,
+                relentless=relentless,
+                hit_types=kinds,
+                # A classed companion's is the GameMaster's (K-06).
+                endurance=relentless or orc.gm_asks(creature),
             )
 
 
@@ -840,7 +848,13 @@ def _redirect(
         drawn.chosen
         + _modifier(defender, AbilityScore(str(redirect.damage_plus_ability))),
     )
-    relentless = plan.actor == sid and isinstance(creature, TurnCharacter)
+    # The Turn's own character, or a classed companion the preflight offered
+    # Relentless Endurance to (its Rage's save stays held there, #231 M2).
+    from afterworlds.pipeline.rpg import orc
+
+    relentless = isinstance(creature, TurnCharacter) and (
+        plan.actor == sid or orc.gm_asks(creature)
+    )
     if secret and len(types) > 1:
         # Pure reads; each type was checked against this creature before any
         # die (:func:`_redirect_check`).

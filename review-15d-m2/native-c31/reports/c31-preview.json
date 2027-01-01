@@ -1,0 +1,406 @@
+{
+ "base": {
+  "file": "srd-5-2-1-corpus-8781d4e0-a3b-c30.json",
+  "oracle_identity": "a4c018701674b18a748b12d7d93cc8fe9df72a0194b0428f13fbce3a775a01ba",
+  "projection": "47a65e5a-ddde-50d2-9429-46f00ee1d200",
+  "rev": "5d59a8f57d1f8dd0a8a42444cea6bcfc8adb213c",
+  "round_trips": true,
+  "schema": [
+   "5d-representation-schema-42",
+   "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177"
+  ],
+  "selected_at_rev": true,
+  "sha256": "b3f831e140b9fbfb6324bf2d0507313490f7135f147e7a8b89bc12e07817a848"
+ },
+ "candidate_sha256": "f77d9e61279436fc7a6efe6fd8f2e3252705e79d7c868db49df36146cf726b88",
+ "control": {
+  "lifts": [
+   "5d-lift-schema-41-to-42",
+   "5d-lift-schema-42-to-43"
+  ],
+  "oracle_identity_equals_c30_lifted": true,
+  "representation_equals_c30": true
+ },
+ "controls": {
+  "kind_refused_under_42": {
+   "as_expected": true,
+   "findings": [
+    "kind: declares schema '5d-representation-schema-42', whose ApplicabilityKind does not admit 'ends_turn_in_occupied_space' \u2014 that arrived with 5d-representation-schema-43; refusing to read a value the declared contract cannot state"
+   ]
+  },
+  "larger_by_zero": {
+   "as_expected": true,
+   "findings": [
+    "component play.combat/ending_in_occupied_space: fact qualifier e756f5850569798d: relative size distance 0 compares nothing"
+   ]
+  },
+  "larger_with_no_reference": {
+   "as_expected": true,
+   "findings": [
+    "component play.combat/ending_in_occupied_space: fact qualifier e756f5850569798d: relative size comparison names no reference participant"
+   ]
+  },
+  "preview_admitted_under_43": {
+   "as_expected": true,
+   "findings": []
+  },
+  "preview_refused_under_42": {
+   "as_expected": true,
+   "findings": [
+    "components[3933].applies_when.kind: declares schema '5d-representation-schema-42', whose ApplicabilityKind does not admit 'ends_turn_in_occupied_space' \u2014 that arrived with 5d-representation-schema-43; refusing to read a value the declared contract cannot state"
+   ]
+  },
+  "qualifier_on_an_absent_fact": {
+   "as_expected": true,
+   "findings": [
+    "component play.combat/ending_in_occupied_space: fact qualifier 0000000000000000: names a fact this scope does not hold"
+   ]
+  },
+  "trigger_carries_a_field": {
+   "as_expected": true,
+   "findings": [
+    "component play.combat/ending_in_occupied_space: ends_turn_in_occupied_space applicability carries value, which it does not range over"
+   ]
+  },
+  "trigger_dropped": {
+   "as_expected": true,
+   "findings": [
+    "component play.combat/ending_in_occupied_space: size comparison names the counterpart, but nothing in the component establishes one"
+   ]
+  },
+  "trigger_negated": {
+   "as_expected": true,
+   "findings": [
+    "component play.combat/ending_in_occupied_space: size comparison names the counterpart, but nothing in the component establishes one"
+   ]
+  },
+  "trigger_replaced_by_a_recharge": {
+   "as_expected": true,
+   "findings": [
+    "component play.combat/ending_in_occupied_space: size comparison names the counterpart, but nothing in the component establishes one"
+   ]
+  }
+ },
+ "delta": {
+  "collections": {
+   "components": {
+    "added": 1,
+    "removed": 1
+   },
+   "prose_bindings": {
+    "added": 0,
+    "removed": 0
+   },
+   "provenance": {
+    "added": 1,
+    "removed": 0
+   },
+   "records": {
+    "added": 0,
+    "removed": 0
+   },
+   "references": {
+    "added": 0,
+    "removed": 0
+   },
+   "relationships": {
+    "added": 0,
+    "removed": 0
+   }
+  },
+  "component_fields_changed": [
+   "applies_when",
+   "fact_qualifiers"
+  ],
+  "components_changed": [
+   "play.combat/ending_in_occupied_space"
+  ],
+  "provenance_added": [
+   {
+    "kind": "fact_qualifier",
+    "role": "contextual",
+    "span_id": "6db8d972-cebb-5d14-b32c-c305d0faaa02",
+    "target_key": [
+     "play.combat",
+     "ending_in_occupied_space",
+     "e756f5850569798d",
+     ""
+    ]
+   }
+  ]
+ },
+ "identities": {
+  "c30": {
+   "oracle_identity": "a4c018701674b18a748b12d7d93cc8fe9df72a0194b0428f13fbce3a775a01ba",
+   "projection": "47a65e5a-ddde-50d2-9429-46f00ee1d200"
+  },
+  "c31": {
+   "oracle_identity": "9f03810190ba4dc7697fc00f79cec54d477b05b8d534f0e794a66ecf4d34ceec",
+   "payload_hash": "dccab97267091d6af55b796284224ce544c77f02e20d6ab2f06fb212f8ce0203",
+   "projection": "89a0913e-2c1d-5c0c-a9ad-f3fdb9884120",
+   "schema": [
+    "5d-representation-schema-43",
+    "8c448039678479f9790a9a3170cbc611a6dd44ca9c152c18dd0ff7aaa9d8ba77"
+   ],
+   "validate_schema_binding": []
+  }
+ },
+ "lift": {
+  "lift_id": "5d-lift-schema-42-to-43",
+  "verified_collections": [
+   "components",
+   "prose_bindings",
+   "provenance",
+   "records",
+   "references",
+   "relationships"
+  ]
+ },
+ "native": {
+  "c30_lifted_reconstruction_clean": true,
+  "c30_lifted_refused_against_preview": true,
+  "controls": {
+   "qualifier_claim_dropped": [
+    "reference srd-5.2.1/spells:'Spells': unresolved reference",
+    "reference srd-5.2.1/gameplay-toolbox:'Combat Encounters': unresolved reference",
+    "reference srd-5.2.1/character-creation:'Character Creation': unresolved reference"
+   ],
+   "qualifier_claim_on_another_span": [
+    "reference srd-5.2.1/spells:'Spells': unresolved reference",
+    "reference srd-5.2.1/gameplay-toolbox:'Combat Encounters': unresolved reference",
+    "reference srd-5.2.1/character-creation:'Character Creation': unresolved reference"
+   ],
+   "trigger_dropped": [
+    "component play.combat/ending_in_occupied_space: size comparison names the counterpart, but nothing in the component establishes one",
+    "reference srd-5.2.1/spells:'Spells': unresolved reference",
+    "reference srd-5.2.1/gameplay-toolbox:'Combat Encounters': unresolved reference"
+   ]
+  },
+  "own_gate_failures": [],
+  "own_gate_passed": true,
+  "preview_reconstruction_clean": true,
+  "span_text": "If you somehow end a turn in a space with another creature, you have the Prone condition (see \"Rules Glossary\") unless you are Tiny or are of a larger size than the other creature.",
+  "span_text_is_the_sentence": true,
+  "validate_candidate_findings": []
+ },
+ "offline_findings": {
+  "c30": [],
+  "c31": []
+ },
+ "preview": {
+  "bytes": 46761483,
+  "file": "review-15d-m2/native-c31/preview/srd-5-2-1-corpus-8781d4e0-a3b-c31-PREVIEW.json",
+  "proposal": "review-15d-m2/native-c31/preview/combat-damage-breaking-C31-PROPOSAL.json",
+  "proposal_identity": "f7609a218a2c481c35ad3937d134f1d8e98a184dc1255e829759fe2e7df35cd8",
+  "proposal_sha256": "a25e345ba12259affe25d3a6f01fef8cb9c9548306d4b863547fbd9e24466c11",
+  "round_trips": true,
+  "sha256": "bc3edacda9c69a0332ccaec635304339fc2f05ea06c6ce621495e089523013e2"
+ },
+ "qualifier_resolves_through_qualifier_for": true,
+ "render": {
+  "batch": "combat-damage-breaking",
+  "component_as_in_c30": true,
+  "declared_schema": "5d-representation-schema-40",
+  "path": "review-15d-m2/native-c28/preview/combat-damage-breaking-C28-PROPOSAL.json",
+  "proposal_identity": "b818256ddd762ea4f2ec22a8c0d82ee127e53a91d14ef607e3fed76c78cc55f4",
+  "receipts": [
+   "review-15d-m2/native-c28/reports/c28-preview.unasserted.json",
+   "review-15d-m2/recording-c28/codex-approval.json"
+  ],
+  "rendered_sha256": "9570cd2a07f4b26a414b56b0bf43c61c6885bc87bfd250bf5f8a424cc7148800"
+ },
+ "review_only": "not an acceptance, recording, publication or activation",
+ "sandbox": {
+  "differing": {
+   "afterworlds/ingestion/mechanical/projection.py": "78f8535410363a13fdfb44e865be61a3450458800a2ccbcbb8c3d8010812feb4",
+   "afterworlds/ingestion/mechanical/representation.py": "7a905d67f7175675e45115270e7806218a0bc034f8e88acafbe0012a05870c46",
+   "afterworlds/ingestion/mechanical/schema_lift.py": "005b03656f451a4a82c8df57b068926b70c1811deae3b28e3bdc1fc9c69adc95"
+  },
+  "differing_from_rev": [
+   "afterworlds/ingestion/mechanical/projection.py",
+   "afterworlds/ingestion/mechanical/representation.py",
+   "afterworlds/ingestion/mechanical/schema_lift.py"
+  ],
+  "files": 525,
+  "identical_to_a_fresh_build": true,
+  "no_crlf": true,
+  "patch_sha256": "f2c988c0f11abfa9ecd421082958dcad3a8ea83d93da0d5b04be6a96bc1b3e30",
+  "patched": [
+   "afterworlds/ingestion/mechanical/projection.py",
+   "afterworlds/ingestion/mechanical/representation.py",
+   "afterworlds/ingestion/mechanical/schema_lift.py"
+  ],
+  "rev": "5d59a8f57d1f8dd0a8a42444cea6bcfc8adb213c",
+  "sandbox": "D:\\AI\\Claude\\15d-sheet-legality\\afterworlds\\.claude-pr\\m2-next\\native\\sandbox-c31",
+  "tree_sha256": "4c48940e56195e23419971e2e272f83d4301d80773f3892537a127e9fcab08f9"
+ },
+ "schema": [
+  "5d-representation-schema-43",
+  "8c448039678479f9790a9a3170cbc611a6dd44ca9c152c18dd0ff7aaa9d8ba77"
+ ],
+ "selection": {
+  "applicability_moved": [
+   "play.combat/ending_in_occupied_space"
+  ],
+  "c30": {
+   "certify": {
+    "award": "certified",
+    "fall:fall": "certified",
+    "fall:fall_damage": "certified",
+    "fall:slow_fall_reaction": "certified",
+    "flight": "certified",
+    "grapple": "certified",
+    "operation:action_surge": "certified",
+    "operation:begin_turn": "certified",
+    "operation:breath_weapon": "certified",
+    "operation:burning": "certified",
+    "operation:channel_divinity": "certified",
+    "operation:close_door": "certified",
+    "operation:contest": "refused:missing_authority",
+    "operation:creature_attack": "certified",
+    "operation:creature_move": "certified",
+    "operation:creature_save_effect": "certified",
+    "operation:creature_species": "certified",
+    "operation:death_saving_throw": "certified",
+    "operation:decline_reaction": "certified",
+    "operation:difficulty_check": "certified",
+    "operation:dodge": "certified",
+    "operation:don_doff": "certified",
+    "operation:end_encounter": "certified",
+    "operation:end_turn": "certified",
+    "operation:escape_grapple": "certified",
+    "operation:fixed_dc_check": "certified",
+    "operation:gear_use": "certified",
+    "operation:hazard": "certified",
+    "operation:healing_item": "certified",
+    "operation:help": "certified",
+    "operation:hide": "certified",
+    "operation:initiative": "certified",
+    "operation:item_grant": "certified",
+    "operation:join_encounter": "certified",
+    "operation:knockout_recovery": "certified",
+    "operation:lay_on_hands": "certified",
+    "operation:leave_encounter": "certified",
+    "operation:light_source": "certified",
+    "operation:purchase": "certified",
+    "operation:rage": "certified",
+    "operation:ready": "certified",
+    "operation:release_grapple": "certified",
+    "operation:rest": "certified",
+    "operation:search": "certified",
+    "operation:second_wind": "certified",
+    "operation:species_trait": "certified",
+    "operation:stabilize": "certified",
+    "operation:stable_recovery": "certified",
+    "operation:start_encounter": "certified",
+    "operation:thrown_item": "certified",
+    "operation:tool_check": "certified",
+    "operation:weapon_attack": "certified"
+   },
+   "projection": "47a65e5a-ddde-50d2-9429-46f00ee1d200"
+  },
+  "c30_certify": [
+   "certified",
+   "refused:missing_authority"
+  ],
+  "c30_is_certified_release": true,
+  "c31": {
+   "certify": {
+    "award": "refused:incompatible_certification",
+    "fall:fall": "refused:incompatible_certification",
+    "fall:fall_damage": "refused:incompatible_certification",
+    "fall:slow_fall_reaction": "refused:incompatible_certification",
+    "flight": "refused:incompatible_certification",
+    "grapple": "refused:incompatible_certification",
+    "operation:action_surge": "refused:incompatible_certification",
+    "operation:begin_turn": "refused:incompatible_certification",
+    "operation:breath_weapon": "refused:incompatible_certification",
+    "operation:burning": "refused:incompatible_certification",
+    "operation:channel_divinity": "refused:incompatible_certification",
+    "operation:close_door": "refused:incompatible_certification",
+    "operation:contest": "refused:incompatible_certification",
+    "operation:creature_attack": "refused:incompatible_certification",
+    "operation:creature_move": "refused:incompatible_certification",
+    "operation:creature_save_effect": "refused:incompatible_certification",
+    "operation:creature_species": "refused:incompatible_certification",
+    "operation:death_saving_throw": "refused:incompatible_certification",
+    "operation:decline_reaction": "refused:incompatible_certification",
+    "operation:difficulty_check": "refused:incompatible_certification",
+    "operation:dodge": "refused:incompatible_certification",
+    "operation:don_doff": "refused:incompatible_certification",
+    "operation:end_encounter": "refused:incompatible_certification",
+    "operation:end_turn": "refused:incompatible_certification",
+    "operation:escape_grapple": "refused:incompatible_certification",
+    "operation:fixed_dc_check": "refused:incompatible_certification",
+    "operation:gear_use": "refused:incompatible_certification",
+    "operation:hazard": "refused:incompatible_certification",
+    "operation:healing_item": "refused:incompatible_certification",
+    "operation:help": "refused:incompatible_certification",
+    "operation:hide": "refused:incompatible_certification",
+    "operation:initiative": "refused:incompatible_certification",
+    "operation:item_grant": "refused:incompatible_certification",
+    "operation:join_encounter": "refused:incompatible_certification",
+    "operation:knockout_recovery": "refused:incompatible_certification",
+    "operation:lay_on_hands": "refused:incompatible_certification",
+    "operation:leave_encounter": "refused:incompatible_certification",
+    "operation:light_source": "refused:incompatible_certification",
+    "operation:purchase": "refused:incompatible_certification",
+    "operation:rage": "refused:incompatible_certification",
+    "operation:ready": "refused:incompatible_certification",
+    "operation:release_grapple": "refused:incompatible_certification",
+    "operation:rest": "refused:incompatible_certification",
+    "operation:search": "refused:incompatible_certification",
+    "operation:second_wind": "refused:incompatible_certification",
+    "operation:species_trait": "refused:incompatible_certification",
+    "operation:stabilize": "refused:incompatible_certification",
+    "operation:stable_recovery": "refused:incompatible_certification",
+    "operation:start_encounter": "refused:incompatible_certification",
+    "operation:thrown_item": "refused:incompatible_certification",
+    "operation:tool_check": "refused:incompatible_certification",
+    "operation:weapon_attack": "refused:incompatible_certification"
+   },
+   "projection": "89a0913e-2c1d-5c0c-a9ad-f3fdb9884120"
+  },
+  "c31_certify": [
+   "refused:incompatible_certification"
+  ],
+  "capability_py_sha256": "b580bd86fa34533f3a6080f4738f6e50baea68c87d8bc318ba7e37440ffb86f3",
+  "certified_release_projection": "47a65e5a-ddde-50d2-9429-46f00ee1d200",
+  "component_schema_id_moved": [],
+  "fact_qualifiers_moved": [
+   "play.combat/ending_in_occupied_space"
+  ],
+  "fingerprints_moved": []
+ },
+ "summary": {
+  "components_changed": [
+   "play.combat/ending_in_occupied_space"
+  ],
+  "controls_as_expected": 10,
+  "native_run": true,
+  "oracle_identity": "9f03810190ba4dc7697fc00f79cec54d477b05b8d534f0e794a66ecf4d34ceec",
+  "preview_sha256": "bc3edacda9c69a0332ccaec635304339fc2f05ea06c6ce621495e089523013e2",
+  "projection": "89a0913e-2c1d-5c0c-a9ad-f3fdb9884120",
+  "provenance_added": 1,
+  "selection": {
+   "applicability_moved": [
+    "play.combat/ending_in_occupied_space"
+   ],
+   "c30_certify": [
+    "certified",
+    "refused:missing_authority"
+   ],
+   "c30_is_certified_release": true,
+   "c31_certify": [
+    "refused:incompatible_certification"
+   ],
+   "capability_py_sha256": "b580bd86fa34533f3a6080f4738f6e50baea68c87d8bc318ba7e37440ffb86f3",
+   "certified_release_projection": "47a65e5a-ddde-50d2-9429-46f00ee1d200",
+   "component_schema_id_moved": [],
+   "fact_qualifiers_moved": [
+    "play.combat/ending_in_occupied_space"
+   ],
+   "fingerprints_moved": []
+  }
+ }
+}

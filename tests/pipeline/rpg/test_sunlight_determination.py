@@ -79,9 +79,9 @@ from tests.pipeline.rpg.test_weapon_attacks import _attacker, _creature
 from tests.services.dnd5e_state.builders import real_index, s1_index
 
 SHADOW = "monsters.shadow.shadow"
-#: The selected release's projection: the recorded C30 successor, which
-#: carries C12's three sunlight facts unchanged (``review-15d-m2/recording-c30/``).
-SELECTED_PROJECTION = "47a65e5a-ddde-50d2-9429-46f00ee1d200"
+#: The selected release's projection: the recorded C31 successor, which
+#: carries C12's three sunlight facts unchanged (``review-15d-m2/recording-c31/``).
+SELECTED_PROJECTION = "89a0913e-2c1d-5c0c-a9ad-f3fdb9884120"
 SPAWN = "monsters.vampires.vampire_spawn"
 
 
