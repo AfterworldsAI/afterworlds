@@ -132,6 +132,55 @@ def test_what_is_left_prices_the_next_move(wired: _Rig) -> None:
     assert coordination.spent_ft(_document(wired), _hero(wired)) == 30
 
 
+def _took(rig: _Rig, *keys: str) -> None:
+    """The hero took *keys* in an earlier Turn of its encounter turn."""
+    with rig.session_factory() as s:
+        read = coordination.read(s, rig.story_id)
+        doc, events = read.document, []
+        for key in keys:
+            doc, event = coordination.use_event(doc, _hero(rig), key)
+            events.append(event)
+        coordination.commit(s, read, doc, tuple(events), turn_id=uuid4(), now="t")
+        s.commit()
+
+
+def test_a_dash_takes_the_action_once_with_the_turn(wired: _Rig) -> None:
+    """#231 M2-DSH-01: the move's Dash is charged with its spend."""
+    from afterworlds.pipeline.rpg.economy import ACTION, DASHED, _used
+
+    _seed_encounter(wired, hero_first=True)
+    result = wired.turn("I dash.", DrawnRoute(squares=BY_E3, dash=True))
+    assert result.disposition is PipelineDisposition.DELIVERED
+    assert _kinds(wired) == ["start_encounter", "begin", "move", "use", "use"]
+    assert set(_used(_document(wired), _hero(wired))) == {ACTION, DASHED}
+
+
+@pytest.mark.parametrize(
+    ("taken", "words", "reason"),
+    [
+        (("glossary.action/action",), "I dash.", "ACTION_TAKEN"),
+        ((), "I dash as a bonus action.", "BONUS_NOT_GRANTED"),
+    ],
+)
+def test_a_dash_the_turn_cannot_pay_is_refused_before_anything_moves(
+    wired: _Rig, taken: tuple[str, ...], words: str, reason: str
+) -> None:
+    """The action an earlier Turn took, or a Bonus Action no lawful grant
+    gives (C27 types none): the move is refused, nothing moves or spends."""
+    from afterworlds.pipeline.rpg import spatial_turn
+
+    _seed_encounter(wired, hero_first=True)
+    _took(wired, *taken)
+    before = wired.revisions()
+    result = wired.turn(words, DrawnRoute(squares=BY_E3, dash=True))
+    assert result.disposition is PipelineDisposition.DELIVERED
+    facts = _facts(wired.seen.writer)
+    assert facts["status"] == "refused"
+    assert facts["refused"] == getattr(spatial_turn, reason)
+    assert wired.revisions() == before
+    assert "move" not in _kinds(wired)
+
+
 def test_out_of_turn_a_drawn_route_is_refused_and_nothing_moves(wired: _Rig) -> None:
     _seed_encounter(wired, hero_first=False)
     before = wired.revisions()
@@ -272,15 +321,30 @@ def test_a_spend_that_moved_since_pricing_raises() -> None:
     doc = _active(GOBLIN, 10)
     with pytest.raises(RuntimeError, match="moved after pricing"):
         _moved_on(doc, EncounterMove(GOBLIN, 5, spent_at_pricing=0))
-    after, event = _moved_on(doc, EncounterMove(GOBLIN, 5, spent_at_pricing=10))
-    assert event is not None and event.payload == {"feet": 5}
+    after, events = _moved_on(doc, EncounterMove(GOBLIN, 5, spent_at_pricing=10))
+    [event] = events
+    assert event.payload == {"feet": 5}
     assert coordination.spent_ft(after, GOBLIN) == 15
+
+
+def test_a_dash_pays_the_action_once() -> None:
+    """#231 M2-DSH-01: the move's Dash is charged as a use event after it;
+    a second Dash the turn can't pay raises, so the Turn rolls back."""
+    from afterworlds.pipeline.rpg.economy import ACTION, DASHED, _used
+
+    after, events = _moved_on(
+        _active(GOBLIN, 0), EncounterMove(GOBLIN, 5, spent_at_pricing=0, dash=True)
+    )
+    assert len(events) == 3
+    assert {ACTION, DASHED} <= set(_used(after, GOBLIN))
+    with pytest.raises(coordination.EdgeRefused, match="already used"):
+        _moved_on(after, EncounterMove(GOBLIN, 5, spent_at_pricing=5, disengage=True))
 
 
 def test_combat_started_after_pricing_raises() -> None:
     with pytest.raises(RuntimeError, match="combat started"):
         _moved_on(_active(GOBLIN, 0), EncounterMove(GOBLIN, 5, spent_at_pricing=None))
-    doc, event = _moved_on(
+    doc, events = _moved_on(
         TurnCoordination(), EncounterMove(GOBLIN, 5, spent_at_pricing=None)
     )
-    assert event is None and doc == TurnCoordination()
+    assert events == () and doc == TurnCoordination()

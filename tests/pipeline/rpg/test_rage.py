@@ -1105,6 +1105,8 @@ def test_revision_1_facts_alone_do_not_spend_a_use() -> None:
 
 
 def _check(skill: str, ability: str, hidden: bool = False) -> RollProposal:
+    from afterworlds.models.rpg import PerceptionSight
+
     return RollProposal(
         check_label=f"{skill} check",
         subsystem_tag="check",
@@ -1113,6 +1115,9 @@ def _check(skill: str, ability: str, hidden: bool = False) -> RollProposal:
         ability=ability,
         skill=skill,
         difficulty="medium",
+        # Perception by ear: stated, as the GameMaster must (null light = not
+        # by sight); these tests are about the ability, not what is seen.
+        perception_sight=PerceptionSight(light=None) if skill == "perception" else None,
     )
 
 
@@ -1279,7 +1284,16 @@ def _turn(
         character,
         dice or _Deciding(None, 10),
         provider=_FakeProvider(
-            [p.model_dump(mode="json", exclude_none=True) for p in proposals]
+            [
+                # perception_sight.light is required but nullable: keep it.
+                p.model_dump(mode="json", exclude_none=True)
+                | (
+                    {"perception_sight": p.perception_sight.model_dump(mode="json")}
+                    if p.perception_sight is not None
+                    else {}
+                )
+                for p in proposals
+            ]
         ),
         story_id=_STORY_ID,
         originating_turn_id=_TURN_ID,

@@ -281,7 +281,8 @@ def test_retaliation_against_a_knight_is_answered_by_the_gamemasters_parry(
     view = sequences.current(me.rig.story_id)
     assert view is not None and view.pending_decision is not None
     decision = view.pending_decision
-    assert [o.option_id for o in decision.options] == [TAKE, rt.TAKE_UNARMED, LET_GO]
+    # The club, then the Unarmed Strike ways the engine added.
+    assert [o.option_id for o in decision.options] == rt._options()  # noqa: SLF001
     asked = decision.model_dump_json().lower()
     for secret in (*SECRETS, str(knight)):
         assert secret not in asked, secret

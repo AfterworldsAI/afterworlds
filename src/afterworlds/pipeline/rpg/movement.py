@@ -191,7 +191,7 @@ EFFECT_HELD = "an effect on you changes how you move"
 #: rule to end it (issue #211, flight).
 #: A climb with a balcony over it: it goes round, not through.
 THROUGH_FLOOR = "a floor in the way overhead"
-IN_THE_AIR = "moving through the air isn't on the map yet"
+IN_THE_AIR = "in the air: a move from here is a flight, with its heights"
 REFUSALS = frozenset(
     {
         EFFECT_HELD,
@@ -336,6 +336,10 @@ class MoverProfile:
     size: str = "medium"
     swim_ft: int = 0
     climb_ft: int = 0
+    #: #231 M2: a Fly Speed and whether it hovers. Only :mod:`.flight` reads
+    #: them; a walk never flies (``flight.FLIGHT_WAITS`` until Duet's heights).
+    fly_ft: int = 0
+    hover: bool = False
     #: Prone: crawling is the only movement (``glossary.prone ›
     #: restricted_movement``); righting itself is Sojourn's, not priced here.
     crawling: bool = False
@@ -365,6 +369,22 @@ class MoverProfile:
     #: may end on it, and its space is Difficult Terrain (the Owner's call;
     #: the SRD says nothing of bodies' space).
     dead: frozenset[str] = frozenset()
+    #: #231 M2: a Monk's Step of the Wind for Focus doubled its jump distance
+    #: for the turn (``bonus_action_package.jump_distance_doubled``): the
+    #: Long Jump's reach. The High Jump is a height, not a distance, and is
+    #: left as printed (this lane's reading).
+    jump_doubled: bool = False
+    #: #231 M2 (grapple lane): the token of a creature the mover grapples and
+    #: drags (``glossary.grappled › movable``), and the extra feet each foot
+    #: of movement costs for it (0 when it is Tiny or two sizes smaller):
+    #: :func:`.grapple_moves.dragging` sets both. It follows in the mover's
+    #: steps, ending on the square the mover left last.
+    dragging: str | None = None
+    drag_extra_per_ft: int = 0
+    #: #231 M2 (#267): a player-safe reason the Fly Speed can't fly under this
+    #: binding (its rules or source not certified): a flight is refused with
+    #: it, a walk is not (:func:`.flight.flier`).
+    flight_held: str | None = None
 
     @property
     def strength_mod(self) -> int:
@@ -388,6 +408,7 @@ def _roomy(profile: MoverProfile) -> MoverProfile:
         walk_ft=_UNBOUNDED,
         swim_ft=_UNBOUNDED if profile.swim_ft else 0,
         climb_ft=_UNBOUNDED if profile.climb_ft else 0,
+        fly_ft=_UNBOUNDED if profile.fly_ft else 0,
     )
 
 
@@ -407,6 +428,8 @@ def profile_from_state(token_id: str, state: object) -> MoverProfile | None:
         size=str(getattr(size, "value", size)) if size is not None else "medium",
         swim_ft=feet.get("swim", 0),
         climb_ft=feet.get("climb", 0),
+        fly_ft=feet.get("fly", 0),
+        hover=any(str(_attr(s, "mode")) == "fly" and bool(s.hover) for s in speeds),
     )
 
 
@@ -471,12 +494,15 @@ def under_conditions(profile: MoverProfile, subject: object) -> MoverProfile | N
                         raise RulesChanged(f"{where}: not a per-level reduction")
                     reduced += fact.amount * max(0, level - fact.threshold)
     if stopped:
-        return replace(profile, walk_ft=0, swim_ft=0, climb_ft=0, crawling=crawling)
+        return replace(
+            profile, walk_ft=0, swim_ft=0, climb_ft=0, fly_ft=0, crawling=crawling
+        )
     return replace(
         profile,
         walk_ft=max(0, profile.walk_ft - reduced),
         swim_ft=max(0, profile.swim_ft - reduced),
         climb_ft=max(0, profile.climb_ft - reduced),
+        fly_ft=max(0, profile.fly_ft - reduced),
         crawling=crawling,
     )
 
@@ -508,6 +534,7 @@ def crossing_ft(
     size smaller than the mover, is squeezed through as Difficult Terrain;
     one smaller still is too narrow (``None``)."""
     crawl = rules.crawl_extra_per_ft if profile.crawling else 0
+    crawl += profile.drag_extra_per_ft  # #231 M2: a drag's surcharge adds too
     if fits is not None:
         gap = SIZES.index(profile.size) - SIZES.index(fits)
         if gap > 1:
@@ -608,6 +635,12 @@ class MoveIntent:
     disengage: bool = False
     #: ``drawn`` or ``words``: recorded, never changes the resolution.
     source: str = "drawn"
+    #: #231 M2-DSH-01: the Sojourner takes the Dash or Disengage as a Bonus
+    #: Action, through a feature that grants it; else each takes the action.
+    bonus_action: bool = False
+    #: #231 M2: both as one Bonus Action for a Focus Point (Step of the
+    #: Wind's paid option, named in the words; never assumed).
+    focus_step: bool = False
     #: What the move already carried when this route starts (``Walk.carry``:
     #: doors opened, squares on foot toward a run-up). A paused move's rest
     #: walks on from where it stopped, not from a standstill (issue #211 M2b2).
@@ -618,6 +651,14 @@ class MoveIntent:
     #: of a balcony, or beneath it), as ``(square, feet)``; on any other it
     #: steps to the one nearest where it stands.
     surfaces: tuple[tuple[Square, int], ...] = ()
+    #: #231 M2: a flight (:func:`.flight.flown`): the height at each point of
+    #: *route*, which may name a square twice to climb or sink in it. Empty
+    #: for a walk.
+    z_ft: tuple[int, ...] = ()
+
+    def leg(self, start: int, stop: int | None = None) -> MoveIntent:
+        """The intent along *route*[start:stop], a flight's heights with it."""
+        return replace(self, route=self.route[start:stop], z_ft=self.z_ft[start:stop])
 
 
 # -- walking ---------------------------------------------------------------
@@ -658,6 +699,9 @@ class Walk:
     #: The move was stopped because the cost of creatures passed through
     #: unseen used up its movement (a Dash may still carry it further).
     spent_unseen: bool = False
+    #: A flight's: hidden pits found under its landing (R6), never fallen
+    #: into.
+    revealed: tuple[str, ...] = ()
 
     @property
     def cost_ft(self) -> int:
@@ -741,7 +785,12 @@ def walk(
     far as it knows, doesn't end on its last square: that square is passed
     like any other, so an ally may hold it (issue #211). Whoever crosses
     keeps a legal place to stop if the truth then won't let it through.
-    *cross_dash* is the Dash that step is priced with (the intent's own)."""
+    *cross_dash* is the Dash that step is priced with (the intent's own).
+    An intent with heights is a flight (:func:`.flight.flown`)."""
+    if intent.z_ft:
+        from afterworlds.pipeline.rpg.flight import flown
+
+        return flown(truth, known, profile, rules, intent)
     mover = truth.token(profile.token_id)
     route = intent.route
     if mover is None or mover.square is None:
@@ -1023,6 +1072,7 @@ def walk(
             jump_ft = (j - i - 1) * rules.square_ft
             running = on_foot * rules.square_ft >= rules.jump_run_up_ft
             reach = profile.strength if running else profile.strength // 2
+            reach *= 2 if profile.jump_doubled else 1
             if jump_ft > reach:
                 return refuse(TOO_FAR_TO_JUMP, a)
             if lands is None or not room(route[j - 1], landing):
@@ -1329,6 +1379,7 @@ def _enter_cost(
             squeezing = True
             difficult = True
     crawl = rules.crawl_extra_per_ft if profile.crawling else 0
+    crawl += profile.drag_extra_per_ft  # #231 M2: a drag's surcharge adds too
     if ch == "=":
         # Swimming costs 1 extra foot, 2 in Difficult Terrain; a Swim Speed
         # waives only the swimming foot (glossary.swimming,
@@ -1570,6 +1621,10 @@ class WordsRoute:
     #: words ("via the mill door") is the way the move takes, not one picked
     #: among the area's known ways (issue #211, Codex round 12).
     ways: tuple[str, ...] = ()
+    #: #231 M2-DSH-01: the words take the Dash or Disengage as a Bonus Action.
+    bonus_action: bool = False
+    #: #231 M2: the words spend a Focus Point on Step of the Wind.
+    focus_step: bool = False
     #: As :attr:`MoveIntent.surfaces`, when the words say on top of or
     #: beneath something raised.
     surfaces: tuple[tuple[Square, int], ...] = ()
@@ -1710,16 +1765,84 @@ def route_from_words(
         assert square is not None  # noqa: S101 — only a coarse area has none
         leg = _leg(player, profile, rules, route, square, surfaces)
         route = (*route, *leg)
+    focus_step = says_focus_step(text)
+    # Step of the Wind takes the Dash (free) or, for Focus, both.
+    dash = focus_step or bool(re.search(r"\bdash|\bstep of the wind\b", lowered))
+    disengage = focus_step or bool(re.search(r"\bdisengag", lowered))
     return WordsRoute(
         route=route,
         destination=dest[1],
         waypoints=tuple(w[1] for w in waypoints),
-        dash=bool(re.search(r"\bdash", lowered)),
-        disengage=bool(re.search(r"\bdisengag", lowered)),
+        dash=dash,
+        disengage=disengage,
         area=dest[4],
         ways=tuple(f for _, f in sorted(named)),
+        bonus_action=(dash or disengage) and says_bonus_action(text),
+        focus_step=focus_step,
         surfaces=surfaces,
     )
+
+
+def says_bonus_action(text: str) -> bool:
+    """Whether a move's words take its Dash or Disengage as a Bonus Action
+    (#231 M2-DSH-01): "as a bonus action", or the feature by name."""
+    return bool(
+        re.search(
+            r"\b(?:bonus action|cunning action|step of the wind|patient defense)\b",
+            text,
+            re.I,
+        )
+    )
+
+
+_FOCUS_NAMED = re.compile(r"\b(?:focus|ki)\b", re.I)
+_STEP = re.compile(r"\bstep of the wind\b", re.I)
+_ONE_POINT = r"(?:(?:a|one|1)\s+)?(?:focus|ki)(?:\s+points?)?\b"
+_LEAD = r"^\s*(?:(?:and|then|so)\s+)?(?:i\s+(?:will\s+|'ll\s+)?)?"
+#: The explicit paid instruction, at the start of a clause (#231 M2, Codex
+#: 17:24): "[I] [use] Step of the Wind, spending a Focus Point" (or "for
+#: Focus"), or "[I] spend a Focus Point on Step of the Wind".
+_PAID_STEP = re.compile(
+    _LEAD
+    + r"(?:use\s+|take\s+)?step of the wind,?\s+(?:for|spending|by spending|paying)\s+"
+    + _ONE_POINT
+    + "|"
+    + _LEAD
+    + r"(?:spend|pay)\s+"
+    + _ONE_POINT
+    + r"\s+(?:on|for)\s+(?:using\s+)?step of the wind\b",
+    re.I,
+)
+
+
+def focus_spend(text: str) -> str | None:
+    """How the words take Step of the Wind (#231 M2), or ``None`` without
+    the feature. The player owns the optional spend; the RPG reads only an
+    unambiguous one for this move (Codex 17:24 boundary):
+
+    * ``"free"`` (its Dash alone): no Focus named at all;
+    * ``"paid"``: the words' only mention of Focus is inside an explicit
+      paid-Step instruction (:data:`_PAID_STEP`) at a clause's start, and
+      nothing is asked (no question mark);
+    * ``"ask"``: any other words naming Focus, clarified before anything
+      moves, is charged or suppresses an Opportunity Attack."""
+    if not _STEP.search(text):
+        return None
+    named = len(_FOCUS_NAMED.findall(text))
+    if named == 0:
+        return "free"
+    if named == 1 and "?" not in text:
+        for clause in re.split(r"[.;!:]", text):
+            if _PAID_STEP.search(clause):
+                return "paid"
+    return "ask"
+
+
+def says_focus_step(text: str) -> bool:
+    """Whether the words spend Focus on Step of the Wind (both Disengage and
+    Dash as one Bonus Action): :func:`focus_spend` is ``"paid"``. Its free
+    half (the Dash alone) is never upgraded to the paid one."""
+    return focus_spend(text) == "paid"
 
 
 def _nearest_in(player: Snapshot, area: Area, origin: Square) -> Square | None:
@@ -1829,6 +1952,9 @@ class FallRoll:
     #: its Reaction is tracked; ``None`` when the Turn did not establish it.
     #: A Reaction-taken protection (Slow Fall) executes only on ``False``.
     encounter: bool | None = None
+    #: #231 M2 (#267): a fall from flight lost, with the flight authorities
+    #: it was certified on (``spatial_turn.flight_authorities``), for its record.
+    flight: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1855,6 +1981,10 @@ class MoveOutcome:
     fall: FallRoll | None = None
     #: The sketched area the move went on into (a coarse hop), by its label.
     entered: str | None = None
+    #: #231 M2-DSH-01: its Dash or Disengage was taken as a Bonus Action.
+    bonus_action: bool = False
+    #: #231 M2: both, as Step of the Wind for a Focus Point.
+    focus_step: bool = False
 
     def writer_facts(self) -> dict[str, object]:
         """The Writer's spatial facts: distance travelled, any interruption
@@ -1959,6 +2089,39 @@ def steps_through(w: Walk, index: int) -> int:
     return count
 
 
+def _drag_refused(
+    truth: Snapshot,
+    profile: MoverProfile,
+    w: Walk,
+    travelled: tuple[Square, ...],
+) -> str | None:
+    """Why the creature *profile* drags can't follow *w* (#231 M2), or
+    ``None``. It steps from its square onto the mover's start, then along
+    the mover's squares, ending where the mover was last before its end."""
+    dragged = truth.token(profile.dragging or "")
+    if dragged is None or dragged.square is None:
+        return "the dragged creature has no token on the map"
+    if any(s.jump_ft or s.climb_ft for s in w.steps):
+        # shortcut: a jump's or climb's feet aren't surcharged for a drag;
+        # price them when the drag's surcharge reaches those costs.
+        return "dragging a creature over a jump or a climb isn't priced here"
+    start = travelled[0]
+    if chebyshev(dragged.square, start) > 1:
+        return "the dragged creature isn't beside the mover to follow it"
+    if len(travelled) < 2:
+        return None
+    end = travelled[-2]
+    for t in truth.tokens:
+        if t.token_id in (profile.token_id, dragged.token_id) or t.square is None:
+            continue
+        if end in token_squares(t):
+            return (
+                f"the dragged creature can't end at {coords.label(end)}, where "
+                "another creature is"
+            )
+    return None
+
+
 def resolve(
     truth: Snapshot,
     player: Snapshot,
@@ -2018,10 +2181,16 @@ def resolve(
             stopped_by=stop[1],
             stopped_at=w.steps[kept - 1].square if kept else start,
             pit_id=None,
+            revealed=(),
         )
         # Every square passed over, jumped ones included: the record only
         # saves a move made of adjacent steps.
         travelled = (start, *(sq for s in w.steps for sq in (*s.through, s.square)))
+    if profile.dragging is not None and w.refused is None:
+        # #231 M2 (grapple lane): the dragged creature can't follow this walk.
+        held = _drag_refused(truth, profile, w, travelled)
+        if held is not None:
+            w = replace(w, refused=held)
     if w.refused is not None:
         return MoveOutcome(
             token_id=profile.token_id,
@@ -2058,6 +2227,10 @@ def resolve(
             if _a_body(profile, t)
         )
         chosen = _record_heights(truth, profile, w, travelled)
+        if intent.z_ft:
+            # A flight's heights, never judged: the record checks every step
+            # on the truth (Owner decision B: the heights are Duet's).
+            chosen = {"z_ft": (intent.z_ft[0], *(s.z_ft for s in w.steps))}
         updates.append(
             MoveToken(
                 base_revision=revision,
@@ -2078,6 +2251,18 @@ def resolve(
                     judged=True,
                 )
             )
+        if profile.dragging is not None:
+            # #231 M2: dragged in the mover's steps, provoking nothing (it is
+            # moved without its own movement, playing-the-game.md:1096).
+            dragged = truth.token(profile.dragging)
+            assert dragged is not None and dragged.square is not None  # noqa: S101
+            updates.append(
+                MoveToken(
+                    base_revision=revision,
+                    token_id=profile.dragging,
+                    route=(dragged.square, *travelled[:-1]),
+                )
+            )
     citations = [CITATIONS["entering_a_square"]]
     if any(s.difficult for s in w.steps):
         citations.append(CITATIONS["difficult_terrain_cost"])
@@ -2094,6 +2279,11 @@ def resolve(
         fall = replace(fall, encounter=profile.encounter)
         consequences.extend(landed)
         citations.extend([CITATIONS["fall_damage"], CITATIONS["prone_on_landing"]])
+    # R6: a hidden pit under a flight's landing is found; nothing falls.
+    updates.extend(
+        SetHidden(base_revision=revision, thing_id=pit, hidden=False)
+        for pit in w.revealed
+    )
     if w.stopped_by is not None and w.pit_id is None and stop is None:
         # Found before the mover reached it: revealed, nothing fallen into.
         thing = w.stopped_by.split(":", 1)[1]
@@ -2115,6 +2305,8 @@ def resolve(
         dash=intent.dash,
         disengage=intent.disengage,
         source=intent.source,
+        bonus_action=intent.bonus_action,
+        focus_step=intent.focus_step,
         consequences=tuple(consequences),
         updates=tuple(updates),
         warnings=w.warnings,

@@ -111,6 +111,11 @@ describe("RpgSetupPanel (ADR-015c)", () => {
       heroic_inspiration_preference_offered: false,
       relentless_endurance_preference_offered: false,
       heroic_warrior_preference_offered: false,
+      uncanny_metabolism_preference_offered: false,
+      tactical_mind_preference_offered: false,
+      alert_preference_offered: false,
+      savage_attacker_preference_offered: false,
+      sneak_attack_preference_offered: false,
       schema_version: 1 as const,
     };
     mocks.getRpgSetup.mockResolvedValue(
@@ -200,6 +205,11 @@ describe("RpgSetupPanel (ADR-015c)", () => {
           heroic_inspiration_preference_offered: false,
           relentless_endurance_preference_offered: false,
           heroic_warrior_preference_offered: false,
+          uncanny_metabolism_preference_offered: false,
+          tactical_mind_preference_offered: false,
+          alert_preference_offered: false,
+          savage_attacker_preference_offered: false,
+          sneak_attack_preference_offered: false,
           schema_version: 1,
         },
       }),
@@ -238,6 +248,11 @@ describe("RpgSetupPanel (ADR-015c)", () => {
         heroic_inspiration_preference_offered: false,
         relentless_endurance_preference_offered: false,
         heroic_warrior_preference_offered: false,
+        uncanny_metabolism_preference_offered: false,
+        tactical_mind_preference_offered: false,
+        alert_preference_offered: false,
+        savage_attacker_preference_offered: false,
+        sneak_attack_preference_offered: false,
         schema_version: 1,
       },
     });
@@ -258,6 +273,11 @@ describe("RpgSetupPanel (ADR-015c)", () => {
           heroic_inspiration_preference_offered: true,
           relentless_endurance_preference_offered: false,
           heroic_warrior_preference_offered: false,
+          uncanny_metabolism_preference_offered: false,
+          tactical_mind_preference_offered: false,
+          alert_preference_offered: false,
+          savage_attacker_preference_offered: false,
+          sneak_attack_preference_offered: false,
           schema_version: 1,
         },
       }),
@@ -295,6 +315,11 @@ describe("RpgSetupPanel (ADR-015c)", () => {
         heroic_inspiration_preference_offered: false,
         relentless_endurance_preference_offered: endurance,
         heroic_warrior_preference_offered: warrior,
+        uncanny_metabolism_preference_offered: false,
+        tactical_mind_preference_offered: false,
+        alert_preference_offered: false,
+        savage_attacker_preference_offered: false,
+        sneak_attack_preference_offered: false,
         schema_version: 1,
       },
     });
@@ -350,7 +375,216 @@ describe("RpgSetupPanel (ADR-015c)", () => {
     await screen.findByRole("button", { name: "Accept character" });
     expect(screen.queryByText(/Relentless Endurance/)).toBeNull();
     expect(screen.queryByText(/Heroic Warrior/)).toBeNull();
+    expect(screen.queryByText(/Sneak Attack/)).toBeNull();
   });
+
+  it("sends the Sneak Attack hidden-hit preference only when chosen", async () => {
+    const offered = hidden(false, false);
+    mocks.getRpgSetup.mockResolvedValue({
+      ...offered,
+      candidate: offered.candidate && {
+        ...offered.candidate,
+        sneak_attack_preference_offered: true,
+      },
+    });
+    mocks.acceptCharacter.mockResolvedValue(
+      view({ phase: "play_configuration" }),
+    );
+    renderPanel();
+    expect(
+      await screen.findByRole("radio", { name: "Do not deal it" }),
+    ).toBeChecked();
+    fireEvent.click(
+      screen.getByRole("radio", {
+        name: "Deal it on the first such hit each turn",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+    await waitFor(() =>
+      expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 4, {
+        primal_strength: [],
+        sneak_attack_hidden_hit: "apply",
+      }),
+    );
+  });
+
+  it.each([
+    ["saves it for later by default", false, {}],
+    [
+      "uses it when chosen",
+      true,
+      { uncanny_metabolism_hidden_initiative: "use" },
+    ],
+  ])(
+    "sets a Monk hero's Uncanny Metabolism hidden-Initiative preference: %s",
+    async (_case, use, field) => {
+      const offered = hidden(false, false);
+      mocks.getRpgSetup.mockResolvedValue({
+        ...offered,
+        candidate: offered.candidate && {
+          ...offered.candidate,
+          uncanny_metabolism_preference_offered: true,
+          alert_preference_offered: false,
+          savage_attacker_preference_offered: false,
+        },
+      });
+      mocks.acceptCharacter.mockResolvedValue(
+        view({ phase: "play_configuration" }),
+      );
+      renderPanel();
+      expect(
+        await screen.findByText(
+          "Uncanny Metabolism: when you roll a hidden Initiative",
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("radio", { name: "Save it for later" }),
+      ).toBeChecked();
+      if (use)
+        fireEvent.click(
+          screen.getByRole("radio", {
+            name: "Use it whenever it regains anything",
+          }),
+        );
+      fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+      await waitFor(() =>
+        expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 4, {
+          primal_strength: [],
+          ...field,
+        }),
+      );
+    },
+  );
+
+  it.each([
+    ["keeps Second Wind by default", false, {}],
+    ["spends it when chosen", true, { tactical_mind_hidden_fail: "spend" }],
+  ])(
+    "sets a Fighter hero's Tactical Mind hidden failed-check preference: %s",
+    async (_case, spend, field) => {
+      const offered = hidden(false, false);
+      mocks.getRpgSetup.mockResolvedValue({
+        ...offered,
+        candidate: offered.candidate && {
+          ...offered.candidate,
+          tactical_mind_preference_offered: true,
+          alert_preference_offered: false,
+          savage_attacker_preference_offered: false,
+        },
+      });
+      mocks.acceptCharacter.mockResolvedValue(
+        view({ phase: "play_configuration" }),
+      );
+      renderPanel();
+      expect(
+        await screen.findByText(
+          "Tactical Mind: when a hidden ability check fails",
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("radio", { name: "Keep Second Wind" }),
+      ).toBeChecked();
+      if (spend)
+        fireEvent.click(
+          screen.getByRole("radio", {
+            name: "Spend a Second Wind use to add 1d10",
+          }),
+        );
+      fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+      await waitFor(() =>
+        expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 4, {
+          primal_strength: [],
+          ...field,
+        }),
+      );
+    },
+  );
+
+  it.each([
+    ["keeps the hero's own Initiative by default", false, {}],
+    [
+      "takes the higher Initiative when chosen",
+      true,
+      { alert_hidden_initiative: "take_higher" },
+    ],
+  ])(
+    "sets an Alert hero's hidden-Initiative swap preference: %s",
+    async (_case, take, field) => {
+      const offered = hidden(false, false);
+      mocks.getRpgSetup.mockResolvedValue({
+        ...offered,
+        candidate: offered.candidate && {
+          ...offered.candidate,
+          alert_preference_offered: true,
+        },
+      });
+      mocks.acceptCharacter.mockResolvedValue(
+        view({ phase: "play_configuration" }),
+      );
+      renderPanel();
+      expect(
+        await screen.findByText("Alert: when you roll a hidden Initiative"),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("radio", { name: "Keep your own Initiative" }),
+      ).toBeChecked();
+      if (take)
+        fireEvent.click(
+          screen.getByRole("radio", {
+            name: /Swap to the highest willing ally's Initiative/,
+          }),
+        );
+      fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+      await waitFor(() =>
+        expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 4, {
+          primal_strength: [],
+          ...field,
+        }),
+      );
+    },
+  );
+
+  it.each([
+    ["does not use it by default", false, {}],
+    ["rolls twice when chosen", true, { savage_attacker_hidden_hit: "use" }],
+  ])(
+    "sets a Savage Attacker hero's hidden-hit preference: %s",
+    async (_case, use, field) => {
+      const offered = hidden(false, false);
+      mocks.getRpgSetup.mockResolvedValue({
+        ...offered,
+        candidate: offered.candidate && {
+          ...offered.candidate,
+          savage_attacker_preference_offered: true,
+        },
+      });
+      mocks.acceptCharacter.mockResolvedValue(
+        view({ phase: "play_configuration" }),
+      );
+      renderPanel();
+      expect(
+        await screen.findByText(
+          "Savage Attacker: when a hidden weapon attack hits",
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("radio", { name: "Do not use it" }),
+      ).toBeChecked();
+      if (use)
+        fireEvent.click(
+          screen.getByRole("radio", {
+            name: "Roll the damage dice twice and use the higher roll",
+          }),
+        );
+      fireEvent.click(screen.getByRole("button", { name: "Accept character" }));
+      await waitFor(() =>
+        expect(mocks.acceptCharacter).toHaveBeenCalledWith(STORY, 4, {
+          primal_strength: [],
+          ...field,
+        }),
+      );
+    },
+  );
 
   it("sets Primal Knowledge and Persistent Rage preferences as the features are gained, saving for later by default", async () => {
     mocks.getRpgSetup.mockResolvedValue(barbarian15(7));

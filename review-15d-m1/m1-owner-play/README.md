@@ -21,7 +21,8 @@ is `tests/ingestion/mechanical/m1_owner_play.py`.
 * **The real app.** `create_app`, with the production provider resolver,
   readiness and binding, served by uvicorn on `127.0.0.1`. It runs over a
   disposable copy of the published store of the certified release
-  (`capability.CERTIFIED_RELEASE`; C27 on 26 December) in a temp directory.
+  (`capability.CERTIFIED_RELEASE`; C27 on 26 December, C29 on 31
+  December) in a temp directory.
   The runner prints the projection it is bound to at the end. The built
   frontend is served too, when `frontend/dist` exists.
 * **Scripted, in-process only:**
@@ -148,7 +149,8 @@ checks what the page shows:
   check that then plays;
 * the narrated roll results;
 * the sidebar HP after each step, including after both restarts;
-* the Tactical Mind refusal alert;
+* the Tactical Mind refusal alert (M1 only: the spec still expects it, so
+  on C28+ it fails at turn 6; see Limits);
 * the repair and level-up reviews.
 
 The test fails if any of the runner's own checks does not pass.
@@ -174,7 +176,7 @@ The test has its own Playwright config, so it is not part of the default
 | 5 | The snake's Bite | d20 15 | Hit. 6 rolled, 5 taken (Poison halved from the typed grant; Piercing whole). Sidebar HP 12 → 7. Then the GameMaster ends the fight |
 | 6 | Repair the omitted grant | (terminal or sheet **Repair**) | The preview writes nothing; the confirm clears the grant problem and stores Poison Resistance |
 | 7 | 300 XP, then Level up | fixed | Level 2, maximum 20, current HP still 7. A repeated confirm returns `409`; at the fresh revision `422` (900 XP needed) |
-| 8 | The same Athletics check at Fighter 2 | — | **Refused, no Turn:** names `classes.fighter.tactical_mind`. No die, sheet unchanged |
+| 8 | The same Athletics check at Fighter 2 | d10 4, then `use` | **Tactical Mind offered (C28+).** The d20 (12: 11) fails; the roll panel asks "The check fails. Expend a use of Second Wind for Tactical Mind…", never the total or DC; nothing stored yet. Use: the d10 4 makes 15, Writer "rolled 15, vs DC 15, — success"; one Second Wind use expended (stored); the record names `classes.fighter.tactical_mind`. (M1, C25–C27: refused naming it, no die; see Runs) |
 | 9 | Fight a Giant Ape | d20 11, 9 | Brom 11 + 2 = 13, ape 9 + 5 = 14 (printed); ape first |
 | 10 | Restart the server, reload, end the fight | — | Same sidebar, sheet and stored order; the fight ends on the restarted app |
 | 11 | Legacy maximum 30, no Hit Point evidence | y | Named, asking for levels 1 and 2. Evidence (level 1, fixed): preview 30 → 20, confirm |
@@ -218,6 +220,22 @@ venv\Scripts\python.exe -m pytest --no-cov -q tests/ingestion/mechanical/test_m1
 
 Without `CRD21_G1_STORE`, it builds the store fresh through the existing
 `g1_store` fixture.
+
+## C29 run (31 December 2026, #231 M2)
+
+On C28 and later Tactical Mind executes (`pipeline/rpg/tactical.py`), so
+step 8 no longer refuses: it is offered after the failed d20 and, at the
+defaults, used. The runner asks two new prompts, `tactical-d10` (default 4)
+and `tactical-mind` (`use`); in browser mode the choice is the Owner's in
+the roll panel (`browser-tactical-mind`), and a kept roll makes step 8 "not
+checked".
+
+* **The test, on a disposable copy of the C29 store**
+  (`.claude-pr/m2-owner/store29`): 2 passed, 201 s. A focused diagnostic
+  on a moving tree, not a gate.
+* **The runner at the defaults:** 83 checks passed, 0 failed.
+
+The sections below are M1's evidence, against C25, unchanged.
 
 ## Runs
 
@@ -303,6 +321,10 @@ The first browser runs found these blockers, all fixed here:
 No production code or frontend source changed.
 
 ## Limits
+
+* **The browser regression predates C28.** `frontend/e2e/m1-owner-play.spec.ts`
+  still expects turn 6 refused naming Tactical Mind, and answers no
+  `browser-tactical-mind` prompt. It needs the same update; not run here.
 
 * **The browser regression is not in CI.** The runner imports `pytest`, and
   the CI e2e job installs only `pip install -e .`. Adding the test to CI

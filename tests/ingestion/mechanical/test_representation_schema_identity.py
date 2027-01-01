@@ -688,7 +688,22 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: Sphinx of Wonder's Burst of Ingenuity and the Marilith's Reactive, raw
 #: candidate C27 (CRD Issue 15d). Schema 38 (``SCHEMA_38_HASH``, bound
 #: into the recorded C26) stays its historical anchor.
-EXPECTED_SCHEMA_HASH = "439ea11180c3d63339a87cb67236e763e1d623749315a20883a1aa5854e70171"  # noqa: E501  # pragma: allowlist secret
+#:
+#: Restamped at schema 40 the same way: the martial rules, the Monk's
+#: features and the qualifier groups of raw candidate C28 (CRD Issue
+#: 15d). Schema 39 (``SCHEMA_39_HASH``, bound into the recorded C27)
+#: stays its historical anchor.
+#:
+#: Restamped at schema 41 the same way: the Blindsight and Truesight
+#: senses and Darkvision unimpeded by magical Darkness of raw candidate
+#: C29 (CRD Issue 15d). Schema 40 (``SCHEMA_40_HASH``, bound into the
+#: recorded C28) stays its historical anchor.
+#:
+#: Restamped at schema 42 (CRD Issue 15d C30): the introduction manifest's
+#: 113 schema-40/41 ``vocabulary_member`` rows now name their vocabularies;
+#: nothing is admitted. Schema 41 (``SCHEMA_41_HASH``, bound into the
+#: recorded C29) stays its historical anchor.
+EXPECTED_SCHEMA_HASH = "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:

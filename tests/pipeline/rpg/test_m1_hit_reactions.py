@@ -324,13 +324,18 @@ def test_the_mariliths_reactive_keeps_its_parry_after_an_earlier_reaction(
 
 def test_redirect_attack_needs_the_goblin_to_see_the_attacker() -> None:
     """ "A creature the goblin can see" (:7487): a Blinded goblin, or an
-    Invisible attacker (the Goblin Boss has Darkvision only), cannot. At the
-    seam only: both routes refuse either condition earlier, on their own
-    sight rule ("sight that depends on a sense's range")."""
+    Invisible attacker, cannot. The selected release types the Goblin Boss's
+    Senses line (C29: Darkvision 60, no Blindsight or Truesight), so the route
+    computes that sight rather than refusing for a statement: the attack
+    plays at the unseen attacker's Advantage, Redirect Attack ruled out. One
+    it can see, in Bright Light or within its Darkvision, keeps the hold."""
     call: dict[str, Any] = dict(
         ranged=False, damage_types=(), coordination=None, subjects=(), in_range=()
     )
     seen, wizard = _foe(GOBLIN_BOSS), _attacker(CLUB)
+    from afterworlds.pipeline.rpg import vision
+
+    assert vision.creature_senses(seen) == ((vision.DARKVISION, 60),)
     with pytest.raises(AdjudicationRefusal) as caught:
         hit_reactions.refuse(seen, wizard, **call)
     _named(caught.value, "Redirect Attack")
@@ -338,8 +343,26 @@ def test_redirect_attack_needs_the_goblin_to_see_the_attacker() -> None:
     hit_reactions.refuse(blind, wizard, **call)
     unseen = _attacker(CLUB, conditions=_with(ConditionKind.INVISIBLE))
     hit_reactions.refuse(seen, unseen, **call)
-    with pytest.raises(AdjudicationRefusal, match="sight"):
-        _run(unseen, seen, _proposal(seen, CLUB), _dice((19, 19), (3,)))
+
+    def sight(record: Any) -> dict[str, Any]:
+        return json.loads(record.modifiers_json)  # type: ignore[no-any-return]
+
+    # Unable to see: the Invisible attacker, or the Blinded goblin.
+    for attacker, target in ((unseen, seen), (wizard, blind)):
+        played = sight(
+            _run(attacker, target, _proposal(target, CLUB), _dice((19, 19), (3,)))
+        )
+        assert "play.combat/unseen_attacker" in played["advantage_sources"]
+        assert played["sight"]["target"]["sees"] is False
+    # Able to see: Bright Light, or ordinary Darkness within its Darkvision.
+    for facts in ({}, {"attacker_light": "darkness", "distance_ft": 5}):
+        refusal = _refused(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            wizard,
+            seen,
+            _proposal(seen, CLUB, **facts),
+        )
+        _named(refusal, "Redirect Attack")
 
 
 @pytest.mark.parametrize(

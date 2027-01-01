@@ -1,0 +1,55 @@
+{
+ "clauses": 172,
+ "denominator": {
+  "components": 460,
+  "records": 191
+ },
+ "dispositions": {
+  "executes_today": 14,
+  "extracted": 99,
+  "judgment": 16,
+  "loadout_only": 14,
+  "m3_casting": 43,
+  "m4_or_later": 32,
+  "no_mechanical_clause": 11,
+  "open_not_proposed": 34,
+  "reference_only": 26,
+  "runtime_only": 33,
+  "structured": 20,
+  "typed_elsewhere": 4,
+  "typed_mixed": 114
+ },
+ "failures": {},
+ "mutations_refused": {
+  "c27_state": true,
+  "claimed_span_unacknowledged": true,
+  "clause_with_markup": true,
+  "column_cell": true,
+  "disposition_bad_evidence": true,
+  "disposition_on_extracted": true,
+  "disposition_removed": true,
+  "disposition_unknown_kind": true,
+  "flag_negation_dropped": true,
+  "lay_on_hands_cure_cost": true,
+  "line_moved": true,
+  "parameter_evidence": true,
+  "parameter_value": true,
+  "pin": true,
+  "quote_edited": true,
+  "row_dropped": true,
+  "row_duplicated": true,
+  "span_claims_hidden": true,
+  "span_swapped": true,
+  "typed_count_contradicted": true,
+  "typed_mixed_over_open_span": true
+ },
+ "rows": 99,
+ "shape_review_rows": 71,
+ "span_leads": {
+  "none": 0,
+  "paragraph_raw": 150,
+  "sentences_raw": 12,
+  "sole_bound_span": 1
+ },
+ "status": "pass"
+}

@@ -142,7 +142,9 @@ def test_a_missing_hit_points_read_refuses_only_at_the_stored_maximum() -> None:
 
 
 def _long_rest(character: TurnCharacter) -> object:
-    proposal = SimpleNamespace(hit_point_dice=None, rest_options="decline")
+    proposal = SimpleNamespace(
+        hit_point_dice=None, rest_options="decline", attestation=None
+    )
     assert character.index is not None
     return rest._benefits(
         character.index, character, RestKind.LONG_REST, proposal, None  # type: ignore[arg-type]

@@ -18,7 +18,10 @@ from uuid import uuid4
 
 import pytest
 
-from afterworlds.pipeline.rpg.config import ADJUDICATION_MAX_ROLLS_PER_TURN
+from afterworlds.pipeline.rpg.config import (
+    ADJUDICATION_CLARIFICATION_MAX_TOKENS,
+    ADJUDICATION_MAX_ROLLS_PER_TURN,
+)
 from afterworlds.pipeline.rpg.service import gamemaster_question_due
 from afterworlds.pipeline.rpg.steps import build_decision
 from tests.pipeline.rpg.test_burst_of_ingenuity import (
@@ -33,10 +36,13 @@ from tests.pipeline.rpg.test_shared_damage import _fighter
 _SAVERS = ADJUDICATION_MAX_ROLLS_PER_TURN + 1
 
 
-def _run(answers: list[str], savers: int = _SAVERS) -> dict[str, Any]:
+def _run(
+    answers: list[str], savers: int = _SAVERS, cut: bool = False
+) -> dict[str, Any]:
     """A dragon's breath on *savers* wolves, a GameMaster sphinx within 30
     feet of each (sequences on, AI dice), each ``decide_reaction`` answered
-    with the next of *answers*."""
+    with the next of *answers* (reported stopped at the output limit if
+    *cut*)."""
     from afterworlds.models.enums import DiceHandling
     from afterworlds.pipeline.provider._models import ProviderToolCallPart
     from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter
@@ -64,13 +70,16 @@ def _run(answers: list[str], savers: int = _SAVERS) -> dict[str, Any]:
             result = super().call(request)
             if request.forced_tool_name != DECIDE_REACTION_TOOL_NAME:
                 return result
+            # Every reaction ask keeps the short cap (#231 M2); a failure here
+            # surfaces as the pass's error, so no test below can pass with it.
+            assert request.max_output_tokens == ADJUDICATION_CLARIFICATION_MAX_TOKENS
             asked.append(request.rendered_blocks[-1].text)
             decision = {"question": 0, "decision": left.pop(0), "weapon": None}
             part = ProviderToolCallPart(
                 tool_name=DECIDE_REACTION_TOOL_NAME,
                 tool_input={"decisions": [{**decision, "basis": "budget probe"}]},
             )
-            return result.model_copy(update={"content_parts": [part]})
+            return result.model_copy(update={"content_parts": [part], "truncated": cut})
 
     by_id = {str(s.subject_id): s for s in (sheet, dragon, *wolves, sphinx)}
     proposals = shared._on_its_turn(sheet, [breath])  # noqa: SLF001
@@ -153,6 +162,15 @@ def test_a_first_take_ends_the_questions() -> None:
     assert len(out["asked"]) == 1 and out["d20s"] == _SAVERS
     [take] = json.loads(out["record"].modifiers_json)["reactions"]
     assert take["die"] == _decisions(out["record"])[0]["die"]
+
+
+def test_a_cut_off_reaction_answer_fails_the_pass() -> None:
+    """#231 M2: a well-formed "take" stopped at the output limit is refused;
+    the Reaction is not spent and no result (record) is returned."""
+    from afterworlds.pipeline.rpg.models import AdjudicationPassError
+
+    with pytest.raises(AdjudicationPassError, match="cut off at the output limit"):
+        _run(["take"], cut=True)
 
 
 def _snapshot() -> Any:

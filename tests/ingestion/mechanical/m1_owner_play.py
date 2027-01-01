@@ -210,7 +210,8 @@ def _served(db: Path, port: int) -> Iterator[httpx.Client]:
 
 class Playtest:
     def __init__(self, db: Path, port: int, ask: Ask, out: Out) -> None:
-        self.db, self.port, self.ask, self.out = db, port, ask, out
+        self.db, self.port, self._ask, self.out = db, port, ask, out
+        self.bound: str | None = None  # the story the current steps play
         self.provider = ScriptedProvider()
         self.provider.responders["writer"] = _narrate_results
         self.dice = Dice()
@@ -223,6 +224,22 @@ class Playtest:
         self.level_2: dict[str, Any] = {"method": "fixed"}  # step 7's Hit Points
         self.sage_default = True  # step 13's increase was the default
         self.s: Spine
+
+    def ask(self, key: str, question: str, default: str) -> str:
+        """The Owner's answer; then, in browser mode, the bound story must
+        still exist (the app can delete it while the runner waits), else
+        ``Halt``. One read per answer, never a timed poll; terminal mode
+        skips it (the runner's own next request fails on a missing story)."""
+        answer = self._ask(key, question, default)
+        if self.browser and self.bound is not None:
+            resp = self.s.client.get(f"/api/stories/{self.bound}")
+            if resp.status_code == 404:
+                raise Halt(
+                    f"story {self.bound} no longer exists (deleted in the app?);"
+                    " the runner plays only the story bound when it was created."
+                    " Do not delete or replace it during the playtest"
+                )
+        return answer
 
     # -- reporting ---------------------------------------------------------
 
@@ -344,6 +361,9 @@ class Playtest:
         try:
             self.story()
         except Halt as halt:
+            # Always a failure (whatever the choices): play.py's exit status
+            # and the summary read only ``results``.
+            self.results.append(("the story ran to the end", False))
             self.out(f"    Refused: {halt}")
             self.out("    The story cannot continue from here. Run play.py again.")
 
@@ -359,7 +379,7 @@ class Playtest:
             if seeded:
                 self.repair_grant(story, sheet)
             self.advance(story, hp)
-            self.check_fighter_2(story)
+            self.check_fighter_2(story, sheet)
             order = self.ape_fight(story, sheet)
             sidebar = self.s.visible(story)["character"]
             view = _sheet(self.s, story)
@@ -394,16 +414,21 @@ class Playtest:
         story but the first)."""
         key = "create" if title == "Deep" else f"create-{title.lower()}"
         what = f'Create an RPG story "{title}", character name {name}'
+        self.bound = None  # the earlier story's steps are done
         if self.here(key, what):
             resp = self.s.client.post(
                 "/api/stories",
                 json={"title": title, "mode": "rpg", "character_name": name},
             )
             assert resp.status_code == 201, resp.text
-            return str(resp.json()["story_id"])
+            self.bound = str(resp.json()["story_id"])
+            return self.bound
         stories = self.s.client.get("/api/stories").json()["stories"]
-        [story] = [x["story_id"] for x in stories if x["title"] == title]
-        return str(story)
+        found = [str(x["story_id"]) for x in stories if x["title"] == title]
+        if len(found) != 1:
+            raise Halt(f"{len(found)} stories titled {title!r}, not one: {found}")
+        self.bound = found[0]
+        return self.bound
 
     def world(self, story: str) -> None:
         """Confirm the world, then select the certified Rules Package."""
@@ -796,28 +821,108 @@ class Playtest:
         self.out(f"    At the fresh revision: {fresh.status_code} {detail}")
         self.check("300 XP does not reach level 3 (422)", fresh.status_code == 422)
 
-    def check_fighter_2(self, story: str) -> None:
-        self.step("8. The same Athletics check at Fighter 2 (Tactical Mind held)")
-        sheet_before = _sheet(self.s, story)
-        dice = len(self.thrown)
-        body = self.turn(
-            story,
-            {"rolls": [_athletics()]},
-            "I climb the broken gate again.",
-            [12],
-            refused=True,
+    def _second_wind(self, sheet: str) -> int:
+        """Second Wind uses expended, read from the store (Tactical Mind's)."""
+        counters = _stored(self.s, sheet).state.usage_counters or ()
+        return next(
+            c.expended
+            for c in counters
+            if c.counter_id == "classes.fighter:second_wind"
         )
-        if body is not None:
-            self.out(f"    Refused: {body['pipeline_error_summary']}")
-            self.check(
-                "refused naming Tactical Mind",
-                body["disposition"] == "pipeline_error"
-                and "classes.fighter.tactical_mind"
-                in str(body["pipeline_error_summary"]),
+
+    def check_fighter_2(self, story: str, sheet: str) -> None:
+        # M1 (C25-C27) refused this check naming Tactical Mind, before any
+        # die (the Runs below record it). Since C28 it plays: offered on the
+        # failure, after the d20 (#231 M2, ``pipeline/rpg/tactical.py``).
+        self.step("8. The same Athletics check at Fighter 2: Tactical Mind offered")
+        face = int(
+            self.choose(
+                "tactical-d10",
+                "d10 face for Tactical Mind (4 turns 11 into 15, DC 15)",
+                "4",
+                "[1-9]|10",
             )
-        self.check("no Turn", not self.delivered)
-        self.check("no die thrown", len(self.thrown) == dice)
-        self.check("sheet unchanged", _sheet(self.s, story) == sheet_before)
+        )
+        sheet_before = _sheet(self.s, story)
+        used = self._second_wind(sheet)
+        dice = len(self.thrown)
+        self.turn(
+            story, {"rolls": [_athletics()]}, "I climb the broken gate again.", [12]
+        )
+        resp = self.s.client.get(f"/api/stories/{story}/rpg/pending-interaction")
+        assert resp.status_code == 200, resp.text
+        asked = (resp.json().get("interaction") or {}).get("pending_decision") or {}
+        prompt = str(asked.get("prompt"))
+        self.out(f"    Asked: {prompt}")
+        self.check(
+            "the d20 alone thrown before the answer", self.thrown[dice:] == ["1d20"]
+        )
+        self.check(
+            "Tactical Mind offered, never the total or the DC",
+            "Tactical Mind" in prompt and "11" not in prompt and "15" not in prompt,
+        )
+        self.check(
+            "sheet unchanged before the answer", _sheet(self.s, story) == sheet_before
+        )
+        self.dice.other = face
+        if self.here("tactical-mind", "in the roll panel, choose Use Tactical Mind"):
+            options = {o["option_id"]: o for o in asked.get("options", ())}
+            pick = self.choose(
+                "tactical-mind", f"{prompt} [use] or [keep]?", "use", "use|keep"
+            )
+            resp = self.s.client.post(
+                f"/api/stories/{story}/rpg/decisions",
+                json={
+                    "decision_request_id": asked.get("decision_request_id"),
+                    "expected_decision_revision": asked.get("decision_revision"),
+                    "option_id": options[pick]["option_id"],
+                },
+            )
+            assert resp.status_code == 200, resp.text
+            ready = resp.json()
+            self.check(
+                "ready for narration",
+                ready["interaction_phase"] == "ready_for_narration",
+            )
+            seq = ready["sequence_id"]
+            resp = self.s.client.post(
+                f"/api/stories/{story}/rpg/sequences/{seq}/resume"
+            )
+            assert resp.status_code == 200, resp.text
+            if resp.json()["disposition"] != "delivered":
+                raise Halt(str(resp.json()["pipeline_error_summary"]))
+        self.dice.other = 2
+        lines = self.writer()
+        [record] = [
+            a["tactical_mind"]
+            for a in _audits(self.s, story, "difficulty_check")[-1:]
+            if "tactical_mind" in a
+        ] or [{}]
+        self.out(f"    Tactical Mind record: {record}")
+        if record.get("choice") != "use":
+            self.defaults = False  # the Owner kept the roll in the app
+        self.check(
+            "the d10 thrown on the answer", self.thrown[dice:] == ["1d20", "1d10"]
+        )
+        self.check(
+            "11 + 4 = 15 meets DC 15, chosen by the player",
+            (
+                record.get("total_before"),
+                record.get("bonus"),
+                record.get("total_after"),
+                record.get("dc"),
+                record.get("chosen_by"),
+            )
+            == (11, 4, 15, 15, "decision"),
+        )
+        self.check(
+            "Writer: rolled 15 vs DC 15, success",
+            any("rolled 15" in x and "DC 15" in x and "success" in x for x in lines),
+        )
+        self.check(
+            "one Second Wind use expended (stored)",
+            record.get("use_expended") is True and self._second_wind(sheet) == used + 1,
+        )
 
     def ape_fight(self, story: str, sheet: str) -> list[tuple[str, int]] | None:
         self.step("9. Fighter 2 fights a Giant Ape (also refused by the old roster)")

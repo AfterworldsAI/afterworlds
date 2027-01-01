@@ -1,0 +1,141 @@
+{
+ "about": "Hand-verified at 98469ace: each source quote was read in the pinned SRD 5.2.1 Markdown and each C27 component's exact mechanical families recorded (progression_entry counts as a family here; it locates a gain, it does not type the rule). tools/m2_probe.py re-finds every quote and recompares families and listed values. verdict: reusable = C27 already types the clause M2 needs; missing = clause has no fact; partial = some clauses typed, named ones not; gm = the source assigns the judgment.",
+ "examples": [
+  {
+   "id": "EX-01",
+   "component": "classes.rogue.sneak_attack/sneak_attack",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack roll if you have Advantage on the roll and the attack uses a Finesse or a Ranged weapon."},
+                     {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "<th>Sneak Attack</th>"}],
+   "c27_families": [],
+   "verdict": "missing",
+   "finding": "Prose only; the Rogue table's Sneak Attack column (1d6,1d6,2d6,2d6,3d6 at 1-5, classes.md:6835-6864) has no typed counter (progression_counters.rogue is empty). Eligibility is deterministic: Advantage, or an ally within 5 ft of the target that is not Incapacitated and no Disadvantage; Finesse or Ranged; once per turn; weapon's damage type."
+  },
+  {
+   "id": "EX-02",
+   "component": "classes.monk.martial_arts/martial_arts_die",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "You can roll 1d6 in place of the normal damage of your Unarmed Strike or Monk weapons."},
+                     {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "<th>Martial Arts</th>"}],
+   "c27_families": [],
+   "verdict": "missing",
+   "finding": "All four Martial Arts components are prose; the die column (1d6 at 1-4, 1d8 at 5) is untyped. A level-1 Monk cannot attack at all today (holder-wide refusal)."
+  },
+  {
+   "id": "EX-03",
+   "component": "classes.fighter.extra_attack/extra_attack",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "You can attack twice instead of once whenever you take the Attack action on your turn."}],
+   "c27_families": [],
+   "verdict": "missing",
+   "finding": "Identical text for Barbarian, Fighter, Monk, Paladin and Ranger 5; all five prose. economy.py already reads glossary.attack's typed action_allowance (count 1), so one shared fact shape covers all five."
+  },
+  {
+   "id": "EX-04",
+   "component": "classes.fighter.second_wind/second_wind",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "As a Bonus Action, you can use it to regain Hit Points equal to 1d10 plus your Fighter level."}],
+   "c27_families": [],
+   "verdict": "partial",
+   "finding": "The uses column is typed (counter second_wind 2,2,2,3,3 matches classes.md:4574-4602); the cost, the healing roll and the Short/Long Rest regain are prose. Rage's typed feature_uses is the reusable shape for the regain."
+  },
+  {
+   "id": "EX-05",
+   "component": "classes.barbarian.rage/rage_damage",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "<th>Rage Damage</th>"}],
+   "c27_families": ["attack_damage_bonus"],
+   "c27_values": {"ability": "strength"},
+   "verdict": "reusable",
+   "finding": "bonus_by_level +2 at 1-8 typed and executed by Operation.RAGE; the model for a per-level column carried on the feature fact."
+  },
+  {
+   "id": "EX-06",
+   "component": "glossary.long_rest/benefits",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md", "quote": "**Regain All HP.** You regain all lost Hit Points and all spent Hit Point Dice. If your Hit Point maximum was reduced, it returns to normal."},
+                     {"file": "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md", "quote": "**Exhaustion Reduced.** If you have the Exhaustion condition, its level decreases by 1."}],
+   "c27_families": ["healing"],
+   "c27_values": {"restores_all_hit_points": true},
+   "verdict": "partial",
+   "finding": "Every component of glossary.long_rest carries a fact, yet this component types only 'regain all lost HP': spent Hit Point Dice, the reduced maximum and reduced ability scores have no fact anywhere checked, and rest.py refuses each by name. Exhaustion -1 is typed on another record (EX-16)."
+  },
+  {
+   "id": "EX-16",
+   "component": "glossary.exhaustion/removing_exhaustion_levels",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md", "quote": "**Exhaustion Reduced.** If you have the Exhaustion condition, its level decreases by 1."}],
+   "c27_families": ["condition_effect", "condition_level"],
+   "c27_values": {"direction": "remove"},
+   "verdict": "reusable",
+   "finding": "Typed (amount 1, qualifier trigger long_rest, removed at level 0) but rest.py refuses any Long Rest by an exhausted character: a runtime gap over existing authority, no successor needed. known_unknowns.md still lists 'level removal on a Long Rest' as conditions-batch residue; that dated note should be reconciled by its owner (not edited here)."
+  },
+  {
+   "id": "EX-07",
+   "component": "glossary.short_rest/benefits",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md", "quote": "For each Hit Point Die you spend in this way, roll the die and add your Constitution modifier to it. You regain Hit Points equal to the total (minimum of 1 Hit Point). You can decide to spend an additional Hit Point Die after each roll."}],
+   "c27_families": [],
+   "verdict": "missing",
+   "finding": "Prose. The choice is repeated one die at a time ('after each roll'): fixed spend/stop options of a parameterless mechanical decision (ADR-015b 15b-35), with no parameter (readiness R-HPD)."
+  },
+  {
+   "id": "EX-08",
+   "component": "glossary.unarmed_strike/grapple_option",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md", "quote": "_Grapple._ The target must succeed on a Strength or Dexterity saving throw (it chooses which), or it has the Grappled condition. The DC for the saving throw and any escape attempts equals 8 plus your Strength modifier and Proficiency Bonus."}],
+   "c27_families": ["condition_effect"],
+   "c27_values": {"condition": "grappled"},
+   "verdict": "partial",
+   "finding": "Only 'it has the Grappled condition' is typed. Untyped: the target's save choice, the DC, the size limit and the free-hand requirement. The size limit is settled by the source ('no more than one size larger than you'); typing it needs the validation widening that known_unknowns.md tracks as 'Counterpart establishment outside transport' (possibly no schema mint). No policy question."
+  },
+  {
+   "id": "EX-09",
+   "component": "glossary.unarmed_strike/shove_option",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md", "quote": "or you either push it 5 feet away or cause it to have the Prone condition."}],
+   "c27_families": [],
+   "verdict": "missing",
+   "finding": "Prose. The push-or-Prone choice belongs to the shover (player), not the GM; the push needs #211 forced movement."
+  },
+  {
+   "id": "EX-10",
+   "component": "glossary.hide/hide_check",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md", "quote": "To do so, you must succeed on a DC 15 Dexterity (Stealth) check while you're Heavily Obscured or behind Three-Quarters Cover or Total Cover, and you must be out of any enemy's line of sight"}],
+   "c27_families": ["ability_check"],
+   "c27_values": {"dc_value": 15},
+   "verdict": "reusable",
+   "finding": "Check, DC and cover/obscurement applicability typed; 'out of any enemy's line of sight' and discern_sight are prose and need #211 sight. Runtime gap: no Hide operation."
+  },
+  {
+   "id": "EX-11",
+   "component": "glossary.help/gm_final_say",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md", "quote": "The GM has final say on whether your assistance is possible."}],
+   "c27_families": [],
+   "verdict": "gm",
+   "finding": "Legitimate GameMaster judgment (gamemaster_latitude). The Advantage itself is typed on glossary.help/assistance; only possibility is the GM's."
+  },
+  {
+   "id": "EX-12",
+   "component": "classes.monk.unarmored_movement/unarmored_movement",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "Your speed increases by 10 feet while you aren't wearing armor or wielding a Shield."}],
+   "c27_families": ["speed_increase"],
+   "verdict": "reusable",
+   "finding": "feet_by_level +10 at 2-5 matches the table (classes.md:4906-4930) and movement executes it; Monk 2 is not an admitted level gain, so no Monk reaches it in play."
+  },
+  {
+   "id": "EX-13",
+   "component": "classes.paladin.lay_on_hands/lay_on_hands",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "With that pool, you can restore a total number of Hit Points equal to five times your Paladin level."}],
+   "c27_families": [],
+   "verdict": "missing",
+   "finding": "Prose. In M2 scope. Owner decision 27 December 2026: existing choices, any legal amount from the points remaining, separate 5-point Poisoned cure (readiness R-LOH, vectors LOH-1..9)."
+  },
+  {
+   "id": "EX-14",
+   "component": "classes.paladin.oath_of_devotion.sacred_weapon/sacred_weapon",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "you add your Charisma modifier to attack rolls you make with that weapon (minimum bonus of +1)"}],
+   "c27_families": ["progression_entry"],
+   "verdict": "missing",
+   "finding": "Only its gain level is typed. No save, so it does not depend on the Paladin spell save DC; Channel Divinity's uses counter (2 at 3-5) is typed."
+  },
+  {
+   "id": "EX-15",
+   "component": "classes.monk.slow_fall/slow_fall",
+   "source_quotes": [{"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "reduce any damage you take from the fall by an amount equal to five times your Monk level"}],
+   "c27_families": ["action_economy", "fall_damage_reduction"],
+   "verdict": "reusable",
+   "finding": "Typed and executed on falls (C24)."
+  }
+ ]
+}

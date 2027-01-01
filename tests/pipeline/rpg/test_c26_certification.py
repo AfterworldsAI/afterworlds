@@ -44,6 +44,9 @@ CLASSIFYING = (
     Operation.WEAPON_ATTACK,
     Operation.CREATURE_ATTACK,
     Operation.CREATURE_SAVE_EFFECT,
+    # #231 M2: a Breath Weapon's save is "magical energy", so a target's
+    # Magic Resistance reads the same rule (species_traits, hero lane).
+    Operation.BREATH_WEAPON,
 )
 #: The 15 components the C26 candidate types
 #: (``review-15d-m1/native-c26/reports/c26-delta.json``).

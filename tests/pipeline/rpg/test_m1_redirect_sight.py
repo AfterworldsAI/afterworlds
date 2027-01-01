@@ -10,9 +10,9 @@ the Reaction capability check): a goblin that might be Blinded, or an
 attacker that might be Invisible, can still see, so Redirect is held; a
 recorded one cannot, so it is silent.
 
-Reachability: the routes' own sight rule (``attacks._conditions``) reads the
-projected view and refuses first, so a projected Blinded goblin or Invisible
-attacker is an over-hold there, never a silent roll. The strongest ordinary
+Reachability: on the projected view the route's sight rests on a projected
+condition, so it is not handed to Redirect (``vision.target_sees``, PR #268)
+and Redirect holds: an over-hold there, never a silent roll. The strongest ordinary
 sequence, a Gibbering Mouther's Blinding Spittle (:7002) then its Bite at the
 Goblin Boss, is two Actions with no Multiattack, and the Turn refuses it
 before any die.
@@ -115,16 +115,18 @@ def test_a_recorded_sight_condition_still_rules_redirect_attack_out(
 def test_the_routes_sight_rule_refuses_the_projected_view_first(
     condition: ConditionKind,
 ) -> None:
-    """The underlying mask: on the same projected view the weapon route's
-    own sight rule refuses before Redirect is reached, and before any die,
-    so the unfixed read could never roll silently there."""
+    """On the same projected view the preflight never rolls silently. With
+    C29 the route computes the goblin's sight instead of refusing for it, and
+    that sight rests on a condition only projected (``speculative``), so the
+    attack's sight is not handed to Redirect (:func:`.vision.target_sees`):
+    Redirect reads the settled conditions and holds, before any die."""
     wizard, goblin = _projected(_attacker(CLUB), _creature(GOBLIN_BOSS, 300), condition)
     with pytest.raises(AdjudicationRefusal) as caught:
         D20RulesSystemAdapter().require_supported(
             _proposal(goblin, CLUB), wizard, {_key(goblin): goblin}
         )
     assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
-    assert "sight that depends on a sense's range" in caught.value.detail
+    assert "Redirect Attack" in caught.value.detail
 
 
 def test_spittle_then_bite_at_the_goblin_boss_rolls_no_die() -> None:

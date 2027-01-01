@@ -728,6 +728,7 @@ def prepare(
                 within_5_feet=within,
                 # Typed, offered after the damage (#231 Owner choice A).
                 retaliation=relentless and retaliation.typed(target.index),
+                hit_types=[t.damage_type for t in fact.failure_damage],
             )
         # A bystander's Dark One's Blessing (#231 M1, C24), before any die,
         # after the target's own preflight: it reads the target's damage

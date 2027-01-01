@@ -273,14 +273,15 @@ def entry_discrepancy(
 
 
 def test_the_evidence_runs_on_the_selected_c26() -> None:
-    """The selected release is now C27 (``25e1654b-…``). The node ID keeps
-    its C26 name because the inventory links it; C27 changes no Initiative
-    fact (its nine components are Reactions only)."""
+    """The selected release is now C30 (``47a65e5a-…``, schema 42). The node
+    ID keeps its C26 name because the inventory links it; no successor since
+    C26 changed an Initiative fact (C27 Reactions, C28 martial/species/gear,
+    C29 Senses, C30 schema only)."""
     header = json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))["header"]
     projection = str(real_index().binding.mechanical_projection_uuid)
     assert projection == str(CERTIFIED_RELEASE[2]) == header["projection_uuid"]
-    assert projection == "25e1654b-2db5-5d8a-b340-f0a060407f29"
-    assert header["oracle_file"].endswith("-c27.json")
+    assert projection == "47a65e5a-ddde-50d2-9429-46f00ee1d200"
+    assert header["oracle_file"].endswith("-c30.json")
 
 
 def test_every_profile_is_classified_once_from_its_source_block() -> None:

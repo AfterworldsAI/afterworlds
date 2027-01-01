@@ -43,6 +43,88 @@ __all__ = [
 _SAP, _SLOW, _VEX = (f"equipment.weapons.{m}" for m in ("sap", "slow", "vex"))
 #: The masteries whose standing effects are executed where they apply.
 MASTERY_EFFECTS: frozenset[str] = frozenset({_SAP, _SLOW, _VEX})
+#: #231 M2 everyday: other reviewed effects, executed only where they apply:
+#: Help on its enemy changes an ally's attack roll against it, read by
+#: :func:`.everyday.help_effects` (weapon attacks; no creature is an ally).
+#: #231 M2 martial: a resisted Stunning Strike (the next attack roll against
+#: its holder, :mod:`.attacks`) and Open Hand's Addle (no Opportunity
+#: Attacks, :func:`.creature_moves._can_react`) change none of its holder's.
+EXECUTED_ELSEWHERE: frozenset[str] = frozenset(
+    {
+        "glossary.help",
+        "classes.monk.stunning_strike",
+        "classes.monk.warrior_of_the_open_hand.open_hand_technique",
+        # #231 M2 (:mod:`.species_traits`): Draconic Flight and Large Form,
+        # read where they act (Speed, size, Strength checks); Stonecunning's
+        # Tremorsense changes no executed roll (no sense is modelled).
+        "character_origins.dragonborn",
+        "character_origins.goliath",
+        "character_origins.dwarf",
+        # #231 M2 gear (:mod:`.don_doff`): a change of armor in progress
+        # changes no roll; worn is the item's ``equipped`` flag.
+        "equipment.armor.category",
+        # #231 M2 riders (:mod:`.riders`): Reckless Attack changes attack
+        # rolls only (its holder's, :mod:`.attacks`; against it, there and
+        # :mod:`.creature_attacks`); Steady Aim's Speed 0 holds the hero's
+        # movement (:mod:`.spatial_turn`) and changes no roll.
+        "classes.barbarian.reckless_attack",
+        "classes.rogue.steady_aim",
+        # #231 M2 Paladin (:mod:`.channel_divinity`): Divine Sense changes no
+        # roll; Sacred Weapon changes only its weapon's attacks (:mod:`.attacks`).
+        "classes.paladin.channel_divinity",
+        "classes.paladin.oath_of_devotion.sacred_weapon",
+    }
+)
+
+
+#: #231 M2 gear (:mod:`.light`): a lit source or lowered hood changes no
+#: roll (light is the GameMaster's statement to :mod:`.vision`). By instance,
+#: since a Lamp's record is the whole Adventuring Gear record. Oil's extra
+#: Fire damage is :func:`.damage.take_damage`'s; a placed hazard and the
+#: Speed 0 it leaves are :mod:`.hazards`' (Speed read by the movers).
+EXECUTED_INSTANCES = (
+    "light:",
+    "hood:",
+    "burning:",
+    "antitoxin:",
+    "poison:",
+    "oil:",
+    "hazard:",
+    "hazard_speed:",
+)
+
+
+#: The Slow mastery's standing effect, as :func:`new_effect` records it.
+SLOW_SOURCE = (_SLOW, "slow")
+
+
+def slow_ft(subject: TurnSubject) -> int | None:
+    """The Slow mastery's Speed reduction on *subject*: 0 when none stands;
+    its typed reduction per standing Slow, never past its typed maximum
+    (equipment.md: hit several times, the reduction doesn't exceed 10 ft);
+    ``None`` when one stands but the binding types neither."""
+    standing = sum(
+        (e.source.record_key, e.source.component_key) == SLOW_SOURCE
+        for e in subject.stored.state.active_effects or ()
+    )
+    if not standing:
+        return 0
+    if subject.index is None:
+        return None
+    from afterworlds.ingestion.mechanical.representation import MasteryEffectFact
+    from afterworlds.pipeline.rpg.defense import facts_of
+
+    rules = [
+        f
+        for f in facts_of(subject.index, *SLOW_SOURCE)
+        if isinstance(f, MasteryEffectFact)
+    ]
+    if len(rules) != 1:
+        return None
+    per, most = rules[0].speed_reduction_ft, rules[0].maximum_reduction_ft
+    if not (isinstance(per, int) and per > 0 and isinstance(most, int) and most > 0):
+        return None
+    return min(per * standing, most)
 
 
 def other_effects(subject: TurnSubject) -> tuple[ActiveEffect, ...]:
@@ -50,7 +132,8 @@ def other_effects(subject: TurnSubject) -> tuple[ActiveEffect, ...]:
     return tuple(
         e
         for e in subject.stored.state.active_effects or ()
-        if e.source.record_key not in MASTERY_EFFECTS
+        if e.source.record_key not in MASTERY_EFFECTS | EXECUTED_ELSEWHERE
+        and not e.instance_id.startswith(EXECUTED_INSTANCES)
     )
 
 

@@ -77,6 +77,9 @@ UNARMED = retaliation.UNARMED_STRIKE
 HANDAXE = _wielded("equipment.weapons.handaxe")
 TAKE, LET_GO = f"{retaliation.TAKE}:0", retaliation.LET_GO
 TAKE_UNARMED = f"{retaliation.TAKE}:1"
+#: The Club and the Unarmed Strike's typed ways (Damage, Shove push and
+#: Prone, Grapple with the free hand), then letting it go.
+ASKED = [*(f"{retaliation.TAKE}:{i}" for i in range(5)), LET_GO]
 STORY = UUID("00000000-0000-0000-0000-00000000e7a1")
 
 
@@ -186,17 +189,24 @@ def _offer(
     *,
     hidden_source: bool = False,
     unseen_by_source: bool = False,
+    unarmed: str = "damage_option",
+    shove_outcome: str | None = None,
     **facts: Any,
 ) -> RollProposal:
     """The Sojourner's Retaliation against *creature* with *weapon* (or, for
-    ``None``, an Unarmed Strike's Damage option)."""
+    ``None``, the Unarmed Strike's *unarmed* option: Damage by default)."""
     proposal = _proposal(creature, weapon or CLUB, **facts)
     sel = proposal.weapon_attack
     assert sel is not None
     if weapon is None:
-        sel = sel.model_copy(
-            update={"weapon_item_id": None, "unarmed_strike": "damage_option"}
-        )
+        update: dict[str, Any] = {"weapon_item_id": None, "unarmed_strike": unarmed}
+        if unarmed != "damage_option":  # Grapple/Shove: the target's save
+            update |= {
+                "save_ability": "strength",
+                "shove_outcome": shove_outcome,
+                "push_ft": 5 if shove_outcome == "push" else None,
+            }
+        sel = sel.model_copy(update=update)
     return proposal.model_copy(
         update={
             "check_label": "Strike back",
@@ -218,10 +228,23 @@ def _offers(
     **kw: Any,
 ) -> list[RollProposal]:
     """Every way to strike back, as the GameMaster must offer it: each held
-    melee weapon (the Club by default), then the Unarmed Strike, one scene."""
+    melee weapon (the Club by default), then the Unarmed Strike's Damage
+    option, then (where the binding types them, rules-glossary.md:1493) its
+    Shove, pushing or knocking Prone, and its Grapple with a free hand."""
+    from afterworlds.pipeline.rpg import grapple, grapple_ops
+
     held = (CLUB,) if not weapons else tuple(w for w in weapons if w is not None)
     kw.setdefault("hands", hands_for(*held))
-    return [_offer(hero, creature, w, **kw) for w in (*held, None)]
+    offers = [_offer(hero, creature, w, **kw) for w in (*held, None)]
+    typed = grapple_ops._typed_option  # noqa: SLF001
+    if typed(hero.index, grapple.SHOVE):
+        offers += [
+            _offer(hero, creature, None, unarmed=grapple.SHOVE, shove_outcome=o, **kw)
+            for o in ("push", "prone")
+        ]
+    if typed(hero.index, grapple.GRAPPLE) and kw["hands"].free_hands:
+        offers.append(_offer(hero, creature, None, unarmed=grapple.GRAPPLE, **kw))
+    return offers
 
 
 class _Table:
@@ -330,10 +353,10 @@ def test_on_the_historical_c22_an_offer_is_refused_before_any_die() -> None:
 def test_a_hit_asks_and_striking_back_spends_the_reaction() -> None:
     hero, wolf = _berserker(), _creature(hp=40)
     dice = _Table((TAKE,), (19, 18))
-    bite, offer, _ = _play(hero, [_bite(wolf, hero), *_offers(hero, wolf)], dice, wolf)
+    bite, offer, *_ = _play(hero, [_bite(wolf, hero), *_offers(hero, wolf)], dice, wolf)
     assert json.loads(bite.modifiers_json)["hit"] is True
     [asked] = dice.asked
-    assert [o.option_id for o in asked.options] == [TAKE, TAKE_UNARMED, LET_GO]
+    assert [o.option_id for o in asked.options] == ASKED
     assert asked.decider == ("character", str(hero.subject_id))
     # The question and the attack share the offer's one operation scope.
     assert dice.scopes.count((1, False)) == 1
@@ -353,17 +376,47 @@ def test_damage_temporary_hit_points_absorb_still_asks() -> None:
     character took damage, so Retaliation can answer it."""
     hero, wolf = _berserker(temporary=20), _creature(hp=40)
     dice = _Table((TAKE,), (19, 18))
-    bite, offer, _ = _play(hero, [_bite(wolf, hero), *_offers(hero, wolf)], dice, wolf)
+    bite, offer, *_ = _play(hero, [_bite(wolf, hero), *_offers(hero, wolf)], dice, wolf)
     [hit] = json.loads(bite.modifiers_json)["damage"]
     assert hit["taken"] > 0
     assert len(dice.asked) == 1
     assert offer.reaction is not None and offer.reaction.taken
 
 
+def _no_push() -> AuthorityIndex:
+    """The selected release with the grapple rows untyped (as C27): a
+    Multiattack's later attack states the creature within 5 feet, which an
+    offered push could make stale
+    (:func:`test_an_offered_push_moves_a_later_attack_on`). All of them, not
+    the Shove's alone: a Grapple left typed certifies the grapple rules, which
+    a partial strip would change."""
+    from tests.pipeline.rpg.test_grapple import untyped
+
+    return untyped(base=typed_index())
+
+
+def test_an_offered_push_moves_a_later_attack_on() -> None:
+    """Typed, a Shove's push is one way to strike back after the Bite; the
+    Claw then states the bear within 5 feet, which that push could change, so
+    the Claw needs a later Turn (the Turn's spatial check), the offers' own
+    alternatives aside."""
+    hero, bear = _berserker(), _creature("animals.brown_bear", hp=60)
+    proposals = [
+        _bite(bear, hero, entry="Bite", multiattack=True),
+        *_offers(hero, bear),
+        _bite(bear, hero, entry="Claw", multiattack=True),
+        *_offers(hero, bear),
+    ]
+    caught = _refusal(hero, proposals, bear)
+    assert caught.kind is RefusalKind.INVALID_SELECTION
+    assert "an earlier operation of this turn can move" in caught.detail
+
+
 def test_letting_it_go_spends_nothing_so_the_next_hit_asks_again() -> None:
     """A Brown Bear's Multiattack with an offer after each attack: the player
-    lets the first go and strikes back after the second."""
-    hero, bear = _berserker(), _creature("animals.brown_bear", hp=60)
+    lets the first go and strikes back after the second (no push typed: see
+    :func:`test_an_offered_push_moves_a_later_attack_on`)."""
+    hero, bear = _berserker(_no_push()), _creature("animals.brown_bear", hp=60)
     proposals = [
         _bite(bear, hero, entry="Bite", multiattack=True),
         *_offers(hero, bear),
@@ -373,7 +426,8 @@ def test_letting_it_go_spends_nothing_so_the_next_hit_asks_again() -> None:
     dice = _Table((LET_GO, TAKE), (19, 19, 18))
     records = _play(hero, proposals, dice, bear)
     assert len(dice.asked) == 2
-    declined, taken = records[1], records[4]
+    claw = 1 + len(_offers(hero, bear))
+    declined, taken = records[1], records[claw + 1]
     assert declined.reaction is not None and not declined.reaction.taken
     assert json.loads(declined.modifiers_json)["operation"] == "decline_reaction"
     assert declined.raw_rolls == ()
@@ -386,8 +440,9 @@ def test_letting_it_go_spends_nothing_so_the_next_hit_asks_again() -> None:
 
 
 def test_after_striking_back_a_second_hit_asks_nothing() -> None:
-    """The Reaction is spent in the Turn: the Claw's offer is not triggered."""
-    hero, bear = _berserker(), _creature("animals.brown_bear", hp=60)
+    """The Reaction is spent in the Turn: the Claw's offer is not triggered
+    (no push typed, as above)."""
+    hero, bear = _berserker(_no_push()), _creature("animals.brown_bear", hp=60)
     proposals = [
         _bite(bear, hero, entry="Bite", multiattack=True),
         *_offers(hero, bear),
@@ -398,7 +453,8 @@ def test_after_striking_back_a_second_hit_asks_nothing() -> None:
     records = _play(hero, proposals, dice, bear)
     assert len(dice.asked) == 1
     assert records[1].reaction is not None and records[1].reaction.taken
-    for after in records[4:]:
+    claw = 1 + len(_offers(hero, bear))
+    for after in records[claw + 1 :]:
         p = json.loads(after.modifiers_json)
         assert (p["retaliation"], p["reason"]) == ("not_triggered", "reaction_spent")
         assert after.reaction is None
@@ -408,14 +464,14 @@ def test_the_player_chooses_the_weapon_among_the_offers() -> None:
     hero, wolf = _berserker(items=(CLUB, HANDAXE)), _creature(hp=40)
     proposals = [_bite(wolf, hero), *_offers(hero, wolf, CLUB, HANDAXE)]
     dice = _Table((f"{retaliation.TAKE}:1",), (19, 18))
-    _, club, axe, unarmed = _play(hero, proposals, dice, wolf)
+    _, club, axe, unarmed, *_ = _play(hero, proposals, dice, wolf)
     [asked] = dice.asked
+    # Two weapons in hand, no free hand: no Grapple, Shove's two outcomes.
     assert [o.option_id for o in asked.options] == [
-        f"{retaliation.TAKE}:0",
-        f"{retaliation.TAKE}:1",
-        f"{retaliation.TAKE}:2",
+        *(f"{retaliation.TAKE}:{i}" for i in range(len(proposals) - 1)),
         LET_GO,
     ]
+    assert len(proposals) - 1 == 5
     assert [o.label for o in asked.options][:3] == [
         "Strike back with your club",
         "Strike back with your handaxe",
@@ -436,7 +492,7 @@ def test_the_player_chooses_the_weapon_among_the_offers() -> None:
 def test_a_miss_asks_nothing_and_leaves_a_hidden_record() -> None:
     hero, wolf = _berserker(), _creature(hp=40)
     dice = _Table((), (1,))
-    _, offer, unarmed = _play(
+    _, offer, unarmed, *_ = _play(
         hero, [_bite(wolf, hero), *_offers(hero, wolf)], dice, wolf
     )
     assert dice.asked == []
@@ -582,7 +638,7 @@ def test_a_hidden_hit_is_offered_naming_nothing_of_it() -> None:
     hero, wolf = _berserker(), _creature(hp=40)
     bite = _bite(wolf, hero).model_copy(update={"visibility": RollVisibility.HIDDEN})
     dice = _Table((TAKE,), (19, 18))
-    _, offer, _ = _play(hero, [bite, *_offers(hero, wolf)], dice, wolf)
+    _, offer, *_ = _play(hero, [bite, *_offers(hero, wolf)], dice, wolf)
     [asked] = dice.asked
     question = _question(asked)
     for secret in ("wolf", "bite", "piercing", "19", str(wolf.subject_id)):
@@ -595,7 +651,7 @@ def test_a_hidden_hit_is_offered_naming_nothing_of_it() -> None:
 def test_a_source_judged_hidden_gives_the_typed_disadvantage() -> None:
     hero, wolf = _berserker(), _creature(hp=40)
     dice = _Table((TAKE,), (19, 18))
-    _, offer, _ = _play(
+    _, offer, *_ = _play(
         hero, [_bite(wolf, hero), *_offers(hero, wolf, hidden_source=True)], dice, wolf
     )
     p = json.loads(offer.modifiers_json)
@@ -642,7 +698,7 @@ def test_a_creature_s_save_effect_damage_offers_it_too() -> None:
     hero, centaur = _berserker(), _centaur()
     me = SubjectRef(kind="character", subject_id=hero.subject_id)
     dice = _Table((TAKE,), (2, 18))
-    charge, offer, _ = _play(
+    charge, offer, *_ = _play(
         hero, [_charge(centaur, hero, (me,)), *_offers(hero, centaur)], dice, centaur
     )
     [target] = json.loads(charge.modifiers_json)["targets"]
@@ -665,8 +721,9 @@ def test_a_save_effect_must_state_the_distance() -> None:
 
 def test_a_retaliation_that_drops_the_creature_lapses_its_other_attack() -> None:
     """The bear at 1 Hit Point: the Retaliation drops it, so its Claw never
-    comes (no die), and the offer after it is not triggered."""
-    hero, bear = _berserker(), _creature("animals.brown_bear", hp=1)
+    comes (no die), and the offer after it is not triggered (no push typed,
+    as above)."""
+    hero, bear = _berserker(_no_push()), _creature("animals.brown_bear", hp=1)
     proposals = [
         _bite(bear, hero, entry="Bite", multiattack=True),
         *_offers(hero, bear),
@@ -675,7 +732,8 @@ def test_a_retaliation_that_drops_the_creature_lapses_its_other_attack() -> None
     ]
     dice = _Table((TAKE,), (19, 18))
     records = _play(hero, proposals, dice, bear)
-    claw, after = records[3], records[4]
+    at = 1 + len(_offers(hero, bear))
+    claw, after = records[at], records[at + 1]
     assert claw.raw_rolls == ()
     assert json.loads(claw.modifiers_json).get("lapsed") == "not_triggered"
     assert json.loads(after.modifiers_json)["retaliation"] == "not_triggered"
@@ -721,7 +779,7 @@ def test_the_question_pauses_and_resumes_on_the_same_dice(answer: str) -> None:
     assert paused.value.decision is not None
     snapshot, op, index = paused.value.decision
     assert op == 1
-    assert [o.option_id for o in snapshot.options] == [TAKE, TAKE_UNARMED, LET_GO]
+    assert [o.option_id for o in snapshot.options] == ASKED
     stored: dict[int, list[Any]] = {}
     for step in first.new_steps:
         if step.roll is not None:
@@ -732,7 +790,7 @@ def test_the_question_pauses_and_resumes_on_the_same_dice(answer: str) -> None:
     resumed = dice(2, rolls=dict(stored), accept=accept)
     records: list[Any] = []
     service.resolve_turn(prepared, False, resumed, records)
-    bite, offer, _ = records
+    bite, offer, *_ = records
     assert json.loads(bite.modifiers_json)["hit"] is True
     assert offer.reaction is not None and offer.reaction.taken is (answer == TAKE)
     for step in resumed.new_steps:
@@ -761,17 +819,19 @@ def _strength_modifier(hero: TurnCharacter) -> int:
 
 
 def test_with_no_weapon_in_hand_the_unarmed_strike_is_their_one_way() -> None:
-    """Nothing held: the only offer is the Unarmed Strike's Damage option, to
-    hit with Strength plus Proficiency Bonus, dealing 1 plus Strength
-    Bludgeoning with no die to roll or double."""
+    """Nothing held: the only ways are the Unarmed Strike's (Damage, Shove
+    push and Prone, Grapple); its Damage option hits with Strength plus
+    Proficiency Bonus, dealing 1 plus Strength Bludgeoning with no die to
+    roll or double."""
     hero, wolf = _berserker(items=()), _creature(hp=40)
     dice = _Table((TAKE,), (19, 18))
-    _, offer = _play(hero, [_bite(wolf, hero), *_offers(hero, wolf, None)], dice, wolf)
+    _, offer, *_ = _play(
+        hero, [_bite(wolf, hero), *_offers(hero, wolf, None)], dice, wolf
+    )
     [asked] = dice.asked
-    assert [o.label for o in asked.options] == [
-        "Strike back with an Unarmed Strike (damage)",
-        "Let it go",
-    ]
+    labels = [o.label for o in asked.options]
+    assert labels[0] == "Strike back with an Unarmed Strike (damage)"
+    assert len(labels) == 5 and labels[-1] == "Let it go"
     p = json.loads(offer.modifiers_json)
     strength = _strength_modifier(hero)
     assert p["weapon"] == UNARMED and p["ability"] == "strength"
@@ -793,7 +853,9 @@ def test_a_raging_unarmed_strike_adds_rage_damage() -> None:
     hero = _with_state(calm, active_effects=(_rage_effect(calm),))
     wolf = _creature(hp=40)
     dice = _Table((TAKE,), (19, 18))
-    _, offer = _play(hero, [_bite(wolf, hero), *_offers(hero, wolf, None)], dice, wolf)
+    _, offer, *_ = _play(
+        hero, [_bite(wolf, hero), *_offers(hero, wolf, None)], dice, wolf
+    )
     p = json.loads(offer.modifiers_json)
     assert p["rage"]["damage_bonus"] == 3
     assert p["damage"]["taken"] == max(0, 1 + _strength_modifier(hero) + 3)
@@ -805,7 +867,7 @@ def test_the_prone_character_s_unarmed_strike_keeps_the_disadvantage() -> None:
     hero, centaur = _berserker(), _centaur()
     me = SubjectRef(kind="character", subject_id=hero.subject_id)
     dice = _Table((TAKE_UNARMED,), (2, 18))
-    _, club, unarmed = _play(
+    _, club, unarmed, *_ = _play(
         hero, [_charge(centaur, hero, (me,)), *_offers(hero, centaur)], dice, centaur
     )
     p = json.loads(unarmed.modifiers_json)
@@ -882,16 +944,63 @@ def test_the_gamemaster_can_neither_narrow_nor_split_the_choice(
     assert detail.lower() in caught.detail.lower()
 
 
-@pytest.mark.parametrize("option", ["grapple_option", "shove_option"])
-def test_grapple_and_shove_are_held_before_any_die(option: str) -> None:
+@pytest.mark.parametrize(
+    ("at", "condition"), [(2, None), (3, "prone"), (4, "grappled")]
+)
+def test_a_typed_shove_or_grapple_can_be_the_retaliation(
+    at: int, condition: str | None
+) -> None:
+    """Typed (C28), the Unarmed Strike's Shove and Grapple are ways to strike
+    back: offered (Club, Damage, Shove push, Shove Prone, Grapple with the
+    free hand), the one chosen is made; the wolf fails its Strength save.
+    The push (the one alternative that moves anything) is pushed 5 feet."""
     hero, wolf = _berserker(), _creature(hp=40)
-    club, unarmed = _offers(hero, wolf)
+    offers = _offers(hero, wolf)
+    assert len(offers) == 5
+    dice = _Table((f"{retaliation.TAKE}:{at}",), (19, 1))
+    records = _play(hero, [_bite(wolf, hero), *offers], dice, wolf)
+    taken = records[1 + at]
+    assert taken.reaction is not None and taken.reaction.taken
+    applied = [e for e in taken.sheet_effects if e.operation == "apply_condition"]
+    if condition is None:
+        assert not applied and "push" in taken.modifiers_json
+    else:
+        assert condition in json.dumps([json.loads(e.value_json) for e in applied])
+    others = [r for i, r in enumerate(records[1:]) if i != at]
+    assert [json.loads(r.modifiers_json)["retaliation"] for r in others] == [
+        "not_chosen"
+    ] * 4
+
+
+@pytest.mark.parametrize(
+    ("option", "outcome"), [("grapple_option", None), ("shove_option", "prone")]
+)
+def test_an_untyped_grapple_or_shove_is_no_way_to_strike_back(
+    option: str, outcome: str | None
+) -> None:
+    """On a binding typing no grapple rows (as C27 did), only Damage is the
+    Unarmed Strike's way, and an offered Grapple or Shove is refused before
+    any die."""
+    from tests.pipeline.rpg.test_grapple import untyped
+
+    hero, wolf = _berserker(untyped(base=typed_index())), _creature(hp=40)
+    offers = _offers(hero, wolf)
+    assert len(offers) == 2
+    unarmed = offers[1]
     sel = unarmed.weapon_attack
     assert sel is not None
     held = unarmed.model_copy(
-        update={"weapon_attack": sel.model_copy(update={"unarmed_strike": option})}
+        update={
+            "weapon_attack": sel.model_copy(
+                update={
+                    "unarmed_strike": option,
+                    "save_ability": "strength",
+                    "shove_outcome": outcome,
+                }
+            )
+        }
     )
-    caught = _refusal(hero, [_bite(wolf, hero), club, held], wolf)
+    caught = _refusal(hero, [_bite(wolf, hero), offers[0], held], wolf)
     assert caught.kind is RefusalKind.UNSUPPORTED_CAPABILITY
     assert f"{UNARMED}/{option}" in caught.detail
     assert "prose" in caught.detail
@@ -904,16 +1013,16 @@ def test_without_typed_unarmed_strike_facts_the_offer_is_refused() -> None:
     assert UNARMED in caught.detail
 
 
-def test_an_unarmed_strike_outside_retaliation_is_held() -> None:
+def test_an_unarmed_strike_outside_retaliation_is_an_ordinary_attack() -> None:
+    """#231 M2 lifted the Retaliation-only hold: the same typed Damage option
+    prepares as any attack (its economy is the Attack action's)."""
     from afterworlds.pipeline.rpg import attacks
 
     hero, wolf = _berserker(), _creature(hp=40)
-    *_, unarmed = _offers(hero, wolf)
+    unarmed = _offers(hero, wolf)[1]  # the Damage option
     plain = unarmed.model_copy(update={"reaction_to": None, "retaliation": None})
-    with pytest.raises(AdjudicationRefusal) as caught:
-        attacks.prepare(plain, hero, {("creature", str(wolf.subject_id)): wolf})
-    assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
-    assert "only as a Retaliation" in caught.value.detail
+    prepared = attacks.prepare(plain, hero, {("creature", str(wolf.subject_id)): wolf})
+    assert prepared.weapon == UNARMED
 
 
 @pytest.mark.parametrize(

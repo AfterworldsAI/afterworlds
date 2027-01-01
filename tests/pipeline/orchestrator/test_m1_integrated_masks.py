@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 
-from afterworlds.pipeline.rpg import checks, creature_attacks, defense
+from afterworlds.pipeline.rpg import checks, defense, hit_defense, steps
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Operation,
@@ -43,6 +43,7 @@ from tests.pipeline.orchestrator.test_m1_priority_defenses import (
     _rig,
 )
 from tests.pipeline.orchestrator.test_relentless_fall_turn import _stored
+from tests.pipeline.rpg import c28_martial
 from tests.pipeline.rpg.test_ac1_contributor_comparison import _character
 from tests.pipeline.rpg.test_bounded_checks import _op
 from tests.pipeline.rpg.test_weapon_attacks import _creature
@@ -55,11 +56,20 @@ STROKE_OF_LUCK = "classes.rogue.stroke_of_luck"
 
 
 # -- Monk 3+ Unarmored Defense beneath Deflect Attacks (classes.md:5072, 5105)
+#
+# Lifted for real (#231 M2): where the binding types Deflect Attacks (C28+)
+# it is a Reaction answered after the hit (:mod:`.hit_defense`), no longer an
+# Armor Class hold; an untyped binding keeps the hold. The delivered take and
+# redirect are ``test_m2_hit_defense_turn``'s.
 
 
-def _monk(level: int, items: tuple[Any, ...] = ()) -> TurnCharacter:
+def _monk(
+    level: int, items: tuple[Any, ...] = (), *, deflect_typed: bool = True
+) -> TurnCharacter:
     """A Warrior of the Open Hand (Dexterity 14, Wisdom 16) recording
-    Unarmored Defense as its base, as the Monk 2 witness does."""
+    Unarmored Defense as its base, as the Monk 2 witness does. Not
+    *deflect_typed*: the selected release with Deflect Attacks explicitly
+    untyped (``c28_martial.untyped``)."""
     base = _character(
         {
             "cls": "classes.monk",
@@ -82,17 +92,18 @@ def _monk(level: int, items: tuple[Any, ...] = ()) -> TurnCharacter:
             }
         ),
         items=items,
-        index=base.index,
+        index=(
+            base.index
+            if deflect_typed
+            else c28_martial.untyped(base.index, (DEFLECT, "deflect_attacks"))
+        ),
     )
 
 
-def _lift_deflect(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Diagnostic control: Deflect Attacks alone leaves the AC guard."""
-    monkeypatch.setattr(
-        defense,
-        "ARMOR_CLASS_CONTRIBUTORS",
-        defense.ARMOR_CLASS_CONTRIBUTORS - {DEFLECT},
-    )
+def _lift_post_roll_hold(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Diagnostic control: this rig has no decision sequence, so a Reaction
+    asked after the die holds before it; as if it could be asked."""
+    monkeypatch.setattr(steps, "can_decide", lambda: True)
 
 
 # Monk 19 is the highest level before Body and Mind (Monk 20) changes the
@@ -108,35 +119,51 @@ def _lift_deflect(monkeypatch: pytest.MonkeyPatch) -> None:
     ],
 )
 def test_beneath_deflect_attacks_a_monks_armor_class_reads_unarmored_defense(
-    monkeypatch: pytest.MonkeyPatch,
     level: int,
     items: tuple[Any, ...],
     ac: int,
     source: str,
 ) -> None:
+    """Typed, Deflect Attacks is answered after the hit and the Armor Class
+    is read; untyped, the same monk's Armor Class still refuses naming it."""
     monk = _monk(level, items)
-    with pytest.raises(AdjudicationRefusal, match=DEFLECT):
-        defense.armor_class(monk)
-    _lift_deflect(monkeypatch)
+    assert DEFLECT in hit_defense.executable_features(monk)
     read = defense.armor_class(monk)
     assert (read.value, read.source) == (ac, source), read
+    untyped = _monk(level, items, deflect_typed=False)
+    assert hit_defense.executable_features(untyped) == frozenset()
+    with pytest.raises(AdjudicationRefusal, match=DEFLECT):
+        defense.armor_class(untyped)
 
 
 def test_lifting_deflect_attacks_a_monk_3_turn_reads_unarmored_defense(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The goblin's Scimitar (a 10: 14 total) against an unarmored Monk 3:
-    refused naming Deflect Attacks with nothing written; with that guard
-    alone removed, the same Turn is delivered against AC 15 and misses."""
+    """The goblin's Scimitar (a 10: 14 total) against an unarmored Monk 3.
+    This rig cannot ask a question after the die, so typed Deflect Attacks
+    still refuses before any die, nothing written. With that hold alone
+    lifted, the GameMaster's facts are required before any die; stated, the
+    Turn is delivered against AC 15 and misses, so nothing is asked."""
     _faces(monkeypatch, {"d20": 10, "d6": 3})
     goblin = _creature("monsters.goblins.goblin_warrior", hp=40)
     rig, adjudication = _rig(session_factory, monkeypatch, _monk(3), goblin, ())
     try:
         _refused_before_any_die(
-            rig, adjudication, _foes_turn(rig, goblin, "Scimitar"), DEFLECT
+            rig,
+            adjudication,
+            _foes_turn(rig, goblin, "Scimitar"),
+            f"{DEFLECT} can change attacks against it and is not executable here",
         )
-        _lift_deflect(monkeypatch)
-        audited = _delivered(rig, adjudication, _foes_turn(rig, goblin, "Scimitar"))
+        _lift_post_roll_hold(monkeypatch)
+        _refused_before_any_die(
+            rig,
+            adjudication,
+            _foes_turn(rig, goblin, "Scimitar"),
+            "Deflect Attacks can answer this attack: state hit_defense",
+        )
+        stated = _foes_turn(rig, goblin, "Scimitar")
+        stated[1]["hit_defense"] = {"sees_attacker": True, "redirect_within": []}
+        audited = _delivered(rig, adjudication, stated)
         [attack] = [p for p in audited if "target_ac" in p]
         assert (attack["target_ac"], attack["hit"]) == (15, False), attack
     finally:
@@ -147,12 +174,16 @@ def test_lifting_deflect_attacks_a_monk_3_turn_reads_unarmored_defense(
 
 
 @pytest.mark.parametrize(
-    ("creature", "entry", "dealt", "taken"),
+    ("creature", "entry", "dealt", "taken", "ranged_sense"),
     [
-        # Mace: 1d6 + 2 Bludgeoning (3) plus 1d4 Radiant (2).
-        pytest.param("priests.priest_acolyte", "Mace", 5, 3, id="mace-radiant"),
-        # Bone Cudgel: 1d6 + 3 Bludgeoning (4) plus 1d4 Psychic (2).
-        pytest.param("grimlock.grimlock", "Bone Cudgel", 6, 4, id="cudgel-psychic"),
+        # Mace: 1d6 + 2 Bludgeoning (3) plus 1d4 Radiant (2). C29 prints the
+        # Priest Acolyte no sense: its sight into Darkness needs no range.
+        pytest.param("priests.priest_acolyte", "Mace", 5, 3, False, id="mace-radiant"),
+        # Bone Cudgel: 1d6 + 3 Bludgeoning (4) plus 1d4 Psychic (2). The
+        # Grimlock's printed Blindsight 30 decides by range.
+        pytest.param(
+            "grimlock.grimlock", "Bone Cudgel", 6, 4, True, id="cudgel-psychic"
+        ),
     ],
 )
 def test_lifting_the_sight_guard_shadowy_form_resists_in_darkness(
@@ -162,30 +193,30 @@ def test_lifting_the_sight_guard_shadowy_form_resists_in_darkness(
     entry: str,
     dealt: int,
     taken: int,
+    ranged_sense: bool,
 ) -> None:
-    """In Darkness the creature attack refuses on sight before any die. With
-    only Darkness admitted to the sight guard, the delivered Turn carries
+    """In Darkness each side's sight is judged on its senses (vision typed,
+    C28+): where a printed sense's range decides, the distance unstated
+    refuses before any die. Stated (melee, 5 ft), the delivered Turn carries
     the light into damage: the Bludgeoning part is halved and the Radiant or
     Psychic part stays whole, and the sheet loses exactly that."""
     _faces(monkeypatch, {"d20": 15, "d6": 1, "d4": 2})
     foe = _creature(f"monsters.{creature}", hp=30)
     rig, adjudication = _rig(session_factory, monkeypatch, _night_spirit(), foe)
     try:
-        _refused_before_any_die(
-            rig,
-            adjudication,
-            _foes_turn(rig, foe, entry, target_light="darkness"),
-            "sight in darkness",
-        )
-        monkeypatch.setattr(
-            creature_attacks,
-            "_SIGHT_LIGHT",
-            creature_attacks._SIGHT_LIGHT | {"darkness"},
-        )
+        if ranged_sense:
+            _refused_before_any_die(
+                rig,
+                adjudication,
+                _foes_turn(rig, foe, entry, target_light="darkness"),
+                "distance",
+            )
         before = _stored(rig).stored.state.hit_points
         assert before is not None
         audited = _delivered(
-            rig, adjudication, _foes_turn(rig, foe, entry, target_light="darkness")
+            rig,
+            adjudication,
+            _foes_turn(rig, foe, entry, target_light="darkness", distance_ft=5),
         )
         hit = _hit(audited)
         assert (hit["rolled"], hit["taken"]) == (dealt, taken), hit

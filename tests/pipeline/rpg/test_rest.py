@@ -50,6 +50,7 @@ from afterworlds.models.rpg import (
     SheetEffect,
 )
 from afterworlds.pipeline.rpg import capability, damage, economy, rage
+from afterworlds.pipeline.rpg import rest as rest_rules
 from afterworlds.pipeline.rpg.adapter import D20RulesSystemAdapter, _initiative_stops
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -310,6 +311,26 @@ def _reloaded(character: TurnCharacter) -> TurnCharacter:
 def _start(character: TurnCharacter, kind: str = "short") -> TurnCharacter:
     after, _ = _run(character, _step("start", rest=kind))
     return after
+
+
+def _untyped(monkeypatch: pytest.MonkeyPatch) -> AuthorityIndex:
+    """The selected release less its recovery facts, in memory (a binding
+    that types none, as C27 did), checked behind ``rest``'s certificate
+    against the selected release so each reader's own named refusal shows;
+    the certificate's own refusal is
+    ``test_m2_recovery.test_an_override_of_a_governed_rest_fact_refuses_certification``.
+    """
+    from tests.pipeline.rpg.test_m2_recovery import untyped
+
+    original = rest_rules.certify
+    monkeypatch.setattr(
+        rest_rules,
+        "certify",
+        lambda op, index: original(
+            op, selected_index() if index is untyped() else index
+        ),
+    )
+    return untyped()
 
 
 # ---------------------------------------------------------------------------
@@ -818,12 +839,12 @@ def test_the_regain_is_bound_to_the_feature_that_types_it() -> None:
     )
 
 
-def test_hit_point_dice_and_options_are_the_players() -> None:
+def test_hit_point_dice_and_options_are_the_players(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # The rage Barbarian records three d6: not a Barbarian's d12 (AC2).
-    legal = _with_state(
-        _barb(),
-        hit_point_dice=(HitPointDicePool(die=DieSize.D12, total=3, expended=0),),
-    )
+    dice = (HitPointDicePool(die=DieSize.D12, total=3, expended=0),)
+    legal = _with_state(_barb(), hit_point_dice=dice)
     resting = _start(legal)
     assert "ask the player" in _refused(
         RefusalKind.INVALID_SELECTION,
@@ -831,8 +852,13 @@ def test_hit_point_dice_and_options_are_the_players() -> None:
         _step("finish", "rest-1.1", HOUR, **CALM),
     )
     spend = _step("finish", "rest-1.1", HOUR, hit_point_dice="spend", **CALM)
+    # Spending runs on the selected release (test_m2_recovery); a binding
+    # that does not type it refuses by name.
+    untyped = _start(
+        _with_state(_barb(index=_untyped(monkeypatch)), hit_point_dice=dice)
+    )
     assert "Hit Point Dice" in _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY, resting, spend
+        RefusalKind.UNSUPPORTED_CAPABILITY, untyped, spend
     )
     # From a pool its class levels do not give, no die is spent: the sheet's
     # repair is named first (declining still finishes, as the other cases show).
@@ -849,9 +875,10 @@ def test_hit_point_dice_and_options_are_the_players() -> None:
     assert "weapon_mastery" in _refused(
         RefusalKind.INVALID_SELECTION, long, _long_finish(rest_options=None)
     )
-    assert "takes an optional change" in _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY, long, _long_finish(rest_options="take")
-    )
+    # M2 D4: the Barbarian's swap is typed (C27 rest_swap); taking it runs as
+    # decisions (tests/pipeline/rpg/test_m2_recovery.py), none here: no change.
+    taken = json.loads(_resolve(long, _long_finish(rest_options="take")).modifiers_json)
+    assert all(not s["changes"] for s in taken["weapon_mastery_swaps"])
     _refused(RefusalKind.INVALID_SELECTION, long, _long_finish(**DECLINE))
 
 
@@ -1112,10 +1139,13 @@ def test_a_high_elfs_cantrip_is_an_option_asked() -> None:
     assert "High Elf cantrip" in _refused(
         RefusalKind.INVALID_SELECTION, resting, _long_finish(rest_options=None)
     )
-    detail = _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY, resting, _long_finish(rest_options="take")
+    # #231 M2: each change on its own. The Barbarian's swap is typed (asked
+    # as decisions, none here); the untyped cantrip is named held, not done.
+    taken = json.loads(
+        _resolve(resting, _long_finish(rest_options="take")).modifiers_json
     )
-    assert "High Elf cantrip" in detail and "weapon_mastery" in detail
+    assert ["High Elf cantrip" in n for n in taken["options_held"]] == [True]
+    assert "weapon_mastery" not in json.dumps(taken["options_held"])
     after, record = _run(resting, _long_finish())
     assert len(json.loads(record.modifiers_json)["options_declined"]) == 2
     assert _anchors(after).last_long_rest_marker == "rest-1"
@@ -1175,13 +1205,12 @@ def _spent_dice(character: TurnCharacter) -> TurnCharacter:
     [
         (_temporary, "temporary Hit Points"),
         (_spent_dice, "spent Hit Point Dice"),
-        (lambda c: _barb(conditions=(EXHAUSTED,), expended=1), "Exhaustion"),
     ],
 )
 def test_untyped_long_rest_benefits_refuse_by_name_but_a_short_rest_runs(
-    make: Any, needle: str
+    make: Any, needle: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    character = make(_barb(expended=1))
+    character = make(_barb(expended=1, index=_untyped(monkeypatch)))
     detail = _refused(
         RefusalKind.UNSUPPORTED_CAPABILITY, _start(character, "long"), _long_finish()
     )
@@ -1190,8 +1219,73 @@ def test_untyped_long_rest_benefits_refuse_by_name_but_a_short_rest_runs(
     assert _rages(after).expended == 0
 
 
-def test_a_use_whose_recovery_is_not_typed_refuses_by_name() -> None:
-    barbarian = _barb()
+def _exhausted(*instances: ConditionInstance) -> TurnCharacter:
+    return _hurt(_barb(conditions=instances, expended=1), 5)
+
+
+def _levels(character: TurnCharacter) -> dict[str, int | None]:
+    return {
+        c.instance_id: c.level
+        for c in character.stored.state.conditions or ()
+        if c.condition is ConditionKind.EXHAUSTION
+    }
+
+
+def test_a_long_rest_removes_one_exhaustion_level_and_a_short_rest_none() -> None:
+    """CRD Issue 15d M2, P0-01 (typed ``glossary.exhaustion/
+    removing_exhaustion_levels``): a finished Long Rest takes Exhaustion 2
+    to 1, keeping the instance, with every other benefit; it survives
+    reload, and the record applied again changes nothing. From 1 the
+    condition ends. A Short Rest (inapplicable pair) removes none."""
+    two = EXHAUSTED.model_copy(update={"level": 2})
+    shortened, _ = _run(_start(_exhausted(two)), _short_finish())
+    assert _levels(shortened) == {"ex": 2}
+    after, record = _run(_start(_exhausted(two), "long"), _long_finish())
+    after = _reloaded(after)
+    assert _levels(after) == {"ex": 1}
+    hp = after.stored.state.hit_points
+    assert hp is not None and hp.current == hp.maximum
+    provenance = json.loads(record.modifiers_json)
+    assert provenance["exhaustion"] == {
+        "instance": "ex",
+        "level_before": 2,
+        "level_after": 1,
+    }
+    assert "source:glossary.exhaustion" in provenance["authorities"]
+    again = _applied(after, record)
+    assert _levels(again) == {"ex": 1}
+    ended, _ = _run(_start(_exhausted(EXHAUSTED), "long"), _long_finish())
+    assert _levels(ended) == {}
+
+
+#: Exhaustion a hazard caused, by its source record.
+def _from(record: str, instance: str) -> ConditionInstance:
+    return EXHAUSTED.model_copy(
+        update={"instance_id": instance, "source": GrantSource(record_key=record)}
+    )
+
+
+def test_dehydration_exhaustion_waits_for_water_and_another_level_goes() -> None:
+    """``rules-glossary.md``:688 and :1068: Exhaustion caused by dehydration
+    or malnutrition can't be removed until the day's water or food is taken,
+    which is not judged yet. Beside a removable level, the Long Rest takes
+    that one; with only hazard levels it refuses by name before anything is
+    written."""
+    thirst = _from("glossary.dehydration", "thirst")
+    march = EXHAUSTED.model_copy(update={"instance_id": "march"})
+    after, _ = _run(_start(_exhausted(thirst, march), "long"), _long_finish())
+    assert _levels(after) == {"thirst": 1}
+    for record in ("glossary.dehydration", "glossary.malnutrition"):
+        only = _start(_exhausted(_from(record, "hazard")), "long")
+        detail = _refused(RefusalKind.UNSUPPORTED_CAPABILITY, only, _long_finish())
+        assert "dehydration or malnutrition" in detail
+        assert "nothing was written" in detail
+
+
+def test_a_use_whose_recovery_is_not_typed_refuses_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    barbarian = _barb(index=_untyped(monkeypatch))
     other = UsageCounter(
         counter_id="classes.fighter:second_wind",
         source=GrantSource(record_key="classes.fighter"),

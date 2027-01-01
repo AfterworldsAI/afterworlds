@@ -98,6 +98,7 @@ from afterworlds.ingestion.mechanical.representation import (
     MechanicalFact,
     ObscurementState,
     ParticipantRole,
+    PerceptionRelation,
     Phase,
     ProseBindingDraft,
     ProvenanceClaim,
@@ -117,6 +118,7 @@ from afterworlds.ingestion.mechanical.representation import (
     SizeComparison,
     SizeRelation,
     StateEffectKind,
+    TargetRole,
     TimeUnit,
     TrackedQuantity,
     UnknownFactFamilyError,
@@ -621,6 +623,17 @@ def _applicability_from_row(
                 else build_casting_time_threshold(
                     raw["casting_time"], f"{where}.casting_time"
                 )
+            ),
+            # Schema 40's operands, omitted when unset for the same reason.
+            perception=(
+                None
+                if raw.get("perception") is None
+                else PerceptionRelation(raw["perception"])
+            ),
+            target_role=(
+                None
+                if raw.get("target_role") is None
+                else TargetRole(raw["target_role"])
             ),
         )
     except (KeyError, TypeError, ValueError) as exc:

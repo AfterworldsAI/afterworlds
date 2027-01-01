@@ -42,7 +42,7 @@ from afterworlds.ingestion.mechanical.representation import (
 from afterworlds.models.dnd5e_state import DeathState, StableRecovery
 from afterworlds.models.enums import ConditionVisibility, RollPurpose
 from afterworlds.models.rpg import RollProposal, SheetEffect
-from afterworlds.pipeline.rpg import checks, familiars, prose_holds
+from afterworlds.pipeline.rpg import checks, familiars, prose_holds, tactical
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -600,17 +600,31 @@ class RolledFirstAid:
         return json.dumps(provenance, sort_keys=True)
 
 
-def roll_first_aid(prepared: PreparedFirstAid, dice: DiceService) -> RolledFirstAid:
+def roll_first_aid(
+    prepared: PreparedFirstAid,
+    dice: DiceService,
+    helper: TurnCharacter | None = None,
+    *,
+    hidden: bool = False,
+) -> RolledFirstAid:
     rolled = checks.roll(prepared.check, dice, ("character", str(prepared.helper)))
+    spent: tuple[SheetEffect, ...] = ()
+    if helper is not None:
+        # #231 M2 Tactical Mind on the helper's failed Medicine check.
+        rolled, spent = tactical.after(rolled, helper, dice, hidden=hidden)
+    from afterworlds.pipeline.rpg.everyday import spend_check_help
+
+    # #231 M2: a Help on the Medicine check is spent by it, success or not.
+    spent = (*spent, *spend_check_help(prepared.helper, prepared.check.help_used))
     subject = prepared.subject
     if rolled.outcome != "success":
-        return RolledFirstAid(prepared, rolled, (), ())
+        return RolledFirstAid(prepared, rolled, spent, ())
     if prepared.mode == "stabilizing":
         after, recovery_rolls = _becomes_stable(subject, dice)
         effect = _effect(subject, "death_state", "set", after.model_dump(mode="json"))
-        return RolledFirstAid(prepared, rolled, (effect,), recovery_rolls)
+        return RolledFirstAid(prepared, rolled, (effect, *spent), recovery_rolls)
     effects = _end_unconscious(subject, _sourced(subject, "knocking_out"))
-    return RolledFirstAid(prepared, rolled, tuple(effects), ())
+    return RolledFirstAid(prepared, rolled, (*effects, *spent), ())
 
 
 @dataclass(frozen=True)

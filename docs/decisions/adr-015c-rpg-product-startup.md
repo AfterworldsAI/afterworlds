@@ -63,6 +63,16 @@ A stale revision, the wrong phase, or a missing or invalid prerequisite gets a t
 
 Readiness means the recorded inputs are complete and well formed. It does not certify legality or executability; CRD Issue 15c restrictions still govern play.
 
+### Amendment (CRD Issue 15d M2, OD-M2-1): classed companions
+
+**Status: proposed, pending Owner merge** (#231 M2 candidate; Codex reviewed it as implementing OD-M2-1). It carries no Owner approval of its own.
+
+Setup still creates exactly one hero, the Sojourner's. In play, the GameMaster may bind a **classed companion**: a character with its own 2b sheet, run by the GameMaster, never by the Sojourner (`rules-glossary.md`:1105, :1109). The bind is a GameMaster operation in a delivered Turn (`bind_companion`). It validates the companion exactly as setup validates the hero, under the story's current exact binding: `create_character`, the AC2 sheet-legality checks, readiness and `is_adjudicable`. It also requires the companion's recorded zero-Hit-Point treatment and its starting holdings. Any open choice or missing provenance refuses the bind, which writes nothing. `release_companion` ends the registration and keeps the sheet and its history.
+
+This is not an in-play rebuild or rebinding: the story's binding, the hero and the session are unchanged, and no player route takes a companion's sheet.
+
+Implementation note: `bind_companion` and `release_companion` are delivered as the GameMaster's `companion_bind` and `companion_release` proposals. Like `experience_award`, they ride a Turn that proposes no roll, so they are not roll operations of the capability manifest.
+
 ## Consequences
 
 - New: `models/node.py` `RpgSetupMetadata` and friends; `pipeline/rpg/setup_writer.py`; `services/rpg_setup.py`; setup routes and DTOs.

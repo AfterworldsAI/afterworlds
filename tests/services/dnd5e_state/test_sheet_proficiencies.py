@@ -18,7 +18,7 @@ is not refused for them when it gains a level. No inventory row closes here.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 import pytest
@@ -225,16 +225,35 @@ def _setup_story(table: Table) -> tuple[UUID, UUID]:
 
 
 def _propose(
-    table: Table, story: UUID, node: UUID, state: Dnd5eCharacterState
+    table: Table,
+    story: UUID,
+    node: UUID,
+    state: Dnd5eCharacterState,
+    path: Literal["gm_led", "completed_sheet"] = "gm_led",
 ) -> RpgCharacterCandidateDTO:
-    """The GM's candidate as setup records it, and the player's view of it."""
+    """The GM's candidate as setup records it, and the player's view of it.
+    ``gm_led`` states the Sojourner's all-gold starting-equipment pick (C28
+    asks for one), the sheet's coins its exact change; ``completed_sheet``: a
+    sheet stating no starting equipment is not asked for it."""
+    from tests.services.dnd5e_state.test_companion_bind import all_gold
+
+    picked: dict[str, object] | None = None
+    if path == "gm_led":
+        state, picked = all_gold(state)
     envelope = RpgSetupEnvelope(
         schema_version=1,
         gm_text="Here is your character.",
         result=CharacterProposalResult(
             kind="character_proposal",
-            path="gm_led",
-            character=state.model_dump(mode="json"),
+            path=path,
+            # The method the Sojourner stated (setup prompt v5): results they
+            # rolled and supplied, unless the sheet states its own.
+            character=(
+                state
+                if state.ability_score_method
+                else state.model_copy(update={"ability_score_method": "rolled"})
+            ).model_dump(mode="json"),
+            starting_equipment=picked,
         ),
     )
     with table.factory() as s, s.begin():

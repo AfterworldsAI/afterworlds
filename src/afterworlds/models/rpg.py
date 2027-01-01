@@ -23,7 +23,7 @@ Architectural invariants enforced here:
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from pydantic import (
@@ -205,7 +205,50 @@ class WeaponAttackSelection(BaseModel):
     #: The Light property's extra attack, after an Attack action attack with
     #: another Light weapon this turn: as a Bonus Action (``light``) or, with
     #: the weapon's Nick mastery, as part of the Attack action (``nick``).
-    extra: Literal["light", "nick"] | None = None
+    #: #231 M2: ``martial_arts``, Martial Arts' Unarmed Strike as a Bonus
+    #: Action (no Attack action needed first); ``flurry_of_blows``, one of
+    #: Flurry of Blows' Unarmed Strikes (its first takes the Bonus Action and
+    #: the Focus Point). ``horde_breaker``: Hunter's Prey's Horde Breaker,
+    #: once on the Ranger's turn, with the same weapon right after an attack,
+    #: against another creature it hasn't attacked this turn within 5 feet of
+    #: that attack's target (``horde_breaker_within_5_feet``, the
+    #: GameMaster's fact).
+    extra: (
+        Literal["light", "nick", "martial_arts", "flurry_of_blows", "horde_breaker"]
+        | None
+    ) = None
+    horde_breaker_within_5_feet: bool | None = None
+    #: #231 M2: Stunning Strike if this Monk weapon or Unarmed Strike hits
+    #: (its Focus Point is spent and the save rolled only on a hit).
+    stunning_strike: bool = False
+    #: #231 M2: Open Hand Technique's effect if this Flurry of Blows strike
+    #: hits (a Push moves the target, so it is stated before the die).
+    open_hand_technique: Literal["addle", "push", "topple"] | None = None
+    #: #231 M2: Open Hand's Push distance, the Monk's choice ("up to"), in
+    #: 5-foot steps up to the typed maximum; stated with ``push`` only.
+    open_hand_push_ft: Literal[5, 10, 15] | None = None
+    #: #231 M2 riders, each the attacker's choice stated with the attack:
+    #: Reckless Attack on its first attack roll of its own turn; Steady Aim
+    #: (its Bonus Action, for this attack, unmoved this turn); Cunning
+    #: Strike's effect, paid from Sneak Attack's dice if it is dealt.
+    reckless_attack: bool = False
+    steady_aim: bool = False
+    cunning_strike: Literal["poison", "trip", "withdraw"] | None = None
+    #: #231 M2 party lane: Withdraw's half-Speed move after the attack, as
+    #: waypoint squares on the scene's map (as ``CreatureMoveSelection.route``);
+    #: the Rogue's choice, stated with ``withdraw`` only. Null without a map.
+    withdraw_route: tuple[str, ...] | None = Field(default=None, min_length=1)
+    #: #231 M2 Champion: Remarkable Athlete's move "immediately after you score
+    #: a Critical Hit", up to half Speed without provoking Opportunity Attacks
+    #: (:mod:`.pipeline.rpg.athlete`); offered only if this attack is one, the
+    #: attacker's choice then. On a mapped scene its waypoint squares
+    #: (``athlete_route``); off the map ``athlete_move`` true (where to is
+    #: narrated; offered there when null too). False: declined in advance.
+    athlete_route: tuple[str, ...] | None = Field(default=None, min_length=1)
+    athlete_move: StrictBool | None = None
+    #: #231 M2 Paladin: Sacred Weapon, expending a Channel Divinity use to
+    #: imbue this held Melee weapon as the Attack action is taken.
+    sacred_weapon: bool = False
     cleave_within_5_feet: bool | None = None
     #: Whether the GameMaster identifies the target as the attacker's enemy,
     #: for a rule that turns on it (an attack roll against an enemy extends
@@ -220,11 +263,55 @@ class WeaponAttackSelection(BaseModel):
     unarmed_strike: (
         Literal["damage_option", "grapple_option", "shove_option"] | None
     ) = None
+    #: #231 M2: a Grapple's or Shove's save, the target's own choice
+    #: (rules-glossary.md:1499, 1501): stated by the GameMaster for a companion
+    #: or a creature, never for the Sojourner's hero, who is asked. A Shove's
+    #: outcome is the attacker's choice (its push is ``push_ft``).
+    save_ability: Literal["strength", "dexterity"] | None = None
+    shove_outcome: Literal["push", "prone"] | None = None
+    #: #231 M2 Grappler's Punch and Grab (feats.md:77): on this Unarmed
+    #: Strike's Damage hit, its Grapple too; the attacker's choice, stated with
+    #: a ``damage_option`` (``save_ability`` then names the target's save).
+    punch_and_grab: bool = False
+    #: #231 M2 P1-02: the attacker's allies the GameMaster identifies within
+    #: 5 feet of the target (an empty list: none), for Sneak Attack without
+    #: Advantage. Code checks each is another read creature and not
+    #: Incapacitated; the scene's map refuses a distance it contradicts.
+    allies_within_5_feet_of_target: tuple[SubjectRef, ...] | None = None
+    #: #231 M2 everyday: whether the target can see the attacker, stated for
+    #: a hidden attacker (Invisible's "If a creature can somehow see you").
+    #: Null: not stated.
+    target_sees_attacker: StrictBool | None = None
+    #: #231 M2 everyday: whether the attacker can see a hidden target.
+    attacker_sees_target: StrictBool | None = None
+    #: #231 M2 everyday vision: the distance between them, where a sense's
+    #: range decides sight (the map refuses one it measures otherwise).
+    distance_ft: int | None = Field(default=None, ge=0)
+    #: Whether an unseen, unheard target is where the attack is aimed.
+    target_at_aimed_location: StrictBool | None = None
+    #: A Heavily Obscured space (fog) between them: each side's sight is
+    #: then stated unless its Blindsight reaches.
+    through_heavily_obscured: StrictBool | None = None
+    #: Whether the target touches the surface the attacker does (not in the
+    #: air), where the attacker's Tremorsense would pinpoint it.
+    target_on_shared_surface: StrictBool | None = None
 
     @model_validator(mode="after")
     def _weapon_or_unarmed(self) -> Self:
         if (self.weapon_item_id is None) == (self.unarmed_strike is None):
             raise ValueError("an attack names a weapon or an Unarmed Strike, not both")
+        saving = self.unarmed_strike in ("grapple_option", "shove_option")
+        if self.punch_and_grab and self.unarmed_strike != "damage_option":
+            raise ValueError("Punch and Grab rides an Unarmed Strike's Damage option")
+        if self.save_ability is not None and not (saving or self.punch_and_grab):
+            raise ValueError("only a Grapple or Shove names the target's save")
+        if self.shove_outcome is not None and self.unarmed_strike != "shove_option":
+            raise ValueError("only a Shove names an outcome")
+        if self.athlete_move is not None and self.athlete_route is not None:
+            raise ValueError(
+                "Remarkable Athlete's move is athlete_route on a map, athlete_move "
+                "off it (or false, declined), not both"
+            )
         return self
 
 
@@ -255,6 +342,16 @@ class CreatureAttackSelection(BaseModel):
     #: For an entry printing a charge (*"moved 20+ feet straight toward it
     #: immediately before the hit"*): whether the attacker did (OD-15c-1).
     moved_straight_toward_target: bool | None = None
+    #: #231 M2 everyday: whether the attacker can see a hidden target
+    #: (Invisible's "If a creature can somehow see you"). Null: not stated.
+    attacker_sees_target: StrictBool | None = None
+    #: #231 M2 everyday: whether the target can see a hidden attacker.
+    target_sees_attacker: StrictBool | None = None
+    #: #231 M2 everyday vision: as :class:`WeaponAttackSelection`'s.
+    distance_ft: int | None = Field(default=None, ge=0)
+    target_at_aimed_location: StrictBool | None = None
+    through_heavily_obscured: StrictBool | None = None
+    target_on_shared_surface: StrictBool | None = None
     #: The follow-up attack an entry's hit allows (*"can make one Bite
     #: attack against it"*): it directly follows that attack, against its
     #: target, and takes no action of its own.
@@ -262,6 +359,12 @@ class CreatureAttackSelection(BaseModel):
     #: CRD Issue 15d (#231 M1): each character to whom the target is an
     #: enemy within 10 feet (:class:`EnemyNear`; an empty list: none).
     enemies_within_10_feet: tuple[EnemyNear, ...] | None = None
+    #: #231 M2, One Grapple per Hand (rules-glossary.md:840), for an entry
+    #: that grapples: which of its grasping parts the attack uses (1-based),
+    #: and, only where its stat block doesn't print how many it has, how
+    #: many parts that grapple separately (the GameMaster's anatomy fact).
+    grasp_part: int | None = Field(default=None, ge=1)
+    grasp_parts: int | None = Field(default=None, ge=1)
 
 
 class CreatureSaveEffectSelection(BaseModel):
@@ -320,6 +423,10 @@ class LifecycleAttestation(BaseModel):
     Rage's effect instance and ``elapsed_seconds``, the *total* game time
     since it was entered, exploration and combat alike; code ends it at the
     typed longest duration. It never moves back, and a repeat adds nothing.
+
+    On a poisoned creature's ``end_turn`` (#231 M2), it names that subject's
+    Cunning Strike Poisoned instance and ``elapsed_seconds`` since it was
+    applied, on the same terms: code ends it at its timed end, with no save.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -327,6 +434,208 @@ class LifecycleAttestation(BaseModel):
     instance_id: str = Field(min_length=1)
     elapsed_hours: Literal[1, 2, 3, 4] | None = None
     elapsed_seconds: int | None = Field(default=None, ge=0)
+
+
+class ItemGrantLine(BaseModel):
+    """One kind of item in an :class:`ItemGrantSelection` (#231 M2 gear)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    record_key: str = Field(min_length=1)
+    component_key: str | None = None
+    quantity: int = Field(default=1, ge=1, le=1000)
+    #: A Gaming Set's or Musical Instrument's kind.
+    tool_variant: str | None = None
+
+
+class ItemGrantSelection(BaseModel):
+    """The GameMaster's grant of gear in play (#231 M2 gear): gear a
+    character legitimately received (found, given, bought from a vendor in
+    the fiction), or gear its holdings are missing. Never a setup's standard
+    equipment or GameMaster extras. ``grant_key`` names it once for that
+    recipient: a second grant under the same key is refused. Items are
+    created new and unworn; coins are added to the purse; nothing held is
+    changed."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    grant_key: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_.:-]+$")
+    reason: str = Field(min_length=1, max_length=500, pattern=r"\S")
+    recipient: SubjectRef
+    items: tuple[ItemGrantLine, ...] = ()
+    #: Coins received (``{"gp": 25}``), added to the recipient's currency.
+    coins: dict[Literal["cp", "sp", "ep", "gp", "pp"], int] | None = None
+
+    @model_validator(mode="after")
+    def _something_granted(self) -> ItemGrantSelection:
+        if self.coins is not None and any(
+            not 1 <= v <= 1_000_000 for v in self.coins.values()
+        ):
+            raise ValueError("item_grant: each coin amount is 1 to 1,000,000")
+        if not self.items and not self.coins:
+            raise ValueError("item_grant: grant items, coins or both")
+        return self
+
+
+_Coins = dict[Literal["cp", "sp", "ep", "gp", "pp"], int]
+
+
+class PurchaseSelection(BaseModel):
+    """A purchase in play (#231 M2 gear): items bought at their table price
+    (the typed Adventuring Gear, weapon, armor, tool and Ammunition rows,
+    never a negotiated price) from a seller the GameMaster says offers them
+    (``available_from``). The buyer hands over ``pays`` from its own purse
+    and receives ``change``; their difference must be exactly the price by
+    the typed Coin Values. The hero's purchase quotes the Sojourner's own
+    request this Turn (``player_request``); a companion's is the
+    GameMaster's to manage. ``purchase_key`` names it once for that buyer."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    purchase_key: str = Field(
+        min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_.:-]+$"
+    )
+    buyer: SubjectRef
+    available_from: str = Field(min_length=1, max_length=300, pattern=r"\S")
+    items: tuple[ItemGrantLine, ...] = Field(min_length=1)
+    pays: _Coins = Field(min_length=1)
+    change: _Coins = Field(default_factory=dict)
+    player_request: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def _whole_coins(self) -> PurchaseSelection:
+        for coins in (self.pays, self.change):
+            if any(not 1 <= v <= 1_000_000 for v in coins.values()):
+                raise ValueError("purchase: each coin amount is 1 to 1,000,000")
+        return self
+
+
+class LightSelection(BaseModel):
+    """A light source in play (#231 M2 gear, ``light_source``): lit with a
+    held Tinderbox (a Lamp or Lantern with a held Oil flask when it has no
+    oil left), its burn time the GameMaster's attested total, a Hooded
+    Lantern's hood lowered or raised, or a Lamp or Lantern put out."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mode: Literal["light", "elapsed", "extinguish", "lower_hood", "raise_hood"]
+    item_id: UUID
+    tinderbox_item_id: UUID | None = None
+    fuel_item_id: UUID | None = None
+
+
+class ThrownSelection(BaseModel):
+    """A flask or Net thrown in place of one attack of the Attack action
+    (#231 M2 gear, ``thrown_item``): the held item, the creature it is thrown
+    at, and the GameMaster's statements that the thrower sees it and how far
+    it is."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    item_id: UUID
+    target: SubjectRef
+    target_seen: StrictBool
+    distance_ft: int = Field(ge=0, le=1000)
+
+
+class GearUseSelection(BaseModel):
+    """Gear used on oneself or one's weapon (#231 M2 gear, ``gear_use``):
+    drinking Antitoxin, coating a held weapon or ammunition with Basic
+    Poison (*pieces* of ammunition), or the GameMaster's attested time one
+    has lasted (``elapsed``, with the proposal's ``attestation``; *subject*
+    names whose instance it is, such as a creature covered in Oil, when it
+    is not the character's own)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mode: Literal["drink", "coat", "elapsed"]
+    item_id: UUID | None = None
+    coated_item_id: UUID | None = None
+    pieces: int = Field(default=1, ge=1, le=20)
+    subject: SubjectRef | None = None
+
+
+class HazardSelection(BaseModel):
+    """Caltrops, Ball Bearings or Oil spread on the ground (#231 M2 gear,
+    ``hazard``), off the map only: ``place`` the held item (the GameMaster
+    states how far from the placer the area lies and, where the item needs
+    it, that the ground is level); ``light`` poured Oil (the GameMaster
+    states it is lit); ``enter`` or ``end_turn`` -- the GameMaster states
+    that *subject* entered the area or ended its turn in it; ``recover``
+    the item (``attestation``: the seconds spent recovering it). *hazard*
+    is the placed instance, on *placer*'s sheet (the character if unset).
+    No square is ever stated: on a map scene the area is the mapper's."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mode: Literal["place", "light", "enter", "end_turn", "recover"]
+    item_id: UUID | None = None
+    distance_ft: int | None = Field(default=None, ge=0, le=1000)
+    level_ground: StrictBool | None = None
+    hazard: str | None = Field(default=None, min_length=1)
+    placer: SubjectRef | None = None
+    subject: SubjectRef | None = None
+
+
+class BurningSelection(BaseModel):
+    """Putting out a subject's Burning (#231 M2 gear, ``burning``): its own
+    action and Prone (``self``), or the GameMaster's statement that its
+    surroundings put it out (``ambient``: doused, submerged)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject: SubjectRef
+    how: Literal["self", "ambient"]
+
+
+class NetEscapeSelection(BaseModel):
+    """Freeing a creature a thrown Net restrains (#231 M2 gear,
+    ``thrown_item``): the Restrained creature, who takes the action (itself
+    or a helper), and the GameMaster's statement of the helper's distance."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    restrained: SubjectRef
+    escaper: SubjectRef
+    distance_ft: int = Field(default=0, ge=0, le=1000)
+
+
+class BreathWeaponSelection(BaseModel):
+    """A Dragonborn's Breath Weapon (#231 M2, ``character-origins.md``:152):
+    the shape the player chooses this time, and each creature in that area as
+    the GameMaster states it (the scene's geometry, never a result). Each
+    makes its own saving throw; the damage is rolled once."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    shape: Literal["cone", "line"]
+    targets: tuple[SubjectRef, ...] = Field(min_length=1)
+
+
+class ChannelDivinitySelection(BaseModel):
+    """A Paladin's Channel Divinity (#231 M2, ``classes.md``:5586-5601,
+    :5968-5974; :mod:`afterworlds.pipeline.rpg.channel_divinity`): Divine
+    Sense ``start`` (its Bonus Action and a use) or ``detect`` while it
+    stands, each with ``within_range``, the GameMaster's statement of the
+    creatures within its range (an empty list: none; the engine discloses
+    only those of its creature types); Sacred Weapon ``end`` at will; either
+    one's ``elapsed`` time, with ``attestation``. Sacred Weapon starts with
+    ``weapon_attack.sacred_weapon``. ``hallowed``: with ``within_range``,
+    the GameMaster's statement of the consecrated or desecrated places and
+    objects within the same radius (an empty list: none)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    effect: Literal["divine_sense", "sacred_weapon"]
+    step: Literal["start", "detect", "end", "elapsed"] = "start"
+    within_range: tuple[SubjectRef, ...] | None = None
+    hallowed: (
+        tuple[
+            tuple[Literal["consecrated", "desecrated"], Literal["place", "object"]],
+            ...,
+        ]
+        | None
+    ) = None
 
 
 class RestActivity(BaseModel):
@@ -417,6 +726,138 @@ class TokenBinding(BaseModel):
     subject: SubjectRef
     token: str = Field(min_length=1)
     map_id: UUID | None = None
+
+
+class HitDefense(BaseModel):
+    """The GameMaster's scene facts for an attacked character's defensive
+    Reaction (#231 M2): whether it can see the attacker (Uncanny Dodge), and
+    the creatures it can see within the redirect's range (Deflect Attacks:
+    5 feet after a melee attack; 60 feet, not behind Total Cover, after a
+    ranged one; an empty list: none). Facts only: the choice is the
+    defender's, asked after the damage."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    sees_attacker: StrictBool
+    redirect_within: tuple[SubjectRef, ...] = ()
+
+
+class ConditionSourceSight(BaseModel):
+    """The GameMaster's statement, for where and when one roll is made,
+    whether *source* (a condition's recorded source, such as the source of
+    fear) is within *subject*'s line of sight (CRD Issue 15d, #231 M2;
+    Frightened, ``rules-glossary.md``:820). Code decides what follows from
+    it; the scene's map refuses a statement its geometry contradicts."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject: SubjectRef
+    source: SubjectRef
+    in_line_of_sight: StrictBool
+
+
+class GrappleEnd(BaseModel):
+    """The selections of ``escape_grapple`` or ``release_grapple`` (#231 M2
+    P1-04, ``glossary.grappling/ending_a_grapple``): the grapple, by its
+    Grappled subject and its grappler. *skill*: an escape's check, the
+    escapee's own choice: stated by the GameMaster for a companion or a
+    creature, never for the Sojourner's hero, who is asked."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    grappled: SubjectRef
+    grappler: SubjectRef
+    skill: Literal["athletics", "acrobatics"] | None = None
+
+
+class HelpSelection(BaseModel):
+    """The selections of a ``help`` (#231 M2 everyday, ``glossary.help``):
+    the option taken; for ``attack_roll`` the enemy distracted, the
+    GameMaster's statement that it is within 5 feet of the helper, and the
+    helper's allies as the GameMaster identifies them (code derives no
+    allegiance): the next attack roll by one of them against that enemy has
+    Advantage."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    option: Literal["attack_roll", "ability_check"]
+    enemy: SubjectRef | None = None
+    enemy_within_5_feet: StrictBool | None = None
+    allies: tuple[SubjectRef, ...] = ()
+    #: ``ability_check`` (C28): the helper's chosen proficiency, a skill or a
+    #: tool (``record/component``); the one ally's next check with it has
+    #: Advantage.
+    skill: str | None = None
+    tool: str | None = None
+
+    @field_validator("allies", mode="before")
+    @classmethod
+    def _no_allies(cls, value: object) -> object:
+        return () if value is None else value
+
+
+class HideObserver(BaseModel):
+    """One enemy's material facts for a ``hide`` (#231 M2 everyday): the
+    cover the hider has against it, the distance between them, and, for a
+    creature whose senses decide it (they are untyped), whether it can see
+    the hider. Code computes a character's sight from its recorded senses
+    and refuses a statement it or the scene's map contradicts."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    enemy: SubjectRef
+    cover: CoverDegree | None = None
+    distance_ft: int | None = Field(default=None, ge=0)
+    sees: StrictBool | None = None
+    #: A Heavily Obscured space (fog) between the enemy and the hider: its
+    #: sight is then stated (``sees``) unless its Blindsight reaches.
+    through_heavily_obscured: StrictBool | None = None
+
+
+class PerceptionSight(BaseModel):
+    """What a Wisdom (Perception) check looks at (#231 M2 everyday,
+    ``glossary.lightly_obscured``): the light at that space, or ``None``
+    where the check does not rely on sight (listening, smelling), and the
+    distance where a sense's range decides."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    light: LightLevel | None
+    distance_ft: int | None = Field(default=None, ge=0)
+    #: A Heavily Obscured space (fog) between the seeker and that space.
+    through_heavily_obscured: StrictBool | None = None
+
+
+class HideSelection(BaseModel):
+    """The GameMaster's statements for a ``hide`` (#231 M2 everyday,
+    ``glossary.hide``): what conceals the hider, the light at its space, and
+    every enemy present (each must be unable to see it, judged per observer
+    from ``observers``). ``by``: the action, or a Bonus Action a gained
+    feature grants (Cunning Action). ``hider``: a creature hiding (the
+    acting character otherwise), its roll hidden."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    concealment: Literal["three_quarters_cover", "total_cover", "heavily_obscured"]
+    enemies: tuple[SubjectRef, ...] = ()
+    by: Literal["action", "bonus_action"] = "action"
+    hider_light: LightLevel | None = None
+    observers: tuple[HideObserver, ...] = ()
+    hider: SubjectRef | None = None
+
+
+class FindSelection(BaseModel):
+    """A ``search`` by an enemy creature for a hidden character (#231 M2
+    everyday): its Wisdom (Perception) check against the total the hider
+    recorded; a success finds it, ending its hiding."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    seeker: SubjectRef
+    hider: SubjectRef
+    #: Noticed without looking: the seeker's Passive Perception (no die, no
+    #: action) against the recorded total, ``glossary.passive_perception``.
+    passive: StrictBool = False
 
 
 class SunlightCall(BaseModel):
@@ -533,9 +974,27 @@ class CreatureMoveSelection(BaseModel):
     #: that it continues on its own past an interruption. Null for an
     #: ordinary move.
     entry: str | None = Field(default=None, min_length=1)
+    #: #231 M2 (M2-DSH-01): a classed companion's Dash or Disengage taken as
+    #: its Bonus Action, through a feature its rules type as granting it
+    #: (Cunning Action, Adrenaline Rush); the GameMaster's choice. Otherwise
+    #: each takes the action.
+    bonus_action: bool = False
+    #: #231 M2 party lane: a classed companion Monk's Step of the Wind for a
+    #: Focus Point (Dash and Disengage as one Bonus Action, jump distance
+    #: doubled), the GameMaster's explicit choice; never inferred from
+    #: ``bonus_action`` with both actions. One Point per turn.
+    focus_step: bool = False
+    #: #231 M2 (grapple lane): a creature the mover grapples that it drags
+    #: along (``glossary.grappled › movable``), the GameMaster's choice made
+    #: with the move. Code checks the grapple and prices each foot's extra
+    #: cost. Null: nothing dragged, and a move out of a grapple's range is
+    #: refused until the grapple is released or the creature dragged.
+    drag: SubjectRef | None = None
 
     @model_validator(mode="after")
     def _committed_terms(self) -> Self:
+        if self.bonus_action and not (self.dash or self.disengage):
+            raise ValueError("bonus_action pays for a Dash or Disengage")
         if self.entry is not None and (
             self.dash or self.disengage or self.after_hit is not None
         ):
@@ -602,6 +1061,10 @@ class RetaliationJudgment(BaseModel):
     source_remains_hidden: StrictBool
     unseen_by_source: StrictBool
     basis: str = Field(min_length=1, max_length=400)
+    #: #231 M2: the creature's own choice of save (rules-glossary.md:1499,
+    #: 1501) if the character Shoves or Grapples it instead, for the Unarmed
+    #: Strike ways the engine adds to the offer (:func:`.retaliation.expand`).
+    target_save: Literal["strength", "dexterity"] | None = None
 
 
 class RollProposal(BaseModel):
@@ -636,6 +1099,10 @@ class RollProposal(BaseModel):
     difficulty: str | None = None
     tool_activity: str | None = None
     tool_variant: str | None = None
+    #: #231 M2 (party contract K-03): ``None``, the hero acts; else the open
+    #: classed companion (kind ``character``) the GameMaster runs, acting in
+    #: an operation of ``capability.COMPANION_OPERATIONS`` only.
+    actor: SubjectRef | None = None
     #: The selections of a ``weapon_attack`` (CRD Issue 15c).
     weapon_attack: WeaponAttackSelection | None = None
     #: The one subject an operation names: whose turn ``begin_turn`` or
@@ -644,6 +1111,12 @@ class RollProposal(BaseModel):
     subject: SubjectRef | None = None
     #: An elapsed-time or completion attestation (OD-15c-2).
     attestation: LifecycleAttestation | None = None
+    #: #231 M2: on an ``end_turn`` only, the attested time of each further
+    #: timed condition whose save repeats then (two Cunning Strike Poisons,
+    #: each with its own duration), one per instance beside ``attestation``.
+    attestations: tuple[LifecycleAttestation, ...] | None = Field(
+        default=None, min_length=1
+    )
     #: The selections of a ``creature_attack`` (CRD Issue 15c).
     creature_attack: CreatureAttackSelection | None = None
     #: The selections of a ``creature_save_effect`` (CRD Issue 15c).
@@ -682,6 +1155,33 @@ class RollProposal(BaseModel):
     #: it turns on sunlight. Never the entry finding read back: conditions
     #: are determined for the roll, and reassessed when they changed.
     sunlight: tuple[SunlightCall, ...] = ()
+    #: CRD Issue 15d (#231 M2): for a roll a condition's source-sight
+    #: qualifier governs (Frightened), whether each source is within each
+    #: such roller's line of sight (:mod:`.pipeline.rpg.condition_qualifiers`).
+    source_sight: tuple[ConditionSourceSight, ...] = ()
+    #: #231 M2 P1-04: the grapple ``escape_grapple``/``release_grapple`` ends.
+    grapple_end: GrappleEnd | None = None
+    #: #231 M2 everyday: the selections of a ``help`` (:mod:`.pipeline.rpg.everyday`).
+    help: HelpSelection | None = None
+    #: #231 M2 everyday: for ``dodge``, how it is taken: with the action, or
+    #: as a Monk's Patient Defense for Focus (Disengage and Dodge as one Bonus
+    #: Action) (:mod:`.pipeline.rpg.dodge`). ``None`` reads as ``action``.
+    dodge_by: Literal["action", "patient_defense"] | None = None
+    #: #231 M2 everyday: for ``hide`` (:mod:`.pipeline.rpg.hide`).
+    hide: HideSelection | None = None
+    #: #231 M2 everyday: for ``hide`` instead of ``hide``: the GameMaster
+    #: attests the acting character's hiding ended this way (no die).
+    stop_hiding: (
+        Literal["makes_sound_louder_than_whisper", "casts_spell_with_verbal_component"]
+        | None
+    ) = None
+    #: #231 M2 everyday: for ``search``, an enemy creature seeking a hidden
+    #: character; without it, the acting character's own Search (a Wisdom
+    #: check with ``ability``, ``skill`` and ``difficulty``).
+    find: FindSelection | None = None
+    #: #231 M2 everyday: a Wisdom (Perception) check's sight, required where
+    #: vision is typed (:func:`.pipeline.rpg.vision.perception_sources`).
+    perception_sight: PerceptionSight | None = None
     #: CRD Issue 15d: for ``rage``, the acting character enters its Rage, or
     #: extends it with a Bonus Action on its next turn at the player's
     #: explicit direction (never assumed), or the GameMaster attests the
@@ -689,6 +1189,41 @@ class RollProposal(BaseModel):
     #: ``attestation``), or the player changes whether attacks extend the
     #: standing Rage (``elect``: asked through the decision source).
     rage: Literal["enter", "extend", "elapsed", "elect"] | None = None
+    #: #231 M2 (:mod:`.pipeline.rpg.species_traits`): for ``species_trait``,
+    #: the acting character's own active species trait at the player's
+    #: explicit direction: Draconic Flight or Large Form (``start`` with its
+    #: Bonus Action, ``end`` at will, or the GameMaster's ``elapsed``
+    #: attestation of its total time, with ``attestation``), or Adrenaline
+    #: Rush (the Dash action as a Bonus Action, with its Temporary Hit Points).
+    species_trait: (
+        Literal[
+            "draconic_flight",
+            "large_form",
+            "adrenaline_rush",
+            "stonecunning",
+            "clouds_jaunt",
+        ]
+        | None
+    ) = None
+    species_trait_step: Literal["start", "end", "elapsed"] | None = None
+    #: For starting Large Form: the GameMaster's statement that the character
+    #: is in a big enough space to become Large.
+    space_for_size: StrictBool | None = None
+    #: For Cloud's Jaunt (off the map): the GameMaster's statement that the
+    #: destination is an unoccupied space the character can see, within the
+    #: benefit's typed distance.
+    jaunt_destination: StrictBool | None = None
+    #: #231 M2: for Cloud's Jaunt touching a grapple (the character grappled,
+    #: or grappling a creature read this Turn), the GameMaster's statement of
+    #: the other creature of each grapple the destination leaves beyond the
+    #: grapple's range (it ends); every grapple not named stays within range.
+    #: Empty: none ends. Required while such a grapple exists.
+    jaunt_out_of_reach: tuple[SubjectRef, ...] | None = None
+    #: #231 M2: for ``breath_weapon``, the shape and the creatures in its area.
+    breath_weapon: BreathWeaponSelection | None = None
+    #: #231 M2 Paladin: for ``channel_divinity``, Divine Sense or Sacred
+    #: Weapon's step (:class:`ChannelDivinitySelection`).
+    channel_divinity: ChannelDivinitySelection | None = None
     #: CRD Issue 15d: for ``rest``, the step of the acting character's one
     #: rest in progress (code names it; ``attestation.instance_id`` names it
     #: back): ``start`` it, attest an ``interrupt`` and the time rested
@@ -718,6 +1253,53 @@ class RollProposal(BaseModel):
     #: engine names (a Weapon Mastery choice, prepared spells, a lineage
     #: cantrip): the player's own answer, ``decline`` to keep everything.
     rest_options: Literal["decline", "take"] | None = None
+    #: #231 M2 D4: for ``healing_item``, the held item drunk or administered.
+    healing_item_id: UUID | None = None
+    #: #231 M2 D4: for ``lay_on_hands`` and ``healing_item`` on another
+    #: creature, the GameMaster's statement that it is within the source's
+    #: distance (a touch: the user's reach; a potion: 5 feet). The scene's map
+    #: refuses a statement it contradicts.
+    recipient_within: StrictBool | None = None
+    #: #231 M2 D4: for a Healer's Kit, the Utilize action as the player takes
+    #: it: ``bonus_action`` only with a feature that grants it (Fast Hands).
+    utilize_as: Literal["action", "bonus_action"] | None = None
+    #: #231 M2: for an attack on a character holding a typed defensive
+    #: Reaction (Uncanny Dodge, Deflect Attacks), the GameMaster's scene
+    #: facts (:mod:`afterworlds.pipeline.rpg.hit_defense`).
+    hit_defense: HitDefense | None = None
+    #: #231 M2 gear (:mod:`afterworlds.pipeline.rpg.don_doff`): for
+    #: ``don_doff``, the armor or Shield the acting character holds
+    #: (``armor_item_id``) and what happens to it: ``don`` or ``doff`` begins
+    #: (a Shield's is done at once with the Utilize action); ``elapsed`` is
+    #: the GameMaster's attestation of the total time spent on a change in
+    #: progress (``attestation``, outside a tracked encounter only);
+    #: ``abandon`` stops one, nothing changed.
+    don_doff: Literal["don", "doff", "elapsed", "abandon"] | None = None
+    armor_item_id: UUID | None = None
+    #: #231 M2 gear: on a check, a held item the GameMaster judges the
+    #: fiction lets the check use (a Crowbar's leverage, an accurate Book on
+    #: the topic, a Map of the place); its typed benefit applies, or the check
+    #: refuses (:mod:`afterworlds.pipeline.rpg.gear_aid`).
+    aid_item_id: UUID | None = None
+    #: #231 M2 gear: for ``purchase``, a purchase in play at table price
+    #: (:mod:`afterworlds.pipeline.rpg.purchase`).
+    purchase: PurchaseSelection | None = None
+    #: #231 M2 gear: for ``light_source`` (:mod:`...pipeline.rpg.light`).
+    light: LightSelection | None = None
+    #: #231 M2 gear: for ``thrown_item`` (:mod:`...pipeline.rpg.thrown`).
+    thrown: ThrownSelection | None = None
+    #: #231 M2 gear: for ``thrown_item``, freeing a creature from a Net.
+    net_escape: NetEscapeSelection | None = None
+    #: #231 M2 gear: for ``burning`` (:mod:`...pipeline.rpg.burning`).
+    burning: BurningSelection | None = None
+    #: #231 M2 gear: for ``gear_use`` (:mod:`...pipeline.rpg.gear_use`).
+    gear_use: GearUseSelection | None = None
+    #: #231 M2 gear: for ``hazard`` (:mod:`...pipeline.rpg.hazards`).
+    hazard: HazardSelection | None = None
+    #: #231 M2 gear: for ``item_grant``, the GameMaster's grant of gear a
+    #: character legitimately received in play, or repair of gear missing
+    #: from its holdings (:mod:`afterworlds.pipeline.rpg.item_grant`).
+    item_grant: ItemGrantSelection | None = None
     #: For ``finish`` and an exertion ``interrupt``: what the character did
     #: while resting, as the GameMaster attests it.
     rest_activity: RestActivity | None = None
@@ -737,11 +1319,36 @@ class RollProposal(BaseModel):
     #: rides it now (:class:`SteedRiding`); not needed while its creator is
     #: Incapacitated.
     riding: tuple[SteedRiding, ...] = ()
+    #: #231 M2 AC3: for ``second_wind``, Tactical Shift's half-Speed move
+    #: without provoking Opportunity Attacks (:mod:`.pipeline.rpg.athlete`),
+    #: as ``WeaponAttackSelection``'s ``athlete_route`` / ``athlete_move``.
+    tactical_route: tuple[str, ...] | None = Field(default=None, min_length=1)
+    tactical_move: StrictBool | None = None
 
-    @field_validator("sunlight", "riding", mode="before")
+    @field_validator("sunlight", "riding", "source_sight", mode="before")
     @classmethod
     def _no_calls(cls, value: object) -> object:
         return () if value is None else value
+
+    @model_validator(mode="after")
+    def _further_attestations(self) -> Self:
+        if self.attestations is not None and (
+            self.operation != "end_turn" or self.attestation is None
+        ):
+            raise ValueError(
+                "attestations times further conditions on an end_turn, beside "
+                "attestation"
+            )
+        if (
+            self.tactical_route is not None or self.tactical_move is not None
+        ) and self.operation != "second_wind":
+            raise ValueError("Tactical Shift's move is stated on a second_wind only")
+        if self.tactical_route is not None and self.tactical_move is not None:
+            raise ValueError(
+                "Tactical Shift's move is tactical_route on a map, tactical_move "
+                "off it (or false, declined), not both"
+            )
+        return self
 
 
 class CharacterKnowledge(BaseModel):
@@ -858,6 +1465,107 @@ class HeroicInspirationAwardProposal(BaseModel):
     reason: str = Field(min_length=1, max_length=400)
 
 
+class CompanionItem(BaseModel):
+    """One starting holding of a classed companion (#231 M2, A-45): an item
+    record of the story's bound Rules Package, checked against it when
+    created. Where the binding types the sheet's starting equipment, the
+    holdings must be exactly what ``starting_equipment`` gives
+    (``pipeline.rpg.starting_equipment``); under C27 (prose) they are not
+    judged as starting equipment."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    record_key: str = Field(min_length=1, max_length=200)
+    component_key: str | None = Field(default=None, min_length=1, max_length=200)
+    quantity: StrictInt = Field(default=1, ge=1, le=999)
+    equipped: bool = False
+
+
+class CompanionBindProposal(BaseModel):
+    """The GameMaster binds a classed companion (#231 M2, OD-M2-1; proposed
+    ADR-015c amendment M-1): a new character with its own sheet, run by the
+    GameMaster, never by the Sojourner. ``sheet`` is the complete character
+    document, validated exactly as setup validates the hero's; ``picks``
+    are the option keys of any choice its sources leave open (the GameMaster
+    makes every one; a refusal lists them). ``zero_hit_point_treatment`` is
+    the GameMaster's for this individual (``playing-the-game.md``:1215), with
+    no default: ``character`` (death saves; recommended) or ``monster``.
+    ``holdings`` are its starting items, stated even when there are none.
+    Only in a Turn that proposes no roll."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(min_length=1, max_length=80)
+    sheet: dict[str, Any]
+    picks: tuple[str, ...] = ()
+    zero_hit_point_treatment: Literal["character", "monster"]
+    holdings: tuple[CompanionItem, ...]
+    reason: str = Field(min_length=1, max_length=400)
+    #: The GameMaster's starting-equipment choice for it (options per source,
+    #: purchases, equipped), required where the binding types it (#231 M2).
+    starting_equipment: dict[str, Any] | None = None
+    #: The GameMaster's grants beyond it, each with its reason (#231 M2);
+    #: the recipient is stamped by code in the ``bound`` event.
+    gamemaster_grants: list[dict[str, Any]] | None = None
+
+
+class CompanionReleaseProposal(BaseModel):
+    """The GameMaster ends a classed companion's registration (#231 M2): it
+    leaves the party; its sheet and history are kept. Only in a Turn that
+    proposes no roll, and never while it is in a tracked encounter."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject: SubjectRef
+    reason: str = Field(min_length=1, max_length=400)
+
+
+class CompanionResumeProposal(BaseModel):
+    """The GameMaster returns a released classed companion to the party by
+    its exact sheet id in this story (#231 M2): the same sheet, XP, holdings,
+    zero-HP treatment and history. Nothing is created or granted, and no
+    name is matched. Only in a Turn that proposes no roll."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject: SubjectRef
+    reason: str = Field(min_length=1, max_length=400)
+
+
+class CompanionAdvanceProposal(BaseModel):
+    """The GameMaster gains an open classed companion its next level (#231
+    M2, K-10): validated as the hero's level is, on the companion's own
+    sheet. ``hit_points`` is the class's fixed value or its Hit Point Die,
+    rolled by the engine only after validation. Every choice the level
+    offers is the GameMaster's, by the keys offered; a hidden-roll
+    preference is the Sojourner's and has no field here. Only in a Turn that
+    proposes no roll.
+
+    ``picks`` makes, with the level, the choices the hero's sheet would ask
+    afterwards (a level 4 feat or Ability Score Improvement and its
+    increase, a further Weapon Mastery kind, Deft Explorer's Expertise), by
+    the option keys a refusal lists: a companion has no sheet route, so a
+    level that would leave one open is refused."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    subject: SubjectRef
+    class_record_key: str = Field(min_length=1)
+    hit_points: Literal["fixed", "rolled"]
+    weapon_mastery: tuple[str, ...] = ()
+    picks: tuple[str, ...] = ()
+    subclass: str | None = None
+    primal_knowledge: str | None = None
+    relinquish: str | None = None
+    replacement: str | None = None
+    chain: tuple[str, ...] = ()
+    specialize: str | None = None
+    domain: str | None = None
+    forgo: bool = False
+    fighting_style: str | None = None
+    reason: str = Field(min_length=1, max_length=400)
+
+
 class AdjudicationProposalOutput(BaseModel):
     """Structured output from the RPG_ADJUDICATION model pass.
 
@@ -876,6 +1584,15 @@ class AdjudicationProposalOutput(BaseModel):
     #: CRD Issue 15d: Heroic Inspiration the GameMaster gives this Turn. Only
     #: in a Turn that proposes no roll.
     heroic_inspiration_award: HeroicInspirationAwardProposal | None = None
+    #: #231 M2 (OD-M2-1): a classed companion the GameMaster binds or
+    #: releases, or a released one it returns by sheet id, this Turn. Only in
+    #: a Turn that proposes no roll; at most one of the three.
+    companion_bind: CompanionBindProposal | None = None
+    companion_release: CompanionReleaseProposal | None = None
+    companion_resume: CompanionResumeProposal | None = None
+    #: #231 M2 (K-10): an open companion's next level, the GameMaster's. Only
+    #: in a Turn that proposes no roll; not with a bind, release or resume.
+    companion_advance: CompanionAdvanceProposal | None = None
     #: CRD Issue 15d (#231, Owner ruling): the acting character's Primal
     #: Knowledge specialty matches what the Turn asks, so the character already
     #: knows it, and understands what any check this Turn conveys about it,
@@ -2022,6 +2739,11 @@ __all__ = [
     "ActionResolutionEvent",
     "ActionResolutionSequence",
     "AdjudicationProposalOutput",
+    "CompanionBindProposal",
+    "CompanionItem",
+    "CompanionReleaseProposal",
+    "CompanionResumeProposal",
+    "CompanionAdvanceProposal",
     "ExperienceAwardProposal",
     "HeroicInspirationAwardProposal",
     "AdjustmentEventPayload",

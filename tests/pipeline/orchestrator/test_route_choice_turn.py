@@ -1133,6 +1133,7 @@ def test_a_later_pause_before_an_open_way_keeps_its_attack(
             prepared=SimpleNamespace(sheet=r.sheet),
             records=(),
             delivered=0,
+            landed=False,
         )
         out = r.orch._remainder(r.story_id, delivery)
         assert out is not None and out.paused is not None
@@ -1479,6 +1480,7 @@ def test_a_later_pause_on_the_last_square_before_an_open_way(
             prepared=SimpleNamespace(sheet=r.sheet),
             records=(),
             delivered=0,
+            landed=False,
         )
         out = r.orch._remainder(r.story_id, delivery)
         assert out is not None and out.paused is not None
@@ -1518,6 +1520,7 @@ def test_a_later_pause_on_the_last_square_after_walking_to_it(
             prepared=SimpleNamespace(sheet=r.sheet),
             records=(),
             delivered=0,
+            landed=False,
         )
         out = r.orch._remainder(r.story_id, delivery)
         assert out is not None and out.paused is not None

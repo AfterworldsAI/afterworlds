@@ -149,6 +149,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           primal_knowledge_fallback: false,
           heroic_inspiration_preference_offered: false,
           heroic_warrior_preference_offered: false,
+          uncanny_metabolism_preference_offered: false,
+          tactical_mind_preference_offered: false,
           schema_version: 1,
         },
       ],
@@ -230,6 +232,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           primal_knowledge_fallback: false,
           heroic_inspiration_preference_offered: false,
           heroic_warrior_preference_offered: false,
+          uncanny_metabolism_preference_offered: false,
+          tactical_mind_preference_offered: false,
           schema_version: 1,
         },
       ],
@@ -328,6 +332,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           primal_knowledge_fallback: false,
           heroic_inspiration_preference_offered: false,
           heroic_warrior_preference_offered: false,
+          uncanny_metabolism_preference_offered: false,
+          tactical_mind_preference_offered: false,
           schema_version: 1,
         },
       ],
@@ -428,6 +434,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           primal_knowledge_fallback: true,
           heroic_inspiration_preference_offered: false,
           heroic_warrior_preference_offered: false,
+          uncanny_metabolism_preference_offered: false,
+          tactical_mind_preference_offered: false,
           primal_knowledge_specialize: [
             domain("survival", "Tracking"),
             domain("survival", "Weather signs"),
@@ -497,6 +505,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           primal_knowledge_fallback: true,
           heroic_inspiration_preference_offered: false,
           heroic_warrior_preference_offered: false,
+          uncanny_metabolism_preference_offered: false,
+          tactical_mind_preference_offered: false,
           primal_knowledge_specialize: [
             { skill: "survival", domain: "Tracking", schema_version: 1 },
           ],
@@ -619,6 +629,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           primal_knowledge_fallback: false,
           heroic_inspiration_preference_offered: false,
           heroic_warrior_preference_offered: false,
+          uncanny_metabolism_preference_offered: false,
+          tactical_mind_preference_offered: false,
           schema_version: 1,
         },
       ],
@@ -728,6 +740,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           primal_knowledge_fallback: false,
           heroic_inspiration_preference_offered: false,
           heroic_warrior_preference_offered: false,
+          uncanny_metabolism_preference_offered: false,
+          tactical_mind_preference_offered: false,
           schema_version: 1,
         },
       ],
@@ -1021,25 +1035,57 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       random.mockRestore();
     });
 
-    it("refuses a digital roll it cannot keep, sending nothing", async () => {
-      const store = vi.spyOn(Storage.prototype, "setItem");
-      store.mockImplementation(() => {
-        throw new DOMException("full", "QuotaExceededError");
-      });
-      mocks.getRpgSheet.mockResolvedValue(view({ die_request: D10 }));
-      renderPanel();
-      fireEvent.click(await screen.findByRole("button", { name: "Roll d10" }));
-      expect((await screen.findByRole("alert")).textContent).toMatch(
-        /cannot keep a digital roll/,
-      );
-      expect(mocks.advanceRpgSheet).not.toHaveBeenCalled();
-      // No face was shown; the physical entry stays open.
-      expect(screen.getByRole("button", { name: "Roll d10" })).toBeTruthy();
-      expect(
-        screen.getByLabelText("Or the face you rolled with a physical d10"),
-      ).toBeTruthy();
-      store.mockRestore();
-    });
+    // The Storage sessionStorage really inherits from: under Node's own Web
+    // Storage the global `Storage.prototype` is another class, and a spy on
+    // it would never fire.
+    const sessionProto = () => Object.getPrototypeOf(sessionStorage) as Storage;
+    it.each([
+      [
+        "a full store",
+        "setItem",
+        (): never => {
+          throw new DOMException("full", "QuotaExceededError");
+        },
+      ],
+      // Accepted but not kept: only the read-back can tell.
+      ["a store that drops the write", "setItem", (): undefined => undefined],
+      [
+        "a store that cannot be read",
+        "getItem",
+        (): never => {
+          throw new DOMException("denied", "SecurityError");
+        },
+      ],
+    ] as const)(
+      "refuses a digital roll it cannot keep (%s), sending and showing nothing",
+      async (_case, method, fault) => {
+        const random = rng();
+        mocks.getRpgSheet.mockResolvedValue(view({ die_request: D10 }));
+        renderPanel();
+        const roll = await screen.findByRole("button", { name: "Roll d10" });
+        const store = vi
+          .spyOn(sessionProto(), method)
+          .mockImplementation(fault as () => never);
+        fireEvent.click(roll);
+        expect((await screen.findByRole("alert")).textContent).toMatch(
+          /cannot keep a digital roll/,
+        );
+        // The fault was really met, so the refusal is the panel's answer to it.
+        expect(store).toHaveBeenCalled();
+        expect(random).toHaveBeenCalledTimes(1);
+        expect(mocks.advanceRpgSheet).not.toHaveBeenCalled();
+        // No face was shown or kept; the physical entry stays open.
+        expect(screen.queryByText(/rolled again/)).toBeNull();
+        expect(screen.queryByText(/\b6\b/)).toBeNull();
+        expect(screen.getByRole("button", { name: "Roll d10" })).toBeTruthy();
+        expect(
+          screen.getByLabelText("Or the face you rolled with a physical d10"),
+        ).toBeTruthy();
+        store.mockRestore();
+        random.mockRestore();
+        expect(sessionStorage.length).toBe(0);
+      },
+    );
   });
 
   it("keeps an open held-correction review when a die send fails", async () => {
@@ -1092,6 +1138,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
             primal_knowledge_fallback: false,
             heroic_inspiration_preference_offered: false,
             heroic_warrior_preference_offered: false,
+            uncanny_metabolism_preference_offered: false,
+            tactical_mind_preference_offered: false,
             schema_version: 1,
           },
         ],
@@ -1515,6 +1563,8 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
           primal_knowledge_fallback: false,
           heroic_inspiration_preference_offered: false,
           heroic_warrior_preference_offered: false,
+          uncanny_metabolism_preference_offered: false,
+          tactical_mind_preference_offered: false,
           primal_strength_options: OPTIONS,
           schema_version: 1,
         },

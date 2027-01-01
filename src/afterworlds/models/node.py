@@ -68,6 +68,13 @@ class RpgCharacterCandidate(BaseModel):
     #: proficiency another source gives (Owner Decision A, CRD Issue 15d).
     notes: list[str] = Field(default_factory=list)
     binding: dict[str, Any] | None = None
+    #: Untrusted like ``proposal``: the starting-equipment choice (#231 M2),
+    #: from which Accept creates the holdings.
+    starting_equipment: dict[str, Any] | None = None
+    #: The GameMaster's grants beyond the standard equipment, each with its
+    #: reason and the recipient code stamped: the evidence shown before
+    #: Accept and the only extra holdings Accept creates.
+    gamemaster_grants: list[Any] | None = None
 
 
 class RpgConfigurationConfirmationTarget(BaseModel):

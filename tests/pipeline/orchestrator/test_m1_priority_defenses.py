@@ -25,7 +25,7 @@ from afterworlds.ingestion.mechanical.representation import (
     DamageType,
 )
 from afterworlds.pipeline.orchestrator import PipelineDisposition
-from afterworlds.pipeline.rpg import defense
+from afterworlds.pipeline.rpg import defense, species_traits
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
 from afterworlds.pipeline.rpg.spatial_turn import MOVE_REFUSED
 from afterworlds.services.dnd5e_state import validation
@@ -162,21 +162,23 @@ def test_shadowy_form_halves_by_light_but_never_psychic_or_radiant(
         rig.orch.close()
 
 
-def test_an_attack_in_darkness_is_refused_by_sight_before_shadowy_form(
+def test_an_attack_in_darkness_is_judged_by_sight_before_shadowy_form(
     session_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The Darkness branch is masked on every attack route: the creature
-    attack's sight guard refuses Darkness before damage is read, so no die,
-    sheet change or audit row. The masked branch is the seam's below."""
+    """With vision typed (C28+) Darkness is judged on each side's senses, not
+    masked: C29 prints the Priest Acolyte no sense, so the Night Spirit in
+    Darkness is computed unseen (Disadvantage) and the Turn is delivered,
+    no distance needed. Without typed vision the sight guard still refuses
+    (attack tests); a sense's range needing the distance is the Grimlock's
+    case (``test_m1_integrated_masks``)."""
+    _faces(monkeypatch, {"d20": 15, "d6": 1, "d4": 2})
     foe = _creature("monsters.priests.priest_acolyte", hp=30)
     rig, adjudication = _rig(session_factory, monkeypatch, _night_spirit(), foe)
     try:
-        _refused_before_any_die(
-            rig,
-            adjudication,
-            _foes_turn(rig, foe, "Mace", target_light="darkness"),
-            "sight in darkness",
+        audited = _delivered(
+            rig, adjudication, _foes_turn(rig, foe, "Mace", target_light="darkness")
         )
+        assert "play.combat/unseen_target" in json.dumps(audited)
     finally:
         rig.orch.close()
 
@@ -311,36 +313,56 @@ def _goliath(ancestry: str | None) -> TurnCharacter:
     return _character(spec)
 
 
+def _held_untyped(
+    monkeypatch: pytest.MonkeyPatch,
+    rig: spatial._Rig,
+    adjudication: _Pass,
+    proposals: list[dict[str, Any]],
+    names: str,
+) -> None:
+    """On a release leaving the Giant Ancestry benefits untyped (C27), the
+    Turn fails closed before any die naming *names*, writing nothing, so the
+    same rig then plays the selected release."""
+    with monkeypatch.context() as untyped:
+        untyped.setattr(species_traits, "benefit", lambda subject: None)
+        _refused_before_any_die(rig, adjudication, proposals, names)
+
+
 @pytest.mark.parametrize(
     ("ancestry", "refused"),
     [
-        pytest.param("stone_giant", True, id="stone-endurance"),
-        pytest.param("storm_giant", True, id="storm-thunder"),
-        pytest.param(None, True, id="unrecorded"),
-        pytest.param("cloud_giant", False, id="cloud-jaunt"),
-        pytest.param("fire_giant", False, id="fire-burn"),
-        pytest.param("frost_giant", False, id="frost-chill"),
-        pytest.param("hill_giant", False, id="hill-tumble"),
+        # Typed on the selected release, each is asked after the damage die,
+        # which this rig (no decision route) cannot ask: still held pre-die.
+        pytest.param("stone_giant", "character_origins.goliath", id="stone-endurance"),
+        pytest.param("storm_giant", "Storm's Thunder", id="storm-thunder"),
+        pytest.param(None, "giant_ancestry", id="unrecorded"),
+        pytest.param("cloud_giant", None, id="cloud-jaunt"),
+        pytest.param("fire_giant", None, id="fire-burn"),
+        pytest.param("frost_giant", None, id="frost-chill"),
+        pytest.param("hill_giant", None, id="hill-tumble"),
     ],
 )
 def test_a_scimitar_against_a_goliath_by_ancestry(
     session_factory: Any,
     monkeypatch: pytest.MonkeyPatch,
     ancestry: str | None,
-    refused: bool,
+    refused: str | None,
 ) -> None:
     """Taking a hit: Stone's Endurance (reduce the damage) and Storm's
-    Thunder (a Reaction to it) are untyped, so the Turn fails closed before
-    any die naming giant_ancestry, as it does with no ancestry recorded (it
-    could be Stone). Cloud, Fire, Frost and Hill change no damage taken, so
-    the same hit lands."""
+    Thunder (a Reaction to it) are typed on the selected release but answer
+    after the damage die, so with no decision route the Turn fails closed
+    before any die naming the answering feature; where untyped, naming
+    giant_ancestry, as with no ancestry recorded (it could be Stone). Cloud,
+    Fire, Frost and Hill change no damage taken, so the same hit lands."""
     _faces(monkeypatch, {"d20": 15, "d6": 3})
     goblin = _creature("monsters.goblins.goblin_warrior", hp=40)
     rig, adjudication = _rig(session_factory, monkeypatch, _goliath(ancestry), goblin)
     try:
         proposals = _foes_turn(rig, goblin, "Scimitar")
-        if refused:
-            _refused_before_any_die(rig, adjudication, proposals, "giant_ancestry")
+        if ancestry in ("stone_giant", "storm_giant"):
+            _held_untyped(monkeypatch, rig, adjudication, proposals, "giant_ancestry")
+        if refused is not None:
+            _refused_before_any_die(rig, adjudication, proposals, refused)
             return
         assert _hit(_delivered(rig, adjudication, proposals))["taken"] > 0
     finally:
@@ -350,9 +372,9 @@ def test_a_scimitar_against_a_goliath_by_ancestry(
 @pytest.mark.parametrize(
     ("ancestry", "refused"),
     [
-        pytest.param("fire_giant", True, id="fire-burn"),
-        pytest.param("frost_giant", True, id="frost-chill"),
-        pytest.param("hill_giant", True, id="hill-tumble"),
+        pytest.param("fire_giant", False, id="fire-burn"),
+        pytest.param("frost_giant", False, id="frost-chill"),
+        pytest.param("hill_giant", False, id="hill-tumble"),
         pytest.param(None, True, id="unrecorded"),
         pytest.param("cloud_giant", False, id="cloud-jaunt"),
         pytest.param("stone_giant", False, id="stone-endurance"),
@@ -365,16 +387,21 @@ def test_a_goliaths_club_attack_by_ancestry(
     ancestry: str | None,
     refused: bool,
 ) -> None:
-    """Attacking: Fire's Burn, Frost's Chill and Hill's Tumble act on a hit
-    and are untyped, so the Club attack fails closed before any die naming
+    """Attacking: Fire's Burn, Frost's Chill and Hill's Tumble act on a hit;
+    typed on the selected release (``species_traits.hit_rider``), the Club
+    attack rolls, and where untyped it fails closed before any die naming
     the Goliath, as with no ancestry recorded. Cloud, Stone and Storm change
-    no attack the Goliath makes, so it rolls (a 2: a miss, so the unstored
-    goblin is not written)."""
+    no attack the Goliath makes, so it rolls. Each roll is a 2: a miss, so
+    the unstored goblin is not written."""
     _faces(monkeypatch, {"d20": 2})
     goblin = _creature("monsters.goblins.goblin_warrior", hp=40)
     rig, adjudication = _rig(session_factory, monkeypatch, _goliath(ancestry), goblin)
     try:
         proposals = [_edge("begin_turn", _me(rig)), _club_attack(goblin)]
+        if ancestry in ("fire_giant", "frost_giant", "hill_giant"):
+            _held_untyped(
+                monkeypatch, rig, adjudication, proposals, "character_origins.goliath"
+            )
         if refused:
             _refused_before_any_die(
                 rig, adjudication, proposals, "character_origins.goliath"

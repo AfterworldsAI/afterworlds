@@ -30,12 +30,22 @@ export type RpgAcceptPreferences = Pick<
   | "heroic_inspiration_hidden_reroll"
   | "relentless_endurance_hidden_drop"
   | "heroic_warrior_hidden_turn"
+  | "sneak_attack_hidden_hit"
+  | "tactical_mind_hidden_fail"
+  | "uncanny_metabolism_hidden_initiative"
+  | "alert_hidden_initiative"
+  | "savage_attacker_hidden_hit"
   | "base_armor_class"
 >;
 export type RpgSetupConfiguration =
   components["schemas"]["RpgSetupConfigurationDTO"];
 // CRD Issue 15d: the player's sheet review and evidence-only repair.
 export type RpgSheetView = components["schemas"]["RpgSheetViewDTO"];
+// The hidden-roll preference a feat picked in a grant choice carries.
+export type RpgFeatPreferences = Pick<
+  components["schemas"]["RpgSheetRepairRequest"],
+  "alert_hidden_initiative" | "savage_attacker_hidden_hit"
+>;
 export type RpgSheetEvidence = Omit<
   components["schemas"]["RpgHitPointEvidenceDTO"],
   "schema_version"
@@ -361,7 +371,7 @@ export const api = {
       // The order levels were gained (level_order_ask), level 1 first.
       level_order?: string[];
       confirm: boolean;
-    },
+    } & RpgFeatPreferences,
   ) =>
     request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet/repair`, {
       method: "POST",
@@ -396,6 +406,15 @@ export const api = {
       // With heroic_warrior_preference_offered: decline Heroic Warrior's
       // Heroic Inspiration as a hidden turn begins (absent: gain it).
       heroic_warrior_hidden_turn?: "decline";
+      // With uncanny_metabolism_preference_offered: use Uncanny Metabolism on
+      // a hidden Initiative roll when it regains anything (absent: save it).
+      uncanny_metabolism_hidden_initiative?: "use";
+      // With tactical_mind_preference_offered: risk a use of Second Wind on
+      // a hidden failed ability check (absent: keep the use).
+      tactical_mind_hidden_fail?: "spend";
+      // Option keys of the offer's gain_choices: what the level newly opens
+      // and must be made with it (a further Weapon Mastery kind, Expertise).
+      choose?: string[];
     },
   ) =>
     request<RpgSheetView>(`/api/stories/${storyId}/rpg/sheet/advance`, {

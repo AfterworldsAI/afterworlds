@@ -1,0 +1,575 @@
+{
+ "builder_sha256": "1dfa893ecb8547c87ecdc10687de7cf69d64256d4419619c6a2aac8951767b0e",
+ "checkout_of_the_raw_report": "f13b049bfe93f9b49f1e8ca37bf1190d6bd9cb03",
+ "integrity": {
+  "base_is_recorded_c27": true,
+  "builder_sha256_is_this_builder": true,
+  "c28_proposals_match": {
+   "actions-pilot": true,
+   "character-origins-feats": true,
+   "checks-actions-rests": true,
+   "classes": true,
+   "combat-damage-breaking": true,
+   "conditions-pilot": true,
+   "core-play-completion": true,
+   "core-play-dependencies": true,
+   "equipment": true,
+   "movement-closure": true,
+   "reference-closure": true,
+   "rules-glossary-completion": true
+  },
+  "candidate_id": true,
+  "committed_oracles_equal_the_reports": true,
+  "label_is_the_builders": true,
+  "pins_are_the_builders_and_hold_now": true,
+  "preview_is_the_reports": true,
+  "preview_sha256": "e5bc63b33351ddecbce218e8370f0e270ea6cb8ea8cf8c03d1208d38293c0582",
+  "report_sha256": "a7a86bb84366918b313b0aa57f272eff92d1be0c27bd56a2782d65375b7ac5c4",
+  "sandbox_equals_the_reports": true,
+  "schema_is_40": true,
+  "selector_files_equal_the_reports": true,
+  "source_proposals_are_the_reports": true,
+  "store_pins_are_the_reports": true,
+  "touched_batches": true
+ },
+ "label": "SUPPLEMENT - companion verification of the C28 SIMULATION raw report; not the builder's asserted report, not an Owner acceptance",
+ "preview": {
+  "file": "srd-5-2-1-corpus-8781d4e0-a3b-c28-PREVIEW.json",
+  "sha256": "e5bc63b33351ddecbce218e8370f0e270ea6cb8ea8cf8c03d1208d38293c0582"
+ },
+ "private_inputs": {
+  "leaves_sha256": "700b502bfd8091350677eb2ff8fe9263839829dc73638e0180ec2207c0f542f7",
+  "store_sha256": "9b427fff4d9ceebeff9ebe03f3d1d788cdb7ae1cb717786b48cb47c272e8c6f9"
+ },
+ "raw_failed_variants": [
+  "ancestry_benefit_dropped",
+  "flight_rule_dropped",
+  "grapple_rule_dropped",
+  "item_check_dropped",
+  "perception_rule_dropped",
+  "rest_benefit_dropped"
+ ],
+ "raw_report": {
+  "file": "c28-preview.unasserted.json",
+  "sha256": "a7a86bb84366918b313b0aa57f272eff92d1be0c27bd56a2782d65375b7ac5c4"
+ },
+ "selection_sets": {
+  "added_qualifier_facts_and_entries": [
+   16,
+   14
+  ],
+  "added_qualifiers_are_exactly_the_candidates": true,
+  "applicability_unchanged_on_every_component_and_option": true,
+  "old_qualifiers_all_kept": true,
+  "qualifier_only_records": [
+   "glossary.blinded",
+   "glossary.deafened",
+   "glossary.frightened",
+   "glossary.grappled",
+   "glossary.help"
+  ],
+  "qualifier_records": [
+   "glossary.blinded",
+   "glossary.deafened",
+   "glossary.dodge",
+   "glossary.frightened",
+   "glossary.grappled",
+   "glossary.heavily_obscured",
+   "glossary.help",
+   "glossary.hide",
+   "glossary.invisible",
+   "glossary.lightly_obscured",
+   "glossary.prone",
+   "play.exploration"
+  ],
+  "qualifiers_before_after": [
+   12,
+   28
+  ],
+  "schema_id_changed_are_exactly_the_fact_records": true,
+  "schema_id_changed_equals_the_reports": true,
+  "schema_id_changed_records": [
+   "character_origins.acolyte",
+   "character_origins.criminal",
+   "character_origins.dragonborn",
+   "character_origins.dwarf",
+   "character_origins.elf",
+   "character_origins.gnome",
+   "character_origins.goliath",
+   "character_origins.halfling",
+   "character_origins.human",
+   "character_origins.orc",
+   "character_origins.sage",
+   "character_origins.soldier",
+   "character_origins.tiefling",
+   "classes.barbarian",
+   "classes.barbarian.extra_attack",
+   "classes.barbarian.path_of_the_berserker.frenzy",
+   "classes.barbarian.reckless_attack",
+   "classes.fighter",
+   "classes.fighter.action_surge",
+   "classes.fighter.champion.improved_critical",
+   "classes.fighter.champion.remarkable_athlete",
+   "classes.fighter.extra_attack",
+   "classes.fighter.second_wind",
+   "classes.fighter.tactical_mind",
+   "classes.fighter.tactical_shift",
+   "classes.monk",
+   "classes.monk.deflect_attacks",
+   "classes.monk.extra_attack",
+   "classes.monk.martial_arts",
+   "classes.monk.monks_focus",
+   "classes.monk.stunning_strike",
+   "classes.monk.uncanny_metabolism",
+   "classes.monk.warrior_of_the_open_hand.open_hand_technique",
+   "classes.paladin",
+   "classes.paladin.channel_divinity",
+   "classes.paladin.extra_attack",
+   "classes.paladin.lay_on_hands",
+   "classes.paladin.oath_of_devotion.sacred_weapon",
+   "classes.ranger",
+   "classes.ranger.deft_explorer",
+   "classes.ranger.extra_attack",
+   "classes.ranger.hunter.hunters_prey",
+   "classes.rogue",
+   "classes.rogue.cunning_action",
+   "classes.rogue.cunning_strike",
+   "classes.rogue.sneak_attack",
+   "classes.rogue.steady_aim",
+   "classes.rogue.thief.fast_hands",
+   "classes.rogue.thief.second_story_work",
+   "classes.rogue.thieves_cant",
+   "classes.rogue.uncanny_dodge",
+   "equipment.adventuring_gear",
+   "equipment.adventuring_gear.acid",
+   "equipment.adventuring_gear.alchemists_fire",
+   "equipment.adventuring_gear.antitoxin",
+   "equipment.adventuring_gear.backpack",
+   "equipment.adventuring_gear.ball_bearings",
+   "equipment.adventuring_gear.barrel",
+   "equipment.adventuring_gear.basket",
+   "equipment.adventuring_gear.bell",
+   "equipment.adventuring_gear.block_and_tackle",
+   "equipment.adventuring_gear.book",
+   "equipment.adventuring_gear.bottle_glass",
+   "equipment.adventuring_gear.burglars_pack",
+   "equipment.adventuring_gear.caltrops",
+   "equipment.adventuring_gear.climbers_kit",
+   "equipment.adventuring_gear.costume",
+   "equipment.adventuring_gear.crowbar",
+   "equipment.adventuring_gear.dungeoneers_pack",
+   "equipment.adventuring_gear.entertainers_pack",
+   "equipment.adventuring_gear.explorers_pack",
+   "equipment.adventuring_gear.grappling_hook",
+   "equipment.adventuring_gear.healers_kit",
+   "equipment.adventuring_gear.holy_water",
+   "equipment.adventuring_gear.jug",
+   "equipment.adventuring_gear.lantern_bullseye",
+   "equipment.adventuring_gear.map",
+   "equipment.adventuring_gear.net",
+   "equipment.adventuring_gear.poison_basic",
+   "equipment.adventuring_gear.pole",
+   "equipment.adventuring_gear.potion_of_healing",
+   "equipment.adventuring_gear.pouch",
+   "equipment.adventuring_gear.priests_pack",
+   "equipment.adventuring_gear.quiver",
+   "equipment.adventuring_gear.rope",
+   "equipment.adventuring_gear.sack",
+   "equipment.adventuring_gear.scholars_pack",
+   "equipment.adventuring_gear.spikes_iron",
+   "equipment.adventuring_gear.torch",
+   "equipment.armor",
+   "equipment.armor.category",
+   "equipment.coins",
+   "equipment.tools",
+   "equipment.weapons",
+   "feats.alert",
+   "feats.grappler",
+   "feats.savage_attacker",
+   "glossary.blindsight",
+   "glossary.bright_light",
+   "glossary.carrying_capacity",
+   "glossary.darkness",
+   "glossary.darkvision",
+   "glossary.dead",
+   "glossary.dim_light",
+   "glossary.dodge",
+   "glossary.fly_speed",
+   "glossary.flying",
+   "glossary.grappling",
+   "glossary.heavily_obscured",
+   "glossary.hide",
+   "glossary.hover",
+   "glossary.improvised_weapons",
+   "glossary.invisible",
+   "glossary.lightly_obscured",
+   "glossary.long_rest",
+   "glossary.prone",
+   "glossary.search",
+   "glossary.short_rest",
+   "glossary.study",
+   "glossary.tremorsense",
+   "glossary.truesight",
+   "glossary.unarmed_strike",
+   "play.damage_and_healing",
+   "play.exploration"
+  ],
+  "union": [
+   "character_origins.acolyte",
+   "character_origins.criminal",
+   "character_origins.dragonborn",
+   "character_origins.dwarf",
+   "character_origins.elf",
+   "character_origins.gnome",
+   "character_origins.goliath",
+   "character_origins.halfling",
+   "character_origins.human",
+   "character_origins.orc",
+   "character_origins.sage",
+   "character_origins.soldier",
+   "character_origins.tiefling",
+   "classes.barbarian",
+   "classes.barbarian.extra_attack",
+   "classes.barbarian.path_of_the_berserker.frenzy",
+   "classes.barbarian.reckless_attack",
+   "classes.fighter",
+   "classes.fighter.action_surge",
+   "classes.fighter.champion.improved_critical",
+   "classes.fighter.champion.remarkable_athlete",
+   "classes.fighter.extra_attack",
+   "classes.fighter.second_wind",
+   "classes.fighter.tactical_mind",
+   "classes.fighter.tactical_shift",
+   "classes.monk",
+   "classes.monk.deflect_attacks",
+   "classes.monk.extra_attack",
+   "classes.monk.martial_arts",
+   "classes.monk.monks_focus",
+   "classes.monk.stunning_strike",
+   "classes.monk.uncanny_metabolism",
+   "classes.monk.warrior_of_the_open_hand.open_hand_technique",
+   "classes.paladin",
+   "classes.paladin.channel_divinity",
+   "classes.paladin.extra_attack",
+   "classes.paladin.lay_on_hands",
+   "classes.paladin.oath_of_devotion.sacred_weapon",
+   "classes.ranger",
+   "classes.ranger.deft_explorer",
+   "classes.ranger.extra_attack",
+   "classes.ranger.hunter.hunters_prey",
+   "classes.rogue",
+   "classes.rogue.cunning_action",
+   "classes.rogue.cunning_strike",
+   "classes.rogue.sneak_attack",
+   "classes.rogue.steady_aim",
+   "classes.rogue.thief.fast_hands",
+   "classes.rogue.thief.second_story_work",
+   "classes.rogue.thieves_cant",
+   "classes.rogue.uncanny_dodge",
+   "equipment.adventuring_gear",
+   "equipment.adventuring_gear.acid",
+   "equipment.adventuring_gear.alchemists_fire",
+   "equipment.adventuring_gear.antitoxin",
+   "equipment.adventuring_gear.backpack",
+   "equipment.adventuring_gear.ball_bearings",
+   "equipment.adventuring_gear.barrel",
+   "equipment.adventuring_gear.basket",
+   "equipment.adventuring_gear.bell",
+   "equipment.adventuring_gear.block_and_tackle",
+   "equipment.adventuring_gear.book",
+   "equipment.adventuring_gear.bottle_glass",
+   "equipment.adventuring_gear.burglars_pack",
+   "equipment.adventuring_gear.caltrops",
+   "equipment.adventuring_gear.climbers_kit",
+   "equipment.adventuring_gear.costume",
+   "equipment.adventuring_gear.crowbar",
+   "equipment.adventuring_gear.dungeoneers_pack",
+   "equipment.adventuring_gear.entertainers_pack",
+   "equipment.adventuring_gear.explorers_pack",
+   "equipment.adventuring_gear.grappling_hook",
+   "equipment.adventuring_gear.healers_kit",
+   "equipment.adventuring_gear.holy_water",
+   "equipment.adventuring_gear.jug",
+   "equipment.adventuring_gear.lantern_bullseye",
+   "equipment.adventuring_gear.map",
+   "equipment.adventuring_gear.net",
+   "equipment.adventuring_gear.poison_basic",
+   "equipment.adventuring_gear.pole",
+   "equipment.adventuring_gear.potion_of_healing",
+   "equipment.adventuring_gear.pouch",
+   "equipment.adventuring_gear.priests_pack",
+   "equipment.adventuring_gear.quiver",
+   "equipment.adventuring_gear.rope",
+   "equipment.adventuring_gear.sack",
+   "equipment.adventuring_gear.scholars_pack",
+   "equipment.adventuring_gear.spikes_iron",
+   "equipment.adventuring_gear.torch",
+   "equipment.armor",
+   "equipment.armor.category",
+   "equipment.coins",
+   "equipment.tools",
+   "equipment.weapons",
+   "feats.alert",
+   "feats.grappler",
+   "feats.savage_attacker",
+   "glossary.blinded",
+   "glossary.blindsight",
+   "glossary.bright_light",
+   "glossary.carrying_capacity",
+   "glossary.darkness",
+   "glossary.darkvision",
+   "glossary.dead",
+   "glossary.deafened",
+   "glossary.dim_light",
+   "glossary.dodge",
+   "glossary.fly_speed",
+   "glossary.flying",
+   "glossary.frightened",
+   "glossary.grappled",
+   "glossary.grappling",
+   "glossary.heavily_obscured",
+   "glossary.help",
+   "glossary.hide",
+   "glossary.hover",
+   "glossary.improvised_weapons",
+   "glossary.invisible",
+   "glossary.lightly_obscured",
+   "glossary.long_rest",
+   "glossary.prone",
+   "glossary.search",
+   "glossary.short_rest",
+   "glossary.study",
+   "glossary.tremorsense",
+   "glossary.truesight",
+   "glossary.unarmed_strike",
+   "play.damage_and_healing",
+   "play.exploration"
+  ]
+ },
+ "six_recomputed": {
+  "ancestry_benefit_dropped": {
+   "component": "character_origins.goliath/giant_ancestry",
+   "one_fact": {
+    "expected_claim_findings": [
+     "provenance fact['character_origins.goliath', 'giant_ancestry', '4c66c699aa090e61']: claim for an undeclared element"
+    ],
+    "expected_rule_findings": [
+     "review unit character-origins-feats/goliath: expected rule character_origins.goliath/giant_ancestry requires fact family 'ancestry_benefit' read from ['f38dab6d-d68c-544a-a80c-052833371af6'], and the component carries no fact of that family read from there"
+    ],
+    "facts_dropped": 1,
+    "family_facts_left": 5,
+    "findings": [
+     "review unit character-origins-feats/goliath: expected rule character_origins.goliath/giant_ancestry requires fact family 'ancestry_benefit' read from ['f38dab6d-d68c-544a-a80c-052833371af6'], and the component carries no fact of that family read from there",
+     "provenance fact['character_origins.goliath', 'giant_ancestry', '4c66c699aa090e61']: claim for an undeclared element"
+    ],
+    "original_needle_held": false
+   },
+   "whole_family": {
+    "expected_claim_findings": [
+     "provenance fact['character_origins.goliath', 'giant_ancestry', '38e62a3eb07e401a']: claim for an undeclared element",
+     "provenance fact['character_origins.goliath', 'giant_ancestry', '4c66c699aa090e61']: claim for an undeclared element",
+     "provenance fact['character_origins.goliath', 'giant_ancestry', '5a00a1acca97b84c']: claim for an undeclared element",
+     "provenance fact['character_origins.goliath', 'giant_ancestry', '7142157f44707ee5']: claim for an undeclared element",
+     "provenance fact['character_origins.goliath', 'giant_ancestry', '9f08060a6770a0d8']: claim for an undeclared element",
+     "provenance fact['character_origins.goliath', 'giant_ancestry', 'fe5a62cff92144a0']: claim for an undeclared element"
+    ],
+    "expected_rule_findings": [
+     "review unit character-origins-feats/goliath: expected rule character_origins.goliath/giant_ancestry requires fact family 'ancestry_benefit', which the component does not carry"
+    ],
+    "facts_dropped": 6,
+    "family_facts_left": 0,
+    "findings": [
+     "review unit character-origins-feats/goliath: expected rule character_origins.goliath/giant_ancestry requires fact family 'ancestry_benefit', which the component does not carry",
+     "review unit character-origins-feats/goliath: expected rule character_origins.goliath/giant_ancestry requires fact family 'ancestry_benefit', which the component does not carry",
+     "review unit character-origins-feats/goliath: expected rule character_origins.goliath/giant_ancestry requires fact family 'ancestry_benefit', which the component does not carry",
+     "review unit character-origins-feats/goliath: expected rule character_origins.goliath/giant_ancestry requires fact family 'ancestry_benefit', which the component does not carry",
+     "review unit character-origins-feats/goliath: expected rule character_origins.goliath/giant_ancestry requires fact family 'ancestry_benefit', which the component does not carry",
+     "review unit character-origins-feats/goliath: expected rule character_origins.goliath/giant_ancestry requires fact family 'ancestry_benefit', which the component does not carry",
+     "provenance fact['character_origins.goliath', 'giant_ancestry', '38e62a3eb07e401a']: claim for an undeclared element",
+     "provenance fact['character_origins.goliath', 'giant_ancestry', '7142157f44707ee5']: claim for an undeclared element",
+     "provenance fact['character_origins.goliath', 'giant_ancestry', '9f08060a6770a0d8']: claim for an undeclared element",
+     "provenance fact['character_origins.goliath', 'giant_ancestry', '5a00a1acca97b84c']: claim for an undeclared element",
+     "provenance fact['character_origins.goliath', 'giant_ancestry', 'fe5a62cff92144a0']: claim for an undeclared element",
+     "provenance fact['character_origins.goliath', 'giant_ancestry', '4c66c699aa090e61']: claim for an undeclared element"
+    ],
+    "original_needle_held": true
+   }
+  },
+  "flight_rule_dropped": {
+   "component": "glossary.fly_speed/fly_speed_use",
+   "one_fact": {
+    "expected_claim_findings": [
+     "provenance fact['glossary.fly_speed', 'fly_speed_use', '14918b60c7cd6036']: claim for an undeclared element"
+    ],
+    "expected_rule_findings": [
+     "review unit reference-closure/fly_speed: expected rule glossary.fly_speed/fly_speed_use requires fact family 'flight_rule' read from ['33d3e633-76a7-5590-88f0-abaa8dfa77aa'], and the component carries no fact of that family read from there"
+    ],
+    "facts_dropped": 1,
+    "family_facts_left": 1,
+    "findings": [
+     "review unit reference-closure/fly_speed: expected rule glossary.fly_speed/fly_speed_use requires fact family 'flight_rule' read from ['33d3e633-76a7-5590-88f0-abaa8dfa77aa'], and the component carries no fact of that family read from there",
+     "provenance fact['glossary.fly_speed', 'fly_speed_use', '14918b60c7cd6036']: claim for an undeclared element"
+    ],
+    "original_needle_held": false
+   },
+   "whole_family": {
+    "expected_claim_findings": [
+     "provenance fact['glossary.fly_speed', 'fly_speed_use', '14918b60c7cd6036']: claim for an undeclared element",
+     "provenance fact['glossary.fly_speed', 'fly_speed_use', 'fec41072c80be50f']: claim for an undeclared element"
+    ],
+    "expected_rule_findings": [
+     "review unit reference-closure/fly_speed: expected rule glossary.fly_speed/fly_speed_use requires fact family 'flight_rule', which the component does not carry"
+    ],
+    "facts_dropped": 2,
+    "family_facts_left": 0,
+    "findings": [
+     "review unit reference-closure/fly_speed: expected rule glossary.fly_speed/fly_speed_use requires fact family 'flight_rule', which the component does not carry",
+     "review unit reference-closure/fly_speed: expected rule glossary.fly_speed/fly_speed_use requires fact family 'flight_rule', which the component does not carry",
+     "component glossary.fly_speed/fly_speed_use: mixed handling with no typed facts",
+     "provenance fact['glossary.fly_speed', 'fly_speed_use', '14918b60c7cd6036']: claim for an undeclared element",
+     "provenance fact['glossary.fly_speed', 'fly_speed_use', 'fec41072c80be50f']: claim for an undeclared element"
+    ],
+    "original_needle_held": true
+   }
+  },
+  "grapple_rule_dropped": {
+   "component": "glossary.grappling/one_grapple_per_hand",
+   "one_fact": {
+    "expected_claim_findings": [
+     "provenance fact['glossary.grappling', 'one_grapple_per_hand', '858ef032ef6871dc']: claim for an undeclared element"
+    ],
+    "expected_rule_findings": [],
+    "facts_dropped": 1,
+    "family_facts_left": 2,
+    "findings": [
+     "provenance fact['glossary.grappling', 'one_grapple_per_hand', '858ef032ef6871dc']: claim for an undeclared element"
+    ],
+    "original_needle_held": false
+   },
+   "whole_family": {
+    "expected_claim_findings": [
+     "provenance fact['glossary.grappling', 'one_grapple_per_hand', '2212996f3eb8c05e']: claim for an undeclared element",
+     "provenance fact['glossary.grappling', 'one_grapple_per_hand', '60c7c63c41434b70']: claim for an undeclared element",
+     "provenance fact['glossary.grappling', 'one_grapple_per_hand', '858ef032ef6871dc']: claim for an undeclared element"
+    ],
+    "expected_rule_findings": [
+     "review unit conditions-pilot/grappling: expected rule glossary.grappling/one_grapple_per_hand requires fact family 'grapple_rule', which the component does not carry"
+    ],
+    "facts_dropped": 3,
+    "family_facts_left": 0,
+    "findings": [
+     "review unit conditions-pilot/grappling: expected rule glossary.grappling/one_grapple_per_hand requires fact family 'grapple_rule', which the component does not carry",
+     "component glossary.grappling/one_grapple_per_hand: mixed handling with no typed facts",
+     "provenance fact['glossary.grappling', 'one_grapple_per_hand', '2212996f3eb8c05e']: claim for an undeclared element",
+     "provenance fact['glossary.grappling', 'one_grapple_per_hand', '60c7c63c41434b70']: claim for an undeclared element",
+     "provenance fact['glossary.grappling', 'one_grapple_per_hand', '858ef032ef6871dc']: claim for an undeclared element"
+    ],
+    "original_needle_held": true
+   }
+  },
+  "item_check_dropped": {
+   "component": "equipment.adventuring_gear.rope/rope",
+   "one_fact": {
+    "expected_claim_findings": [
+     "provenance fact['equipment.adventuring_gear.rope', 'rope', 'd722dba457a91f36']: claim for an undeclared element"
+    ],
+    "expected_rule_findings": [],
+    "facts_dropped": 1,
+    "family_facts_left": 1,
+    "findings": [
+     "provenance fact['equipment.adventuring_gear.rope', 'rope', 'd722dba457a91f36']: claim for an undeclared element"
+    ],
+    "original_needle_held": false
+   },
+   "whole_family": {
+    "expected_claim_findings": [
+     "provenance fact['equipment.adventuring_gear.rope', 'rope', '3b2b33ef98b7c05f']: claim for an undeclared element",
+     "provenance fact['equipment.adventuring_gear.rope', 'rope', 'd722dba457a91f36']: claim for an undeclared element"
+    ],
+    "expected_rule_findings": [
+     "review unit equipment/adventuring_gear: expected rule equipment.adventuring_gear.rope/rope requires fact family 'item_check', which the component does not carry"
+    ],
+    "facts_dropped": 2,
+    "family_facts_left": 0,
+    "findings": [
+     "review unit equipment/adventuring_gear: expected rule equipment.adventuring_gear.rope/rope requires fact family 'item_check', which the component does not carry",
+     "provenance fact['equipment.adventuring_gear.rope', 'rope', '3b2b33ef98b7c05f']: claim for an undeclared element",
+     "provenance fact['equipment.adventuring_gear.rope', 'rope', 'd722dba457a91f36']: claim for an undeclared element"
+    ],
+    "original_needle_held": true
+   }
+  },
+  "perception_rule_dropped": {
+   "component": "glossary.darkvision/darkvision",
+   "one_fact": {
+    "expected_claim_findings": [
+     "provenance fact['glossary.darkvision', 'darkvision', '4b40fd55e6605655']: claim for an undeclared element"
+    ],
+    "expected_rule_findings": [],
+    "facts_dropped": 1,
+    "family_facts_left": 1,
+    "findings": [
+     "provenance fact['glossary.darkvision', 'darkvision', '4b40fd55e6605655']: claim for an undeclared element"
+    ],
+    "original_needle_held": false
+   },
+   "whole_family": {
+    "expected_claim_findings": [
+     "provenance fact['glossary.darkvision', 'darkvision', '2c39e79b2ff8100f']: claim for an undeclared element",
+     "provenance fact['glossary.darkvision', 'darkvision', '4b40fd55e6605655']: claim for an undeclared element"
+    ],
+    "expected_rule_findings": [
+     "review unit core-play-dependencies/darkvision: expected rule glossary.darkvision/darkvision requires fact family 'perception_rule', which the component does not carry"
+    ],
+    "facts_dropped": 2,
+    "family_facts_left": 0,
+    "findings": [
+     "review unit core-play-dependencies/darkvision: expected rule glossary.darkvision/darkvision requires fact family 'perception_rule', which the component does not carry",
+     "component glossary.darkvision/darkvision: mixed handling with no typed facts",
+     "provenance fact['glossary.darkvision', 'darkvision', '2c39e79b2ff8100f']: claim for an undeclared element",
+     "provenance fact['glossary.darkvision', 'darkvision', '4b40fd55e6605655']: claim for an undeclared element"
+    ],
+    "original_needle_held": true
+   }
+  },
+  "preview_findings": [],
+  "rest_benefit_dropped": {
+   "component": "glossary.long_rest/benefits",
+   "one_fact": {
+    "expected_claim_findings": [
+     "provenance fact['glossary.long_rest', 'benefits', '7f7e8a32d0653b7d']: claim for an undeclared element"
+    ],
+    "expected_rule_findings": [],
+    "facts_dropped": 1,
+    "family_facts_left": 2,
+    "findings": [
+     "provenance fact['glossary.long_rest', 'benefits', '7f7e8a32d0653b7d']: claim for an undeclared element"
+    ],
+    "original_needle_held": false
+   },
+   "whole_family": {
+    "expected_claim_findings": [
+     "provenance fact['glossary.long_rest', 'benefits', '7f7e8a32d0653b7d']: claim for an undeclared element",
+     "provenance fact['glossary.long_rest', 'benefits', 'a99b631d88cf4a2a']: claim for an undeclared element",
+     "provenance fact['glossary.long_rest', 'benefits', 'd024853d3228323f']: claim for an undeclared element"
+    ],
+    "expected_rule_findings": [
+     "review unit checks-actions-rests/long_rest: expected rule glossary.long_rest/benefits requires fact family 'rest_benefit', which the component does not carry"
+    ],
+    "facts_dropped": 3,
+    "family_facts_left": 0,
+    "findings": [
+     "review unit checks-actions-rests/long_rest: expected rule glossary.long_rest/benefits requires fact family 'rest_benefit', which the component does not carry",
+     "review unit checks-actions-rests/long_rest: expected rule glossary.long_rest/benefits requires fact family 'rest_benefit', which the component does not carry",
+     "provenance fact['glossary.long_rest', 'benefits', '7f7e8a32d0653b7d']: claim for an undeclared element",
+     "provenance fact['glossary.long_rest', 'benefits', 'a99b631d88cf4a2a']: claim for an undeclared element",
+     "provenance fact['glossary.long_rest', 'benefits', 'd024853d3228323f']: claim for an undeclared element"
+    ],
+    "original_needle_held": true
+   }
+  }
+ },
+ "variants_kept_digest": "a63dfaa6f86ddda64a173600b40e2469e36400ca2865d24ddf43556970e48c1a",
+ "variants_kept_from_the_raw_report": 408,
+ "verifier_sha256": "cdff8fcbaa87f245c8c6d2d43cd0988aa5405a5e05ea614a91128ebc5a67123c"
+}

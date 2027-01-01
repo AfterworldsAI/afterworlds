@@ -43,7 +43,7 @@ def test_a_bite_grapples_and_restrains_until_that_grapple_ends(template: str) ->
     wolf = _creature(hp=200)
     biter = _creature(template, hp=250)
     record = _resolve(
-        _bite(biter, wolf, entry="Bite", target_within_5_feet=False),
+        _bite(biter, wolf, entry="Bite", target_within_5_feet=False, grasp_parts=1),
         _medium_wizard(),
         _subjects(biter, wolf),
         _dice((19,), (1,)),
@@ -55,6 +55,8 @@ def test_a_bite_grapples_and_restrains_until_that_grapple_ends(template: str) ->
     )
     assert restrained["lasts_while_instance"] == grappled["instance_id"]
     assert grappled["escape_dc"] in (17, 19)
+    # #231 M2: the maw that holds it, one part as the GameMaster stated.
+    assert grappled["grasping_part"] == {"entry": "Bite", "part": 1, "of": 1}
     held = with_effects(wolf, [e for e in record.sheet_effects])
     state = held.stored.state
     assert [c.condition.value for c in state.conditions or ()] == [
@@ -99,7 +101,7 @@ def test_ending_the_grapple_ends_only_its_own_restraint() -> None:
     )
     for biter in (worm, remorhaz):
         record = _resolve(
-            _bite(biter, wolf, entry="Bite", target_within_5_feet=False),
+            _bite(biter, wolf, entry="Bite", target_within_5_feet=False, grasp_parts=1),
             _medium_wizard(),
             _subjects(biter, wolf),
             _dice((19,), (1,)),
@@ -130,7 +132,9 @@ def test_immunity_follows_each_condition() -> None:
     ):
         target = _creature(template, hp=200)
         record = _resolve(
-            _bite(worm, target, entry="Bite", target_within_5_feet=False),
+            _bite(
+                worm, target, entry="Bite", target_within_5_feet=False, grasp_parts=1
+            ),
             _medium_wizard(),
             _subjects(worm, target),
             _dice((19,), (1,)),
@@ -174,7 +178,10 @@ def test_the_purple_worms_multiattack_executes() -> None:
 
     worm = _creature(WORM, hp=247)
     result, _ = _multiattack_turn(
-        worm, ["Bite", "Tail Stinger"], target_within_5_feet=False
+        worm,
+        ["Bite", "Tail Stinger"],
+        target_within_5_feet=False,
+        per_entry={"Bite": {"grasp_parts": 1}},
     )
     assert [json.loads(r.modifiers_json)["entry"] for r in result.proposals] == [
         "Bite",

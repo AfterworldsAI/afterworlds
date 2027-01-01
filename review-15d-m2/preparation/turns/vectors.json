@@ -1,0 +1,4175 @@
+{
+ "schema": "m2-turn-vectors/1",
+ "purpose": "Deterministic scenario vectors for FUTURE M2 acceptance tests (CRD Issue 15d, #231 milestone 2). Planning data only: not part of any suite, not inventory, not certification. Validate with check_vectors.py.",
+ "baseline": {
+  "commit": "98469ace",
+  "release": "C27",
+  "oracle": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c27.json",
+  "inventory": "docs/architecture/issue-15d-srd-inventory/inventory.json",
+  "srd_dir": "docs/sources/community/dnd-5e-srd-markdown",
+  "adapter": "15b-d20-33",
+  "manifest": "15b-manifest-24"
+ },
+ "status_terms": {
+  "exact": "A production path gives this SRD result today; a named test node witnesses it (read, not run, in this packet).",
+  "guard": "Refused today with a precise refusal before any die or write; the refusal site is cited. Not playable.",
+  "unknown": "Not established by reading; a dry diagnostic or a new test must settle it before any claim.",
+  "gap": "No operation, state or route exists; the GameMaster could only narrate it.",
+  "decision": "Plain SRD text does not fix the outcome; an Owner ruling (or source-granted GM judgment captured as an input) is needed."
+ },
+ "causes": [
+  {
+   "id": "CA-PARTY",
+   "kind": "state+reachability",
+   "summary": "One product-created character sheet per story; it is the only actor. Other characters of a story exist only by test seeding and only as passive subjects.",
+   "runtime": [
+    {
+     "path": "src/afterworlds/models/session.py",
+     "contains": "character_sheet_id: UUID"
+    },
+    {
+     "path": "src/afterworlds/api/story_bootstrap.py",
+     "contains": "character_sheet_id=sheet.sheet_id"
+    },
+    {
+     "path": "src/afterworlds/pipeline/rpg/encounters.py",
+     "contains": "is not executed yet: an encounter has at most one character"
+    },
+    {
+     "path": "src/afterworlds/pipeline/rpg/inspiration.py",
+     "contains": "shortcut: the group is the story's one player character"
+    },
+    {
+     "path": "src/afterworlds/api/pipeline_wiring.py",
+     "contains": "The Sojourner's token is\n    the party token whose ref names the story's character"
+    },
+    {
+     "path": "src/afterworlds/api/pipeline_wiring.py",
+     "contains": "Reads a character or creature an operation names (CRD Issue 15c), with"
+    },
+    {
+     "path": "src/afterworlds/models/rpg.py",
+     "contains": "A party member the GameMaster determined materially helped win an"
+    }
+   ]
+  },
+  {
+   "id": "CA-CONTROL",
+   "kind": "owner-decision",
+   "summary": "No participant or seat model: the actor is the account that owns the story; subjects are 'the Sojourner's character' or 'a creature the GameMaster controls'. Who may act for a second character is undecided.",
+   "runtime": [
+    {
+     "path": "src/afterworlds/api/deps.py",
+     "contains": "return request.state.actor.account_id"
+    },
+    {
+     "path": "src/afterworlds/pipeline/rpg/capability.py",
+     "contains": "for a creature the GameMaster controls"
+    },
+    {
+     "path": "docs/decisions/adr-021-remote-identity-and-storage.md",
+     "contains": "Every `/api/stories/{story_id}` route authorizes the actor against the ownership map"
+    },
+    {
+     "path": "docs/decisions/adr-021-remote-identity-and-storage.md",
+     "contains": "the scope's account must own the Story"
+    }
+   ]
+  },
+  {
+   "id": "CA-MAP",
+   "kind": "dependency",
+   "summary": "Forced movement and a token carried with its mover are not executed by the mapper (#211).",
+   "runtime": [
+    {
+     "path": "src/afterworlds/pipeline/rpg/capability.py",
+     "contains": "changes, forced movement, legendary actions"
+    }
+   ]
+  },
+  {
+   "id": "CA-VISIBILITY",
+   "kind": "boundary",
+   "summary": "Refusal text is redacted once at the player boundary; a hidden creature's token, total and traits must stay off player surfaces.",
+   "runtime": [
+    {
+     "path": "src/afterworlds/pipeline/rpg/disclosure.py",
+     "contains": "is applied once at the player boundary (the orchestrator)"
+    }
+   ]
+  },
+  {
+   "id": "CA-TYPED",
+   "kind": "representation",
+   "summary": "The governing C27 component is prose_bound (or lacks the needed fact); a reviewed typed successor must carry it before code may execute it.",
+   "runtime": [
+    {
+     "path": "src/afterworlds/pipeline/rpg/attacks.py",
+     "contains": "Grapple's DC, save and escape and all of Shove are prose"
+    },
+    {
+     "path": "src/afterworlds/pipeline/rpg/economy.py",
+     "contains": "Extra Attack is prose-bound in the accepted authority"
+    }
+   ]
+  },
+  {
+   "id": "CA-NO-OP",
+   "kind": "execution",
+   "summary": "No manifest operation exists for the act (Hide, Help assist, Dodge, Utilize, Influence, grapple escape, healing items, Second Wind).",
+   "runtime": [
+    {
+     "path": "src/afterworlds/pipeline/rpg/capability.py",
+     "contains": "class Operation(StrEnum):"
+    }
+   ]
+  },
+  {
+   "id": "CA-STATE",
+   "kind": "state",
+   "summary": "No persisted state for the result: a hidden creature's recorded total, a Help benefit and its expiry, a Dodge, a grapple's hand and release, a creature's attitude and Influence retry, the turn's free object interaction, item uses.",
+   "runtime": []
+  },
+  {
+   "id": "CA-SIGHT",
+   "kind": "dependency",
+   "summary": "Line of sight, 'can see', obscurement and cover predicates come from #211 scene state or GameMaster contextual facts; Hide and Dodge both need them.",
+   "runtime": [
+    {
+     "path": "src/afterworlds/pipeline/rpg/capability.py",
+     "contains": "Not yet: sight that needs a"
+    }
+   ]
+  },
+  {
+   "id": "CA-HEAL",
+   "kind": "execution",
+   "summary": "General healing is an explicit exclusion; only typed feature regains (Heroic Rally, Regeneration, Long Rest restoration) execute.",
+   "runtime": [
+    {
+     "path": "src/afterworlds/pipeline/rpg/capability.py",
+     "contains": "\"general healing, untyped rest benefits and resurrection\""
+    }
+   ]
+  },
+  {
+   "id": "CA-REST-UNTYPED",
+   "kind": "guard",
+   "summary": "rest refuses by name each untyped benefit that would change the character: Hit Point Dice spending, spent Hit Point Dice, Exhaustion, temporary Hit Points.",
+   "runtime": [
+    {
+     "path": "src/afterworlds/pipeline/rpg/rest.py",
+     "contains": "raise _untyped(\"the player spends Hit Point Dice\")"
+    },
+    {
+     "path": "src/afterworlds/pipeline/rpg/rest.py",
+     "contains": "raise _untyped(\"the character has spent Hit Point Dice\")"
+    },
+    {
+     "path": "src/afterworlds/pipeline/rpg/rest.py",
+     "contains": "raise _untyped(\"the character has Exhaustion\")"
+    },
+    {
+     "path": "src/afterworlds/pipeline/rpg/rest.py",
+     "contains": "raise _untyped(\"the character has temporary Hit Points\")"
+    }
+   ]
+  },
+  {
+   "id": "CA-UNARMED",
+   "kind": "guard",
+   "summary": "An Unarmed Strike executes only as Berserker Retaliation; the Attack action's and an Opportunity Attack's are refused, and Grapple/Shove options are refused.",
+   "runtime": [
+    {
+     "path": "src/afterworlds/pipeline/rpg/attacks.py",
+     "contains": "an Unarmed Strike runs here only as a Retaliation; the Attack"
+    }
+   ]
+  },
+  {
+   "id": "CA-LABEL",
+   "kind": "guard-risk",
+   "summary": "The adjudication prompt sends hiding, persuading and the like to their own operations or a difficulty_check. A difficulty_check carries no Hide or Influence consequence; a label is not evidence and narration must not grant one.",
+   "runtime": [
+    {
+     "path": "docs/prompts/rpg_adjudication.md",
+     "contains": "use their own operations (or a `difficulty_check`), which the"
+    }
+   ]
+  },
+  {
+   "id": "CA-RETRY",
+   "kind": "persistence",
+   "summary": "Sequences commit under compare-and-swap; stale or duplicate submissions commit nothing and a blocked narration retries identical facts. Recorded M1 limit: a refused fall Turn discards its drawn die and a retry rolls again.",
+   "runtime": [
+    {
+     "path": "src/afterworlds/pipeline/rpg/sequence.py",
+     "contains": "An invalid, stale, duplicate or\n   concurrent submission commits neither"
+    },
+    {
+     "path": "src/afterworlds/api/routes/turns.py",
+     "contains": "a retry\n    narrates the identical facts"
+    },
+    {
+     "path": "docs/architecture/issue-15d-srd-playability.md",
+     "contains": "is discarded, and a retry rolls it again"
+    },
+    {
+     "path": "src/afterworlds/api/pipeline_wiring.py",
+     "contains": "fails the Turn's commit recheck"
+    }
+   ]
+  },
+  {
+   "id": "CA-GM-SCRIPTED",
+   "kind": "playtest-constraint",
+   "summary": "The Owner runner scripts the GameMaster and the setup Writer; no live GameMaster is wired.",
+   "runtime": [
+    {
+     "path": "docs/architecture/issue-15d-srd-playability.md",
+     "contains": "No live GameMaster is wired."
+    }
+   ]
+  }
+ ],
+ "fixtures": {
+  "fx_fighter": {
+   "desc": "Human Fighter (precondition only; legality is the advancement/origins lanes')",
+   "level": 1,
+   "pb": 2,
+   "scores": {
+    "str": 16,
+    "dex": 12,
+    "con": 14,
+    "int": 8,
+    "wis": 10,
+    "cha": 12
+   },
+   "skills": [
+    "athletics",
+    "intimidation"
+   ],
+   "size": "medium",
+   "speed": 30,
+   "hp": {
+    "max": 12
+   },
+   "hit_die": "d10",
+   "held": [
+    "longsword (one hand)",
+    "shield"
+   ]
+  },
+  "fx_fighter3": {
+   "desc": "fx_fighter at Fighter 3, fixed Hit Point increase each level",
+   "level": 3,
+   "pb": 2,
+   "scores": {
+    "con": 14
+   },
+   "hp": {
+    "max": 28
+   },
+   "hit_die": "d10",
+   "hit_point_dice": 3
+  },
+  "fx_fighter5": {
+   "desc": "fx_fighter at Fighter 5",
+   "level": 5,
+   "pb": 3
+  },
+  "fx_rogue": {
+   "desc": "Rogue 1, Expertise in Acrobatics and Sleight of Hand (so Stealth is plain proficiency)",
+   "level": 1,
+   "pb": 2,
+   "scores": {
+    "str": 8,
+    "dex": 16,
+    "con": 12,
+    "int": 12,
+    "wis": 12,
+    "cha": 14
+   },
+   "skills": [
+    "stealth",
+    "acrobatics",
+    "sleight_of_hand",
+    "persuasion"
+   ],
+   "size": "small",
+   "speed": 30
+  },
+  "fx_barbarian": {
+   "desc": "Barbarian 1",
+   "level": 1,
+   "pb": 2,
+   "scores": {
+    "str": 16,
+    "dex": 14,
+    "con": 16,
+    "wis": 10
+   },
+   "skills": [
+    "athletics",
+    "perception"
+   ],
+   "size": "medium",
+   "speed": 30,
+   "hp": {
+    "max": 15
+   }
+  }
+ },
+ "vectors": [
+  {
+   "id": "M2-GRP-01",
+   "family": "grapple",
+   "title": "A character grapples with an Unarmed Strike",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1499,
+      1499
+     ],
+     "quote": "The target must succeed on a Strength or Dexterity saving throw (it chooses which), or it has the Grappled condition. The DC for the saving throw and any escape attempts equals 8 plus your Strength modifier and Proficiency Bonus."
+    },
+    {
+     "file": "monsters-A-Z.md",
+     "lines": [
+      7329,
+      7329
+     ],
+     "quote": "_Small Fey (Goblinoid), Chaotic Neutral_"
+    },
+    {
+     "file": "monsters-A-Z.md",
+     "lines": [
+      7358,
+      7360
+     ],
+     "quote": "<td><strong>DEX</strong></td> <td>15</td> <td>+2</td>"
+    }
+   ],
+   "c27": [
+    "glossary.unarmed_strike/grapple_option",
+    "glossary.unarmed_strike/effect_choice",
+    "glossary.grappling/grapple_basis",
+    "glossary.grappling/grappled_condition"
+   ],
+   "inventory": [
+    "glossary.unarmed_strike/grapple_option",
+    "glossary.grappling/grappled_condition",
+    "monsters.goblins.goblin_warrior"
+   ],
+   "preconditions": {
+    "actor": "fx_barbarian, one hand free (no shield, nothing held in one hand)",
+    "target": "Goblin Warrior within 5 ft, not Incapacitated",
+    "turn": "fx_barbarian's turn in an encounter, action unspent"
+   },
+   "inputs": {
+    "target_save_choice": "dexterity (the target's choice: an input, not an outcome)",
+    "target_save_d20": 10
+   },
+   "calc": [
+    {
+     "name": "grapple_dc",
+     "expr": "8 + mod(str) + pb",
+     "vars": {
+      "str": 16,
+      "pb": 2
+     },
+     "expect": 13
+    },
+    {
+     "name": "goblin_dex_save_total",
+     "expr": "d20 + 2",
+     "vars": {
+      "d20": 10
+     },
+     "expect": 12
+    },
+    {
+     "name": "save_fails",
+     "expr": "total < dc",
+     "vars": {
+      "total": 12,
+      "dc": 13
+     },
+     "expect": true
+    }
+   ],
+   "expected": [
+    "one attack of the Attack action spent; no attack roll",
+    "Goblin Warrior Grappled, grappler fx_barbarian, escape DC 13, the grappling hand recorded",
+    "Goblin Warrior Speed 0 while Grappled"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "Refused before any die: Unarmed Strike outside Retaliation, and the Grapple option itself.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/attacks.py",
+      "contains": "its save DC and effect are"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-UNARMED",
+    "CA-TYPED",
+    "CA-STATE"
+   ],
+   "witness": [
+    "delivered Turn shown and hidden",
+    "reload shows Grappled with grappler and DC",
+    "stale resubmit applies nothing twice"
+   ]
+  },
+  {
+   "id": "M2-GRP-02",
+   "family": "grapple",
+   "title": "A grapple on a target two sizes larger is impossible",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1499,
+      1499
+     ],
+     "quote": "This grapple is possible only if the target is no more than one size larger than you and if you have a hand free to grab it."
+    },
+    {
+     "file": "monsters-A-Z.md",
+     "lines": [
+      9227,
+      9227
+     ],
+     "quote": "_Huge Giant, Chaotic Evil_"
+    }
+   ],
+   "c27": [
+    "glossary.unarmed_strike/grapple_option"
+   ],
+   "inventory": [
+    "glossary.unarmed_strike/grapple_option",
+    "monsters.hill_giant"
+   ],
+   "preconditions": {
+    "actor": "fx_barbarian (Medium), hand free",
+    "target": "Hill Giant within 5 ft"
+   },
+   "inputs": {},
+   "calc": [
+    {
+     "name": "size_allows",
+     "expr": "target_size - actor_size <= 1",
+     "vars": {
+      "target_size": 4,
+      "actor_size": 2
+     },
+     "expect": false
+    }
+   ],
+   "expected": [
+    "refused before any die as an invalid selection naming the size limit",
+    "no action, attack or Reaction spent"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "Refused earlier (every Grapple option refuses); the size check itself is not yet witnessed.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-UNARMED",
+    "CA-TYPED"
+   ],
+   "witness": [
+    "negative control: the same Turn against a Goblin Warrior proceeds"
+   ]
+  },
+  {
+   "id": "M2-GRP-03",
+   "family": "grapple",
+   "title": "No free hand, no grapple",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      840,
+      840
+     ],
+     "quote": "A creature must have a hand free to grapple another creature."
+    }
+   ],
+   "c27": [
+    "glossary.grappling/one_grapple_per_hand"
+   ],
+   "inventory": [
+    "glossary.grappling/one_grapple_per_hand"
+   ],
+   "preconditions": {
+    "actor": "fx_fighter holding a longsword and a shield",
+    "target": "Goblin Warrior within 5 ft"
+   },
+   "inputs": {},
+   "calc": [],
+   "expected": [
+    "refused before any die, naming the hands",
+    "dropping an item first is a separate free interaction (see M2-AEC-04)"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "Refused by the Grapple-option hold; hands are typed in hands.py for weapons but not for grapples.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-UNARMED",
+    "CA-STATE"
+   ],
+   "witness": []
+  },
+  {
+   "id": "M2-GRP-04",
+   "family": "grapple",
+   "title": "A character escapes a creature's grapple with an action",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      842,
+      842
+     ],
+     "quote": "A Grappled creature can use its action to make a Strength (Athletics) or Dexterity (Acrobatics) check against the grapple's escape DC, ending the condition on itself on a success."
+    },
+    {
+     "file": "animals.md",
+     "lines": [
+      2588,
+      2588
+     ],
+     "quote": "If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 11)."
+    }
+   ],
+   "c27": [
+    "glossary.grappling/ending_a_grapple"
+   ],
+   "inventory": [
+    "glossary.grappling/ending_a_grapple",
+    "animals.giant_frog"
+   ],
+   "preconditions": {
+    "actor": "fx_barbarian, Grappled by a Giant Frog's Bite (escape DC 11, executed today by creature_attack)",
+    "turn": "fx_barbarian's turn, action unspent"
+   },
+   "inputs": {
+    "check": "Strength (Athletics), the escaper's choice between the two",
+    "d20": 6
+   },
+   "calc": [
+    {
+     "name": "athletics_total",
+     "expr": "d20 + mod(str) + pb",
+     "vars": {
+      "d20": 6,
+      "str": 16,
+      "pb": 2
+     },
+     "expect": 11
+    },
+    {
+     "name": "escapes",
+     "expr": "total >= dc",
+     "vars": {
+      "total": 11,
+      "dc": 11
+     },
+     "expect": true
+    }
+   ],
+   "expected": [
+    "action spent",
+    "Grappled ends on fx_barbarian; Speed restored",
+    "a d20 of 5 (total 10) leaves the grapple and still spends the action"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "The frog's grapple (with escape DC and grappler) executes; no operation lets the grappled character escape.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/roster.py",
+      "contains": "\"animals.giant_frog:Bite\""
+     },
+     {
+      "path": "src/afterworlds/pipeline/rpg/creature_attacks.py",
+      "contains": "Grappled's escape DC and"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-TYPED"
+   ],
+   "witness": [
+    "delivered Turn",
+    "player-rolled and backend die",
+    "reload after escape"
+   ]
+  },
+  {
+   "id": "M2-GRP-05",
+   "family": "grapple",
+   "title": "Grappled attacker: Disadvantage only against targets other than the grappler",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      830,
+      830
+     ],
+     "quote": "You have Disadvantage on attack rolls against any target other than the grappler."
+    }
+   ],
+   "c27": [
+    "glossary.grappled/attacks_affected"
+   ],
+   "inventory": [
+    "glossary.grappled/attacks_affected"
+   ],
+   "preconditions": {
+    "actor": "fx_barbarian Grappled by a Giant Frog; a Goblin Warrior also within reach"
+   },
+   "inputs": {
+    "attack_vs_goblin_d20s": [
+     17,
+     4
+    ],
+    "attack_vs_frog_d20": 9
+   },
+   "calc": [
+    {
+     "name": "kept_vs_goblin",
+     "expr": "min(a, b)",
+     "vars": {
+      "a": 17,
+      "b": 4
+     },
+     "expect": 4
+    }
+   ],
+   "expected": [
+    "attack on the Goblin Warrior: Disadvantage (keeps 4)",
+    "attack on the Giant Frog: no Disadvantage from Grappled"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "Resolved by reading: C27 glossary.grappled/attacks_affected is handling 'mixed' (contextual_applicability), so the 'rolls' rule refuses any weapon attack by a Grappled attacker before any die, against the frog and the goblin alike. No test node witnesses this refusal.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/attacks.py",
+      "contains": "(_G + \"grappled\", \"attacks_affected\"): \"rolls\","
+     },
+     {
+      "path": "src/afterworlds/pipeline/rpg/attacks.py",
+      "contains": "can affect this attack under circumstances that"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-STATE"
+   ],
+   "witness": [
+    "paired applicable and inapplicable target in one fixture"
+   ]
+  },
+  {
+   "id": "M2-GRP-06",
+   "family": "grapple",
+   "title": "Dragging a grappled creature doubles movement cost",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      832,
+      832
+     ],
+     "quote": "every foot of movement costs it 1 extra foot unless you are Tiny or two or more sizes smaller than it."
+    }
+   ],
+   "c27": [
+    "glossary.grappled/movable"
+   ],
+   "inventory": [
+    "glossary.grappled/movable"
+   ],
+   "preconditions": {
+    "actor": "fx_barbarian (Medium, Speed 30) grappling a Goblin Warrior (Small: one size smaller)"
+   },
+   "inputs": {},
+   "calc": [
+    {
+     "name": "feet_dragged",
+     "expr": "speed // 2",
+     "vars": {
+      "speed": 30
+     },
+     "expect": 15
+    },
+    {
+     "name": "extra_cost_applies",
+     "expr": "actor_size - target_size < 2",
+     "vars": {
+      "actor_size": 2,
+      "target_size": 1
+     },
+     "expect": true
+    }
+   ],
+   "expected": [
+    "fx_barbarian moves at most 15 ft carrying the goblin; the goblin's token moves with fx_barbarian",
+    "the goblin's move does not provoke Opportunity Attacks (moved without its own movement)"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Reviewed as bearing on no attack; mapper does not move a grappled token with its grappler.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/attacks.py",
+      "contains": "(_G + \"grappled\", \"movable\"): \"none\","
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-MAP"
+   ],
+   "witness": [
+    "map open and closed give identical adjudication"
+   ]
+  },
+  {
+   "id": "M2-SHV-01",
+   "family": "shove",
+   "title": "Shove a creature Prone, then a melee attack within 5 ft has Advantage",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1501,
+      1501
+     ],
+     "quote": "or you either push it 5 feet away or cause it to have the Prone condition. The DC for the saving throw equals 8 plus your Strength modifier and Proficiency Bonus."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1189,
+      1189
+     ],
+     "quote": "An attack roll against you has Advantage if the attacker is within 5 feet of you."
+    }
+   ],
+   "c27": [
+    "glossary.unarmed_strike/shove_option",
+    "glossary.prone/attacks_against_affected"
+   ],
+   "inventory": [
+    "glossary.unarmed_strike/shove_option",
+    "glossary.prone/attacks_against_affected"
+   ],
+   "preconditions": {
+    "actor": "fx_fighter5 (two attacks per Attack action)",
+    "target": "Goblin Warrior within 5 ft"
+   },
+   "inputs": {
+    "target_save_choice": "dexterity",
+    "target_save_d20": 9,
+    "actor_effect_choice": "prone",
+    "second_attack_d20s": [
+     3,
+     15
+    ]
+   },
+   "calc": [
+    {
+     "name": "shove_dc_level5",
+     "expr": "8 + mod(str) + pb",
+     "vars": {
+      "str": 16,
+      "pb": 3
+     },
+     "expect": 14
+    },
+    {
+     "name": "goblin_total",
+     "expr": "d20 + 2",
+     "vars": {
+      "d20": 9
+     },
+     "expect": 11
+    },
+    {
+     "name": "kept_with_advantage",
+     "expr": "max(a, b)",
+     "vars": {
+      "a": 3,
+      "b": 15
+     },
+     "expect": 15
+    }
+   ],
+   "expected": [
+    "first attack of the Attack action replaced by the Shove; Goblin Warrior Prone",
+    "second attack of the same action (longsword, within 5 ft) has Advantage, keeps 15"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "Shove refused; Extra Attack refused as missing authority; Prone's Advantage is executed by hand once Prone is recorded.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/economy.py",
+      "contains": "one needs Extra Attack, which the accepted authority states only in"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-UNARMED",
+    "CA-TYPED"
+   ],
+   "witness": [
+    "cross-family: Shove + Extra Attack + Prone in one delivered Turn",
+    "hidden save roll keeps the result off player surfaces until narrated"
+   ]
+  },
+  {
+   "id": "M2-SHV-02",
+   "family": "shove",
+   "title": "A Shove push provokes no Opportunity Attack",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1501,
+      1501
+     ],
+     "quote": "or you either push it 5 feet away"
+    },
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      1096,
+      1096
+     ],
+     "quote": "You also don't provoke an Opportunity Attack when you Teleport or when you are moved without using your movement, action, Bonus Action, or Reaction."
+    }
+   ],
+   "c27": [
+    "glossary.unarmed_strike/shove_option",
+    "play.combat/opportunity_attacks"
+   ],
+   "inventory": [
+    "glossary.unarmed_strike/shove_option"
+   ],
+   "preconditions": {
+    "actor": "fx_barbarian",
+    "target": "Goblin Warrior within 5 ft; a second hostile creature adjacent to the goblin"
+   },
+   "inputs": {
+    "target_save_choice": "strength",
+    "target_save_d20": 11,
+    "actor_effect_choice": "push",
+    "push_square": "a legal unoccupied square 5 ft away"
+   },
+   "calc": [
+    {
+     "name": "shove_dc",
+     "expr": "8 + mod(str) + pb",
+     "vars": {
+      "str": 16,
+      "pb": 2
+     },
+     "expect": 13
+    },
+    {
+     "name": "goblin_str_total",
+     "expr": "d20 - 1",
+     "vars": {
+      "d20": 11
+     },
+     "expect": 10
+    }
+   ],
+   "expected": [
+    "goblin moved 5 ft by the mapper; no Opportunity Attack offered to anyone",
+    "Speed of the goblin not spent"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "Shove refused before any die.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-UNARMED",
+    "CA-TYPED",
+    "CA-MAP"
+   ],
+   "witness": [
+    "map open and closed identical"
+   ]
+  },
+  {
+   "id": "M2-UNA-01",
+   "family": "unarmed",
+   "title": "Unarmed Strike damage through the Attack action",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1497,
+      1497
+     ],
+     "quote": "Your bonus to the roll equals your Strength modifier plus your Proficiency Bonus. On a hit, the target takes Bludgeoning damage equal to 1 plus your Strength modifier."
+    }
+   ],
+   "c27": [
+    "glossary.unarmed_strike/damage_option"
+   ],
+   "inventory": [
+    "glossary.unarmed_strike/damage_option"
+   ],
+   "preconditions": {
+    "actor": "fx_barbarian, not raging",
+    "target": "Goblin Warrior (AC 15) within 5 ft"
+   },
+   "inputs": {
+    "d20": 11
+   },
+   "calc": [
+    {
+     "name": "attack_total",
+     "expr": "d20 + mod(str) + pb",
+     "vars": {
+      "d20": 11,
+      "str": 16,
+      "pb": 2
+     },
+     "expect": 16
+    },
+    {
+     "name": "hits",
+     "expr": "total >= ac",
+     "vars": {
+      "total": 16,
+      "ac": 15
+     },
+     "expect": true
+    },
+    {
+     "name": "damage",
+     "expr": "1 + mod(str)",
+     "vars": {
+      "str": 16
+     },
+     "expect": 4
+    }
+   ],
+   "expected": [
+    "hit; 4 Bludgeoning; Goblin Warrior 10 -> 6 HP"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "Executes only as Berserker Retaliation.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/attacks.py",
+      "contains": "an Unarmed Strike runs here only as a Retaliation; the Attack"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-UNARMED"
+   ],
+   "witness": [
+    "delivered Turn; the same formula already witnessed under Retaliation is reused, not re-proved"
+   ]
+  },
+  {
+   "id": "M2-UNA-02",
+   "family": "reaction",
+   "title": "Opportunity Attack with an Unarmed Strike",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1121,
+      1121
+     ],
+     "quote": "take a Reaction to make one melee attack with a weapon or an Unarmed Strike against the provoking creature."
+    }
+   ],
+   "c27": [
+    "glossary.opportunity_attacks/opportunity_attack"
+   ],
+   "inventory": [
+    "glossary.unarmed_strike/definition"
+   ],
+   "preconditions": {
+    "actor": "an unarmed character with its Reaction unspent",
+    "trigger": "a GameMaster creature leaves its reach using its movement"
+   },
+   "inputs": {},
+   "calc": [],
+   "expected": [
+    "the Sojourner is offered the Opportunity Attack with an Unarmed Strike; taking it spends the Reaction"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "Not offered to an unarmed character today.",
+    "runtime": [],
+    "tests": [
+     "tests/pipeline/orchestrator/test_character_reaction_turn.py::test_an_unarmed_kael_cannot_be_offered_an_opportunity_attack"
+    ]
+   },
+   "causes": [
+    "CA-UNARMED"
+   ],
+   "witness": [
+    "the existing test's expectation flips deliberately when this lands"
+   ]
+  },
+  {
+   "id": "M2-HID-01",
+   "family": "hide",
+   "title": "Hide succeeds: Invisible while hidden, total recorded",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      873,
+      873
+     ],
+     "quote": "you must succeed on a DC 15 Dexterity (Stealth) check while you're Heavily Obscured or behind Three-Quarters Cover or Total Cover, and you must be out of any enemy's line of sight"
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      875,
+      875
+     ],
+     "quote": "On a successful check, you have the Invisible condition while hidden. Make note of your check's total, which is the DC for a creature to find you with a Wisdom (Perception) check."
+    }
+   ],
+   "c27": [
+    "glossary.hide/hide_check",
+    "glossary.hide/hidden"
+   ],
+   "inventory": [
+    "glossary.hide/hide_check",
+    "glossary.hide/hidden"
+   ],
+   "preconditions": {
+    "actor": "fx_rogue behind Three-Quarters Cover, out of every enemy's line of sight (scene fact or GameMaster contextual fact)",
+    "turn": "action unspent"
+   },
+   "inputs": {
+    "d20": 12
+   },
+   "calc": [
+    {
+     "name": "stealth_total",
+     "expr": "d20 + mod(dex) + pb",
+     "vars": {
+      "d20": 12,
+      "dex": 16,
+      "pb": 2
+     },
+     "expect": 17
+    },
+    {
+     "name": "hidden",
+     "expr": "total >= 15",
+     "vars": {
+      "total": 17
+     },
+     "expect": true
+    }
+   ],
+   "expected": [
+    "action spent",
+    "fx_rogue Invisible with cause 'hidden' and recorded total 17",
+    "the total survives reload"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Hide's Invisible is held with no owning operation; recorded totals are an explicit exclusion.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/capability.py",
+      "contains": "Off, Hide's Invisible, Starvation's Exhaustion"
+     },
+     {
+      "path": "src/afterworlds/pipeline/rpg/capability.py",
+      "contains": "opposed forms other than the generic contest (recorded totals, passive"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-STATE",
+    "CA-SIGHT"
+   ],
+   "witness": [
+    "shown and hidden roll",
+    "reload",
+    "the token leaves the party-seen projection only for enemies"
+   ]
+  },
+  {
+   "id": "M2-HID-02",
+   "family": "hide",
+   "title": "Hide fails: no condition, action still spent",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      873,
+      873
+     ],
+     "quote": "you must succeed on a DC 15 Dexterity (Stealth) check"
+    }
+   ],
+   "c27": [
+    "glossary.hide/hide_check"
+   ],
+   "inventory": [
+    "glossary.hide/hide_check"
+   ],
+   "preconditions": {
+    "actor": "fx_rogue as in M2-HID-01"
+   },
+   "inputs": {
+    "d20": 9
+   },
+   "calc": [
+    {
+     "name": "stealth_total",
+     "expr": "d20 + mod(dex) + pb",
+     "vars": {
+      "d20": 9,
+      "dex": 16,
+      "pb": 2
+     },
+     "expect": 14
+    },
+    {
+     "name": "hidden",
+     "expr": "total >= 15",
+     "vars": {
+      "total": 14
+     },
+     "expect": false
+    }
+   ],
+   "expected": [
+    "action spent; no Invisible; no recorded total"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "As M2-HID-01.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP"
+   ],
+   "witness": []
+  },
+  {
+   "id": "M2-HID-03",
+   "family": "hide",
+   "title": "Hide in the open is refused before any die",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      873,
+      873
+     ],
+     "quote": "and you must be out of any enemy's line of sight"
+    }
+   ],
+   "c27": [
+    "glossary.hide/hide_check",
+    "glossary.hide/discern_sight"
+   ],
+   "inventory": [
+    "glossary.hide/discern_sight"
+   ],
+   "preconditions": {
+    "actor": "fx_rogue in Bright Light, no cover, in a Goblin Warrior's line of sight"
+   },
+   "inputs": {},
+   "calc": [],
+   "expected": [
+    "refused before any die, naming the unmet condition; no action spent",
+    "unknown sight or cover is asked for or refused, never assumed"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "No Hide operation to guard.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-SIGHT"
+   ],
+   "witness": [
+    "paired with M2-HID-01 as the inapplicable case"
+   ]
+  },
+  {
+   "id": "M2-HID-04",
+   "family": "hide",
+   "title": "An enemy's Search finds the hidden character",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      875,
+      875
+     ],
+     "quote": "which is the DC for a creature to find you with a Wisdom (Perception) check."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      877,
+      877
+     ],
+     "quote": "an enemy finds you"
+    },
+    {
+     "file": "monsters-A-Z.md",
+     "lines": [
+      7386,
+      7386
+     ],
+     "quote": "Passive Perception 9"
+    }
+   ],
+   "c27": [
+    "glossary.hide/stop_hiding",
+    "glossary.search/search_check"
+   ],
+   "inventory": [
+    "glossary.hide/stop_hiding",
+    "glossary.search/search_check"
+   ],
+   "preconditions": {
+    "actor": "Goblin Warrior on its turn (GameMaster-controlled), fx_rogue hidden with total 17",
+    "goblin": "no Perception skill printed, so its Wisdom modifier -1 applies"
+   },
+   "inputs": {
+    "d20": 18
+   },
+   "calc": [
+    {
+     "name": "perception_total",
+     "expr": "d20 - 1",
+     "vars": {
+      "d20": 18
+     },
+     "expect": 17
+    },
+    {
+     "name": "found",
+     "expr": "total >= dc",
+     "vars": {
+      "total": 17,
+      "dc": 17
+     },
+     "expect": true
+    }
+   ],
+   "expected": [
+    "goblin's action spent",
+    "fx_rogue no longer hidden; Invisible from hiding ends",
+    "with d20 17 (total 16) fx_rogue stays hidden"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "No creature Search against a recorded total; recorded totals are excluded.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-STATE",
+    "CA-VISIBILITY"
+   ],
+   "witness": [
+    "hidden-mode creature roll: the player sees only the outcome they could perceive"
+   ]
+  },
+  {
+   "id": "M2-HID-05",
+   "family": "hide",
+   "title": "Passive Perception against a hidden character",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1139,
+      1139
+     ],
+     "quote": "The GM uses this score when determining whether a creature notices something without consciously making a Wisdom (Perception) check."
+    }
+   ],
+   "c27": [
+    "glossary.passive_perception/passive_perception"
+   ],
+   "inventory": [
+    "glossary.passive_perception/passive_perception"
+   ],
+   "preconditions": {
+    "enemy": "Goblin Warrior, Passive Perception 9; fx_rogue hidden at 17"
+   },
+   "inputs": {
+    "gm_uses_passive": "the GameMaster's source-granted judgment, captured as an input"
+   },
+   "calc": [
+    {
+     "name": "passive_notices",
+     "expr": "passive >= dc",
+     "vars": {
+      "passive": 9,
+      "dc": 17
+     },
+     "expect": false
+    }
+   ],
+   "expected": [
+    "if the GameMaster applies passive comparison: not found (9 < 17)",
+    "whether a passive score is compared to a Hide total at all is the GameMaster's latitude: record the decision, then code compares"
+   ],
+   "today": {
+    "status": "decision",
+    "detail": "Component is prose_bound gamemaster_latitude; passive comparisons are an explicit exclusion.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-STATE"
+   ],
+   "witness": []
+  },
+  {
+   "id": "M2-HID-06",
+   "family": "hide",
+   "title": "Attacking from hiding: Advantage, then hiding ends",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      996,
+      996
+     ],
+     "quote": "Attack rolls against you have Disadvantage, and your attack rolls have Advantage."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      877,
+      877
+     ],
+     "quote": "you make an attack roll"
+    },
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      1033,
+      1033
+     ],
+     "quote": "If you are hidden when you make an attack roll, you give away your location when the attack hits or misses."
+    }
+   ],
+   "c27": [
+    "glossary.invisible/attacks_affected",
+    "glossary.hide/stop_hiding"
+   ],
+   "inventory": [
+    "glossary.invisible/attacks_affected"
+   ],
+   "preconditions": {
+    "actor": "fx_rogue hidden (total 17) with a shortbow; Goblin Warrior cannot see fx_rogue"
+   },
+   "inputs": {
+    "d20s": [
+     5,
+     16
+    ]
+   },
+   "calc": [
+    {
+     "name": "kept",
+     "expr": "max(a, b)",
+     "vars": {
+      "a": 5,
+      "b": 16
+     },
+     "expect": 16
+    }
+   ],
+   "expected": [
+    "the attack has Advantage (keeps 16)",
+    "after the attack roll, fx_rogue is no longer hidden and loses Invisible",
+    "the goblin's next attack on fx_rogue has no Disadvantage from Invisible"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Invisible's attack effect is executed when the condition is recorded; nothing records or ends the hiding cause.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/attacks.py",
+      "contains": "(_G + \"invisible\", \"attacks_affected\"): \"rolls\","
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-STATE"
+   ],
+   "witness": [
+    "same Turn: attack then the ended state on reload"
+   ]
+  },
+  {
+   "id": "M2-HID-07",
+   "family": "hide",
+   "title": "A GameMaster creature hides with Nimble Escape",
+   "srd": [
+    {
+     "file": "monsters-A-Z.md",
+     "lines": [
+      7402,
+      7402
+     ],
+     "quote": "**_Nimble Escape._** The goblin takes the Disengage or Hide action."
+    },
+    {
+     "file": "monsters-A-Z.md",
+     "lines": [
+      7384,
+      7384
+     ],
+     "quote": "**Skills** Stealth +6"
+    },
+    {
+     "file": "monsters-A-Z.md",
+     "lines": [
+      7394,
+      7394
+     ],
+     "quote": "plus 2 (1d4) Slashing damage if the attack roll had Advantage."
+    }
+   ],
+   "c27": [
+    "glossary.hide/hide_check"
+   ],
+   "inventory": [
+    "monsters.goblins.goblin_warrior/bonus_actions"
+   ],
+   "preconditions": {
+    "actor": "Goblin Warrior, Heavily Obscured and out of the party's line of sight; Bonus Action unspent"
+   },
+   "inputs": {
+    "d20": 9,
+    "next_attack_d20s": [
+     14,
+     7
+    ],
+    "damage_faces": {
+     "d6": 3,
+     "d4": 2
+    }
+   },
+   "calc": [
+    {
+     "name": "stealth_total",
+     "expr": "d20 + 6",
+     "vars": {
+      "d20": 9
+     },
+     "expect": 15
+    },
+    {
+     "name": "hidden",
+     "expr": "total >= 15",
+     "vars": {
+      "total": 15
+     },
+     "expect": true
+    },
+    {
+     "name": "scimitar_damage",
+     "expr": "d6 + 2 + d4",
+     "vars": {
+      "d6": 3,
+      "d4": 2
+     },
+     "expect": 7
+    }
+   ],
+   "expected": [
+    "Bonus Action spent; goblin hidden at 15; its token leaves the party's view",
+    "its next Scimitar attack has Advantage and adds the 1d4"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Resolved by reading: no operation takes a creature's Bonus Action Hide (no creature-hide operation; recorded Hide totals are an explicit exclusion), so the GameMaster could only narrate it. The second half is exact today: the Scimitar adds its 1d4 only on an attack roll with Advantage (witness below, Advantage from a Prone target).",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/roster.py",
+      "contains": "\"monsters.goblins.goblin_warrior:Scimitar\""
+     },
+     {
+      "path": "src/afterworlds/pipeline/rpg/capability.py",
+      "contains": "Hide/Search recorded totals, passive"
+     }
+    ],
+    "tests": [
+     "tests/pipeline/rpg/test_creature_clauses.py::test_a_goblin_adds_damage_only_with_advantage"
+    ]
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-STATE",
+    "CA-SIGHT",
+    "CA-VISIBILITY"
+   ],
+   "witness": [
+    "hidden token never appears in player surfaces or refusal text (disclosure.public)"
+   ]
+  },
+  {
+   "id": "M2-HID-08",
+   "family": "hide",
+   "title": "A stealth difficulty_check labelled as hiding grants nothing",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      875,
+      875
+     ],
+     "quote": "On a successful check, you have the Invisible condition while hidden."
+    }
+   ],
+   "c27": [
+    "glossary.hide/hidden"
+   ],
+   "inventory": [
+    "glossary.hide/hidden"
+   ],
+   "preconditions": {
+    "actor": "fx_rogue; GameMaster proposes difficulty_check dexterity/stealth 'medium' while narrating a hide"
+   },
+   "inputs": {
+    "d20": 15
+   },
+   "calc": [
+    {
+     "name": "total",
+     "expr": "d20 + mod(dex) + pb",
+     "vars": {
+      "d20": 15,
+      "dex": 16,
+      "pb": 2
+     },
+     "expect": 20
+    }
+   ],
+   "expected": [
+    "success against DC 15 with no condition and no recorded total",
+    "the Writer must not narrate fx_rogue as hidden or invisible; enemies' later attacks get no Disadvantage"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Resolved by reading: no fixed_dc_check identity for glossary.hide is admitted in src/afterworlds/pipeline, so a stealth difficulty_check records a total and no condition. Neither rpg_adjudication.md nor rpg_mode.md ties narrated hiding to a recorded condition; no guard exists, so the label risk stands.",
+    "runtime": [
+     {
+      "path": "docs/prompts/rpg_adjudication.md",
+      "contains": "\"subsystem_tag\": \"stealth\","
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-LABEL"
+   ],
+   "witness": [
+    "negative: a later creature attack on fx_rogue shows no Disadvantage"
+   ]
+  },
+  {
+   "id": "M2-HLP-01",
+   "family": "help",
+   "title": "Help an ally's ability check",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      860,
+      861
+     ],
+     "quote": "Choose one of your skill or tool proficiencies and one ally who is near enough for you to assist verbally or physically when they make an ability check. That ally has Advantage on the next ability check they make with the chosen skill or tool. This benefit expires if the ally doesn't use it before the start of your next turn."
+    }
+   ],
+   "c27": [
+    "glossary.help/assistance",
+    "glossary.help/gm_final_say"
+   ],
+   "inventory": [
+    "glossary.help/assistance",
+    "glossary.help/gm_final_say"
+   ],
+   "preconditions": {
+    "helper": "fx_fighter (Athletics proficient)",
+    "ally": "fx_barbarian, a classed companion the GameMaster runs in the same story",
+    "turn": "fx_fighter's action unspent"
+   },
+   "inputs": {
+    "gm_assistance_possible": true,
+    "ally_athletics_d20s": [
+     4,
+     15
+    ]
+   },
+   "calc": [
+    {
+     "name": "kept",
+     "expr": "max(a, b)",
+     "vars": {
+      "a": 4,
+      "b": 15
+     },
+     "expect": 15
+    },
+    {
+     "name": "ally_total",
+     "expr": "d + mod(str) + pb",
+     "vars": {
+      "d": 15,
+      "str": 16,
+      "pb": 2
+     },
+     "expect": 20
+    }
+   ],
+   "expected": [
+    "fx_fighter's action spent; benefit recorded on fx_barbarian for Athletics until fx_fighter's next turn starts",
+    "fx_barbarian's next Athletics check uses it (keeps 15) and consumes it",
+    "if fx_fighter's turn starts first the benefit is gone"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Only first aid of the Help action executes; there is no second actor to receive the benefit.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-STATE",
+    "CA-PARTY",
+    "CA-CONTROL"
+   ],
+   "witness": [
+    "benefit persists across reload",
+    "expiry at the helper's next turn start",
+    "stale resubmit grants one benefit"
+   ]
+  },
+  {
+   "id": "M2-HLP-02",
+   "family": "help",
+   "title": "Help with a skill the helper is not proficient in is invalid",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      860,
+      860
+     ],
+     "quote": "Choose one of your skill or tool proficiencies"
+    }
+   ],
+   "c27": [
+    "glossary.help/assistance"
+   ],
+   "inventory": [
+    "glossary.help/assistance"
+   ],
+   "preconditions": {
+    "helper": "fx_fighter (no Arcana proficiency)"
+   },
+   "inputs": {
+    "chosen_skill": "arcana"
+   },
+   "calc": [],
+   "expected": [
+    "invalid selection before any effect; no action spent"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "No operation.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP"
+   ],
+   "witness": []
+  },
+  {
+   "id": "M2-HLP-03",
+   "family": "help",
+   "title": "Help an ally's attack roll",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      863,
+      863
+     ],
+     "quote": "You momentarily distract an enemy within 5 feet of you, giving Advantage to the next attack roll by one of your allies against that enemy. This benefit expires at the start of your next turn."
+    }
+   ],
+   "c27": [
+    "glossary.help/assistance"
+   ],
+   "inventory": [
+    "glossary.help/assistance"
+   ],
+   "preconditions": {
+    "helper": "fx_rogue within 5 ft of a Goblin Warrior",
+    "allies": "the hero, a classed companion the GameMaster runs, or a GameMaster-controlled ally creature"
+   },
+   "inputs": {
+    "ally_attack_d20s": [
+     2,
+     13
+    ]
+   },
+   "calc": [
+    {
+     "name": "kept",
+     "expr": "max(a, b)",
+     "vars": {
+      "a": 2,
+      "b": 13
+     },
+     "expect": 13
+    }
+   ],
+   "expected": [
+    "the first ally attack against that goblin has Advantage and consumes the benefit",
+    "an ally attack against another target gets nothing"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "No operation; a GameMaster ally creature could receive it only if Help names a creature beneficiary.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-STATE",
+    "CA-PARTY"
+   ],
+   "witness": [
+    "hidden creature attack consumes the benefit without revealing its roll"
+   ]
+  },
+  {
+   "id": "M2-HLP-04",
+   "family": "help",
+   "title": "First aid stabilizes a dying character (exact today)",
+   "srd": [
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      1243,
+      1243
+     ],
+     "quote": "You can take the Help action to try to stabilize a creature with 0 Hit Points, which requires a successful DC 10 Wisdom (Medicine) check."
+    }
+   ],
+   "c27": [
+    "play.damage_and_healing/stabilizing",
+    "glossary.help/assistance"
+   ],
+   "inventory": [
+    "glossary.help/assistance"
+   ],
+   "preconditions": {
+    "actor": "the Sojourner's character",
+    "subject": "a dying creature the GameMaster treats like a character (monster_death latitude), or a test-seeded second character"
+   },
+   "inputs": {
+    "d20": 15,
+    "note": "the witness reports a Medicine total of 15 against DC 10; the plain-check arithmetic below is the vector's own"
+   },
+   "calc": [
+    {
+     "name": "medicine_total",
+     "expr": "d20 + mod(wis)",
+     "vars": {
+      "d20": 10,
+      "wis": 10
+     },
+     "expect": 10
+    },
+    {
+     "name": "stable",
+     "expr": "total >= 10",
+     "vars": {
+      "total": 10
+     },
+     "expect": true
+    }
+   ],
+   "expected": [
+    "the subject becomes Stable; its recovery interval is a backend duration die drawn in the accepting write"
+   ],
+   "today": {
+    "status": "exact",
+    "detail": "Delivered on a player-rolled story against a dying wolf treated like a character; a dying second character is reachable only by test seeding.",
+    "runtime": [
+     {
+      "path": "tests/pipeline/orchestrator/test_burst_first_aid_turns.py",
+      "contains": "gives first aid (``stabilize``) to a second character of"
+     }
+    ],
+    "tests": [
+     "tests/ingestion/mechanical/test_action_resolution_lifecycle.py::test_stabilizing_draws_the_recovery_interval_in_the_accepting_write",
+     "tests/pipeline/orchestrator/test_burst_first_aid_turns.py::test_burst_decides_first_aid_on_a_reloaded_delivering_turn"
+    ]
+   },
+   "causes": [
+    "CA-PARTY"
+   ],
+   "witness": [
+    "reuse; re-witness on a real party member once a product route creates one"
+   ]
+  },
+  {
+   "id": "M2-KIT-01",
+   "family": "healing",
+   "title": "Healer's Kit stabilizes without a check",
+   "srd": [
+    {
+     "file": "equipment.md",
+     "lines": [
+      1457,
+      1457
+     ],
+     "quote": "A Healer's Kit has ten uses. As a Utilize action, you can expend one of its uses to stabilize an Unconscious creature that has 0 Hit Points without needing to make a Wisdom (Medicine) check."
+    }
+   ],
+   "c27": [
+    "equipment.adventuring_gear.healers_kit/healers_kit",
+    "glossary.utilize/utilize_action"
+   ],
+   "inventory": [
+    "equipment.adventuring_gear.healers_kit/healers_kit"
+   ],
+   "preconditions": {
+    "actor": "fx_fighter holding a Healer's Kit with 10 uses",
+    "subject": "dying character within reach"
+   },
+   "inputs": {},
+   "calc": [
+    {
+     "name": "uses_left",
+     "expr": "uses - 1",
+     "vars": {
+      "uses": 10
+     },
+     "expect": 9
+    }
+   ],
+   "expected": [
+    "Utilize action spent; no die; subject Stable; kit at 9 uses",
+    "a kit at 0 uses is refused before any effect"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "healers_kit is prose_bound; no Utilize operation; item uses not tracked.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-TYPED",
+    "CA-NO-OP",
+    "CA-STATE"
+   ],
+   "witness": [
+    "retry after blocked narration spends one use"
+   ]
+  },
+  {
+   "id": "M2-DOD-01",
+   "family": "dodge",
+   "title": "Dodge: attacks against have Disadvantage, Dexterity saves Advantage",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      754,
+      754
+     ],
+     "quote": "until the start of your next turn, any attack roll made against you has Disadvantage if you can see the attacker, and you make Dexterity saving throws with Advantage."
+    }
+   ],
+   "c27": [
+    "glossary.dodge/dodge_benefits"
+   ],
+   "inventory": [
+    "glossary.dodge/dodge_benefits"
+   ],
+   "preconditions": {
+    "actor": "fx_fighter Dodges; a Goblin Warrior fx_fighter can see attacks before fx_fighter's next turn"
+   },
+   "inputs": {
+    "goblin_d20s": [
+     17,
+     5
+    ]
+   },
+   "calc": [
+    {
+     "name": "kept",
+     "expr": "min(a, b)",
+     "vars": {
+      "a": 17,
+      "b": 5
+     },
+     "expect": 5
+    }
+   ],
+   "expected": [
+    "the goblin's attack keeps 5",
+    "an unseen attacker gets no Disadvantage from Dodge",
+    "the benefit ends at the start of fx_fighter's next turn"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "No Dodge operation for characters or creatures.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-STATE",
+    "CA-SIGHT"
+   ],
+   "witness": [
+    "reload between the Dodge and the attack"
+   ]
+  },
+  {
+   "id": "M2-DOD-02",
+   "family": "dodge",
+   "title": "Dodge is lost at Speed 0 (Grappled)",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      756,
+      756
+     ],
+     "quote": "You lose these benefits if you have the Incapacitated condition or if your Speed is 0."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      828,
+      828
+     ],
+     "quote": "_Speed 0._ Your Speed is 0 and can't increase."
+    }
+   ],
+   "c27": [
+    "glossary.dodge/benefits_lost",
+    "glossary.grappled/speed_0"
+   ],
+   "inventory": [
+    "glossary.dodge/benefits_lost",
+    "glossary.grappled/speed_0"
+   ],
+   "preconditions": {
+    "actor": "fx_fighter Dodging, then Grappled by a Giant Frog's Bite before its next turn"
+   },
+   "inputs": {
+    "next_attack_d20": 12
+   },
+   "calc": [],
+   "expected": [
+    "from the grapple on, attacks against fx_fighter have no Disadvantage from Dodge"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Cross-family: grapple executes, Dodge does not.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-STATE"
+   ],
+   "witness": [
+    "cross-family regression"
+   ]
+  },
+  {
+   "id": "M2-DSH-01",
+   "family": "movement-actions",
+   "title": "Dash doubles movement; Dash at Speed 0 adds nothing",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      666,
+      666
+     ],
+     "quote": "With a Speed of 30 feet, for example, you can move up to 60 feet on your turn if you Dash."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      666,
+      666
+     ],
+     "quote": "The increase equals your Speed after applying any modifiers."
+    }
+   ],
+   "c27": [
+    "glossary.dash/special_speed"
+   ],
+   "inventory": [
+    "glossary.grappled/speed_0"
+   ],
+   "preconditions": {
+    "actor": "fx_rogue, Speed 30; second case Grappled (Speed 0)"
+   },
+   "inputs": {},
+   "calc": [
+    {
+     "name": "dash_total",
+     "expr": "speed + speed",
+     "vars": {
+      "speed": 30
+     },
+     "expect": 60
+    },
+    {
+     "name": "grappled_dash_total",
+     "expr": "speed + speed",
+     "vars": {
+      "speed": 0
+     },
+     "expect": 0
+    }
+   ],
+   "expected": [
+    "60 ft of movement for the turn; action spent",
+    "Grappled: 0 ft, action still spent if taken"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Resolved by reading: the Sojourner's Dash doubles the movement budget (witnessed), but no action use was found for it. economy.py takes Dash's ACTION and DASHED uses only for a creature_move. The Sojourner's encounter move is recorded by record_move (feet and squares) with no take_use. No test asserts that an attack after the Sojourner's Dash is allowed or refused. A creature's Dash is witnessed separately.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/spatial_turn.py",
+      "contains": "(\"Dash\", self.intent.dash),"
+     },
+     {
+      "path": "src/afterworlds/pipeline/rpg/economy.py",
+      "contains": "sel = proposal.creature_move"
+     },
+     {
+      "path": "src/afterworlds/pipeline/orchestrator/service.py",
+      "contains": "return coordination.record_move(document, moved.subject, moved.feet, moved.squares)"
+     }
+    ],
+    "tests": [
+     "tests/pipeline/rpg/test_movement.py::test_dash_doubles_the_budget",
+     "tests/pipeline/rpg/test_movement.py::test_movement_already_spent_this_turn_comes_off_the_budget",
+     "tests/pipeline/orchestrator/test_creature_move_turn.py::test_a_dash_lasts_the_creature_s_whole_turn_across_turns"
+    ]
+   },
+   "causes": [
+    "CA-STATE"
+   ],
+   "witness": [
+    "the Sojourner's Dash then an attack in the same turn: the attack is refused (the action is spent)"
+   ]
+  },
+  {
+   "id": "M2-AEC-01",
+   "family": "action-economy",
+   "title": "One Bonus Action per turn",
+   "srd": [
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      687,
+      687
+     ],
+     "quote": "You can take only one Bonus Action on your turn"
+    },
+    {
+     "file": "equipment.md",
+     "lines": [
+      1596,
+      1596
+     ],
+     "quote": "As a Bonus Action, you can drink it or administer it to another creature within 5 feet of yourself."
+    },
+    {
+     "file": "classes.md",
+     "lines": [
+      4721,
+      4721
+     ],
+     "quote": "As a Bonus Action, you can use it to regain Hit Points equal to 1d10 plus your Fighter level."
+    }
+   ],
+   "c27": [
+    "play.actions/one_bonus_action"
+   ],
+   "inventory": [
+    "play.actions/one_bonus_action"
+   ],
+   "preconditions": {
+    "actor": "fx_fighter with a Potion of Healing and Second Wind uses left"
+   },
+   "inputs": {
+    "order": [
+     "second_wind",
+     "potion"
+    ]
+   },
+   "calc": [],
+   "expected": [
+    "Second Wind resolves; the potion in the same turn is refused before any die"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Bonus Action accounting exists and is spent by Rage; neither Second Wind nor the potion executes.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/economy.py",
+      "contains": "BONUS_ACTION = \"play.actions/one_bonus_action\""
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-HEAL",
+    "CA-TYPED"
+   ],
+   "witness": [
+    "paired: potion on the next turn succeeds"
+   ]
+  },
+  {
+   "id": "M2-AEC-02",
+   "family": "action-economy",
+   "title": "Extra Attack at Fighter 5, not at Fighter 1",
+   "srd": [
+    {
+     "file": "classes.md",
+     "lines": [
+      4753,
+      4753
+     ],
+     "quote": "You can attack twice instead of once whenever you take the Attack action on your turn."
+    }
+   ],
+   "c27": [
+    "classes.fighter.extra_attack/extra_attack",
+    "glossary.attack/attack_roll"
+   ],
+   "inventory": [
+    "classes.fighter.extra_attack/extra_attack"
+   ],
+   "preconditions": {
+    "actor": "fx_fighter5; control fx_fighter (level 1)"
+   },
+   "inputs": {},
+   "calc": [],
+   "expected": [
+    "fx_fighter5: two attack rolls in one Attack action, either may be replaced by Grapple or Shove",
+    "fx_fighter: a second attack roll is refused before any die"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "Refused as missing authority: prose-bound.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/economy.py",
+      "contains": "one needs Extra Attack, which the accepted authority states only in"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-TYPED"
+   ],
+   "witness": [
+    "class lane dependency: the class/advancement lane owns the level, this lane the economy"
+   ]
+  },
+  {
+   "id": "M2-AEC-03",
+   "family": "action-economy",
+   "title": "One Reaction until the start of the reactor's next turn",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1197,
+      1197
+     ],
+     "quote": "Once you take a Reaction, you can't take another one until the start of your next turn."
+    }
+   ],
+   "c27": [
+    "glossary.reaction/reaction"
+   ],
+   "inventory": [
+    "glossary.reaction/reaction"
+   ],
+   "preconditions": {
+    "actor": "a Goblin Warrior whose Reaction is spent (an Opportunity Attack taken this round)",
+    "trigger": "the Sojourner leaves its reach again"
+   },
+   "inputs": {},
+   "calc": [],
+   "expected": [
+    "a second Opportunity Attack is refused before any die, naming the Reaction",
+    "the Reaction is spent by a delivered Opportunity Attack hit or miss"
+   ],
+   "today": {
+    "status": "exact",
+    "detail": "Witnessed for a GameMaster creature's Opportunity Attack only (seam and delivered). Not witnessed in this pass: the same for the Sojourner's Reaction, and the restoration at the reactor's next turn start.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/capability.py",
+      "contains": "(\"glossary.reaction\", \"reaction\"),"
+     }
+    ],
+    "tests": [
+     "tests/pipeline/rpg/test_opportunity_attacks.py::test_a_spent_reaction_is_refused_before_any_die",
+     "tests/pipeline/orchestrator/test_opportunity_attack_turn.py::test_a_hit_stops_the_move_at_the_interruption_point"
+    ]
+   },
+   "causes": [],
+   "witness": [
+    "reuse; add the Sojourner-side and turn-start restoration cases"
+   ]
+  },
+  {
+   "id": "M2-AEC-04",
+   "family": "action-economy",
+   "title": "One free object interaction; a second needs Utilize",
+   "srd": [
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      909,
+      909
+     ],
+     "quote": "You can interact with one object or feature of the environment for free, during either your move or action."
+    },
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      911,
+      911
+     ],
+     "quote": "If you want to interact with a second object, you need to take the Utilize action."
+    }
+   ],
+   "c27": [
+    "glossary.utilize/utilize_action",
+    "play.combat/interacting"
+   ],
+   "inventory": [
+    "glossary.utilize/utilize_action"
+   ],
+   "preconditions": {
+    "actor": "fx_fighter draws a potion (free), then opens a door"
+   },
+   "inputs": {},
+   "calc": [],
+   "expected": [
+    "the door needs fx_fighter's action (Utilize) or waits",
+    "the GameMaster may require an action for a stuck door (source-granted latitude as an input)"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "No per-turn free interaction state; readied door shutting is the only executed interaction.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-STATE"
+   ],
+   "witness": []
+  },
+  {
+   "id": "M2-AEC-05",
+   "family": "action-economy",
+   "title": "Standing from Prone costs half Speed; impossible at Speed 0",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1187,
+      1187
+     ],
+     "quote": "spend an amount of movement equal to half your Speed (round down) to right yourself and thereby end the condition. If your Speed is 0, you can't right yourself."
+    }
+   ],
+   "c27": [
+    "glossary.prone/restricted_movement"
+   ],
+   "inventory": [
+    "glossary.prone/restricted_movement"
+   ],
+   "preconditions": {
+    "actor": "fx_barbarian Prone, Speed 30; second case Prone and Grappled"
+   },
+   "inputs": {},
+   "calc": [
+    {
+     "name": "cost",
+     "expr": "speed // 2",
+     "vars": {
+      "speed": 30
+     },
+     "expect": 15
+    }
+   ],
+   "expected": [
+    "standing spends 15 ft; 15 ft remains",
+    "Grappled and Prone: standing refused"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Resolved by reading: MoveIntent has only route, dash and disengage, with no stand-up intent; a Prone mover only crawls at crawling's cost (witnessed). Nothing spends half Speed to end Prone.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/movement.py",
+      "contains": "right yourself and thereby end the condition."
+     },
+     {
+      "path": "src/afterworlds/pipeline/rpg/movement.py",
+      "contains": "ONLY_CRAWLING = \"while Prone you can only crawl\""
+     }
+    ],
+    "tests": [
+     "tests/pipeline/orchestrator/test_opportunity_attack_turn.py::test_a_hit_that_makes_them_crawl_walks_as_far_as_they_can"
+    ]
+   },
+   "causes": [
+    "CA-NO-OP"
+   ],
+   "witness": []
+  },
+  {
+   "id": "M2-INF-01",
+   "family": "influence",
+   "title": "Influence a hesitant Mage: default DC is its Intelligence",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      947,
+      947
+     ],
+     "quote": "The GM chooses the check, which has a default DC equal to 15 or the monster's Intelligence score, whichever is higher."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      947,
+      947
+     ],
+     "quote": "On a failed check, you must wait 24 hours (or a duration set by the GM) before urging it in the same way again."
+    },
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      243,
+      243
+     ],
+     "quote": "The rules provide DCs for certain checks, but the GM ultimately sets them."
+    },
+    {
+     "file": "monsters-A-Z.md",
+     "lines": [
+      10731,
+      10731
+     ],
+     "quote": "### Mage"
+    },
+    {
+     "file": "monsters-A-Z.md",
+     "lines": [
+      10772,
+      10773
+     ],
+     "quote": "<td><strong>INT</strong></td> <td>17</td>"
+    }
+   ],
+   "c27": [
+    "glossary.influence/hesitant_check"
+   ],
+   "inventory": [
+    "glossary.influence/hesitant_check"
+   ],
+   "preconditions": {
+    "actor": "fx_rogue (Cha 14, Persuasion)",
+    "npc": "Mage (Int 17), Indifferent, judged hesitant by the GameMaster"
+   },
+   "inputs": {
+    "gm_attitude_judgment": "hesitant",
+    "gm_check": "Charisma (Persuasion)",
+    "d20": 13
+   },
+   "calc": [
+    {
+     "name": "default_dc",
+     "expr": "max(15, int_score)",
+     "vars": {
+      "int_score": 17
+     },
+     "expect": 17
+    },
+    {
+     "name": "total",
+     "expr": "d20 + mod(cha) + pb",
+     "vars": {
+      "d20": 13,
+      "cha": 14,
+      "pb": 2
+     },
+     "expect": 17
+    },
+    {
+     "name": "succeeds",
+     "expr": "total >= dc",
+     "vars": {
+      "total": 17,
+      "dc": 17
+     },
+     "expect": true
+    }
+   ],
+   "expected": [
+    "DC 17 offered as the default; a GameMaster override is recorded as such",
+    "success: the Mage does as urged",
+    "a d20 of 12 fails and records a retry lock for that urging (24 hours unless the GameMaster sets another)"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "difficulty_check offers only the Typical DC bands (5/10/15/20/25/30), so the default 17 is unrepresentable; no attitude or retry state.",
+    "runtime": [
+     {
+      "path": "docs/prompts/rpg_adjudication.md",
+      "contains": "searching, persuading or intimidating, grappling and shoving are **not**"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-STATE",
+    "CA-LABEL",
+    "CA-GM-SCRIPTED"
+   ],
+   "witness": [
+    "retry lock survives reload",
+    "the GameMaster's attitude judgment is a scripted input in the runner, not a live judgment"
+   ]
+  },
+  {
+   "id": "M2-INF-02",
+   "family": "influence",
+   "title": "Influencing a Hostile creature has Disadvantage",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      895,
+      895
+     ],
+     "quote": "You have Disadvantage on an ability check to influence a Hostile creature."
+    }
+   ],
+   "c27": [
+    "glossary.influence/hesitant_check"
+   ],
+   "inventory": [
+    "glossary.influence/hesitant_check"
+   ],
+   "preconditions": {
+    "npc": "Mage, Hostile, hesitant"
+   },
+   "inputs": {
+    "d20s": [
+     18,
+     6
+    ]
+   },
+   "calc": [
+    {
+     "name": "kept",
+     "expr": "min(a, b)",
+     "vars": {
+      "a": 18,
+      "b": 6
+     },
+     "expect": 6
+    },
+    {
+     "name": "total",
+     "expr": "d + mod(cha) + pb",
+     "vars": {
+      "d": 6,
+      "cha": 14,
+      "pb": 2
+     },
+     "expect": 10
+    }
+   ],
+   "expected": [
+    "Disadvantage from the recorded attitude; fails against 17"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "No attitude state.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-STATE",
+    "CA-NO-OP"
+   ],
+   "witness": []
+  },
+  {
+   "id": "M2-INF-03",
+   "family": "influence",
+   "title": "Willing or Unwilling: no check is made",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      943,
+      943
+     ],
+     "quote": "_Willing._ If your urging aligns with the monster's desires, no ability check is necessary"
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      945,
+      945
+     ],
+     "quote": "_Unwilling._ If your urging is repugnant to the monster or counter to its alignment, no ability check is necessary; it doesn't comply."
+    }
+   ],
+   "c27": [
+    "glossary.influence/willing",
+    "glossary.influence/unwilling"
+   ],
+   "inventory": [
+    "glossary.influence/willing",
+    "glossary.influence/unwilling"
+   ],
+   "preconditions": {
+    "npc": "any creature the GameMaster judges willing or unwilling"
+   },
+   "inputs": {
+    "gm_attitude_judgment": "willing | unwilling"
+   },
+   "calc": [],
+   "expected": [
+    "no die is rolled in either case; a proposed roll is refused"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "A GameMaster could still propose a difficulty_check here; nothing refuses it.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-LABEL",
+    "CA-NO-OP"
+   ],
+   "witness": []
+  },
+  {
+   "id": "M2-RST-01",
+   "family": "rest",
+   "title": "Short Rest: spend Hit Point Dice one at a time",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1283,
+      1283
+     ],
+     "quote": "For each Hit Point Die you spend in this way, roll the die and add your Constitution modifier to it. You regain Hit Points equal to the total (minimum of 1 Hit Point). You can decide to spend an additional Hit Point Die after each roll."
+    }
+   ],
+   "c27": [
+    "glossary.short_rest/benefits",
+    "glossary.hit_point_dice/hit_point_dice"
+   ],
+   "inventory": [
+    "glossary.short_rest/benefits",
+    "glossary.hit_point_dice/hit_point_dice"
+   ],
+   "preconditions": {
+    "actor": "fx_fighter3 at 10 of 28 HP, 3 unspent d10 Hit Point Dice, Short Rest finished (typed hour, light activity)"
+   },
+   "inputs": {
+    "faces": [
+     7,
+     3
+    ],
+    "decisions": [
+     "spend",
+     "spend",
+     "stop"
+    ]
+   },
+   "calc": [
+    {
+     "name": "max_hp_fixed",
+     "expr": "10 + mod(con) + (level - 1) * (6 + mod(con))",
+     "vars": {
+      "con": 14,
+      "level": 3
+     },
+     "expect": 28
+    },
+    {
+     "name": "after_first",
+     "expr": "min(mx, hp + max(1, f + mod(con)))",
+     "vars": {
+      "mx": 28,
+      "hp": 10,
+      "f": 7,
+      "con": 14
+     },
+     "expect": 19
+    },
+    {
+     "name": "after_second",
+     "expr": "min(mx, hp + max(1, f + mod(con)))",
+     "vars": {
+      "mx": 28,
+      "hp": 19,
+      "f": 3,
+      "con": 14
+     },
+     "expect": 24
+    },
+    {
+     "name": "minimum_one",
+     "expr": "max(1, f + mod(con))",
+     "vars": {
+      "f": 1,
+      "con": 8
+     },
+     "expect": 1
+    }
+   ],
+   "expected": [
+    "after each die the player is asked again",
+    "end: 24 of 28 HP, 2 of 3 Hit Point Dice spent",
+    "a character with no unspent die is not asked"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "rest asks hit_point_dice spend/decline and refuses 'spend' as untyped; decline runs.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/rest.py",
+      "contains": "raise _untyped(\"the player spends Hit Point Dice\")"
+     }
+    ],
+    "tests": [
+     "tests/pipeline/rpg/test_rest.py::test_hit_point_dice_and_options_are_the_players"
+    ]
+   },
+   "causes": [
+    "CA-REST-UNTYPED",
+    "CA-TYPED",
+    "CA-RETRY"
+   ],
+   "witness": [
+    "player-rolled and backend dice",
+    "reload between dice keeps the pending decision",
+    "a stale 'spend' resubmission rolls nothing"
+   ]
+  },
+  {
+   "id": "M2-RST-02",
+   "family": "rest",
+   "title": "Long Rest: all HP, all spent Hit Point Dice, one Exhaustion level, temporary HP gone",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1035,
+      1035
+     ],
+     "quote": "You regain all lost Hit Points and all spent Hit Point Dice."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1039,
+      1039
+     ],
+     "quote": "If you have the Exhaustion condition, its level decreases by 1."
+    },
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      1257,
+      1257
+     ],
+     "quote": "Temporary Hit Points last until they're depleted or you finish a Long Rest"
+    }
+   ],
+   "c27": [
+    "glossary.long_rest/benefits",
+    "play.damage_and_healing/duration"
+   ],
+   "inventory": [
+    "glossary.long_rest/benefits"
+   ],
+   "preconditions": {
+    "actor": "fx_fighter3 at 24 of 28 HP, 2 Hit Point Dice spent, Exhaustion 1, 5 temporary HP, Long Rest finished"
+   },
+   "inputs": {},
+   "calc": [
+    {
+     "name": "exhaustion_after",
+     "expr": "max(0, level - 1)",
+     "vars": {
+      "level": 1
+     },
+     "expect": 0
+    }
+   ],
+   "expected": [
+    "28 of 28 HP; 0 Hit Point Dice spent; Exhaustion removed; 0 temporary HP"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "Each of the three refuses by name before any effect; HP restoration alone executes.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/rest.py",
+      "contains": "raise _untyped(\"the character has Exhaustion\")"
+     }
+    ],
+    "tests": [
+     "tests/pipeline/rpg/test_rest.py::test_untyped_long_rest_benefits_refuse_by_name_but_a_short_rest_runs"
+    ]
+   },
+   "causes": [
+    "CA-REST-UNTYPED",
+    "CA-TYPED"
+   ],
+   "witness": [
+    "the old refusal tests flip deliberately"
+   ]
+  },
+  {
+   "id": "M2-RST-03",
+   "family": "rest",
+   "title": "Interrupted Short Rest gives nothing; interrupted Long Rest after an hour gives a Short Rest",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1293,
+      1293
+     ],
+     "quote": "An interrupted Short Rest confers no benefits."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1050,
+      1050
+     ],
+     "quote": "If you rested at least 1 hour before the interruption, you gain the benefits of a Short Rest."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1052,
+      1052
+     ],
+     "quote": "the rest requires 1 additional hour per interruption to finish."
+    }
+   ],
+   "c27": [
+    "glossary.short_rest/interruptions",
+    "glossary.long_rest/interruptions",
+    "glossary.long_rest/resuming"
+   ],
+   "inventory": [
+    "glossary.short_rest/interruptions",
+    "glossary.long_rest/interruptions",
+    "glossary.long_rest/resuming"
+   ],
+   "preconditions": {
+    "actor": "a character with a typed feature use expended (the witnesses use a Barbarian's Rage)"
+   },
+   "inputs": {
+    "short_rest_interruption": "casting a spell other than a cantrip",
+    "long_rest_segments": [
+     "70 min, interrupted",
+     "10 min, interrupted",
+     "resumed to finish"
+    ]
+   },
+   "calc": [
+    {
+     "name": "seconds_to_finish",
+     "expr": "(8 + n) * 3600",
+     "vars": {
+      "n": 2
+     },
+     "expect": 36000
+    }
+   ],
+   "expected": [
+    "Short Rest interrupted: no benefits, nothing to resume",
+    "Long Rest stopped after 70 minutes: Short Rest benefits, no Long Rest healing",
+    "stopped again after 10 fresh minutes: nothing",
+    "finishes only after 36000 seconds rested over all segments"
+   ],
+   "today": {
+    "status": "exact",
+    "detail": "Seam witnesses read; the Short Rest benefit inside them inherits M2-RST-01's guard on Hit Point Dice.",
+    "runtime": [],
+    "tests": [
+     "tests/pipeline/rpg/test_rest.py::test_an_interrupted_short_rest_is_over_with_nothing",
+     "tests/pipeline/rpg/test_rest.py::test_the_owners_worked_case",
+     "tests/pipeline/rpg/test_rest.py::test_a_fresh_hour_after_resuming_qualifies_again"
+    ]
+   },
+   "causes": [],
+   "witness": [
+    "reuse"
+   ]
+  },
+  {
+   "id": "M2-RST-04",
+   "family": "rest",
+   "title": "Hero and classed companions take a Long Rest: each separately; a 0-HP member cannot start; a duplicate goes only to a player character",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1033,
+      1033
+     ],
+     "quote": "To start a Long Rest, you must have at least 1 Hit Point."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      869,
+      869
+     ],
+     "quote": "it's lost unless you give it to a player character who lacks it."
+    }
+   ],
+   "c27": [
+    "glossary.long_rest/starting",
+    "glossary.heroic_inspiration/gaining_it_again"
+   ],
+   "inventory": [
+    "glossary.long_rest/starting",
+    "glossary.heroic_inspiration/gaining_it_again"
+   ],
+   "preconditions": {
+    "party": "fx_fighter (the hero; Human, Heroic Inspiration already held), fx_barbarian (classed companion, 15 HP), fx_rogue (classed companion, 0 HP, Stable)"
+   },
+   "inputs": {
+    "gift_target": "none: the hero is the only player character and already has Heroic Inspiration"
+   },
+   "calc": [],
+   "expected": [
+    "fx_fighter and fx_barbarian start and finish, each as its own rest subject; fx_rogue cannot start",
+    "fx_fighter's Resourceful gain is a duplicate; no player character lacks Heroic Inspiration, so it is lost unasked; it is never given to a companion",
+    "a companion never expends Heroic Inspiration (it is not a player character); if a companion gains a duplicate while the hero lacks it, the GameMaster may direct it to the hero"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "The hero's duplicate is already lost unasked, which is correct under OD-M2-1 (test below). A companion as rest subject (party contract K-11, A-20) and a GameMaster-directed companion duplicate are gaps.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/inspiration.py",
+      "contains": "duplicate is lost unasked; a multi-character group would offer it to one"
+     }
+    ],
+    "tests": [
+     "tests/pipeline/rpg/test_rest.py::test_an_inspired_humans_duplicate_is_lost_unasked"
+    ]
+   },
+   "causes": [
+    "CA-PARTY"
+   ],
+   "witness": [
+    "the lost-unasked test stays as it is; add a companion rest subject and a 0-HP companion refusal"
+   ]
+  },
+  {
+   "id": "M2-SWD-01",
+   "family": "healing",
+   "title": "Second Wind: 1d10 + Fighter level, uses back on rests",
+   "srd": [
+    {
+     "file": "classes.md",
+     "lines": [
+      4721,
+      4721
+     ],
+     "quote": "regain Hit Points equal to 1d10 plus your Fighter level."
+    },
+    {
+     "file": "classes.md",
+     "lines": [
+      4723,
+      4723
+     ],
+     "quote": "You can use this feature twice. You regain one expended use when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest."
+    }
+   ],
+   "c27": [
+    "classes.fighter.second_wind/second_wind"
+   ],
+   "inventory": [
+    "classes.fighter.second_wind/second_wind"
+   ],
+   "preconditions": {
+    "actor": "fx_fighter at 3 of 12 HP, 2 uses"
+   },
+   "inputs": {
+    "d10": 6
+   },
+   "calc": [
+    {
+     "name": "regain",
+     "expr": "d10 + level",
+     "vars": {
+      "d10": 6,
+      "level": 1
+     },
+     "expect": 7
+    },
+    {
+     "name": "hp_after",
+     "expr": "min(mx, hp + r)",
+     "vars": {
+      "mx": 12,
+      "hp": 3,
+      "r": 7
+     },
+     "expect": 10
+    }
+   ],
+   "expected": [
+    "Bonus Action spent; 10 of 12 HP; 1 use left",
+    "after a finished Short Rest: 2 uses; a third use before any rest is refused"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "prose_bound; no feature-use execution; the class lane may own the feature, this lane the healing and resource.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-TYPED",
+    "CA-NO-OP",
+    "CA-HEAL"
+   ],
+   "witness": [
+    "use count survives reload",
+    "retry after blocked narration spends one use"
+   ]
+  },
+  {
+   "id": "M2-POT-01",
+   "family": "healing",
+   "title": "Potion of Healing: 2d4 + 2, capped at the maximum",
+   "srd": [
+    {
+     "file": "equipment.md",
+     "lines": [
+      1596,
+      1596
+     ],
+     "quote": "The creature that drinks the magical red fluid in this vial regains 2d4 + 2 Hit Points."
+    },
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      1205,
+      1205
+     ],
+     "quote": "if you receive 8 Hit Points of healing and have 14 Hit Points and a Hit Point maximum of 20, you regain 6 Hit Points, not 8."
+    }
+   ],
+   "c27": [
+    "equipment.adventuring_gear.potion_of_healing/potion_of_healing",
+    "play.damage_and_healing/receiving_healing"
+   ],
+   "inventory": [
+    "equipment.adventuring_gear.potion_of_healing/potion_of_healing"
+   ],
+   "preconditions": {
+    "actor": "a character at 14 of 20 HP holding one Potion of Healing"
+   },
+   "inputs": {
+    "d4s": [
+     2,
+     4
+    ]
+   },
+   "calc": [
+    {
+     "name": "rolled",
+     "expr": "a + b + 2",
+     "vars": {
+      "a": 2,
+      "b": 4
+     },
+     "expect": 8
+    },
+    {
+     "name": "regained",
+     "expr": "min(mx - hp, r)",
+     "vars": {
+      "mx": 20,
+      "hp": 14,
+      "r": 8
+     },
+     "expect": 6
+    },
+    {
+     "name": "range_min",
+     "expr": "2 * 1 + 2",
+     "vars": {},
+     "expect": 4
+    },
+    {
+     "name": "range_max",
+     "expr": "2 * 4 + 2",
+     "vars": {},
+     "expect": 10
+    }
+   ],
+   "expected": [
+    "Bonus Action spent; potion removed from holdings; 20 of 20 HP; narration may say 8 rolled, 6 regained"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "General healing excluded; the potion record is prose_bound.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/capability.py",
+      "contains": "\"general healing, untyped rest benefits and resurrection\""
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-HEAL",
+    "CA-TYPED",
+    "CA-NO-OP",
+    "CA-RETRY"
+   ],
+   "witness": [
+    "holdings CAS: a stale resubmission drinks nothing",
+    "hidden roll keeps the faces off player surfaces"
+   ]
+  },
+  {
+   "id": "M2-POT-02",
+   "family": "healing",
+   "title": "A potion administered to a dying ally ends Unconscious and resets death saves",
+   "srd": [
+    {
+     "file": "equipment.md",
+     "lines": [
+      1596,
+      1596
+     ],
+     "quote": "or administer it to another creature within 5 feet of yourself."
+    },
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      1235,
+      1235
+     ],
+     "quote": "The number of both is reset to zero when you regain any Hit Points or become Stable."
+    },
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      1227,
+      1227
+     ],
+     "quote": "until you regain any Hit Points"
+    }
+   ],
+   "c27": [
+    "play.damage_and_healing/death_saving_throws",
+    "play.damage_and_healing/falling_unconscious"
+   ],
+   "inventory": [
+    "equipment.adventuring_gear.potion_of_healing/potion_of_healing"
+   ],
+   "preconditions": {
+    "actor": "fx_fighter within 5 ft of fx_rogue (0 HP, dying, 1 success, 2 failures, max 9)"
+   },
+   "inputs": {
+    "d4s": [
+     1,
+     1
+    ]
+   },
+   "calc": [
+    {
+     "name": "hp_after",
+     "expr": "min(mx, 0 + a + b + 2)",
+     "vars": {
+      "mx": 9,
+      "a": 1,
+      "b": 1
+     },
+     "expect": 4
+    }
+   ],
+   "expected": [
+    "fx_rogue 4 HP, conscious, Prone, death save counters 0/0",
+    "fx_fighter's Bonus Action spent; potion removed from fx_fighter's holdings"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Needs healing execution and a second character who is a real party member.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-HEAL",
+    "CA-PARTY"
+   ],
+   "witness": [
+    "two subjects mutate atomically in one delivered Turn"
+   ]
+  },
+  {
+   "id": "M2-PTY-01",
+   "family": "party",
+   "title": "The hero and a GameMaster classed companion in one fight",
+   "srd": [
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      897,
+      897
+     ],
+     "quote": "the players decide the order among tied characters."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1297,
+      1297
+     ],
+     "quote": "the person at the game table—player or GM—whose turn it is decides the order in which those things happen."
+    }
+   ],
+   "c27": [
+    "play.combat/ties",
+    "play.combat/initiative_order"
+   ],
+   "inventory": [
+    "play.combat/ties"
+   ],
+   "preconditions": {
+    "party": "fx_fighter (the hero, the one player character) and fx_rogue (a classed companion the GameMaster runs) in one story; three Goblin Warriors"
+   },
+   "inputs": {
+    "initiative_d20s": {
+     "fx_fighter": 12,
+     "fx_rogue": 9,
+     "goblins (one shared roll)": 10
+    },
+    "gm_tie_order": [
+     "goblins",
+     "fx_rogue"
+    ],
+    "note": "the hero is the only player character, so no tie is the players' to order; a tie involving the companion is the GameMaster's (OD-M2-1)"
+   },
+   "calc": [
+    {
+     "name": "brakka_init",
+     "expr": "d + mod(dex)",
+     "vars": {
+      "d": 12,
+      "dex": 12
+     },
+     "expect": 13
+    },
+    {
+     "name": "wren_init",
+     "expr": "d + mod(dex)",
+     "vars": {
+      "d": 9,
+      "dex": 16
+     },
+     "expect": 12
+    },
+    {
+     "name": "goblin_init",
+     "expr": "d + 2",
+     "vars": {
+      "d": 10
+     },
+     "expect": 12
+    }
+   ],
+   "expected": [
+    "order fx_fighter 13, then the goblin/fx_rogue tie at 12, ordered by the GameMaster",
+    "fx_rogue's turn is a GameMaster proposal naming it as actor; the Sojourner submits the hero's turn only"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "start_encounter refuses more than one character before any die.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/encounters.py",
+      "contains": "is not executed yet: an encounter has at most one character"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-PARTY",
+    "CA-CONTROL"
+   ],
+   "witness": [
+    "no test node was found for this refusal: add one before lifting it (party contract A-11)"
+   ]
+  },
+  {
+   "id": "M2-EXP-01",
+   "family": "exploration",
+   "title": "A difficult climb at its printed DC (exact today)",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      445,
+      445
+     ],
+     "quote": "At the GM's option, climbing a slippery surface or one with few handholds might require a successful DC 15 Strength (Athletics) check."
+    }
+   ],
+   "c27": [
+    "glossary.climbing/difficult_climb"
+   ],
+   "inventory": [
+    "glossary.climbing/difficult_climb"
+   ],
+   "preconditions": {
+    "actor": "fx_barbarian (Athletics)",
+    "gm": "the GameMaster judges the surface slippery (source-granted option, an input)"
+   },
+   "inputs": {
+    "d20": 10
+   },
+   "calc": [
+    {
+     "name": "total",
+     "expr": "d20 + mod(str) + pb",
+     "vars": {
+      "d20": 10,
+      "str": 16,
+      "pb": 2
+     },
+     "expect": 15
+    },
+    {
+     "name": "success",
+     "expr": "total >= 15",
+     "vars": {
+      "total": 15
+     },
+     "expect": true
+    }
+   ],
+   "expected": [
+    "success against the printed DC 15; no state change"
+   ],
+   "today": {
+    "status": "exact",
+    "detail": "Seam witness of the admitted identity at its printed DC.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/capability.py",
+      "contains": "(\"glossary.climbing\", \"difficult_climb\"),"
+     }
+    ],
+    "tests": [
+     "tests/pipeline/rpg/test_bounded_checks.py::test_every_admitted_identity_resolves_at_its_printed_dc"
+    ]
+   },
+   "causes": [],
+   "witness": [
+    "reuse"
+   ]
+  },
+  {
+   "id": "M2-EXP-02",
+   "family": "exploration",
+   "title": "Pick a lock with Thieves' Tools (exact today)",
+   "srd": [
+    {
+     "file": "equipment.md",
+     "lines": [
+      762,
+      762
+     ],
+     "quote": "**Utilize:** Pick a lock (DC 15), or disarm a trap (DC 15)"
+    }
+   ],
+   "c27": [
+    "equipment.tools.thieves_tools/thieves_tools"
+   ],
+   "inventory": [
+    "equipment.tools.thieves_tools/thieves_tools"
+   ],
+   "preconditions": {
+    "actor": "fx_rogue holding Thieves' Tools, proficient"
+   },
+   "inputs": {
+    "d20": 10
+   },
+   "calc": [
+    {
+     "name": "total",
+     "expr": "d20 + mod(dex) + pb",
+     "vars": {
+      "d20": 10,
+      "dex": 16,
+      "pb": 2
+     },
+     "expect": 15
+    }
+   ],
+   "expected": [
+    "success against the activity's printed DC 15",
+    "not held: refused as missing state; no proficiency: Dexterity only"
+   ],
+   "today": {
+    "status": "exact",
+    "detail": "Seam witness (Dex 14 there: 10 + 2 + 2 = 14 fails; unproficient 12). In combat the Utilize action cost is not established in this pass.",
+    "runtime": [],
+    "tests": [
+     "tests/pipeline/rpg/test_bounded_checks.py::test_a_tool_check_uses_the_activitys_printed_dc_and_validated_proficiency"
+    ]
+   },
+   "causes": [],
+   "witness": [
+    "reuse; add the action cost in an encounter (M2-AEC-04)"
+   ]
+  },
+  {
+   "id": "M2-EXP-03",
+   "family": "exploration",
+   "title": "Searching nowhere near a hidden object reveals nothing",
+   "srd": [
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      786,
+      786
+     ],
+     "quote": "If you describe your character searching nowhere near a hidden object, a Wisdom (Perception) check won't reveal the object, no matter the check's total."
+    }
+   ],
+   "c27": [
+    "play.exploration/finding_hidden_objects"
+   ],
+   "inventory": [
+    "play.exploration/finding_hidden_objects"
+   ],
+   "preconditions": {
+    "actor": "fx_rogue searching the wrong wall; the secret door is elsewhere"
+   },
+   "inputs": {
+    "d20": 20
+   },
+   "calc": [
+    {
+     "name": "total",
+     "expr": "d20 + mod(wis)",
+     "vars": {
+      "d20": 20,
+      "wis": 12
+     },
+     "expect": 21
+    }
+   ],
+   "expected": [
+    "the check may be rolled but reveals nothing; narration must not reveal the door"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "A difficulty_check's success carries no object state; nothing ties a reveal to the searched place.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-STATE",
+    "CA-LABEL"
+   ],
+   "witness": [
+    "paired with a search in the right place"
+   ]
+  },
+  {
+   "id": "M2-EXP-04",
+   "family": "exploration",
+   "title": "A Fast pace imposes Disadvantage on Perception, Survival and Stealth",
+   "srd": [
+    {
+     "file": "playing-the-game.md",
+     "lines": [
+      859,
+      859
+     ],
+     "quote": "_Fast._ Traveling at a Fast pace imposes Disadvantage on a traveler's Wisdom (Perception or Survival) and Dexterity (Stealth) checks."
+    }
+   ],
+   "c27": [
+    "play.exploration.travel_pace/pace_effects"
+   ],
+   "inventory": [
+    "play.exploration.travel_pace/pace_effects"
+   ],
+   "preconditions": {
+    "party": "travelling at a Fast pace"
+   },
+   "inputs": {
+    "perception_d20s": [
+     16,
+     3
+    ]
+   },
+   "calc": [
+    {
+     "name": "kept",
+     "expr": "min(a, b)",
+     "vars": {
+      "a": 16,
+      "b": 3
+     },
+     "expect": 3
+    }
+   ],
+   "expected": [
+    "the recorded pace adds Disadvantage to these checks only; an Athletics check is unaffected"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "No recorded travel pace.",
+    "runtime": [],
+    "tests": []
+   },
+   "causes": [
+    "CA-STATE"
+   ],
+   "witness": []
+  },
+  {
+   "id": "M2-EXP-05",
+   "family": "exploration",
+   "title": "Dim Light: Disadvantage on sight-based Perception",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1010,
+      1010
+     ],
+     "quote": "You have Disadvantage on Wisdom (Perception) checks to see something in a Lightly Obscured space."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      742,
+      742
+     ],
+     "quote": "An area with Dim Light is Lightly Obscured."
+    }
+   ],
+   "c27": [
+    "play.exploration/lightly_obscured",
+    "glossary.lightly_obscured/lightly_obscured"
+   ],
+   "inventory": [
+    "play.exploration/lightly_obscured"
+   ],
+   "preconditions": {
+    "actor": "fx_barbarian (no Darkvision) looking into Dim Light"
+   },
+   "inputs": {
+    "d20s": [
+     14,
+     6
+    ]
+   },
+   "calc": [
+    {
+     "name": "kept",
+     "expr": "min(a, b)",
+     "vars": {
+      "a": 14,
+      "b": 6
+     },
+     "expect": 6
+    }
+   ],
+   "expected": [
+    "Disadvantage on a sight-based Perception check; none on a hearing-based one; a Darkvision holder within range has none"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Resolved by reading: illumination is a selection field only on attacks (attacker_light, target_light); the check paths read no light. C27 glossary.dim_light and lightly_obscured are prose_bound (no_identified_structured_use). A Perception check in Dim Light rolls without Disadvantage.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/caller.py",
+      "contains": "\"attacker_light\": {\"type\": \"string\", \"enum\": _LIGHT},"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-SIGHT"
+   ],
+   "witness": [
+    "paired with Darkvision"
+   ]
+  },
+  {
+   "id": "M2-RDY-01",
+   "family": "reaction",
+   "title": "A readied attack fires on a creature that Disengaged",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1206,
+      1206
+     ],
+     "quote": "When the trigger occurs, you can either take your Reaction right after the trigger finishes or ignore the trigger."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      750,
+      750
+     ],
+     "quote": "If you take the Disengage action, your movement doesn't provoke Opportunity Attacks for the rest of the current turn."
+    }
+   ],
+   "c27": [
+    "glossary.ready/trigger_resolution",
+    "glossary.disengage/no_opportunity_attacks"
+   ],
+   "inventory": [
+    "glossary.ready/trigger_resolution"
+   ],
+   "preconditions": {
+    "actor": "the Sojourner's character readied a weapon attack on named squares",
+    "creature": "a Goblin Warrior that Disengaged and enters them"
+   },
+   "inputs": {},
+   "calc": [],
+   "expected": [
+    "the creature's move pauses for the Sojourner's readied Reaction; Disengage does not prevent it"
+   ],
+   "today": {
+    "status": "exact",
+    "detail": "Delivered witness read.",
+    "runtime": [],
+    "tests": [
+     "tests/pipeline/orchestrator/test_readied_action_turn.py::test_disengaging_does_not_spare_the_goblin_a_ready"
+    ]
+   },
+   "causes": [],
+   "witness": [
+    "reuse"
+   ]
+  },
+  {
+   "id": "M2-RDY-02",
+   "family": "reaction",
+   "title": "Ready a move in response to a trigger",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1203,
+      1203
+     ],
+     "quote": "or you choose to move up to your Speed in response to it."
+    }
+   ],
+   "c27": [
+    "glossary.ready/trigger_and_response"
+   ],
+   "inventory": [
+    "glossary.ready/trigger_and_response"
+   ],
+   "preconditions": {
+    "actor": "fx_rogue readies 'if the goblin steps next to me, I move away'"
+   },
+   "inputs": {},
+   "calc": [],
+   "expected": [
+    "on the trigger, fx_rogue's Reaction moves her up to her Speed; the move can provoke Opportunity Attacks (no Disengage)"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Resolved by reading: a readied move cannot be expressed. ReadySelection.response admits only 'attack' and 'close_door', and the manifest's EXCLUSIONS name readied movement as unsupported capability. No named refusal site or test exists for a move response, so this is a gap, not a guard.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/models/rpg.py",
+      "contains": "response: Literal[\"attack\", \"close_door\"]"
+     },
+     {
+      "path": "src/afterworlds/pipeline/rpg/capability.py",
+      "contains": "and the response: an attack with a weapon it carries, or"
+     },
+     {
+      "path": "src/afterworlds/pipeline/rpg/capability.py",
+      "contains": "spells, movement and other responses, spell Reactions, feature"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP"
+   ],
+   "witness": []
+  },
+  {
+   "id": "M2-NPC-01",
+   "family": "party",
+   "title": "A GameMaster-controlled companion creature fights beside the Sojourner",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1167,
+      1167
+     ],
+     "quote": "A player character is a character controlled by a player."
+    }
+   ],
+   "c27": [
+    "glossary.player_character/player_character"
+   ],
+   "inventory": [
+    "glossary.player_character/player_character"
+   ],
+   "preconditions": {
+    "party": "the Sojourner's character and a roster-admitted creature the GameMaster controls as an ally",
+    "foe": "a Goblin Warrior"
+   },
+   "inputs": {
+    "gm_side_facts": "the GameMaster's contextual facts name allies and enemies"
+   },
+   "calc": [],
+   "expected": [
+    "the companion joins the encounter as a creature, takes its own turns under the GameMaster, attacks a foe, and may be named a helper for Experience Points"
+   ],
+   "today": {
+    "status": "exact",
+    "detail": "Resolved by reading the test body. In a delivered encounter a GameMaster Guard takes its own turn (begin_turn, creature_attack, end_turn), kills a Wolf, and is named a helper; both kills pay. OD-M2-1 (27 December): the Sojourner directs only the hero; a stat-block companion stays as today (creature operations, a share row only, never advances).",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/capability.py",
+      "contains": "target character or creature; the GameMaster's approved contextual"
+     }
+    ],
+    "tests": [
+     "tests/ingestion/mechanical/test_creature_reward_on_published_release.py::test_a_hidden_kill_and_a_companions_kill_are_paid"
+    ]
+   },
+   "causes": [
+    "CA-CONTROL"
+   ],
+   "witness": [
+    "the human-versus-NPC control boundary: a player submission for the companion is refused"
+   ]
+  },
+  {
+   "id": "M2-XPA-01",
+   "family": "advancement",
+   "title": "An encounter's XP is pooled and shared equally among the helpers, rounded down once",
+   "srd": [
+    {
+     "file": "monsters.md",
+     "lines": [
+      205,
+      205
+     ],
+     "quote": "XP is awarded for defeating the monster in combat or otherwise neutralizing it."
+    }
+   ],
+   "c27": [
+    "monsters.parts_of_a_stat_block.challenge_rating/experience_points",
+    "glossary.experience_points/experience_points"
+   ],
+   "inventory": [
+    "monsters.parts_of_a_stat_block.challenge_rating/experience_points",
+    "glossary.experience_points/experience_points"
+   ],
+   "preconditions": {
+    "authority": "Owner policy B (#231): the division is the Owner's, not SRD text",
+    "encounter": "ended and unsettled; two Wolves (50 XP each) killed; three helpers named by the GameMaster"
+   },
+   "inputs": {
+    "helpers": [
+     "the character",
+     "a Guard",
+     "a Mastiff"
+    ]
+   },
+   "calc": [
+    {
+     "name": "pool",
+     "expr": "2 * w",
+     "vars": {
+      "w": 50
+     },
+     "expect": 100
+    },
+    {
+     "name": "share",
+     "expr": "p // h",
+     "vars": {
+      "p": 100,
+      "h": 3
+     },
+     "expect": 33
+    },
+    {
+     "name": "unpaid_remainder",
+     "expr": "p - (p // h) * h",
+     "vars": {
+      "p": 100,
+      "h": 3
+     },
+     "expect": 1
+    }
+   ],
+   "expected": [
+    "each helper is credited 33 by identity; only the character's 33 reaches the player",
+    "the encounter settles once, including after a reload"
+   ],
+   "today": {
+    "status": "exact",
+    "detail": "The witness body asserts pool 100, helpers 3, share 33, and settlement once after a reload. Today only the story's one character sheet moves; a companion's share is recorded by identity and changes nothing on its stat block.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/encounter_rewards.py",
+      "contains": "the share is the pool divided by the number of helpers, rounded down once."
+     }
+    ],
+    "tests": [
+     "tests/ingestion/mechanical/test_creature_reward_on_published_release.py::test_two_wolves_shared_by_three_helpers_pay_33_apiece_once"
+    ]
+   },
+   "causes": [
+    "CA-PARTY"
+   ],
+   "witness": [
+    "M2: three character sheets as helpers, each credited by its own awarded event"
+   ]
+  },
+  {
+   "id": "M2-LVL-01",
+   "family": "advancement",
+   "title": "An award never gains a level; the player confirms each level",
+   "srd": [
+    {
+     "file": "character-creation.md",
+     "lines": [
+      653,
+      653
+     ],
+     "quote": "When your XP total equals or exceeds a number in the Experience Points column, you reach the corresponding level."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      788,
+      788
+     ],
+     "quote": "which are awarded by the Game Master"
+    }
+   ],
+   "c27": [
+    "character_creation.level_advancement/character_advancement",
+    "glossary.experience_points/experience_points"
+   ],
+   "inventory": [
+    "character_creation.level_advancement/character_advancement",
+    "glossary.experience_points/experience_points"
+   ],
+   "preconditions": {
+    "actor": "a Fighter 1 with 100 XP"
+   },
+   "inputs": {
+    "award": "a Death Dog kill (200 XP), the first delivery failing once"
+   },
+   "calc": [
+    {
+     "name": "xp_after",
+     "expr": "a + b",
+     "vars": {
+      "a": 100,
+      "b": 200
+     },
+     "expect": 300
+    },
+    {
+     "name": "reaches_level_2",
+     "expr": "x >= t",
+     "vars": {
+      "x": 300,
+      "t": 300
+     },
+     "expect": true
+    }
+   ],
+   "expected": [
+    "the failed delivery pays nothing; the retry pays once (300 XP)",
+    "the sheet stays level 1 with level 2 available until the player's confirmed advance; a fresh engine refuses a repeat claim"
+   ],
+   "today": {
+    "status": "exact",
+    "detail": "Witnessed for one character. No route accepts XP from the player; advance takes a class and a method only.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/services/rpg_sheet.py",
+      "contains": "a level is gained only by the player's own confirmed :func:`advance`."
+     }
+    ],
+    "tests": [
+     "tests/ingestion/mechanical/test_creature_reward_family_on_published_release.py::test_a_kill_that_reaches_a_level_survives_retry_and_reload_and_advances",
+     "tests/api/test_rpg_sheet_routes.py::test_the_player_gains_a_level_and_never_awards_experience"
+    ]
+   },
+   "causes": [
+    "CA-RETRY"
+   ],
+   "witness": []
+  },
+  {
+   "id": "M2-RST-05",
+   "family": "rest",
+   "title": "A Long Rest starts at least 16 hours after the last one ended",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1031,
+      1031
+     ],
+     "quote": "After you finish a Long Rest, you must wait at least 16 hours before starting another one."
+    }
+   ],
+   "c27": [
+    "glossary.long_rest/frequency"
+   ],
+   "inventory": [
+    "glossary.long_rest/frequency"
+   ],
+   "preconditions": {
+    "actor": "a character whose last Long Rest is recorded"
+   },
+   "inputs": {
+    "attested_elapsed_seconds": [
+     57599,
+     57600
+    ]
+   },
+   "calc": [
+    {
+     "name": "minimum_seconds",
+     "expr": "16 * 3600",
+     "vars": {},
+     "expect": 57600
+    },
+    {
+     "name": "one_second_short_refused",
+     "expr": "57599 < 16 * 3600",
+     "vars": {},
+     "expect": true
+    }
+   ],
+   "expected": [
+    "57599 s attested: refused before anything is written",
+    "57600 s attested: the rest starts",
+    "the attestation must name the last rest"
+   ],
+   "today": {
+    "status": "exact",
+    "detail": "Witnessed at both sides of the boundary; the elapsed time is the GameMaster's attestation.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/rest.py",
+      "contains": "A Long Rest starts the typed 16 hours after the last one ended"
+     }
+    ],
+    "tests": [
+     "tests/pipeline/rpg/test_rest.py::test_a_long_rest_starts_the_typed_16_hours_after_the_last_ended"
+    ]
+   },
+   "causes": [],
+   "witness": []
+  },
+  {
+   "id": "M2-CMP-01",
+   "family": "party",
+   "title": "A classed companion named as a helper is credited on its own sheet",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      788,
+      788
+     ],
+     "quote": "characters earn Experience Points (XP), which are awarded by the Game Master."
+    }
+   ],
+   "c27": [
+    "glossary.experience_points/experience_points"
+   ],
+   "inventory": [
+    "glossary.experience_points/experience_points"
+   ],
+   "preconditions": {
+    "party": "fx_fighter (hero) and fx_rogue (bound classed companion), both named helpers, with a stat-block companion (a Mastiff) also named",
+    "foes": "two Wolves, 50 XP each"
+   },
+   "inputs": {
+    "helpers": 3
+   },
+   "calc": [
+    {
+     "name": "share",
+     "expr": "(xp * n) // h",
+     "vars": {
+      "xp": 50,
+      "n": 2,
+      "h": 3
+     },
+     "expect": 33
+    }
+   ],
+   "expected": [
+    "fx_fighter's and fx_rogue's totals each move by 33 in the Turn's transaction, each with its own awarded event; the Mastiff's 33 is a share row only, as today",
+    "only the hero's share reaches the Writer"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "Only the hero's total moves; a second character helper gets a share row and no XP (party contract A-24).",
+    "runtime": [
+     {
+      "path": "src/afterworlds/services/rpg_sheet.py",
+      "contains": "return settlement.share if (\"character\", sheet_id) in settlement.helpers else 0"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-PARTY"
+   ],
+   "witness": [
+    "one settlement credits two sheets once, and a replay credits nothing"
+   ]
+  },
+  {
+   "id": "M2-CMP-02",
+   "family": "party",
+   "title": "The GameMaster advances a classed companion",
+   "srd": [
+    {
+     "file": "character-creation.md",
+     "lines": [
+      653,
+      653
+     ],
+     "quote": "When your XP total equals or exceeds a number in the Experience Points column, you reach the corresponding level."
+    },
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      788,
+      788
+     ],
+     "quote": "which are awarded by the Game Master"
+    }
+   ],
+   "c27": [
+    "character_creation.level_advancement/character_advancement",
+    "glossary.experience_points/experience_points"
+   ],
+   "inventory": [
+    "character_creation.level_advancement/character_advancement",
+    "glossary.experience_points/experience_points"
+   ],
+   "preconditions": {
+    "companion": "fx_barbarian, bound, at 300 XP"
+   },
+   "inputs": {
+    "method": "fixed (the GameMaster's pick; a rolled pick draws a backend die after validation)"
+   },
+   "calc": [
+    {
+     "name": "fixed_gain",
+     "expr": "7 + mod(con)",
+     "vars": {
+      "con": 16
+     },
+     "expect": 10
+    }
+   ],
+   "expected": [
+    "one advanced event names fx_barbarian and the Turn; level 2, HP max 15 + 10 = 25, current HP unchanged",
+    "no pending interaction reaches the Sojourner, and no player route takes the companion's sheet"
+   ],
+   "today": {
+    "status": "gap",
+    "detail": "The only level route is the player's, for the session sheet (party contract A-04, A-05, K-10).",
+    "runtime": [
+     {
+      "path": "src/afterworlds/api/routes/rpg_sheet.py",
+      "contains": "\"/{story_id}/rpg/sheet/advance\","
+     },
+     {
+      "path": "src/afterworlds/services/rpg_sheet.py",
+      "contains": "stored = character_service.read_character(session, rpg.character_sheet_id)"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-NO-OP",
+    "CA-PARTY"
+   ],
+   "witness": [
+    "a refused or stale companion advance writes nothing"
+   ]
+  },
+  {
+   "id": "M2-CMP-03",
+   "family": "party",
+   "title": "A foe leaves a classed companion's reach",
+   "srd": [
+    {
+     "file": "rules-glossary.md",
+     "lines": [
+      1197,
+      1197
+     ],
+     "quote": "Once you take a Reaction, you can't take another one until the start of your next turn."
+    }
+   ],
+   "c27": [
+    "glossary.reaction/reaction"
+   ],
+   "inventory": [
+    "glossary.reaction/reaction"
+   ],
+   "preconditions": {
+    "companion": "fx_barbarian, Reaction unspent",
+    "foe": "a Goblin Warrior within fx_barbarian's reach"
+   },
+   "inputs": {
+    "move": "the goblin leaves fx_barbarian's reach without Disengage"
+   },
+   "calc": [],
+   "expected": [
+    "the GameMaster decides fx_barbarian's Opportunity Attack; the Sojourner is never asked",
+    "until a companion Opportunity Attack executes, the foe's move is refused by name (party contract A-44, an M2 playability hold)"
+   ],
+   "today": {
+    "status": "guard",
+    "detail": "Sides come from map tokens; a foe move out of the reach of a reactor that is not the Sojourner's is refused. Read, no test.",
+    "runtime": [
+     {
+      "path": "src/afterworlds/pipeline/rpg/creature_moves.py",
+      "contains": "if token.token_id == mover.token_id or token.side == mover.side:"
+     }
+    ],
+    "tests": []
+   },
+   "causes": [
+    "CA-PARTY",
+    "CA-CONTROL"
+   ],
+   "witness": [
+    "the Sojourner is never paused for a companion's Reaction (party contract A-17)"
+   ]
+  }
+ ],
+ "fixtures_note": "Isolated rule fixtures. Their ids (fx_*) are deliberately distinct from the party lane's route cast (brakka, wren, oska), whose values are the canonical builds in builds/vectors.json. Never use an fx_* fixture for the Owner route."
+}

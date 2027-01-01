@@ -576,6 +576,43 @@ def _make_rpg_reward_reader(
     return _read
 
 
+def _make_rpg_companion_checker(
+    session_factory: sessionmaker[Session],
+) -> Callable[[UUID, UUID, Any], list[str]]:
+    """Judges the GameMaster's companion bind or release without writing
+    (#231 M2, OD-M2-1): rolled back, never committed; delivery judges it
+    again in the Turn's transaction."""
+    from afterworlds.models.rpg import (
+        CompanionAdvanceProposal,
+        CompanionBindProposal,
+        CompanionResumeProposal,
+    )
+    from afterworlds.services import companions
+
+    def _check(story_id: UUID, package_uuid: UUID, proposal: Any) -> list[str]:
+        session = session_factory()
+        try:
+            if isinstance(proposal, CompanionAdvanceProposal):
+                return companions.advance_problems(
+                    session, story_id, proposal, now=_utc_now()
+                )
+            if isinstance(proposal, CompanionBindProposal):
+                _, problems = companions.judge(
+                    session, story_id, package_uuid, proposal, now=_utc_now()
+                )
+                return problems
+            if isinstance(proposal, CompanionResumeProposal):
+                return companions.resume_problems(
+                    session, story_id, proposal, now=_utc_now()
+                )
+            return companions.release_problems(session, story_id, proposal)
+        finally:
+            session.rollback()
+            session.close()
+
+    return _check
+
+
 def _make_rpg_ooc_outcomes(
     session_factory: sessionmaker[Session],
 ) -> Callable[[UUID, str], Answer | None]:
@@ -897,6 +934,7 @@ def build_pipeline(
         discovery_reader=_make_rpg_discovery_reader(session_factory),
         reward_reader=_make_rpg_reward_reader(session_factory),
         template_loader=_make_rpg_template_loader(session_factory),
+        companion_checker=_make_rpg_companion_checker(session_factory),
     )
     rpg_dice = SystemRandomDiceService()
     rpg_sheet_resolver = _make_rpg_session_sheet_resolver(session_factory)

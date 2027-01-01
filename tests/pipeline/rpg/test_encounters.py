@@ -265,12 +265,28 @@ def test_a_stat_block_that_prints_no_initiative_entry_refuses() -> None:
     assert "prints no Initiative entry" in detail
 
 
-def test_a_second_character_refuses() -> None:
+def test_a_second_character_outside_the_party_refuses() -> None:
+    """#231 M2 (A-11, A-12): a character beside the hero must be an open
+    classed companion (``zero_hit_point_treatment`` set by the loader)."""
     wizard, rival = _attacker(), _attacker()
     detail = _refused(
-        RefusalKind.UNSUPPORTED_CAPABILITY, wizard, _start([wizard, rival]), rival
+        RefusalKind.INVALID_SELECTION, wizard, _start([wizard, rival]), rival
     )
-    assert "players'" in detail
+    assert "a companion in the party" in detail
+
+
+def test_an_open_companion_rolls_its_own_initiative() -> None:
+    from dataclasses import replace
+
+    from afterworlds.services.companions import treatment_of
+
+    wizard = _attacker()
+    companion = replace(_attacker(), zero_hit_point_treatment=treatment_of("character"))
+    record = _resolve(wizard, _start([wizard, companion]), _dice(10, 4), companion)
+    assert {s for s, _ in _order(record)} == {
+        str(wizard.subject_id),
+        str(companion.subject_id),
+    }
 
 
 def test_the_character_must_be_the_acting_one() -> None:

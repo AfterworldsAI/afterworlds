@@ -16,6 +16,11 @@ type Preferences = {
   heroic: boolean;
   endure: boolean;
   declineWarrior: boolean;
+  sneak: boolean;
+  metabolism: boolean;
+  tactical: boolean;
+  alertSwap: boolean;
+  savage: boolean;
   baseAc: BaseAc | null;
   // Origin picks by choice source (option keys), sent before Accept.
   origin: Record<string, string>;
@@ -189,6 +194,11 @@ export default function RpgSetupPanel({
           heroic: false,
           endure: false,
           declineWarrior: false,
+          sneak: false,
+          metabolism: false,
+          tactical: false,
+          alertSwap: false,
+          savage: false,
           baseAc: null,
           origin: {},
         };
@@ -496,6 +506,142 @@ export default function RpgSetupPanel({
                   </label>
                 </fieldset>
               )}
+              {view.candidate.sneak_attack_preference_offered && (
+                <fieldset className="rpg-sneak-attack">
+                  <legend>
+                    Sneak Attack: when a hidden attack can deal it
+                  </legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-sneak-attack"
+                      checked={!prefs.sneak}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, sneak: false })}
+                    />
+                    Do not deal it
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-sneak-attack"
+                      checked={prefs.sneak}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, sneak: true })}
+                    />
+                    Deal it on the first such hit each turn
+                  </label>
+                </fieldset>
+              )}
+              {view.candidate.uncanny_metabolism_preference_offered && (
+                <fieldset className="rpg-uncanny-metabolism">
+                  <legend>
+                    Uncanny Metabolism: when you roll a hidden Initiative
+                  </legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-uncanny-metabolism"
+                      checked={!prefs.metabolism}
+                      disabled={locked}
+                      onChange={() =>
+                        setPicked({ ...prefs, metabolism: false })
+                      }
+                    />
+                    Save it for later
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-uncanny-metabolism"
+                      checked={prefs.metabolism}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, metabolism: true })}
+                    />
+                    Use it whenever it regains anything
+                  </label>
+                </fieldset>
+              )}
+              {view.candidate.tactical_mind_preference_offered && (
+                <fieldset className="rpg-tactical-mind">
+                  <legend>
+                    Tactical Mind: when a hidden ability check fails
+                  </legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-tactical-mind"
+                      checked={!prefs.tactical}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, tactical: false })}
+                    />
+                    Keep Second Wind
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-tactical-mind"
+                      checked={prefs.tactical}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, tactical: true })}
+                    />
+                    Spend a Second Wind use to add 1d10
+                  </label>
+                </fieldset>
+              )}
+              {view.candidate.alert_preference_offered && (
+                <fieldset className="rpg-alert-swap">
+                  <legend>Alert: when you roll a hidden Initiative</legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-alert-swap"
+                      checked={!prefs.alertSwap}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, alertSwap: false })}
+                    />
+                    Keep your own Initiative
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-alert-swap"
+                      checked={prefs.alertSwap}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, alertSwap: true })}
+                    />
+                    Swap to the highest willing ally's Initiative, and agree to
+                    any swap that raises yours
+                  </label>
+                </fieldset>
+              )}
+              {view.candidate.savage_attacker_preference_offered && (
+                <fieldset className="rpg-savage-attacker">
+                  <legend>
+                    Savage Attacker: when a hidden weapon attack hits
+                  </legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-savage-attacker"
+                      checked={!prefs.savage}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, savage: false })}
+                    />
+                    Do not use it
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="setup-savage-attacker"
+                      checked={prefs.savage}
+                      disabled={locked}
+                      onChange={() => setPicked({ ...prefs, savage: true })}
+                    />
+                    Roll the damage dice twice and use the higher roll
+                  </label>
+                </fieldset>
+              )}
               {baseAcOptions.length > 0 && (
                 <fieldset className="rpg-setup-base-ac">
                   <legend>
@@ -545,6 +691,24 @@ export default function RpgSetupPanel({
                         : {}),
                       ...(prefs.declineWarrior
                         ? { heroic_warrior_hidden_turn: "decline" as const }
+                        : {}),
+                      ...(prefs.sneak
+                        ? { sneak_attack_hidden_hit: "apply" as const }
+                        : {}),
+                      ...(prefs.metabolism
+                        ? {
+                            uncanny_metabolism_hidden_initiative:
+                              "use" as const,
+                          }
+                        : {}),
+                      ...(prefs.tactical
+                        ? { tactical_mind_hidden_fail: "spend" as const }
+                        : {}),
+                      ...(prefs.alertSwap
+                        ? { alert_hidden_initiative: "take_higher" as const }
+                        : {}),
+                      ...(prefs.savage
+                        ? { savage_attacker_hidden_hit: "use" as const }
                         : {}),
                       ...(prefs.baseAc !== null
                         ? { base_armor_class: prefs.baseAc }

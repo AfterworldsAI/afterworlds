@@ -561,6 +561,51 @@
           "references",
           "relationships"
         ]
+      },
+      {
+        "from_hash": "439ea11180c3d63339a87cb67236e763e1d623749315a20883a1aa5854e70171",
+        "from_version": "5d-representation-schema-39",
+        "lift_id": "5d-lift-schema-39-to-40",
+        "to_hash": "c983d73c93968b987cd21553eb4e258d147e1f56745619f23f9fee658667fdbd",
+        "to_version": "5d-representation-schema-40",
+        "verified_collections": [
+          "components",
+          "prose_bindings",
+          "provenance",
+          "records",
+          "references",
+          "relationships"
+        ]
+      },
+      {
+        "from_hash": "c983d73c93968b987cd21553eb4e258d147e1f56745619f23f9fee658667fdbd",
+        "from_version": "5d-representation-schema-40",
+        "lift_id": "5d-lift-schema-40-to-41",
+        "to_hash": "6dd5c8e09ee746ad28869393c2671a42b2c93db4108d6c8a60d579a94448f7b7",
+        "to_version": "5d-representation-schema-41",
+        "verified_collections": [
+          "components",
+          "prose_bindings",
+          "provenance",
+          "records",
+          "references",
+          "relationships"
+        ]
+      },
+      {
+        "from_hash": "6dd5c8e09ee746ad28869393c2671a42b2c93db4108d6c8a60d579a94448f7b7",
+        "from_version": "5d-representation-schema-41",
+        "lift_id": "5d-lift-schema-41-to-42",
+        "to_hash": "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177",
+        "to_version": "5d-representation-schema-42",
+        "verified_collections": [
+          "components",
+          "prose_bindings",
+          "provenance",
+          "records",
+          "references",
+          "relationships"
+        ]
       }
     ],
     "records": [
@@ -723,8 +768,8 @@
     ]
   },
   "representation_schema": {
-    "hash": "439ea11180c3d63339a87cb67236e763e1d623749315a20883a1aa5854e70171",
-    "version": "5d-representation-schema-39"
+    "hash": "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177",
+    "version": "5d-representation-schema-42"
   },
   "semantic_policy_hash": "da63b8940c5b3997b44d53e02941389b68e2a2ba35250e73194d38bb1d74cde7",
   "semantic_policy_version": "5d-semantic-policy-2",

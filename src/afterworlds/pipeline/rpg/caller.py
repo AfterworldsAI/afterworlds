@@ -150,6 +150,18 @@ _SUNLIGHT_CALL_SCHEMA: dict[str, Any] = {
     "required": ["subjects", "exposure", "basis"],
     "additionalProperties": False,
 }
+#: Whether a condition's source is within a roller's line of sight (#231 M2,
+#: ``ConditionSourceSight``).
+_SOURCE_SIGHT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "subject": _SUBJECT_SCHEMA,
+        "source": _SUBJECT_SCHEMA,
+        "in_line_of_sight": {"type": "boolean"},
+    },
+    "required": ["subject", "source", "in_line_of_sight"],
+    "additionalProperties": False,
+}
 #: Whether anyone rides a steed its spell made (#231 M1, ``SteedRiding``).
 _RIDING_SCHEMA: dict[str, Any] = {
     "type": "array",
@@ -168,6 +180,58 @@ _RIDING_TEXT = (
     " anyone rides it, as the story has established; never guessed."
 )
 _LIGHT = ["bright", "dim", "darkness", "magical_darkness", "heavily_obscured"]
+_MAYBE_BOOL = {"oneOf": [{"type": "boolean"}, {"type": "null"}]}
+#: #231 M2 everyday vision: an attack's sight statements (both selections).
+_SIGHT_FIELDS: dict[str, object] = {
+    "attacker_sees_target": {
+        **_MAYBE_BOOL,
+        "description": (
+            "Whether the attacker can see the target, where a creature's"
+            " (untyped) senses decide it: Darkness, fog, an Invisible or hidden"
+            " target. A character's is computed from its senses, as is a"
+            " creature's where its stat block's senses are typed; never stated"
+            " there."
+        ),
+    },
+    "target_sees_attacker": {
+        **_MAYBE_BOOL,
+        "description": (
+            "Whether the target can see the attacker, as attacker_sees_target."
+        ),
+    },
+    "distance_ft": {
+        "oneOf": [{"type": "integer", "minimum": 0}, {"type": "null"}],
+        "description": (
+            "The distance between them, where a sense's range (Darkvision,"
+            " Blindsight, Truesight) decides sight; measured from the map"
+            " when null there. Null otherwise."
+        ),
+    },
+    "target_at_aimed_location": {
+        **_MAYBE_BOOL,
+        "description": (
+            "For a target the attacker can neither see nor hear (hidden, or the"
+            " attacker Deafened): whether it is where the attack is aimed."
+        ),
+    },
+    "through_heavily_obscured": {
+        **_MAYBE_BOOL,
+        "description": (
+            "True where a Heavily Obscured space (fog, magical Darkness) lies"
+            " between them, apart from either's own space: each side's sight"
+            " is then stated (attacker_sees_target, target_sees_attacker)"
+            " unless its Blindsight reaches. Null otherwise."
+        ),
+    },
+    "target_on_shared_surface": {
+        **_MAYBE_BOOL,
+        "description": (
+            "Where the attacker's Tremorsense reaches an unseen, unheard"
+            " target: whether it touches the surface the attacker does (not"
+            " in the air). Tremorsense pinpoints it, never sees it."
+        ),
+    },
+}
 #: The GameMaster's judgment whether the character knows of a defeat or a
 #: helper's part (``models.rpg.CharacterKnowledge``).
 _KNOWLEDGE = {
@@ -210,6 +274,23 @@ _CREATURE_ATTACK_SCHEMA: dict[str, Any] = {
         },
         "follows_up": {"type": "boolean"},
         "enemies_within_10_feet": _ENEMIES_NEAR,
+        **_SIGHT_FIELDS,
+        "grasp_part": {
+            "oneOf": [{"type": "integer", "minimum": 1}, {"type": "null"}],
+            "description": (
+                "For an entry that grapples: which of its grasping parts the"
+                " attack uses (1, 2, ...). Each part holds one creature and"
+                " can't target another until that grapple ends. Null otherwise."
+            ),
+        },
+        "grasp_parts": {
+            "oneOf": [{"type": "integer", "minimum": 1}, {"type": "null"}],
+            "description": (
+                "For an entry that grapples whose stat block doesn't print how"
+                " many parts it grapples with (a Bite: its one maw): how many"
+                " the creature has. Null where printed or not grappling."
+            ),
+        },
     },
     "required": [
         "attacker",
@@ -236,6 +317,29 @@ _WEAPON_ATTACK_SCHEMA: dict[str, Any] = {
                 },
                 {"type": "null"},
             ]
+        },
+        "save_ability": {
+            "oneOf": [
+                {"type": "string", "enum": ["strength", "dexterity"]},
+                {"type": "null"},
+            ],
+            "description": (
+                "For a Grapple or Shove (or Punch and Grab's Grapple): the save"
+                " the target chooses, stated"
+                " for a companion or a creature target. Null when the target is"
+                " the Sojourner's character (the engine asks them) and"
+                " otherwise."
+            ),
+        },
+        "shove_outcome": {
+            "oneOf": [
+                {"type": "string", "enum": ["push", "prone"]},
+                {"type": "null"},
+            ],
+            "description": (
+                "For a Shove: push (with push_ft 5) or knock Prone, the"
+                " attacker's choice. Null otherwise."
+            ),
         },
         "target": _SUBJECT_SCHEMA,
         "range": {
@@ -284,10 +388,136 @@ _WEAPON_ATTACK_SCHEMA: dict[str, Any] = {
         "mastery": {"type": "boolean"},
         "cleave": {"type": "boolean"},
         "extra": {
-            "oneOf": [{"type": "string", "enum": ["light", "nick"]}, {"type": "null"}]
+            "oneOf": [
+                {
+                    "type": "string",
+                    "enum": [
+                        "light",
+                        "nick",
+                        "martial_arts",
+                        "flurry_of_blows",
+                        "horde_breaker",
+                    ],
+                },
+                {"type": "null"},
+            ],
+            "description": (
+                "martial_arts: a Monk's Unarmed Strike as a Bonus Action."
+                " flurry_of_blows: one of Flurry of Blows' Unarmed Strikes (the"
+                " first spends the Bonus Action and 1 Focus Point)."
+                " horde_breaker: a Hunter's Horde Breaker attack, once on each of"
+                " their turns, right after their attack with the same weapon (in"
+                " this response or a later one of the same turn), against a"
+                " creature they haven't attacked this turn."
+            ),
+        },
+        "horde_breaker_within_5_feet": {
+            "oneOf": [{"type": "boolean"}, {"type": "null"}],
+            "description": (
+                "With horde_breaker: whether this creature is within 5 feet of"
+                " the previous attack's target."
+            ),
+        },
+        "allies_within_5_feet_of_target": {
+            **_SUBJECT_LIST,
+            "description": (
+                "For Sneak Attack without Advantage: the attacker's allies you"
+                " identify within 5 feet of the target (an empty list: none)."
+            ),
+        },
+        "stunning_strike": {
+            "type": "boolean",
+            "description": (
+                "A Monk's Stunning Strike if this Monk weapon or Unarmed Strike"
+                " hits (1 Focus Point, once per turn)."
+            ),
+        },
+        "open_hand_technique": {
+            "oneOf": [
+                {"type": "string", "enum": ["addle", "push", "topple"]},
+                {"type": "null"},
+            ],
+            "description": (
+                "Open Hand Technique's effect if this Flurry of Blows strike hits."
+            ),
+        },
+        "open_hand_push_ft": {
+            "oneOf": [{"type": "integer", "enum": [5, 10, 15]}, {"type": "null"}],
+            "description": (
+                "With open_hand_technique push: how far the player chose to push "
+                "the target (up to 15 feet). Null otherwise."
+            ),
+        },
+        "reckless_attack": {
+            "type": "boolean",
+            "description": (
+                "A Barbarian attacking recklessly, stated with their first attack"
+                " roll on their own turn."
+            ),
+        },
+        "punch_and_grab": {
+            "type": "boolean",
+            "description": (
+                "A Grappler's Punch and Grab, with an Unarmed Strike's"
+                " damage_option as part of the Attack action on their own turn:"
+                " if it hits, the Grapple option too (once per turn;"
+                " save_ability names a companion's or creature's save)."
+            ),
+        },
+        "steady_aim": {
+            "type": "boolean",
+            "description": (
+                "A Rogue's Steady Aim for this attack (their Bonus Action; only if"
+                " they haven't moved this turn; their Speed is 0 after)."
+            ),
+        },
+        "cunning_strike": {
+            "oneOf": [
+                {"type": "string", "enum": ["poison", "trip", "withdraw"]},
+                {"type": "null"},
+            ],
+            "description": (
+                "A Rogue's Cunning Strike effect, paid from the Sneak Attack dice"
+                " if Sneak Attack is dealt on this hit."
+            ),
+        },
+        "withdraw_route": {
+            "oneOf": [
+                {"type": "array", "items": {"type": "string"}, "minItems": 1},
+                {"type": "null"},
+            ],
+            "description": (
+                "With cunning_strike withdraw on a mapped scene: the squares the"
+                " Rogue moves through after the attack (up to half their Speed,"
+                " provoking no Opportunity Attacks), as the player chose. Null"
+                " otherwise."
+            ),
+        },
+        "athlete_route": {
+            "oneOf": [
+                {"type": "array", "items": {"type": "string"}, "minItems": 1},
+                {"type": "null"},
+            ],
+            "description": (
+                "A Champion's Remarkable Athlete on a mapped scene: the squares"
+                " they would move through if this attack scores a Critical Hit"
+                " (up to half their Speed, provoking no Opportunity Attacks); they"
+                " choose to move or stay only then. Needed on a Champion's shown"
+                " attack on a map unless athlete_move is false. Null otherwise."
+            ),
+        },
+        "athlete_move": {
+            "oneOf": [{"type": "boolean"}, {"type": "null"}],
+            "description": (
+                "A Champion's Remarkable Athlete: false when the player declines"
+                " its move in advance; true in a scene without a map (the engine"
+                " offers it there on a Critical Hit even when null, up to half"
+                " their Speed, where they go narrated). Null otherwise."
+            ),
         },
         "cleave_within_5_feet": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
         "target_is_enemy": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
+        **_SIGHT_FIELDS,
         "enemies_within_10_feet": _ENEMIES_NEAR,
         "push_ft": {"oneOf": [{"type": "integer", "enum": [5, 10]}, {"type": "null"}]},
         "thrown": {"type": "boolean"},
@@ -478,7 +708,11 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " readied action. For close_door answering a"
                                 " trigger: the creature shutting its readied"
                                 " door. For rest: a creature of the story that"
-                                " rests (null: the acting character). Null"
+                                " rests, or an open classed companion the scene"
+                                " lists (null: the acting character). For"
+                                " lay_on_hands and healing_item: the creature"
+                                " touched or given the item, within the"
+                                " user's reach (null: the user itself). Null"
                                 " otherwise."
                             ),
                         },
@@ -579,6 +813,25 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                         },
                                         "dash": {"type": "boolean"},
                                         "disengage": {"type": "boolean"},
+                                        "bonus_action": {"type": "boolean"},
+                                        "focus_step": {
+                                            "type": "boolean",
+                                            "description": (
+                                                "A companion Monk's Step of the"
+                                                " Wind for a Focus Point (Dash"
+                                                " and Disengage as one Bonus"
+                                                " Action, with dash,"
+                                                " disengage and bonus_action);"
+                                                " only when the GameMaster"
+                                                " chooses to spend it."
+                                            ),
+                                        },
+                                        "drag": {
+                                            "oneOf": [
+                                                _SUBJECT_SCHEMA,
+                                                {"type": "null"},
+                                            ]
+                                        },
                                         "entry": {"type": "string"},
                                         "aware_of": {
                                             "type": "array",
@@ -605,7 +858,12 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " GameMaster map its route passes through, in"
                                 " order (code fills the steps between). dash"
                                 " and disengage take its action and last the"
-                                " rest of its turn. aware_of: the"
+                                " rest of its turn; for a companion whose"
+                                " feature lets it take them as a Bonus Action,"
+                                " bonus_action true pays with that instead. A"
+                                " companion moves itself the same way, naming"
+                                " itself as mover and actor, with no aware_of"
+                                " or entry. aware_of: the"
                                 " token ids of the party's members the creature"
                                 " has seen, heard or scented; it moves knowing"
                                 " the terrain, but not where anyone else is."
@@ -616,7 +874,11 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " own entry that moves it (a Trampling"
                                 " Charge), spending that entry instead of its"
                                 " turn's movement; leave dash, disengage and"
-                                " after_hit out with it."
+                                " after_hit out with it. drag: a creature the"
+                                " mover grapples that it drags along; each"
+                                " foot then costs extra. A move that takes a"
+                                " creature it grapples out of reach names it"
+                                " here, or follows a release_grapple."
                             ),
                         },
                         "ready": {
@@ -842,7 +1104,41 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " rage: elapsed, the Rage's instance_id from the"
                                 " scene and elapsed_seconds, the total game time"
                                 " since it was entered, as the fiction"
-                                " establishes it. Null otherwise."
+                                " establishes it. For end_turn of a creature"
+                                " that Cunning Strike's Poison holds: that"
+                                " Poisoned instance_id and elapsed_seconds, the"
+                                " total game time since it was poisoned (the"
+                                " engine ends it at its duration, else repeats"
+                                " its save); each further Poisoned instance on it"
+                                " goes in attestations. Null otherwise."
+                            ),
+                        },
+                        "attestations": {
+                            "oneOf": [
+                                {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "instance_id": {"type": "string"},
+                                            "elapsed_seconds": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                            },
+                                        },
+                                        "required": ["instance_id", "elapsed_seconds"],
+                                        "additionalProperties": False,
+                                    },
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For end_turn of a creature two or more Cunning"
+                                " Strike Poisons hold (each its own instance and"
+                                " duration): each Poisoned instance besides the"
+                                " one in attestation, with its own elapsed_seconds"
+                                " since it was poisoned. Null otherwise."
                             ),
                         },
                         "sunlight": {
@@ -870,6 +1166,700 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " encounter lists for that creature: not its"
                                 " position, shelter, the time or a spell) and"
                                 " basis. Null otherwise."
+                            ),
+                        },
+                        "source_sight": {
+                            "oneOf": [
+                                {"type": "array", "items": _SOURCE_SIGHT_SCHEMA},
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "When a roller of this operation (an attack, an"
+                                " ability check, or Initiative on"
+                                " start_encounter) is Frightened: for each"
+                                " source of fear recorded on it, whether"
+                                " that source is within the roller's line of"
+                                " sight where and when it rolls. subject is the"
+                                " roller, source the condition's source. The"
+                                " scene's map refuses a statement its geometry"
+                                " contradicts. Null otherwise."
+                            ),
+                        },
+                        "help": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "option": {
+                                            "type": "string",
+                                            "enum": ["attack_roll", "ability_check"],
+                                        },
+                                        "enemy": {
+                                            "oneOf": [_SUBJECT_SCHEMA, {"type": "null"}]
+                                        },
+                                        "enemy_within_5_feet": {
+                                            "oneOf": [
+                                                {"type": "boolean"},
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                        "allies": _SUBJECT_LIST,
+                                        "skill": {
+                                            "oneOf": [
+                                                {"type": "string"},
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                        "tool": {
+                                            "oneOf": [
+                                                {"type": "string"},
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                    },
+                                    "required": ["option"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For help: the acting character's Help action."
+                                " attack_roll: enemy, a creature the scene"
+                                " lists; enemy_within_5_feet, whether it is"
+                                " within 5 feet of the helper; allies, each"
+                                " character (the hero, a classed companion)"
+                                " who is the helper's ally, never the helper."
+                                " ability_check: allies, the one ally near"
+                                " enough to assist; skill (a skill id) or tool"
+                                " (record/component), one of the helper's"
+                                " proficiencies; no enemy. Null otherwise."
+                            ),
+                        },
+                        "dodge_by": {
+                            "oneOf": [
+                                {
+                                    "type": "string",
+                                    "enum": ["action", "patient_defense"],
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For dodge: action (the Dodge action), or"
+                                " patient_defense (a Monk's Patient Defense for"
+                                " Focus: Disengage and Dodge as one Bonus"
+                                " Action). Null otherwise."
+                            ),
+                        },
+                        "hide": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "concealment": {
+                                            "type": "string",
+                                            "enum": [
+                                                "three_quarters_cover",
+                                                "total_cover",
+                                                "heavily_obscured",
+                                            ],
+                                        },
+                                        "enemies": {
+                                            "type": "array",
+                                            "items": _SUBJECT_SCHEMA,
+                                        },
+                                        "by": {
+                                            "type": "string",
+                                            "enum": ["action", "bonus_action"],
+                                        },
+                                        "hider_light": {
+                                            "type": "string",
+                                            "enum": [
+                                                "bright",
+                                                "dim",
+                                                "darkness",
+                                                "magical_darkness",
+                                                "heavily_obscured",
+                                            ],
+                                        },
+                                        "observers": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "enemy": _SUBJECT_SCHEMA,
+                                                    "cover": {
+                                                        "oneOf": [
+                                                            {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "none",
+                                                                    "half",
+                                                                    "three_quarters",
+                                                                    "total",
+                                                                ],
+                                                            },
+                                                            {"type": "null"},
+                                                        ]
+                                                    },
+                                                    "distance_ft": {
+                                                        "oneOf": [
+                                                            {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                            },
+                                                            {"type": "null"},
+                                                        ]
+                                                    },
+                                                    "sees": {
+                                                        "oneOf": [
+                                                            {"type": "boolean"},
+                                                            {"type": "null"},
+                                                        ]
+                                                    },
+                                                    "through_heavily_obscured": (
+                                                        _MAYBE_BOOL
+                                                    ),
+                                                },
+                                                "required": ["enemy"],
+                                                "additionalProperties": False,
+                                            },
+                                        },
+                                        "hider": {
+                                            "oneOf": [
+                                                _SUBJECT_SCHEMA,
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                    },
+                                    "required": [
+                                        "concealment",
+                                        "enemies",
+                                        "hider_light",
+                                    ],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For hide: what conceals the hider, the light"
+                                " at its space, and every enemy present, none"
+                                " of whom may be able to see it. observers:"
+                                " per enemy, the hider's cover against it"
+                                " (required behind cover), the distance"
+                                " where a sense's range decides, and for a"
+                                " creature whether it sees the hider where"
+                                " its senses decide (code computes a"
+                                " character's, and a creature's typed"
+                                " senses); through_heavily_obscured where"
+                                " fog lies between them (sees then stated"
+                                " for any enemy). by: bonus_action only where a"
+                                " feature grants Hide (Cunning Action). hider:"
+                                " a creature hiding (visibility hidden); null"
+                                " for the acting character. Null otherwise."
+                            ),
+                        },
+                        "stop_hiding": {
+                            "oneOf": [
+                                {
+                                    "type": "string",
+                                    "enum": [
+                                        "makes_sound_louder_than_whisper",
+                                        "casts_spell_with_verbal_component",
+                                    ],
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For hide with no hide selection: the hidden"
+                                " acting character's hiding ended this way. No"
+                                " die. Null otherwise."
+                            ),
+                        },
+                        "find": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "seeker": _SUBJECT_SCHEMA,
+                                        "hider": _SUBJECT_SCHEMA,
+                                        "passive": {
+                                            "type": "boolean",
+                                            "description": (
+                                                "Noticed without looking:"
+                                                " Passive Perception, no die"
+                                                " and no action."
+                                            ),
+                                        },
+                                    },
+                                    "required": ["seeker", "hider"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For search for a hidden subject: an enemy"
+                                " creature (seeker) for a hidden character"
+                                " (hider), or the acting character (seeker)"
+                                " for a hidden creature (hider); no DC is"
+                                " stated. Null for the acting character's own"
+                                " Search (ability wisdom, skill, difficulty)."
+                            ),
+                        },
+                        "perception_sight": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "light": {
+                                            "oneOf": [
+                                                {"type": "string", "enum": _LIGHT},
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                        "distance_ft": _SIGHT_FIELDS["distance_ft"],
+                                        "through_heavily_obscured": _MAYBE_BOOL,
+                                    },
+                                    "required": ["light"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For a Wisdom (Perception) check: the light at"
+                                " the space looked at, null light where the"
+                                " check doesn't rely on sight (listening);"
+                                " distance_ft where a sense's range decides;"
+                                " through_heavily_obscured where fog lies"
+                                " between (a check by sight is then narrated)."
+                            ),
+                        },
+                        "don_doff": {
+                            "oneOf": [
+                                {
+                                    "type": "string",
+                                    "enum": ["don", "doff", "elapsed", "abandon"],
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For don_doff: don or doff begins a change of"
+                                " armor_item_id (a Shield's is done at once);"
+                                " elapsed attests the total seconds spent on a"
+                                " change in progress (attestation, outside a"
+                                " tracked encounter); abandon stops it. Null"
+                                " otherwise."
+                            ),
+                        },
+                        "aid_item_id": {
+                            "oneOf": [
+                                {"type": "string", "format": "uuid"},
+                                {"type": "null"},
+                            ],
+                        },
+                        "armor_item_id": {
+                            "oneOf": [
+                                {"type": "string", "format": "uuid"},
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For don_doff: the item id of armor or a Shield"
+                                " the acting character holds (the scene's"
+                                " armor). Null otherwise."
+                            ),
+                        },
+                        "item_grant": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "grant_key": {"type": "string"},
+                                        "reason": {"type": "string"},
+                                        "recipient": _SUBJECT_SCHEMA,
+                                        "coins": {
+                                            "type": "object",
+                                            "properties": {
+                                                c: {"type": "integer", "minimum": 1}
+                                                for c in ("cp", "sp", "ep", "gp", "pp")
+                                            },
+                                            "additionalProperties": False,
+                                        },
+                                        "items": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "record_key": {"type": "string"},
+                                                    "component_key": {
+                                                        "oneOf": [
+                                                            {"type": "string"},
+                                                            {"type": "null"},
+                                                        ]
+                                                    },
+                                                    "quantity": {
+                                                        "type": "integer",
+                                                        "minimum": 1,
+                                                    },
+                                                    "tool_variant": {
+                                                        "oneOf": [
+                                                            {"type": "string"},
+                                                            {"type": "null"},
+                                                        ]
+                                                    },
+                                                },
+                                                "required": ["record_key"],
+                                                "additionalProperties": False,
+                                            },
+                                        },
+                                    },
+                                    "required": [
+                                        "grant_key",
+                                        "reason",
+                                        "recipient",
+                                    ],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For item_grant: gear a character legitimately"
+                                " received in play, or gear missing from its"
+                                " holdings. grant_key names this grant once"
+                                " for that recipient. Null otherwise."
+                            ),
+                        },
+                        "light": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "mode": {
+                                            "enum": [
+                                                "light",
+                                                "elapsed",
+                                                "extinguish",
+                                                "lower_hood",
+                                                "raise_hood",
+                                            ]
+                                        },
+                                        **{
+                                            f: {
+                                                "oneOf": [
+                                                    {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                    },
+                                                    {"type": "null"},
+                                                ]
+                                            }
+                                            for f in (
+                                                "item_id",
+                                                "tinderbox_item_id",
+                                                "fuel_item_id",
+                                            )
+                                        },
+                                    },
+                                    "required": ["mode", "item_id"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For light_source: the held source (the"
+                                " scene's gear), a held Tinderbox to light it,"
+                                " a held Oil flask for an empty Lamp or"
+                                " Lantern. Null otherwise."
+                            ),
+                        },
+                        "thrown": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "item_id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                        },
+                                        "target": _SUBJECT_SCHEMA,
+                                        "target_seen": {"type": "boolean"},
+                                        "distance_ft": {"type": "integer"},
+                                    },
+                                    "required": [
+                                        "item_id",
+                                        "target",
+                                        "target_seen",
+                                        "distance_ft",
+                                    ],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For thrown_item: the held Acid, Holy Water or"
+                                " Net (the scene's gear), the creature it is"
+                                " thrown at, and your statements that the"
+                                " thrower sees it and how many feet away it"
+                                " is. Null otherwise."
+                            ),
+                        },
+                        "gear_use": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "mode": {"enum": ["drink", "coat", "elapsed"]},
+                                        **{
+                                            f: {
+                                                "oneOf": [
+                                                    {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                    },
+                                                    {"type": "null"},
+                                                ]
+                                            }
+                                            for f in ("item_id", "coated_item_id")
+                                        },
+                                        "pieces": {"type": "integer"},
+                                        "subject": {
+                                            "oneOf": [_SUBJECT_SCHEMA, {"type": "null"}]
+                                        },
+                                    },
+                                    "required": ["mode"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For gear_use: drink a held Antitoxin"
+                                " (item_id); coat a held weapon or ammunition"
+                                " (coated_item_id, pieces of ammunition) with a"
+                                " held Basic Poison (item_id); or elapsed, with"
+                                " attestation of the total time it has lasted"
+                                " (subject: whose it is, e.g. a creature"
+                                " covered in Oil). Null otherwise."
+                            ),
+                        },
+                        "hazard": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "mode": {
+                                            "enum": [
+                                                "place",
+                                                "light",
+                                                "enter",
+                                                "end_turn",
+                                                "recover",
+                                            ]
+                                        },
+                                        "item_id": {
+                                            "oneOf": [
+                                                {"type": "string", "format": "uuid"},
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                        "distance_ft": {
+                                            "oneOf": [
+                                                {"type": "integer"},
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                        "level_ground": {
+                                            "oneOf": [
+                                                {"type": "boolean"},
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                        "hazard": {
+                                            "oneOf": [
+                                                {"type": "string"},
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                        **{
+                                            f: {
+                                                "oneOf": [
+                                                    _SUBJECT_SCHEMA,
+                                                    {"type": "null"},
+                                                ]
+                                            }
+                                            for f in ("placer", "subject")
+                                        },
+                                    },
+                                    "required": ["mode"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For hazard, in a scene without a map only:"
+                                " place held Caltrops, Ball Bearings or Oil"
+                                " (item_id; your statements of distance_ft and"
+                                " level_ground); light poured Oil; a creature"
+                                " (subject) that enter-s the area or end_turn-s"
+                                " in lit Oil, as you state; recover, with"
+                                " attestation of the seconds spent. hazard is"
+                                " the placed instance id, placer whose it is."
+                                " Never a square. Null otherwise."
+                            ),
+                        },
+                        "burning": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "subject": _SUBJECT_SCHEMA,
+                                        "how": {"enum": ["self", "ambient"]},
+                                    },
+                                    "required": ["subject", "how"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For burning: the Burning subject; self = it"
+                                " spends its action and drops Prone, ambient ="
+                                " you state its surroundings put it out."
+                                " Null otherwise."
+                            ),
+                        },
+                        "net_escape": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "restrained": _SUBJECT_SCHEMA,
+                                        "escaper": _SUBJECT_SCHEMA,
+                                        "distance_ft": {"type": "integer"},
+                                    },
+                                    "required": ["restrained", "escaper"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For thrown_item freeing a creature from a Net"
+                                " (leave thrown null): the Restrained creature,"
+                                " who takes the action (it or a helper), and"
+                                " your statement of the helper's distance in"
+                                " feet. Null otherwise."
+                            ),
+                        },
+                        "purchase": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "purchase_key": {"type": "string"},
+                                        "buyer": _SUBJECT_SCHEMA,
+                                        "available_from": {"type": "string"},
+                                        "player_request": {
+                                            "oneOf": [
+                                                {"type": "string"},
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                        **{
+                                            field: {
+                                                "type": "object",
+                                                "properties": {
+                                                    c: {
+                                                        "type": "integer",
+                                                        "minimum": 1,
+                                                    }
+                                                    for c in (
+                                                        "cp",
+                                                        "sp",
+                                                        "ep",
+                                                        "gp",
+                                                        "pp",
+                                                    )
+                                                },
+                                                "additionalProperties": False,
+                                            }
+                                            for field in ("pays", "change")
+                                        },
+                                        "items": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "record_key": {"type": "string"},
+                                                    "component_key": {
+                                                        "oneOf": [
+                                                            {"type": "string"},
+                                                            {"type": "null"},
+                                                        ]
+                                                    },
+                                                    "quantity": {
+                                                        "type": "integer",
+                                                        "minimum": 1,
+                                                    },
+                                                    "tool_variant": {
+                                                        "oneOf": [
+                                                            {"type": "string"},
+                                                            {"type": "null"},
+                                                        ]
+                                                    },
+                                                },
+                                                "required": ["record_key"],
+                                                "additionalProperties": False,
+                                            },
+                                        },
+                                    },
+                                    "required": [
+                                        "purchase_key",
+                                        "buyer",
+                                        "available_from",
+                                        "items",
+                                        "pays",
+                                    ],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For purchase: items bought at their table"
+                                " price from whoever you say offers them, the"
+                                " coins paid from the buyer's purse and the"
+                                " change. For the hero, quote the Sojourner's"
+                                " own request in player_request. Null"
+                                " otherwise."
+                            ),
+                        },
+                        "grapple_end": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "grappled": _SUBJECT_SCHEMA,
+                                        "grappler": _SUBJECT_SCHEMA,
+                                        "skill": {
+                                            "oneOf": [
+                                                {
+                                                    "type": "string",
+                                                    "enum": ["athletics", "acrobatics"],
+                                                },
+                                                {"type": "null"},
+                                            ]
+                                        },
+                                    },
+                                    "required": ["grappled", "grappler"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For escape_grapple (the grappled subject's"
+                                " action on its turn) and release_grapple (the"
+                                " grappler lets go, no action): grappled holds"
+                                " the Grappled condition from grappler. skill,"
+                                " for escape_grapple only, is the escapee's own"
+                                " choice: state it for a companion or a"
+                                " creature; null for the Sojourner's character,"
+                                " whom the engine asks. Null otherwise."
                             ),
                         },
                         "rage": _selection(
@@ -937,9 +1927,101 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                         "rest_options": _selection(
                             ["decline", "take"],
                             "When the engine names a rest's optional changes:"
-                            " the player's answer; decline keeps everything."
-                            " Ask them; never assume. Null otherwise.",
+                            " the player's answer; decline keeps everything;"
+                            " take lets the engine ask each change on its own"
+                            " (keep is always an option) and names any it"
+                            " cannot make yet. Ask them; never assume. Null"
+                            " otherwise.",
                         ),
+                        "healing_item_id": {
+                            "oneOf": [
+                                {"type": "string", "format": "uuid"},
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For healing_item: the item id of the item the"
+                                " acting character holds: a Potion of Healing"
+                                " (drunk or administered, its Bonus Action) or"
+                                " a Healer's Kit (an Unconscious creature at 0"
+                                " Hit Points made Stable). Null otherwise."
+                            ),
+                        },
+                        "recipient_within": {
+                            "oneOf": [{"type": "boolean"}, {"type": "null"}],
+                            "description": (
+                                "For lay_on_hands or a potion given to another"
+                                " creature (subject): true only when it is"
+                                " within reach to touch (Lay on Hands) or"
+                                " within 5 feet (a potion). Null when the user"
+                                " is the recipient, and otherwise."
+                            ),
+                        },
+                        "utilize_as": _selection(
+                            ["action", "bonus_action"],
+                            "For a Healer's Kit: the Utilize action as the"
+                            " player takes it; bonus_action only for a"
+                            " character with Fast Hands. Null: the action.",
+                        ),
+                        "tactical_route": {
+                            "oneOf": [
+                                {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                    "minItems": 1,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For second_wind by a Fighter with Tactical"
+                                " Shift on a mapped scene: the squares they"
+                                " would move through after it (up to half"
+                                " their Speed, provoking no Opportunity"
+                                " Attacks); they choose to move or stay then."
+                                " Needed there unless tactical_move is false."
+                                " Null otherwise."
+                            ),
+                        },
+                        "tactical_move": {
+                            "oneOf": [{"type": "boolean"}, {"type": "null"}],
+                            "description": (
+                                "For second_wind by a Fighter with Tactical"
+                                " Shift: false when the player declines its"
+                                " move in advance; true in a scene without a"
+                                " map (the engine offers it there even when"
+                                " null, where they go narrated). Null"
+                                " otherwise."
+                            ),
+                        },
+                        "hit_defense": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "sees_attacker": {"type": "boolean"},
+                                        "redirect_within": {
+                                            "type": "array",
+                                            "items": _SUBJECT_SCHEMA,
+                                        },
+                                    },
+                                    "required": ["sees_attacker"],
+                                    "additionalProperties": False,
+                                },
+                                {"type": "null"},
+                            ],
+                            "description": (
+                                "For a weapon_attack or creature_attack on a"
+                                " character with Uncanny Dodge or Deflect"
+                                " Attacks, or a creature_attack on a Dodging"
+                                " character: scene facts only. sees_attacker:"
+                                " whether the target can see the attacker."
+                                " redirect_within: the creatures the target can"
+                                " see within 5 feet (a melee attack) or within"
+                                " 60 feet and not behind Total Cover (a ranged"
+                                " attack); [] if none. The target's player (the"
+                                " GameMaster for a companion) chooses after the"
+                                " damage. Null otherwise."
+                            ),
+                        },
                         "rest_activity": {
                             "oneOf": [
                                 {
@@ -983,6 +2065,24 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " On rest_step interrupt for physical_exertion:"
                                 " exertion_seconds, how long the exertion"
                                 " itself lasted. Null otherwise."
+                            ),
+                        },
+                        "actor": {
+                            "oneOf": [_SUBJECT_SCHEMA, {"type": "null"}],
+                            "description": (
+                                "Null: the Sojourner's character acts. Else a"
+                                " classed companion of the party (kind"
+                                " character) you run acts in this roll. A"
+                                " companion's operations are a Turn of their"
+                                " own: every roll of that Turn names the same"
+                                " actor, and only weapon_attack, the checks"
+                                " and saving throws, death_saving_throw, rage"
+                                " and its own begin_turn and end_turn are"
+                                " open to it yet; anything else refuses the"
+                                " whole Turn before any die. Its dice are the"
+                                " engine's, and every choice it faces is"
+                                " yours, asked after the die; the Sojourner is"
+                                " never asked."
                             ),
                         },
                         "auras_in_range": _SUBJECT_LIST
@@ -1108,10 +2208,12 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " the Sojourner's Berserker from within 5 feet,"
                                 " offering their Retaliation against that"
                                 " creature: consecutive weapon_attack offers,"
-                                " one per melee weapon in their hands and one"
-                                " Unarmed Strike (weapon_item_id null,"
+                                " one per melee weapon in their hands (holding"
+                                " none, one Unarmed Strike: weapon_item_id null,"
                                 " unarmed_strike damage_option), each with the"
                                 " same retaliation judgment and scene facts;"
+                                " the engine adds the Unarmed Strike ways you"
+                                " leave out, outside your five proposals;"
                                 " they choose after the damage."
                                 " Null otherwise."
                             ),
@@ -1127,6 +2229,9 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                             "type": "string",
                                             "minLength": 1,
                                             "maxLength": 400,
+                                        },
+                                        "target_save": {
+                                            "enum": ["strength", "dexterity", None],
                                         },
                                     },
                                     "required": [
@@ -1146,7 +2251,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 " Berserker as they strike back (an attack"
                                 " normally gives away its location; a hidden"
                                 " roll is privacy, not a reason), and basis,"
-                                " your private reason."
+                                " your private reason. target_save: where an"
+                                " Unarmed Strike's Shove or Grapple is typed,"
+                                " the creature's own choice of strength or"
+                                " dexterity to resist it; null otherwise."
                             ),
                         },
                         "tool_activity": _selection(
@@ -1165,7 +2273,10 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 "Who sees the result."
                                 " 'shown' — AI roll, result shown to player."
                                 " 'hidden' — backend only; result nulled in"
-                                " player-facing output."
+                                " player-facing output. Never for the"
+                                " Sojourner's character's own melee attack or"
+                                " Second Wind; their ranged attack only when"
+                                " its outcome is beyond their notice."
                                 " 'player' — the Sojourner rolls their own"
                                 " character's dice when the story's dice are"
                                 " player-rolled; the turn pauses for them."
@@ -1349,6 +2460,292 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     " pauses for the Sojourner, it lands when the Turn's last"
                     " roll resolves. Not in a Turn with a contest. Null"
                     " otherwise."
+                ),
+            },
+            "companion_bind": {
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "properties": {
+                            "name": {"type": "string", "minLength": 1, "maxLength": 80},
+                            "sheet": {"type": "object"},
+                            "picks": {"type": "array", "items": {"type": "string"}},
+                            "zero_hit_point_treatment": {
+                                "type": "string",
+                                "enum": ["character", "monster"],
+                            },
+                            "holdings": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "record_key": {"type": "string"},
+                                        "component_key": {"type": "string"},
+                                        "quantity": {"type": "integer", "minimum": 1},
+                                        "equipped": {"type": "boolean"},
+                                    },
+                                    "required": ["record_key"],
+                                    "additionalProperties": False,
+                                },
+                            },
+                            "reason": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400,
+                            },
+                            "starting_equipment": {
+                                "oneOf": [
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "options": {
+                                                "type": "object",
+                                                "additionalProperties": {
+                                                    "type": "string"
+                                                },
+                                            },
+                                            "purchases": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "record_key": {
+                                                            "type": "string"
+                                                        },
+                                                        "component_key": {
+                                                            "type": "string"
+                                                        },
+                                                        "quantity": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                        },
+                                                    },
+                                                    "required": ["record_key"],
+                                                    "additionalProperties": False,
+                                                },
+                                            },
+                                            "equipped": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "record_key": {
+                                                            "type": "string"
+                                                        },
+                                                        "component_key": {
+                                                            "type": "string"
+                                                        },
+                                                    },
+                                                    "required": ["record_key"],
+                                                    "additionalProperties": False,
+                                                },
+                                            },
+                                        },
+                                        "required": ["options"],
+                                        "additionalProperties": False,
+                                    },
+                                    {"type": "null"},
+                                ],
+                            },
+                            "gamemaster_grants": {
+                                "oneOf": [
+                                    {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "reason": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 500,
+                                                },
+                                                "items": {
+                                                    "type": "array",
+                                                    "items": {"type": "object"},
+                                                },
+                                                "gold_pieces": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                },
+                                            },
+                                            "required": ["reason"],
+                                            "additionalProperties": False,
+                                        },
+                                    },
+                                    {"type": "null"},
+                                ],
+                            },
+                        },
+                        "required": [
+                            "name",
+                            "sheet",
+                            "zero_hit_point_treatment",
+                            "holdings",
+                            "reason",
+                        ],
+                        "additionalProperties": False,
+                    },
+                    {"type": "null"},
+                ],
+                "description": (
+                    "Bring a classed companion into the party: a new character"
+                    " with its own sheet that you, the GameMaster, run; never"
+                    " the Sojourner. Give its name (never the Sojourner's"
+                    " character's, nor a companion's already in the party; a"
+                    " bind is always a new person, so a released companion"
+                    " returns by companion_resume instead), the complete"
+                    " character sheet, in picks the option key of every choice"
+                    " its sources leave open (you make them all), its starting"
+                    " holdings (an empty list if none), where its Rules Package"
+                    " types starting equipment its starting_equipment (the"
+                    " option you choose from its initial class and its"
+                    " background, by record key, any purchases at a typed"
+                    " fixed price, and what it wears or wields;"
+                    " the holdings must then be exactly those items, and its"
+                    " currency exactly the coins left; anything more you give"
+                    " it goes in gamemaster_grants, each with its reason, items"
+                    " and gold_pieces, and is then also in its holdings and"
+                    " currency) and its zero-Hit-Point"
+                    " treatment: 'character' (unconscious and death saves;"
+                    " recommended for a persistent companion) or 'monster'"
+                    " (dies at 0). The engine validates it exactly as setup"
+                    " validates the Sojourner's character and refuses anything"
+                    " open or illegal, listing it; correct it and propose it"
+                    " again in a later Turn. Only in a Turn whose rolls array"
+                    " is empty. Null otherwise."
+                ),
+            },
+            "companion_release": {
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "properties": {
+                            "subject": {
+                                "type": "object",
+                                "properties": {
+                                    "kind": {"type": "string", "enum": ["character"]},
+                                    "subject_id": {"type": "string"},
+                                },
+                                "required": ["kind", "subject_id"],
+                                "additionalProperties": False,
+                            },
+                            "reason": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400,
+                            },
+                        },
+                        "required": ["subject", "reason"],
+                        "additionalProperties": False,
+                    },
+                    {"type": "null"},
+                ],
+                "description": (
+                    "A classed companion leaves the party; its sheet and"
+                    " history are kept. Not while it is in a tracked"
+                    " encounter. Only in a Turn whose rolls array is empty."
+                    " Null otherwise."
+                ),
+            },
+            "companion_resume": {
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "properties": {
+                            "subject": {
+                                "type": "object",
+                                "properties": {
+                                    "kind": {"type": "string", "enum": ["character"]},
+                                    "subject_id": {"type": "string"},
+                                },
+                                "required": ["kind", "subject_id"],
+                                "additionalProperties": False,
+                            },
+                            "reason": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400,
+                            },
+                        },
+                        "required": ["subject", "reason"],
+                        "additionalProperties": False,
+                    },
+                    {"type": "null"},
+                ],
+                "description": (
+                    "A released classed companion of this story returns to the"
+                    " party, named by its exact sheet id (never by name): the"
+                    " same sheet, Experience Points, holdings and history."
+                    " Nothing is created or granted. Only in a Turn whose rolls"
+                    " array is empty; at most one of companion_bind,"
+                    " companion_release and companion_resume. Null otherwise."
+                ),
+            },
+            "companion_advance": {
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "properties": {
+                            "subject": {
+                                "type": "object",
+                                "properties": {
+                                    "kind": {"type": "string", "enum": ["character"]},
+                                    "subject_id": {"type": "string"},
+                                },
+                                "required": ["kind", "subject_id"],
+                                "additionalProperties": False,
+                            },
+                            "class_record_key": {"type": "string", "minLength": 1},
+                            "hit_points": {
+                                "type": "string",
+                                "enum": ["fixed", "rolled"],
+                            },
+                            "weapon_mastery": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                            },
+                            **{
+                                k: {"type": ["string", "null"]}
+                                for k in (
+                                    "subclass",
+                                    "primal_knowledge",
+                                    "relinquish",
+                                    "replacement",
+                                    "specialize",
+                                    "domain",
+                                    "fighting_style",
+                                )
+                            },
+                            "chain": {"type": "array", "items": {"type": "string"}},
+                            "forgo": {"type": "boolean"},
+                            "picks": {"type": "array", "items": {"type": "string"}},
+                            "reason": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400,
+                            },
+                        },
+                        "required": [
+                            "subject",
+                            "class_record_key",
+                            "hit_points",
+                            "reason",
+                        ],
+                        "additionalProperties": False,
+                    },
+                    {"type": "null"},
+                ],
+                "description": (
+                    "An open classed companion gains its next level in"
+                    " class_record_key, your decision: hit_points is the"
+                    " class's fixed value or its Hit Point Die (the engine"
+                    " rolls it). Only when the scene lists the companion's"
+                    " next_level for that class: give every choice it lists,"
+                    " the named fields from their options and every other"
+                    " choice's keys in picks (a feat's key, then a key from"
+                    " its then), exactly as listed. Only in a Turn whose"
+                    " rolls array is empty, and not with companion_bind,"
+                    " companion_release or companion_resume. Null otherwise."
                 ),
             },
             "specialty_recall": {
@@ -1630,6 +3027,75 @@ def parse_reaction_decisions(
     if out.keys() != by_id.keys():
         raise ValueError("a question was left unanswered")
     return out
+
+
+DECIDE_CHOICE_TOOL_NAME = "decide_companion_choice"
+#: A classed companion's own choice, which the GameMaster makes (#231 M2,
+#: party contract K-06; ADR-015b 15b-39, 15b-44 as proposed in M-2): asked
+#: in the same adjudication when the engine reaches it, after the die that
+#: raised it. The answer is one offered option id, checked against the
+#: question by :func:`parse_choice_decision`; nothing is defaulted.
+DECIDE_CHOICE_TOOL_SPEC: dict[str, Any] = {
+    "name": DECIDE_CHOICE_TOOL_NAME,
+    "description": (
+        "Make the choice in the [Companion choice] block for the classed"
+        " companion you run, as that character would, from what the story"
+        " has established: answer one option_id it offers. The engine applies"
+        " it; state no number or outcome. Call this tool exactly once."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "option_id": {"type": "string", "minLength": 1, "maxLength": 200},
+            "basis": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400,
+                "description": "Why, from the story. Never shown to the Sojourner.",
+            },
+        },
+        "required": ["option_id", "basis"],
+        "additionalProperties": False,
+    },
+}
+
+
+class ChoiceQuestion(BaseModel):
+    """A classed companion's own choice the engine reached (#231 M2): its
+    subject, the engine's prompt and the options it computed, by id."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Literal["choice"]
+    subject: dict[str, str]
+    prompt: str = Field(min_length=1)
+    options: list[dict[str, str]] = Field(min_length=1)
+
+
+def choice_question_block(question: ChoiceQuestion) -> str:
+    """The ``[Companion choice]`` block appended to the pass's own request."""
+    return (
+        "[Companion choice] A classed companion you run faces a choice the"
+        " engine has computed (its options and their effects are the"
+        " engine's):\n"
+        f"{json.dumps(question.model_dump(mode='json'), sort_keys=True)}\n"
+        "Choose now for that character. Do not ask the Sojourner."
+    )
+
+
+def parse_choice_decision(
+    tool_input: Mapping[str, Any], question: ChoiceQuestion
+) -> str:
+    """The option id the GameMaster chose; ``ValueError`` (naming no
+    GameMaster text) for anything but exactly one offered id."""
+    option = tool_input.get("option_id")
+    basis = tool_input.get("basis")
+    if not isinstance(basis, str) or not basis.strip():
+        raise ValueError("the choice names no basis")
+    offered = {o["option_id"] for o in question.options}
+    if not isinstance(option, str) or option not in offered:
+        raise ValueError("the choice is not an option the question offered")
+    return option
 
 
 __all__ = [

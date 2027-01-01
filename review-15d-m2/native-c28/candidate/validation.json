@@ -1,0 +1,54 @@
+{
+ "candidate_sha256": "8f67d58055e9d4119354b9978670e032549647ca0159316f2eb0b1fff91872f7",
+ "fact_qualifiers": 14,
+ "facts": 270,
+ "membership_counts": {
+  "existing": 23,
+  "open": 0,
+  "out": 62,
+  "partial": 1,
+  "runtime_only": 16,
+  "typed": 316
+ },
+ "membership_mutations_refused": {
+  "disposition_dropped": true,
+  "disposition_stale": true
+ },
+ "mutations_refused": {
+  "batch_dropped": true,
+  "batch_moved": true,
+  "clause_not_in_quote": true,
+  "clause_with_markup": true,
+  "deflect_range": true,
+  "fact_dropped": true,
+  "handling_swapped": true,
+  "line_shifted": true,
+  "pin_broken": true,
+  "qualifier_dropped": true,
+  "qualifier_quote_edited": true,
+  "qualifier_target_absent": true,
+  "quote_edited": true,
+  "sneak_column_value": true,
+  "table_cell_edited": true
+ },
+ "problems": [],
+ "refused_by_rederivation_only": [
+  "deflect_range",
+  "fact_dropped",
+  "qualifier_dropped",
+  "sneak_column_value"
+ ],
+ "refused_structurally": [
+  "batch_dropped",
+  "batch_moved",
+  "clause_not_in_quote",
+  "clause_with_markup",
+  "handling_swapped",
+  "line_shifted",
+  "pin_broken",
+  "qualifier_quote_edited",
+  "qualifier_target_absent",
+  "quote_edited",
+  "table_cell_edited"
+ ]
+}

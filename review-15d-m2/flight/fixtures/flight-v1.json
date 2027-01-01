@@ -1,0 +1,175 @@
+{
+  "contract": "afterworlds.flight/1",
+  "note": "Joint acceptance fixtures (#231 M2, CRD Issue 15d). Each case gives what the mapper answers (positions, steps) and what the RPG side decides. Squares use the mapper's A1 labels; every z_ft is absolute feet above the map datum (the floor at 0) and exact: a gridded step changes height by at most 5 ft, and surfaces, pit depths and landings keep their own heights. Wire revision 2 (Codex review): wall_top_ft and obstacle top_ft may be \"unknown\"; F8 losses carry what remains after the cause; intent carries dash_ft.",
+  "cases": [
+    {
+      "id": "F1-take-off-and-climb",
+      "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0},
+      "intent": {"dash_ft": 0},
+      "steps": [
+        {"from": {"square": "H8", "z_ft": 0}, "to": {"square": "H9", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []},
+        {"from": {"square": "H9", "z_ft": 5}, "to": {"square": "H10", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}
+      ],
+      "expect": {"status": "completed", "cost_ft": 10, "end": {"square": "H10", "z_ft": 10}, "landed": false,
+        "updates": [{"op": "move_token", "token_id": "hero", "route": ["H8", "H9", "H10"], "z_ft": [0, 5, 10]}]}
+    },
+    {
+      "id": "F2-straight-up-leaves-reach",
+      "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0},
+      "reactor": {"token_id": "goblin", "square": "G8", "z_ft": 0, "footprint": 1, "reach_ft": 5},
+      "path": [{"square": "H9", "z_ft": 0}, {"square": "H9", "z_ft": 5}, {"square": "H9", "z_ft": 10}],
+      "expect": {"leaves_reach_at_step": 1}
+    },
+    {
+      "id": "F3-over-a-known-pit",
+      "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0},
+      "intent": {"dash_ft": 0},
+      "steps": [
+        {"from": {"square": "C3", "z_ft": 5}, "to": {"square": "D3", "z_ft": 5}, "on_map": true, "end_char": "_", "wall_crossed": false, "corner_blocked": false, "surface_ft": -20, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": "pit_well", "occupants": []},
+        {"from": {"square": "D3", "z_ft": 5}, "to": {"square": "E3", "z_ft": 0}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}
+      ],
+      "expect": {"status": "completed", "cost_ft": 10, "end": {"square": "E3", "z_ft": 0}, "landed": true}
+    },
+    {
+      "id": "F4-landing-on-a-hidden-pit",
+      "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0},
+      "intent": {"dash_ft": 0},
+      "known_steps": [
+        {"from": {"square": "C3", "z_ft": 5}, "to": {"square": "D3", "z_ft": 0}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}
+      ],
+      "steps": [
+        {"from": {"square": "C3", "z_ft": 5}, "to": {"square": "D3", "z_ft": 0}, "on_map": true, "end_char": "_", "wall_crossed": false, "corner_blocked": false, "surface_ft": -10, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": "pit_hidden", "occupants": []}
+      ],
+      "expect": {"status": "completed", "revealed": ["pit_hidden"], "cost_ft": 5, "end": {"square": "D3", "z_ft": 0}, "landed": false, "fall_ft": null,
+        "updates": [{"op": "move_token", "token_id": "hero", "route": ["C3", "D3"], "z_ft": [5, 0]}, {"op": "set_hidden", "thing_id": "pit_hidden", "hidden": false}]}
+    },
+    {
+      "id": "F5-low-ceiling",
+      "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0},
+      "intent": {"dash_ft": 0},
+      "steps": [
+        {"from": {"square": "B2", "z_ft": 5}, "to": {"square": "B3", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "ceiling", "ceiling_ft": 10}, "obstacle": null, "pit_id": null, "occupants": []}
+      ],
+      "expect": {"status": "refused", "refused": "ceiling too low", "refused_at": {"square": "B3", "z_ft": 10}}
+    },
+    {
+      "id": "F6-unknown-headroom",
+      "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0},
+      "intent": {"dash_ft": 0},
+      "steps": [
+        {"from": {"square": "B2", "z_ft": 0}, "to": {"square": "B3", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "unknown"}, "obstacle": null, "pit_id": null, "occupants": []}
+      ],
+      "expect": {"status": "ask", "refused": "headroom not on the map", "refused_at": {"square": "B3", "z_ft": 5}}
+    },
+    {
+      "id": "F7-over-a-boulder",
+      "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0},
+      "intent": {"dash_ft": 0},
+      "steps": [
+        {"from": {"square": "E5", "z_ft": 5}, "to": {"square": "F5", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": {"feature_id": "boulder", "top_ft": 5}, "pit_id": null, "occupants": []}
+      ],
+      "expect": {"status": "completed", "cost_ft": 5, "end": {"square": "F5", "z_ft": 5}, "landed": false}
+    },
+    {
+      "id": "F7b-into-a-boulder",
+      "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0},
+      "intent": {"dash_ft": 0},
+      "steps": [
+        {"from": {"square": "E5", "z_ft": 0}, "to": {"square": "F5", "z_ft": 0}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": {"feature_id": "boulder", "top_ft": 5}, "pit_id": null, "occupants": []}
+      ],
+      "expect": {"status": "refused", "refused": "something in the way at that height", "refused_at": {"square": "F5", "z_ft": 0}}
+    },
+    {
+      "id": "F8-flight-lost-aloft",
+      "position": {"square": "H10", "z_ft": 20, "surface_ft": 0},
+      "losses": [
+        {"cause": "prone", "fly_after": 30, "hover_after": false, "expect": {"fall_ft": 20, "dice": "2d6"}},
+        {"cause": "incapacitated", "fly_after": 60, "hover_after": true, "expect": {"fall_ft": null}},
+        {"cause": "speed_0", "fly_after": 0, "hover_after": false, "expect": {"fall_ft": 20, "dice": "2d6"}},
+        {"cause": "flight_ended", "fly_after": 0, "hover_after": false, "expect": {"fall_ft": 20, "dice": "2d6"}},
+        {"note": "Draconic Flight ends while another Fly Speed (60, no hover) remains: it stays up", "cause": "flight_ended", "fly_after": 60, "hover_after": false, "expect": {"fall_ft": null}},
+        {"note": "Incapacitated ends Draconic Flight; a hovering source remains: it stays up", "cause": "incapacitated", "fly_after": 60, "hover_after": true, "expect": {"fall_ft": null}},
+        {"note": "Incapacitated ends Draconic Flight; the other source doesn't hover: it falls", "cause": "incapacitated", "fly_after": 60, "hover_after": false, "expect": {"fall_ft": 20, "dice": "2d6"}},
+        {"note": "speed 0 with a hovering source: it stays up", "cause": "speed_0", "fly_after": 0, "hover_after": true, "expect": {"fall_ft": null}}
+      ],
+      "expect_updates_after_fall": [{"op": "set_elevation", "token_id": "hero", "z_ft": null}]
+    },
+    {
+      "id": "F9-dash-in-the-air",
+      "mover": {"token_id": "hero", "fly_ft": 10, "hover": false, "footprint": 1, "spent_ft": 0},
+      "intent": {"dash_ft": 10},
+      "steps": [
+        {"from": {"square": "A1", "z_ft": 10}, "to": {"square": "B1", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []},
+        {"from": {"square": "B1", "z_ft": 10}, "to": {"square": "C1", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []},
+        {"from": {"square": "C1", "z_ft": 10}, "to": {"square": "D1", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}
+      ],
+      "expect": {"status": "completed", "cost_ft": 15, "end": {"square": "D1", "z_ft": 10}, "landed": false, "without_dash": {"status": "refused", "refused": "over the movement budget"}}
+    },
+    {
+      "id": "F10-walked-then-flew",
+      "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 20},
+      "intent": {"dash_ft": 0},
+      "steps": [
+        {"from": {"square": "A1", "z_ft": 0}, "to": {"square": "B1", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []},
+        {"from": {"square": "B1", "z_ft": 5}, "to": {"square": "C1", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []},
+        {"from": {"square": "C1", "z_ft": 10}, "to": {"square": "D1", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}
+      ],
+      "expect": {"status": "refused", "refused": "over the movement budget", "within_budget_steps": 2}
+    },
+    {
+      "id": "F11-above-and-through-a-creature",
+      "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0, "side": "party"},
+      "intent": {"dash_ft": 0},
+      "steps": [
+        {"from": {"square": "F8", "z_ft": 5}, "to": {"square": "G8", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": [{"token_id": "goblin", "side": "hostile", "z_ft": 0, "footprint": 1}]},
+        {"from": {"square": "G8", "z_ft": 5}, "to": {"square": "H8", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}
+      ],
+      "expect": {"status": "completed", "cost_ft": 10, "end": {"square": "H8", "z_ft": 5}, "landed": false,
+        "at_goblin_height": {"status": "refused", "refused": "can't move through that creature"}}
+    },
+    {
+      "id": "F13-pushed-aloft",
+      "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0},
+      "pushes": [
+        {"note": "pushed 5 ft over a pit: keeps its height, nothing falls",
+         "steps": [{"from": {"square": "C3", "z_ft": 10}, "to": {"square": "D3", "z_ft": 10}, "on_map": true, "end_char": "_", "wall_crossed": false, "corner_blocked": false, "surface_ft": -20, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": "pit_well", "occupants": []}],
+         "expect": {"end": {"square": "D3", "z_ft": 10}}},
+        {"note": "pushed into a pillar taller than its height: stops before it",
+         "steps": [{"from": {"square": "E5", "z_ft": 10}, "to": {"square": "F5", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": {"feature_id": "pillar", "top_ft": null}, "pit_id": null, "occupants": []}],
+         "expect": {"end": {"square": "E5", "z_ft": 10}}}
+      ]
+    },
+    {
+      "id": "F14-hit-aloft-and-knocked-down",
+      "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0},
+      "intent": {"dash_ft": 0},
+      "steps": [
+        {"from": {"square": "H8", "z_ft": 10}, "to": {"square": "I8", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []},
+        {"from": {"square": "I8", "z_ft": 10}, "to": {"square": "J8", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}
+      ],
+      "reactor": {"token_id": "ogre", "square": "G8", "z_ft": 0, "footprint": 1, "reach_ft": 10},
+      "expect": {"status": "completed", "cost_ft": 10, "end": {"square": "J8", "z_ft": 10}, "landed": false,
+        "leaves_reach_at_step": 1,
+        "interrupted": {"end": {"square": "I8", "z_ft": 10}, "cost_ft": 5},
+        "knocked_prone": {"fall_ft": 10, "dice": "1d6", "prone": true}}
+    },
+    {
+      "id": "F12-spoken-and-drawn-agree",
+      "start": {"square": "H8", "z_ft": 0},
+      "words": "I fly to H11, 15 feet up.",
+      "horizontal_route": ["H8", "H9", "H10", "H11"],
+      "destination_surface_ft": 0,
+      "drawn": [{"square": "H8", "z_ft": 0}, {"square": "H9", "z_ft": 5}, {"square": "H10", "z_ft": 10}, {"square": "H11", "z_ft": 15}],
+      "expect": {"path": [{"square": "H8", "z_ft": 0}, {"square": "H9", "z_ft": 5}, {"square": "H10", "z_ft": 10}, {"square": "H11", "z_ft": 15}]}
+    },
+    {"id": "F15-passing-creatures-aloft", "note": "As walking (movement._passable/_enter_cost), at the creature's height: each pass is A1-B1-C1 at 5 ft with the creature at B1.", "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0, "side": "party", "size": "medium"}, "passes": [{"who": {"token_id": "ally", "side": "party", "z_ft": 5, "footprint": 1}, "expect": {"status": "completed", "cost_ft": 10}}, {"who": {"token_id": "thug", "side": "hostile", "z_ft": 5, "footprint": 1}, "incapacitated": true, "expect": {"status": "completed", "cost_ft": 15}}, {"who": {"token_id": "corpse", "side": "hostile", "z_ft": 5, "footprint": 1}, "dead": true, "expect": {"status": "completed", "cost_ft": 15}}, {"who": {"token_id": "giant", "side": "hostile", "z_ft": 5, "footprint": 3}, "expect": {"status": "completed", "cost_ft": 15}}, {"who": {"token_id": "ogre", "side": "hostile", "z_ft": 5, "footprint": 2}, "expect": {"status": "refused", "refused": "can't move through that creature"}}, {"who": {"token_id": "imp", "side": "hostile", "z_ft": 5, "footprint": 1}, "through_footprint": 1, "expect": {"status": "completed", "cost_ft": 15}}, {"who": {"token_id": "ally", "side": "party", "z_ft": 5, "footprint": 1}, "ends_there": true, "expect": {"status": "refused", "refused": "square occupied at the end"}}, {"who": {"token_id": "corpse", "side": "hostile", "z_ft": 5, "footprint": 1}, "dead": true, "ends_there": true, "expect": {"status": "completed", "cost_ft": 10}}]},
+    {"id": "F16-stops-before-two-shared-spaces", "note": "Two allies aloft fill B1 and C1, an unseen goblin D1: the flight can end in neither ally's space, so it stops at its start.", "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0, "side": "party"}, "intent": {"dash_ft": 0}, "known_steps": [{"from": {"square": "A1", "z_ft": 5}, "to": {"square": "B1", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": [{"token_id": "ally1", "side": "party", "z_ft": 5, "footprint": 1}]}, {"from": {"square": "B1", "z_ft": 5}, "to": {"square": "C1", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": [{"token_id": "ally2", "side": "party", "z_ft": 5, "footprint": 1}]}, {"from": {"square": "C1", "z_ft": 5}, "to": {"square": "D1", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}], "steps": [{"from": {"square": "A1", "z_ft": 5}, "to": {"square": "B1", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": [{"token_id": "ally1", "side": "party", "z_ft": 5, "footprint": 1}]}, {"from": {"square": "B1", "z_ft": 5}, "to": {"square": "C1", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": [{"token_id": "ally2", "side": "party", "z_ft": 5, "footprint": 1}]}, {"from": {"square": "C1", "z_ft": 5}, "to": {"square": "D1", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": [{"token_id": "goblin", "side": "hostile", "z_ft": 5, "footprint": 1}]}], "expect": {"status": "stopped", "cost_ft": 0, "end": {"square": "A1", "z_ft": 5}, "landed": false, "revealed": ["goblin"], "stopped_by": "an unseen creature", "updates": [{"op": "set_hidden", "thing_id": "goblin", "hidden": false}]}},
+    {"id": "F17-walked-past-speed-then-dashed-into-the-air", "note": "Walked 40 of a 30 + 30 Dash; Fly 30: 30 + 30 - 40 = 20 ft left, not 30.", "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 40}, "intent": {"dash_ft": 30}, "steps": [{"from": {"square": "A1", "z_ft": 0}, "to": {"square": "B1", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}, {"from": {"square": "B1", "z_ft": 5}, "to": {"square": "C1", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}, {"from": {"square": "C1", "z_ft": 10}, "to": {"square": "D1", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}, {"from": {"square": "D1", "z_ft": 10}, "to": {"square": "E1", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}, {"from": {"square": "E1", "z_ft": 10}, "to": {"square": "F1", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}], "expect": {"status": "refused", "refused": "over the movement budget", "refused_at": {"square": "F1", "z_ft": 10}, "within_budget_steps": 4}},
+    {"id": "F18-exact-heights", "note": "A 3-ft dais is landed on at 3 ft; a 13-ft fall stays 13 ft (1d6), never rounded.", "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0}, "intent": {"dash_ft": 0}, "steps": [{"from": {"square": "A1", "z_ft": 5}, "to": {"square": "B1", "z_ft": 3}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 3, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}], "expect": {"status": "completed", "cost_ft": 5, "end": {"square": "B1", "z_ft": 3}, "landed": true}, "fall": {"z_ft": 13, "surface_ft": 0, "expect": {"fall_ft": 13, "dice": "1d6"}}},
+    {"id": "F19-hidden-beam", "note": "A beam the flier can't see, at C1: the flight stops at B1; the player hears only that something unseen was in the way.", "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0}, "intent": {"dash_ft": 0}, "known_steps": [{"from": {"square": "A1", "z_ft": 5}, "to": {"square": "B1", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}, {"from": {"square": "B1", "z_ft": 5}, "to": {"square": "C1", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}], "steps": [{"from": {"square": "A1", "z_ft": 5}, "to": {"square": "B1", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}, {"from": {"square": "B1", "z_ft": 5}, "to": {"square": "C1", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": {"feature_id": "beam_hidden", "top_ft": null}, "pit_id": null, "occupants": []}], "expect": {"status": "stopped", "cost_ft": 5, "end": {"square": "B1", "z_ft": 5}, "landed": false, "revealed": ["beam_hidden"], "stopped_by": "something unseen in the way"}},
+    {"id": "F20-unknown-top-asks", "note": "A known pillar whose top the map can't give: the GameMaster is asked; nothing is refused or guessed.", "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0}, "intent": {"dash_ft": 0}, "steps": [{"from": {"square": "A1", "z_ft": 10}, "to": {"square": "B1", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": {"feature_id": "pillar", "top_ft": "unknown"}, "pit_id": null, "occupants": []}], "expect": {"status": "ask", "refused": "how high that reaches isn't on the map"}},
+    {"id": "F21-over-a-low-wall", "note": "A wall 10 ft high between A1 and B1: crossed at 10 ft, flown over; at 5 ft, a wall.", "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0}, "intent": {"dash_ft": 0}, "steps": [{"from": {"square": "A1", "z_ft": 10}, "to": {"square": "B1", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": true, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": [], "wall_top_ft": 10}], "expect": {"status": "completed", "cost_ft": 5, "end": {"square": "B1", "z_ft": 10}, "landed": false}},
+    {"id": "I1-straight-ascent", "note": "First integration: purely vertical steps carry both elevations.", "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0}, "intent": {"dash_ft": 0}, "steps": [{"from": {"square": "H9", "z_ft": 0}, "to": {"square": "H9", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}, {"from": {"square": "H9", "z_ft": 5}, "to": {"square": "H9", "z_ft": 10}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": []}], "expect": {"status": "completed", "cost_ft": 10, "end": {"square": "H9", "z_ft": 10}, "landed": false, "updates": [{"op": "move_token", "token_id": "hero", "route": ["H9", "H9", "H9"], "z_ft": [0, 5, 10]}]}},
+    {"id": "I2-two-creatures-over-one-square", "note": "First integration: a goblin on the floor and a bat at 10 ft share G8; the flier passes between them at 5 ft and may stop there.", "mover": {"token_id": "hero", "fly_ft": 30, "hover": false, "footprint": 1, "spent_ft": 0, "side": "party"}, "intent": {"dash_ft": 0}, "steps": [{"from": {"square": "F8", "z_ft": 5}, "to": {"square": "G8", "z_ft": 5}, "on_map": true, "end_char": ".", "wall_crossed": false, "corner_blocked": false, "surface_ft": 0, "headroom": {"kind": "open"}, "obstacle": null, "pit_id": null, "occupants": [{"token_id": "goblin", "side": "hostile", "z_ft": 0, "footprint": 1}, {"token_id": "bat", "side": "hostile", "z_ft": 10, "footprint": 1}]}], "expect": {"status": "completed", "cost_ft": 5, "end": {"square": "G8", "z_ft": 5}, "landed": false}}
+  ]
+}

@@ -33,9 +33,9 @@ operations.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
-from typing import Concatenate
+from typing import Any, Concatenate
 from uuid import UUID
 
 from afterworlds.ingestion.mechanical.representation import (
@@ -266,6 +266,9 @@ class DamageTaken:
     #: The damage as rolled before a save (or Evasion) halved it; ``rolled``
     #: is then the halved amount the responses applied to (#256 review).
     rolled_before_save: int | None = None
+    #: #231 M2 gear: Oil's extra Fire damage this Fire damage set off
+    #: (:func:`_burning_oil`), already inside ``rolled`` and ``taken``.
+    burning_oil: dict[str, object] | None = None
 
     def provenance(self) -> dict[str, object]:
         out: dict[str, object] = {
@@ -288,12 +291,17 @@ class DamageTaken:
             out["undead_fortitude"] = self.fortitude
         if self.endurance is not None:
             out["relentless_endurance"] = self.endurance
+        if self.burning_oil is not None:
+            out["burning_oil"] = self.burning_oil
         return out
 
 
 def _as_character(target: TurnSubject) -> bool:
     if not isinstance(target, TurnCreature):
-        return True
+        # #231 M2 (A-33): a classed companion follows the treatment the
+        # GameMaster recorded for it at bind (``playing-the-game.md``:1215).
+        found = target.zero_hit_point_treatment
+        return True if found is None else found.as_character
     treatment = target.stored.state.zero_hit_point_treatment
     if treatment is None:
         raise _refuse(
@@ -328,6 +336,41 @@ def fixed_part(term: DamageTerm) -> int | None:
     return 0
 
 
+def extra_most(target: TurnSubject, damage_type: DamageType) -> int:
+    """The most :func:`take_damage` adds to damage of *damage_type* on
+    *target* before its responses: a Fire part sets off a coating of Oil
+    (:func:`_burning_oil`), its typed extra Fire with it. Every pre-roll
+    bound adds this (:func:`preflight`, :func:`.fiend.refuse_before`)."""
+    if damage_type is not DamageType.FIRE:
+        return 0
+    from afterworlds.pipeline.rpg import thrown
+
+    oil = thrown.oiled(target)
+    return oil[1] if oil is not None else 0
+
+
+def oil_most(target: TurnSubject, light: str | None = None) -> int:
+    """The most a coating of Oil can add to what *target* takes from a hit
+    with any Fire part, after Fire's typed response (0 when Immune; the Fire
+    part's own rounding counted, so it bounds ``m(fire + oil) - m(fire)`` for
+    any Fire part). Every pre-roll bound adds it on top of the hit's own when
+    Fire is possible (:func:`preflight`, :func:`.fiend._could_drop`)."""
+    oil = extra_most(target, DamageType.FIRE)
+    if not oil or target.index is None:
+        return 0
+    responses = damage_responses(target, DamageType.FIRE, light)
+    return max(
+        _modified(target.index, oil + k, responses)
+        - _modified(target.index, k, responses)
+        for k in (0, 1)
+    )
+
+
+def fire_possible(types: Iterable[DamageType | None]) -> bool:
+    """Whether a hit of *types* can deal Fire (``None``: chosen at use)."""
+    return any(t is None or t is DamageType.FIRE for t in types)
+
+
 def preflight(
     target: TurnSubject,
     damage_type: DamageType,
@@ -341,6 +384,7 @@ def preflight(
     retaliation: bool = False,
     creature: bool = True,
     kills_at_zero: bool = False,
+    hit_types: Iterable[DamageType | None] | None = None,
 ) -> None:
     """Every refusal :func:`take_damage` could raise for *target* and
     *damage_type*, raised now, before any die is rolled: the recorded state the
@@ -361,7 +405,9 @@ def preflight(
     *creature*: the damage is a creature's roll; ``False`` for a fall (#231
     M1), which no Reaction to a creature's damage roll can answer.
     *kills_at_zero*: the attack's own clause kills the target at 0 Hit
-    Points, whatever its zero-HP treatment."""
+    Points, whatever its zero-HP treatment. *hit_types*: every type the whole
+    hit can deal, where it has several (``None`` in it: chosen at use); by
+    default only *damage_type*."""
     familiars.no_zero_hp_path(target, "damage")
     index = target.index
     if index is None:
@@ -427,7 +473,15 @@ def preflight(
                 lambda k: k in CREATURE_DAMAGE_REACTIONS
                 and not (k == RETALIATION and (within_5_feet is False or retaliation)),
             )
-        if creature and storms_thunder(target.stored.state):
+        # #231 M2: on a creature attack's hit its own offer answers it
+        # (:func:`.species_traits.storm_plan`); every other route keeps this.
+        from afterworlds.pipeline.rpg import species_traits
+
+        if (
+            creature
+            and storms_thunder(target.stored.state)
+            and not species_traits.storm_answered(target)
+        ):
             reacting.append("character_origins.goliath/giant_ancestry")
         if attack == "ranged":
             reacting += active_items(target, REACTION_ITEMS)
@@ -448,7 +502,14 @@ def preflight(
                 f"the target's magic item {item} can change the damage of a "
                 "Ranged weapon's attack and is not executable here",
             )
-    unexecuted = [e for e in other_effects(target) if e.instance_id not in done]
+    from afterworlds.pipeline.rpg import dodge
+
+    # #231 M2: Dodge changes no damage; a drop it can't survive ends it below.
+    unexecuted = [
+        e
+        for e in other_effects(target)
+        if e.instance_id not in done and e.instance_id not in dodge.ids(target)
+    ]
     if unexecuted:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -459,8 +520,11 @@ def preflight(
     _modified(index, 1, responses)
     # This type's bound after its response. Each type the damage can deal is
     # preflighted with the whole *most*, so the largest of these bounds every
-    # mix of types (each part's response at most the largest factor).
-    taken_most = None if most is None else _modified(index, most, responses)
+    # mix of types (each part's response at most the largest factor); a
+    # coating of Oil adds its Fire after Fire's own response on every pass of
+    # a hit that can deal Fire, whichever type's response is the larger.
+    oil = oil_most(target, light) if fire_possible(hit_types or (damage_type,)) else 0
+    taken_most = None if most is None else _modified(index, most, responses) + oil
     # Split's Reaction (#231 M1): an Immunity still "subjects" it to the damage.
     split.before_damage(target, damage_type, taken_most, reaction_spent)
     if isinstance(target, TurnCharacter):
@@ -551,14 +615,29 @@ def _ends_rage[**P](
     def ending(
         target: TurnSubject, /, *args: P.args, **kwargs: P.kwargs
     ) -> DamageTaken:
-        from afterworlds.pipeline.rpg import rage
+        from afterworlds.pipeline.rpg import rage, species_traits
 
         done = resolve(target, *args, **kwargs)
         if not isinstance(target, TurnCharacter):
             return done
         offered = bool(kwargs.get("relentless", False))
         ended = rage.ended_by(target, done.effects, offered)
-        return replace(done, effects=(*done.effects, ended)) if ended else done
+        if ended:
+            done = replace(done, effects=(*done.effects, ended))
+        # #231 M2: Draconic Flight ends when its holder is Incapacitated.
+        flown = species_traits.ended_by(target, done.effects)
+        if flown:
+            done = replace(done, effects=(*done.effects, *flown))
+        from afterworlds.pipeline.rpg import channel_divinity, dodge
+
+        # #231 M2 Paladin: Divine Sense ends when its holder is Incapacitated.
+        sensed = channel_divinity.ended_by(target, done.effects)
+        if sensed:
+            done = replace(done, effects=(*done.effects, *sensed))
+
+        # #231 M2 everyday: Dodge's benefits are lost when Incapacitated.
+        dodged = dodge.ended_by(target, done.effects)
+        return replace(done, effects=(*done.effects, *dodged)) if dodged else done
 
     return ending
 
@@ -769,10 +848,56 @@ def with_undead_fortitude(
     )
 
 
+def _burning_oil[**P](
+    resolve: Callable[Concatenate[TurnSubject, P], DamageTaken],
+) -> Callable[Concatenate[TurnSubject, P], DamageTaken]:
+    """#231 M2 gear: a target covered in Oil that takes Fire damage (a Fire
+    part it takes after its responses) takes the coating's typed extra Fire
+    damage with it, as one more part of the same damage (``equipment.md``
+    Oil, :func:`.thrown.oiled`). Every fire source passes here; the extra
+    part is added once and never sets itself off again. Callers pass the
+    amount and type positionally."""
+
+    def burning(
+        target: TurnSubject, /, *args: P.args, **kwargs: P.kwargs
+    ) -> DamageTaken:
+        from afterworlds.pipeline.rpg import thrown
+
+        found = thrown.oiled(target)
+        index = target.index
+        if found is None or index is None:
+            return resolve(target, *args, **kwargs)
+        amount, kind = args[0], args[1]
+        more: Any = kwargs.get("more", ())
+        light: Any = kwargs.get("light")
+        fire = damage_responses(target, DamageType.FIRE, light)
+        for p, t in ((amount, kind), *more):
+            # take_damage's amounts are ints; P.args erases that type.
+            if not isinstance(p, int):
+                raise TypeError(f"a damage amount is an int, not {p!r}")
+            if t is DamageType.FIRE and _modified(index, max(0, p), fire) > 0:
+                break
+        else:
+            return resolve(target, *args, **kwargs)
+        effect, extra = found
+        widened: Any = {**kwargs, "more": (*more, (extra, DamageType.FIRE))}
+        done = resolve(target, *args, **widened)
+        record: dict[str, object] = {
+            "source": f"{effect.source.record_key}/{effect.source.component_key}",
+            "instance_id": effect.instance_id,
+            "extra": extra,
+            "taken": _modified(index, extra, fire),
+        }
+        return replace(done, burning_oil=record)
+
+    return burning
+
+
 @_character_before
 @_stops_rest
 @_ends_rage
 @_held_traits
+@_burning_oil
 def take_damage(
     target: TurnSubject,
     amount: int,

@@ -248,6 +248,7 @@ def test_disclosure_is_the_gamemasters_judgment_never_a_default(
             return entry
         return {**entry, "knowledge": {"known": known, "anchor": "in the story"}}
 
+    hero = uuid4()
     claim = ExperienceAwardProposal.model_validate(
         {
             "basis": "creatures",
@@ -264,7 +265,7 @@ def test_disclosure_is_the_gamemasters_judgment_never_a_default(
                 )
             ],
             "helpers": [
-                {"kind": "character", "subject_id": str(uuid4()), "contribution": "x"},
+                {"kind": "character", "subject_id": str(hero), "contribution": "x"},
                 judged(
                     {
                         "kind": "creature",
@@ -276,4 +277,47 @@ def test_disclosure_is_the_gamemasters_judgment_never_a_default(
             ],
         }
     )
-    assert encounter_rewards.disclosure(claim) == expected
+    assert encounter_rewards.disclosure(claim, hero) == expected
+
+
+def test_a_companion_helpers_part_needs_the_gamemasters_judgment() -> None:
+    """#231 M2 (A-29): only the hero's own help is exempt; a classed
+    companion's part is judged like any other helper's."""
+    hero, companion = uuid4(), uuid4()
+    known = {"known": True, "anchor": "in the story"}
+    claim = ExperienceAwardProposal.model_validate(
+        {
+            "basis": "creatures",
+            "reason": "the wolf is dead",
+            "defeated": [
+                {
+                    "kind": "creature",
+                    "subject_id": str(uuid4()),
+                    "outcome": "killed",
+                    "rationale": "slain",
+                    "knowledge": known,
+                }
+            ],
+            "helpers": [
+                {"kind": "character", "subject_id": str(hero), "contribution": "x"},
+                {
+                    "kind": "character",
+                    "subject_id": str(companion),
+                    "contribution": "y",
+                },
+            ],
+        }
+    )
+    assert encounter_rewards.disclosure(claim, hero) == "unknown"
+    assert encounter_rewards.disclosure(claim, companion) == "unknown"
+    judged = claim.model_copy(
+        update={
+            "helpers": [
+                claim.helpers[0],
+                claim.helpers[1].model_copy(
+                    update={"knowledge": claim.defeated[0].knowledge}
+                ),
+            ]
+        }
+    )
+    assert encounter_rewards.disclosure(judged, hero) == "known"

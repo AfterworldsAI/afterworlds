@@ -222,6 +222,26 @@ def _linkage(
     return contest.model_copy(update={"counterpart_instruction": frozen})
 
 
+#: The ``kind`` of a GameMaster's question that is a companion's own choice
+#: (#231 M2, K-06), not a Reaction (``caller.ReactionQuestion``).
+CHOICE = "choice"
+
+
+def gamemaster_choice(described: DecisionRequest) -> dict[str, object]:
+    """The engine's facts of a classed companion's choice, for the
+    GameMaster (``caller.ChoiceQuestion`` less its number): whose it is, what
+    is asked and the options it offers, by id. Never the Sojourner's."""
+    kind, subject_id = described.decider
+    return {
+        "kind": CHOICE,
+        "subject": {"kind": kind, "subject_id": subject_id},
+        "prompt": described.prompt,
+        "options": [
+            {"option_id": o.option_id, "label": o.label} for o in described.options
+        ],
+    }
+
+
 def build_decision(
     described: DecisionRequest,
     *,
@@ -254,6 +274,20 @@ def build_decision(
         sequence_id=sequence_id,
         step_id=ids.derived(sequence_id, f"decision-step:{base}"),
     )
+
+
+def _reproduces(
+    stored: MechanicalDecisionSnapshot, built: MechanicalDecisionSnapshot
+) -> bool:
+    """*stored* is the question *built* asks now, or that question as a
+    sequence stored it under the reroll's or Retaliation's earlier wording
+    (kept as stored)."""
+    from afterworlds.pipeline.rpg import retaliation
+
+    return (
+        rerolls.reproduces(stored.prompt, built.prompt)
+        or retaliation.reproduces(stored.prompt, built.prompt)
+    ) and stored == (built.model_copy(update={"prompt": stored.prompt}))
 
 
 @dataclass(frozen=True)
@@ -340,6 +374,10 @@ class SequenceDice:
     #: holds the provider). Elsewhere a GameMaster's question is a preflight
     #: gap: advancement calls no provider (ADR-015b 15b-20).
     gamemaster: bool = False
+    #: #231 M2 (K-06): the classed companions the GameMaster runs among the
+    #: Turn's subjects, whose choices :meth:`decide` asks the GameMaster.
+    #: Empty (a resumed sequence): such a choice fails closed.
+    gamemaster_runs: frozenset[tuple[str, str]] = frozenset()
     #: Every answer to a Reaction question, by operation (take, decline,
     #: inapplicable): its record's provenance carries them.
     answers: dict[int, list[dict[str, object]]] = field(default_factory=dict)
@@ -858,6 +896,7 @@ class SequenceDice:
             new_steps=list(self.new_steps),
             _folded=len(self.new_steps),
             gamemaster=self.gamemaster,
+            gamemaster_runs=self.gamemaster_runs,
         )
 
     def unclaimed(self, paused: bool = False) -> None:
@@ -960,6 +999,26 @@ class SequenceDice:
         )
 
     def decide(self, described: DecisionRequest) -> str:
+        if described.decider[0] == "character" and described.decider != tuple(
+            self.actor
+        ):
+            # #231 M2 (A-41, ADR-015b 15b-39): a character the Sojourner does
+            # not control is never asked of the Sojourner. ``actor`` is the
+            # sequence character, always the hero (K-04), whoever acts in
+            # the operation. A classed companion's choice is the
+            # GameMaster's, asked in this adjudication; any other
+            # character's (an unregistered sheet's) fails closed.
+            if tuple(described.decider) in self.gamemaster_runs:
+                return self.decide_gm(
+                    replace(
+                        described,
+                        question=described.question or gamemaster_choice(described),
+                    )
+                )
+            raise PreflightGapError(
+                "a choice of a character the Sojourner does not direct was "
+                "reached; it is the GameMaster's and is not executed yet"
+            )
         op, index = self._operation, self._decision
         self._decision += 1
         snapshot = build_decision(
@@ -967,7 +1026,7 @@ class SequenceDice:
         )
         done = self.decisions.get(op, [])
         if index < len(done):
-            if done[index].snapshot != snapshot:
+            if not _reproduces(done[index].snapshot, snapshot):
                 raise ActionSequenceIntegrityError(
                     "an accepted decision is not reproduced by the current state"
                 )
@@ -983,7 +1042,7 @@ class SequenceDice:
             op,
             index,
         ):
-            if accept.snapshot != snapshot:
+            if not _reproduces(accept.snapshot, snapshot):
                 raise ActionSequenceIntegrityError(
                     "the pending decision is not reproduced by the current state"
                 )
@@ -1009,7 +1068,7 @@ class SequenceDice:
         )
         done = self.decisions.get(op, [])
         if index < len(done):
-            if done[index].snapshot != snapshot:
+            if not _reproduces(done[index].snapshot, snapshot):
                 raise ActionSequenceIntegrityError(
                     "an accepted decision is not reproduced by the current state"
                 )
@@ -1027,7 +1086,7 @@ class SequenceDice:
             op,
             index,
         ):
-            if accept.snapshot != snapshot:
+            if not _reproduces(accept.snapshot, snapshot):
                 raise ActionSequenceIntegrityError(
                     "the GameMaster's answer is not to the question now asked"
                 )
@@ -1116,13 +1175,21 @@ class MoveContinuation:
     #: through the way after the route's last square, as plain data (the
     #: way, the area, the zone, the crossing square's label, passable).
     hop: dict[str, Any] | None = None
+    #: #231 M2-DSH-01: its Dash or Disengage was taken as a Bonus Action.
+    bonus_action: bool = False
     #: The surfaces the mover chose where there is more than one, as
     #: ``(square label, feet)`` (``MoveIntent.surfaces``).
     surfaces: tuple[tuple[str, int], ...] = ()
+    #: #231 M2: a flight's height at each of *travelled* (``MoveIntent.z_ft``),
+    #: as intent only; empty for a walk.
+    z_ft: tuple[int, ...] = ()
 
     def dump(self) -> dict[str, Any]:
         return {
+            # Only when set, so a continuation saved before them reads the same.
+            **({"bonus_action": True} if self.bonus_action else {}),
             **({"surfaces": [list(s) for s in self.surfaces]} if self.surfaces else {}),
+            **({"z_ft": list(self.z_ft)} if self.z_ft else {}),
             "hop": self.hop,
             "carried": list(self.carried),
             "paused_by": self.paused_by,
@@ -1148,8 +1215,16 @@ class MoveContinuation:
             paused_by=str(data.get("paused_by", "")),
             carried=_carried(data.get("carried")),
             hop=data.get("hop"),
+            bonus_action=bool(data.get("bonus_action", False)),
             surfaces=tuple((str(s), int(z)) for s, z in data.get("surfaces", ())),
+            z_ft=tuple(int(z) for z in data.get("z_ft", ())),
         )
+
+    def rest_z(self) -> tuple[int, ...] | None:
+        """A flight's heights from the pause on, aligned with
+        :meth:`remaining`'s squares (a hidden thing may have cut *travelled*
+        short of the intent), or ``None`` for a walk."""
+        return self.z_ft[self.paused_at : len(self.travelled)] if self.z_ft else None
 
     def remaining(self, stopped_by: str | None) -> tuple[tuple[str, ...], int | None]:
         """The squares still to move, from the interruption point, and the
@@ -1204,6 +1279,15 @@ class SequenceStart:
     #: Whether a hidden roll the sequence does not hold (a fall's announce
     #: Turn's own) sits beside the award, so its final view stays neutral.
     award_hidden: bool = False
+    #: #231 M2: each Retaliation way whose push couldn't be made as the Turn
+    #: paused, ``(operation index, why)`` (``grapple_moves.offer_gates``);
+    #: choosing one is refused before its die.
+    unpushable: tuple[tuple[int, str], ...] = ()
+    #: #231 M2: the fall the operations resolved before the pause caused (a
+    #: flier they leave aloft without flight), resolved with the announce
+    #: Turn and applied by its delivery checkpoint (ADR-015b 15b-50) as the
+    #: operation after the proposals; its die, if any, is among *steps*.
+    landed: ResolvedAdjudicationRecord | None = None
 
     def announcement(self) -> WriterAdjudicationView:
         """The announce Turn's Writer view: what the Sojourner is asked for,

@@ -368,11 +368,13 @@ def create_item(
     applied_poison_record_key: str | None = None,
     tool_variant: ToolVariant | None = None,
     now: str,
+    item_id: UUID | None = None,
 ) -> ItemInstance:
     """Create an item instance held by *holder*.
 
     Validated against the holder's exact current authority; *index* must be
-    that authority (it is checked, never trusted).
+    that authority (it is checked, never trusted). *item_id*: the id a Turn
+    already gave it in memory (#231 M2 ``item_grant``); a fresh one if none.
     """
     story_id = _story_of(session, holder)
     _admit(
@@ -385,10 +387,22 @@ def create_item(
         given=index,
         tool_variant=tool_variant,
     )
-    item_id = str(uuid4())
+    if charges_remaining is None and quantity == 1:
+        # #231 M2 D4: a new item with typed uses (a Healer's Kit's C28
+        # ``item_uses``, read by family name until schema 40) starts full:
+        # creation is its provenance, so its uses are never assumed later.
+        part = index.component(record_key, record_key.rsplit(".", 1)[-1])
+        uses: list[Any] = [
+            f.fact
+            for f in (part.facts if part is not None else ())
+            if getattr(type(f.fact), "FAMILY", None) == "item_uses"
+        ]
+        if len(uses) == 1:
+            charges_remaining = int(uses[0].uses)
+    new_id = str(item_id or uuid4())
     session.add(
         Dnd5eItemInstanceORM(
-            item_id=item_id,
+            item_id=new_id,
             story_id=story_id,
             record_key=record_key,
             component_key=component_key,
@@ -403,7 +417,7 @@ def create_item(
         )
     )
     session.flush()
-    row = session.get(Dnd5eItemInstanceORM, item_id)
+    row = session.get(Dnd5eItemInstanceORM, new_id)
     assert row is not None
     return _to_item(row)
 

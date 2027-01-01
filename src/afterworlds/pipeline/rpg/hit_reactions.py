@@ -12,8 +12,10 @@ out, the attack runs. Read from ``monsters-A-Z.md`` (line per entry):
   ruled out.
 * **Whirlwind of Sand**, **Reflexive Antennae**: any attack roll that hits.
 * **Redirect Attack**: an attack roll against the goblin by "a creature the
-  goblin can see", before the roll; ruled out when the goblin is Blinded or
-  the attacker Invisible (the Goblin Boss has Darkvision only). The ally it
+  goblin can see", before the roll; ruled out wherever the attack's own
+  sight says the goblin can't see the attacker (#231 M2, PR #268: Darkness
+  beyond its Darkvision, magical Darkness, Blinded, an Invisible attacker),
+  else when it is recorded Blinded or the attacker Invisible. The ally it
   needs is not recorded, so it is never ruled out on that ground.
 * **Deflect Missile (Recharge 5–6)**: a ranged attack roll's hit dealing
   Bludgeoning, Piercing or Slashing damage; ruled out once its typed
@@ -238,6 +240,7 @@ def refuse(
     subjects: Iterable[TurnSubject],
     in_range: Iterable[SubjectRef] | None,
     actor_id: UUID | None = None,
+    sees: bool | None = None,
 ) -> Answering | None:
     """Refuse, before any die, an attack roll by *attacker* on *target* that
     a creature's untyped Reaction can answer (:data:`OWN`, :data:`BYSTANDER`).
@@ -245,7 +248,10 @@ def refuse(
     *damage_types*: what its hit deals (``None``: chosen at use); *subjects*:
     every subject read for the Turn; *in_range*: the GameMaster's
     ``auras_in_range``; *actor_id*: the acting character, whose familiar's
-    choice would be theirs. A guardian named in *in_range* (Bound's 60 feet)
+    choice would be theirs; *sees*: the attack's own answer whether the
+    target sees the attacker (:func:`.vision.target_sees`), which a trigger
+    naming "a creature [it] can see" reads where given (else the recorded
+    Blinded or Invisible rules it out). A guardian named in *in_range* (Bound's 60 feet)
     is held even where a map places it beyond Protection's 5 feet: only a
     typed reach may lift a hold (the map only refuses a contradiction,
     :mod:`.aura_reach`). The target's
@@ -258,7 +264,9 @@ def refuse(
     if template is not None:
         reaction = OWN[template]
         able = _can_react(target, template, coordination)
-        if able and reaction.sees_attacker:
+        if able and reaction.sees_attacker and sees is not None:
+            able = sees
+        elif able and reaction.sees_attacker:
             able = not (
                 _has(target, ConditionKind.BLINDED)
                 or _has(attacker, ConditionKind.INVISIBLE)

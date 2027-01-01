@@ -663,6 +663,10 @@ def test_no_story_route_makes_a_second_player_character(client: TestClient) -> N
     assert callers == {
         ("create_rpg_base_sheet", "api/story_bootstrap.py"),
         ("RpgCharacterSheetBaseORM", "persistence/crud/character_sheet.py"),
+        # A classed companion's own sheet, registered ``bound`` in the same
+        # Turn (OD-M2-1): a GameMaster-run NPC, never a player character
+        # (``test_companion_bind``). Any other new writer still fails here.
+        ("create_rpg_base_sheet", "services/companions.py"),
     }
     sql = [
         p.relative_to(src).as_posix()

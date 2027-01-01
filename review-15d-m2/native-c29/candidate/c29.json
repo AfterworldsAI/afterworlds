@@ -1,0 +1,6405 @@
+{
+ "accepted_proposals": [
+  {
+   "batch": "animals",
+   "bound_by": "recorded C27's schema anchor for animals",
+   "identity": "5cd4afd2db45c3265db83b73e9b635a6d9efd82429bbb76ac4eef23d08af807b",
+   "path": ".claude-pr/m2-builder29/animals-C16-PROPOSAL.json",
+   "render_pinned_in": "review-15d-m1/native-c16/reports/c16-preview.json (rendered_proposal_sha256); recovered render on disk, Codex-verified",
+   "rendered_sha256": "c717d2ef6b1839a723330bc63aa639a53ed2ebac1a08a6bb2dcd7a83fb97dae6",
+   "schema": "5d-representation-schema-28"
+  },
+  {
+   "batch": "magic-items",
+   "bound_by": "recorded C27's schema anchor for magic-items",
+   "identity": "73da17054257643daba3ecc76579a001ccc41d165f3a5802da0bfbe921deaee8",
+   "path": "review-15d-m1/native-c24/preview/magic-items-C24-PROPOSAL.json",
+   "render_pinned_in": "review-15d-m1/native-c24/reports/c24-preview.json (rendered_proposal_sha256)",
+   "rendered_sha256": "2fb0d9cc42b8f70ddcc97a64df83c991e05cf8ebf018c4079043419968832580",
+   "schema": "5d-representation-schema-36"
+  },
+  {
+   "batch": "monsters",
+   "bound_by": "recorded C27's schema anchor for monsters",
+   "identity": "e06a5cc7b069ba3b2ec904d773ceb927540419b1a2f7403cd801ccc45d1cfb11",
+   "path": "review-15d-m1/native-c27/preview/monsters-C27-PROPOSAL.json",
+   "render_pinned_in": "review-15d-m1/native-c27/reports/c27-preview.json (rendered_proposal_sha256)",
+   "rendered_sha256": "d26257da94534fbe1a628dde78dcc8c115e2829d84b0b466819cf11568f5a0fb",
+   "schema": "5d-representation-schema-39"
+  },
+  {
+   "batch": "spell-descriptions",
+   "bound_by": "recorded C27's schema anchor for spell-descriptions",
+   "identity": "421092fa93310355f95d459385d6840fe64fde5613d4a6d7dc19e237cbb08a3a",
+   "path": ".claude-pr/m2-builder29/spell-descriptions-C16-PROPOSAL.json",
+   "render_pinned_in": "review-15d-m1/native-c16/reports/c16-preview.json (rendered_proposal_sha256); recovered render on disk, Codex-verified",
+   "rendered_sha256": "3f1876b71e57751e3584a2edcd4ccd92c18ab309635b532f4384f9b09bac1a0d",
+   "schema": "5d-representation-schema-28"
+  }
+ ],
+ "accepted_proposals_how": "Each touched batch's accepted render at its recorded C27 anchor: monsters (C27), magic-items (C24), animals and spell-descriptions (C16, recovered) on disk, each sha-checked against its pinned render.",
+ "anchored_successor_sha256": "344bb8a83546b4188e4e5997194f46b738f96b30251927c3125a8213ae15aca6",
+ "base_note": "Recorded C28 (--base/--base-sha); every check reran on it.",
+ "baseline": {
+  "oracle": "srd-5-2-1-corpus-8781d4e0-a3b-c28.json",
+  "release_version": "5.2.1-corpus.8781d4e0-a3b",
+  "schema": "5d-representation-schema-40",
+  "successor": "C28"
+ },
+ "batch_anchors": {
+  "animals": {
+   "proposal_identity": "5cd4afd2db45c3265db83b73e9b635a6d9efd82429bbb76ac4eef23d08af807b",
+   "schema_version": "5d-representation-schema-28"
+  },
+  "magic-items": {
+   "proposal_identity": "73da17054257643daba3ecc76579a001ccc41d165f3a5802da0bfbe921deaee8",
+   "schema_version": "5d-representation-schema-36"
+  },
+  "monsters": {
+   "proposal_identity": "e06a5cc7b069ba3b2ec904d773ceb927540419b1a2f7403cd801ccc45d1cfb11",
+   "schema_version": "5d-representation-schema-39"
+  },
+  "spell-descriptions": {
+   "proposal_identity": "421092fa93310355f95d459385d6840fe64fde5613d4a6d7dc19e237cbb08a3a",
+   "schema_version": "5d-representation-schema-28"
+  }
+ },
+ "batches": {
+  "animals": [
+   "animals.badger/badger",
+   "animals.bat/bat",
+   "animals.black_bear/black_bear",
+   "animals.brown_bear/brown_bear",
+   "animals.camel/camel",
+   "animals.cat/cat",
+   "animals.constrictor_snake/constrictor_snake",
+   "animals.crab/crab",
+   "animals.deer/deer",
+   "animals.dire_wolf/dire_wolf",
+   "animals.elk/elk",
+   "animals.flying_snake/flying_snake",
+   "animals.frog/frog",
+   "animals.giant_badger/giant_badger",
+   "animals.giant_bat/giant_bat",
+   "animals.giant_centipede/giant_centipede",
+   "animals.giant_constrictor_snake/giant_constrictor_snake",
+   "animals.giant_crab/giant_crab",
+   "animals.giant_elk/giant_elk",
+   "animals.giant_fire_beetle/giant_fire_beetle",
+   "animals.giant_frog/giant_frog",
+   "animals.giant_goat/giant_goat",
+   "animals.giant_hyena/giant_hyena",
+   "animals.giant_lizard/giant_lizard",
+   "animals.giant_octopus/giant_octopus",
+   "animals.giant_owl/giant_owl",
+   "animals.giant_rat/giant_rat",
+   "animals.giant_scorpion/giant_scorpion",
+   "animals.giant_shark/giant_shark",
+   "animals.giant_spider/giant_spider",
+   "animals.giant_toad/giant_toad",
+   "animals.giant_venomous_snake/giant_venomous_snake",
+   "animals.giant_vulture/giant_vulture",
+   "animals.giant_weasel/giant_weasel",
+   "animals.giant_wolf_spider/giant_wolf_spider",
+   "animals.goat/goat",
+   "animals.hunter_shark/hunter_shark",
+   "animals.hyena/hyena",
+   "animals.jackal/jackal",
+   "animals.killer_whale/killer_whale",
+   "animals.lion/lion",
+   "animals.lizard/lizard",
+   "animals.mastiff/mastiff",
+   "animals.octopus/octopus",
+   "animals.owl/owl",
+   "animals.panther/panther",
+   "animals.piranha/piranha",
+   "animals.polar_bear/polar_bear",
+   "animals.rat/rat",
+   "animals.reef_shark/reef_shark",
+   "animals.saber_toothed_tiger/saber_toothed_tiger",
+   "animals.scorpion/scorpion",
+   "animals.spider/spider",
+   "animals.swarm_of_bats/swarm_of_bats",
+   "animals.swarm_of_insects/swarm_of_insects",
+   "animals.swarm_of_piranhas/swarm_of_piranhas",
+   "animals.swarm_of_rats/swarm_of_rats",
+   "animals.swarm_of_venomous_snakes/swarm_of_venomous_snakes",
+   "animals.tiger/tiger",
+   "animals.venomous_snake/venomous_snake",
+   "animals.weasel/weasel",
+   "animals.wolf/wolf"
+  ],
+  "magic-items": [
+   "magic_items.figurine_of_wondrous_power.giant_fly/giant_fly",
+   "magic_items.mysterious_deck.avatar_of_death/avatar_of_death"
+  ],
+  "monsters": [
+   "monsters.aboleth.aboleth/aboleth",
+   "monsters.air_elemental.air_elemental/air_elemental",
+   "monsters.animated_objects.animated_armor/animated_armor",
+   "monsters.animated_objects.animated_flying_sword/animated_flying_sword",
+   "monsters.animated_objects.animated_rug_of_smothering/animated_rug_of_smothering",
+   "monsters.ankheg.ankheg/ankheg",
+   "monsters.balor.balor/balor",
+   "monsters.barbed_devil.barbed_devil/barbed_devil",
+   "monsters.basilisk.basilisk/basilisk",
+   "monsters.bearded_devil.bearded_devil/bearded_devil",
+   "monsters.behir.behir/behir",
+   "monsters.black_dragons.adult_black_dragon/adult_black_dragon",
+   "monsters.black_dragons.ancient_black_dragon/ancient_black_dragon",
+   "monsters.black_dragons.black_dragon_wyrmling/black_dragon_wyrmling",
+   "monsters.black_dragons.young_black_dragon/young_black_dragon",
+   "monsters.black_pudding.black_pudding/black_pudding",
+   "monsters.blink_dog.blink_dog/blink_dog",
+   "monsters.blue_dragons.adult_blue_dragon/adult_blue_dragon",
+   "monsters.blue_dragons.ancient_blue_dragon/ancient_blue_dragon",
+   "monsters.blue_dragons.blue_dragon_wyrmling/blue_dragon_wyrmling",
+   "monsters.blue_dragons.young_blue_dragon/young_blue_dragon",
+   "monsters.bone_devil.bone_devil/bone_devil",
+   "monsters.brass_dragons.adult_brass_dragon/adult_brass_dragon",
+   "monsters.brass_dragons.ancient_brass_dragon/ancient_brass_dragon",
+   "monsters.brass_dragons.brass_dragon_wyrmling/brass_dragon_wyrmling",
+   "monsters.brass_dragons.young_brass_dragon/young_brass_dragon",
+   "monsters.bronze_dragons.adult_bronze_dragon/adult_bronze_dragon",
+   "monsters.bronze_dragons.ancient_bronze_dragon/ancient_bronze_dragon",
+   "monsters.bronze_dragons.bronze_dragon_wyrmling/bronze_dragon_wyrmling",
+   "monsters.bronze_dragons.young_bronze_dragon/young_bronze_dragon",
+   "monsters.bugbears.bugbear_stalker/bugbear_stalker",
+   "monsters.bugbears.bugbear_warrior/bugbear_warrior",
+   "monsters.bulette.bulette/bulette",
+   "monsters.chain_devil.chain_devil/chain_devil",
+   "monsters.chimera.chimera/chimera",
+   "monsters.chuul.chuul/chuul",
+   "monsters.clay_golem.clay_golem/clay_golem",
+   "monsters.cloaker.cloaker/cloaker",
+   "monsters.cockatrice.cockatrice/cockatrice",
+   "monsters.copper_dragons.adult_copper_dragon/adult_copper_dragon",
+   "monsters.copper_dragons.ancient_copper_dragon/ancient_copper_dragon",
+   "monsters.copper_dragons.copper_dragon_wyrmling/copper_dragon_wyrmling",
+   "monsters.copper_dragons.young_copper_dragon/young_copper_dragon",
+   "monsters.couatl.couatl/couatl",
+   "monsters.crawling_claw.swarm_of_crawling_claws/swarm_of_crawling_claws",
+   "monsters.darkmantle.darkmantle/darkmantle",
+   "monsters.death_dog.death_dog/death_dog",
+   "monsters.deva.deva/deva",
+   "monsters.djinni.djinni/djinni",
+   "monsters.doppelganger.doppelganger/doppelganger",
+   "monsters.dragon_turtle.dragon_turtle/dragon_turtle",
+   "monsters.dretch.dretch/dretch",
+   "monsters.drider.drider/drider",
+   "monsters.dryad.dryad/dryad",
+   "monsters.earth_elemental.earth_elemental/earth_elemental",
+   "monsters.efreeti.efreeti/efreeti",
+   "monsters.erinyes.erinyes/erinyes",
+   "monsters.ettercap.ettercap/ettercap",
+   "monsters.ettin.ettin/ettin",
+   "monsters.fire_elemental.fire_elemental/fire_elemental",
+   "monsters.flesh_golem.flesh_golem/flesh_golem",
+   "monsters.fungi.shrieker_fungus/shrieker_fungus",
+   "monsters.fungi.violet_fungus/violet_fungus",
+   "monsters.gargoyle.gargoyle/gargoyle",
+   "monsters.gelatinous_cube.gelatinous_cube/gelatinous_cube",
+   "monsters.ghast.ghast/ghast",
+   "monsters.ghost.ghost/ghost",
+   "monsters.ghoul.ghoul/ghoul",
+   "monsters.gibbering_mouther.gibbering_mouther/gibbering_mouther",
+   "monsters.glabrezu.glabrezu/glabrezu",
+   "monsters.gnoll.gnoll_warrior/gnoll_warrior",
+   "monsters.goblins.goblin_boss/goblin_boss",
+   "monsters.goblins.goblin_minion/goblin_minion",
+   "monsters.goblins.goblin_warrior/goblin_warrior",
+   "monsters.gold_dragons.adult_gold_dragon/adult_gold_dragon",
+   "monsters.gold_dragons.ancient_gold_dragon/ancient_gold_dragon",
+   "monsters.gold_dragons.gold_dragon_wyrmling/gold_dragon_wyrmling",
+   "monsters.gold_dragons.young_gold_dragon/young_gold_dragon",
+   "monsters.gorgon.gorgon/gorgon",
+   "monsters.gray_ooze.gray_ooze/gray_ooze",
+   "monsters.green_dragons.adult_green_dragon/adult_green_dragon",
+   "monsters.green_dragons.ancient_green_dragon/ancient_green_dragon",
+   "monsters.green_dragons.green_dragon_wyrmling/green_dragon_wyrmling",
+   "monsters.green_dragons.young_green_dragon/young_green_dragon",
+   "monsters.green_hag.green_hag/green_hag",
+   "monsters.grick.grick/grick",
+   "monsters.griffon.griffon/griffon",
+   "monsters.grimlock.grimlock/grimlock",
+   "monsters.guardian_naga.guardian_naga/guardian_naga",
+   "monsters.half_dragon.half_dragon/half_dragon",
+   "monsters.hell_hound.hell_hound/hell_hound",
+   "monsters.hezrou.hezrou/hezrou",
+   "monsters.hobgoblins.hobgoblin_captain/hobgoblin_captain",
+   "monsters.hobgoblins.hobgoblin_warrior/hobgoblin_warrior",
+   "monsters.homunculus.homunculus/homunculus",
+   "monsters.horned_devil.horned_devil/horned_devil",
+   "monsters.hydra.hydra/hydra",
+   "monsters.ice_devil.ice_devil/ice_devil",
+   "monsters.imp.imp/imp",
+   "monsters.incubus.incubus/incubus",
+   "monsters.invisible_stalker.invisible_stalker/invisible_stalker",
+   "monsters.iron_golem.iron_golem/iron_golem",
+   "monsters.kobold.kobold_warrior/kobold_warrior",
+   "monsters.kraken.kraken/kraken",
+   "monsters.lamia.lamia/lamia",
+   "monsters.lemure.lemure/lemure",
+   "monsters.lich.lich/lich",
+   "monsters.magmin.magmin/magmin",
+   "monsters.manticore.manticore/manticore",
+   "monsters.marilith.marilith/marilith",
+   "monsters.medusa.medusa/medusa",
+   "monsters.mephits.dust_mephit/dust_mephit",
+   "monsters.mephits.ice_mephit/ice_mephit",
+   "monsters.mephits.magma_mephit/magma_mephit",
+   "monsters.mephits.steam_mephit/steam_mephit",
+   "monsters.merrow.merrow/merrow",
+   "monsters.mimic.mimic/mimic",
+   "monsters.minotaur_of_baphomet.minotaur_of_baphomet/minotaur_of_baphomet",
+   "monsters.mummies.mummy/mummy",
+   "monsters.mummies.mummy_lord/mummy_lord",
+   "monsters.nalfeshnee.nalfeshnee/nalfeshnee",
+   "monsters.night_hag.night_hag/night_hag",
+   "monsters.ochre_jelly.ochre_jelly/ochre_jelly",
+   "monsters.ogre.ogre/ogre",
+   "monsters.oni.oni/oni",
+   "monsters.otyugh.otyugh/otyugh",
+   "monsters.owlbear.owlbear/owlbear",
+   "monsters.phase_spider.phase_spider/phase_spider",
+   "monsters.pit_fiend.pit_fiend/pit_fiend",
+   "monsters.planetar.planetar/planetar",
+   "monsters.pseudodragon.pseudodragon/pseudodragon",
+   "monsters.purple_worm.purple_worm/purple_worm",
+   "monsters.quasit.quasit/quasit",
+   "monsters.rakshasa.rakshasa/rakshasa",
+   "monsters.red_dragons.adult_red_dragon/adult_red_dragon",
+   "monsters.red_dragons.ancient_red_dragon/ancient_red_dragon",
+   "monsters.red_dragons.red_dragon_wyrmling/red_dragon_wyrmling",
+   "monsters.red_dragons.young_red_dragon/young_red_dragon",
+   "monsters.remorhaz.remorhaz/remorhaz",
+   "monsters.roper.roper/roper",
+   "monsters.rust_monster.rust_monster/rust_monster",
+   "monsters.sahuagin.sahuagin_warrior/sahuagin_warrior",
+   "monsters.salamander.salamander/salamander",
+   "monsters.sea_hag.sea_hag/sea_hag",
+   "monsters.shadow.shadow/shadow",
+   "monsters.shambling_mound.shambling_mound/shambling_mound",
+   "monsters.shield_guardian.shield_guardian/shield_guardian",
+   "monsters.silver_dragons.adult_silver_dragon/adult_silver_dragon",
+   "monsters.silver_dragons.ancient_silver_dragon/ancient_silver_dragon",
+   "monsters.silver_dragons.silver_dragon_wyrmling/silver_dragon_wyrmling",
+   "monsters.silver_dragons.young_silver_dragon/young_silver_dragon",
+   "monsters.skeletons.minotaur_skeleton/minotaur_skeleton",
+   "monsters.skeletons.skeleton/skeleton",
+   "monsters.skeletons.warhorse_skeleton/warhorse_skeleton",
+   "monsters.solar.solar/solar",
+   "monsters.specter.specter/specter",
+   "monsters.sphinxes.sphinx_of_lore/sphinx_of_lore",
+   "monsters.sphinxes.sphinx_of_valor/sphinx_of_valor",
+   "monsters.sphinxes.sphinx_of_wonder/sphinx_of_wonder",
+   "monsters.spirit_naga.spirit_naga/spirit_naga",
+   "monsters.stirge.stirge/stirge",
+   "monsters.stone_giant.stone_giant/stone_giant",
+   "monsters.stone_golem.stone_golem/stone_golem",
+   "monsters.storm_giant.storm_giant/storm_giant",
+   "monsters.succubus.succubus/succubus",
+   "monsters.tarrasque.tarrasque/tarrasque",
+   "monsters.troll.troll/troll",
+   "monsters.troll.troll_limb/troll_limb",
+   "monsters.unicorn.unicorn/unicorn",
+   "monsters.vampires.vampire/vampire",
+   "monsters.vampires.vampire_familiar/vampire_familiar",
+   "monsters.vampires.vampire_spawn/vampire_spawn",
+   "monsters.vrock.vrock/vrock",
+   "monsters.water_elemental.water_elemental/water_elemental",
+   "monsters.werebear.werebear/werebear",
+   "monsters.wererat.wererat/wererat",
+   "monsters.weretiger.weretiger/weretiger",
+   "monsters.werewolf.werewolf/werewolf",
+   "monsters.white_dragons.adult_white_dragon/adult_white_dragon",
+   "monsters.white_dragons.ancient_white_dragon/ancient_white_dragon",
+   "monsters.white_dragons.white_dragon_wyrmling/white_dragon_wyrmling",
+   "monsters.white_dragons.young_white_dragon/young_white_dragon",
+   "monsters.wight.wight/wight",
+   "monsters.will_o_wisp.will_o_wisp/will_o_wisp",
+   "monsters.worg.worg/worg",
+   "monsters.wraith.wraith/wraith",
+   "monsters.wyvern.wyvern/wyvern",
+   "monsters.xorn.xorn/xorn",
+   "monsters.zombies.ogre_zombie/ogre_zombie",
+   "monsters.zombies.zombie/zombie"
+  ],
+  "spell-descriptions": [
+   "spells.animate_objects.animated_object/animated_object",
+   "spells.giant_insect.giant_insect/giant_insect",
+   "spells.summon_dragon.draconic_spirit/draconic_spirit"
+  ]
+ },
+ "candidate_id": "15d-C29-m2-printed-creature-senses-increment-1",
+ "component_applicability": [],
+ "counts": {
+  "by_sense": {
+   "blindsight": 82,
+   "darkvision": 204,
+   "tremorsense": 6,
+   "truesight": 17
+  },
+  "components": 257,
+  "grant_phrases_in_srd": 257,
+  "grants": 309,
+  "passive_only_lines": 79,
+  "senses_lines": 336,
+  "unimpeded_by_magical_darkness": [
+   "monsters-A-Z.md:1155",
+   "monsters-A-Z.md:1317",
+   "monsters-A-Z.md:2414",
+   "monsters-A-Z.md:3529",
+   "monsters-A-Z.md:9668",
+   "monsters-A-Z.md:9922",
+   "monsters-A-Z.md:10605"
+  ]
+ },
+ "determinations": {},
+ "dry_run_base": false,
+ "fact_qualifiers": [],
+ "facts": [
+  {
+   "component_key": "badger",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.badger",
+   "source": {
+    "clause": "Darkvision 30 ft.",
+    "file": "animals.md",
+    "line": 422,
+    "quote": "**Senses** Darkvision 30 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "bat",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.bat",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "animals.md",
+    "line": 489,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "black_bear",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.black_bear",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 557,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "brown_bear",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.brown_bear",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 774,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "camel",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.camel",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 845,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "cat",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.cat",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 913,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "constrictor_snake",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.constrictor_snake",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "animals.md",
+    "line": 987,
+    "quote": "**Senses** Blindsight 10 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "crab",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.crab",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "animals.md",
+    "line": 1057,
+    "quote": "**Senses** Blindsight 30 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "deer",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.deer",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 1205,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "dire_wolf",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.dire_wolf",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 1279,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "elk",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.elk",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 1563,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "flying_snake",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.flying_snake",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "animals.md",
+    "line": 1630,
+    "quote": "**Senses** Blindsight 10 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "frog",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.frog",
+   "source": {
+    "clause": "Darkvision 30 ft.",
+    "file": "animals.md",
+    "line": 1704,
+    "quote": "**Senses** Darkvision 30 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "giant_badger",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_badger",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 1859,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "giant_bat",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.giant_bat",
+   "source": {
+    "clause": "Blindsight 120 ft.",
+    "file": "animals.md",
+    "line": 1926,
+    "quote": "**Senses** Blindsight 120 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "giant_centipede",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.giant_centipede",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "animals.md",
+    "line": 2066,
+    "quote": "**Senses** Blindsight 30 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "giant_constrictor_snake",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.giant_constrictor_snake",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "animals.md",
+    "line": 2134,
+    "quote": "**Senses** Blindsight 10 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "giant_crab",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.giant_crab",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "animals.md",
+    "line": 2206,
+    "quote": "**Senses** Blindsight 30 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "giant_elk",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 90,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_elk",
+   "source": {
+    "clause": "Darkvision 90 ft.",
+    "file": "animals.md",
+    "line": 2430,
+    "quote": "**Senses** Darkvision 90 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "giant_fire_beetle",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.giant_fire_beetle",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "animals.md",
+    "line": 2498,
+    "quote": "**Senses** Blindsight 30 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "giant_frog",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_frog",
+   "source": {
+    "clause": "Darkvision 30 ft.",
+    "file": "animals.md",
+    "line": 2572,
+    "quote": "**Senses** Darkvision 30 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "giant_goat",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_goat",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 2651,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "giant_hyena",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_hyena",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 2719,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "giant_lizard",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_lizard",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 2792,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "giant_octopus",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_octopus",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 2866,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "giant_owl",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_owl",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "animals.md",
+    "line": 2947,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "giant_rat",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_rat",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 3025,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "giant_scorpion",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.giant_scorpion",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "animals.md",
+    "line": 3098,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "giant_shark",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.giant_shark",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "animals.md",
+    "line": 3249,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "giant_spider",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_spider",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 3325,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "giant_toad",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_toad",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 3402,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "giant_venomous_snake",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.giant_venomous_snake",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "animals.md",
+    "line": 3481,
+    "quote": "**Senses** Blindsight 10 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "giant_vulture",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_vulture",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 3550,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "giant_weasel",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_weasel",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 3697,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "giant_wolf_spider",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.giant_wolf_spider",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "animals.md",
+    "line": 3765,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "giant_wolf_spider",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.giant_wolf_spider",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 3765,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "goat",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.goat",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 3839,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "hunter_shark",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.hunter_shark",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "animals.md",
+    "line": 4051,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "hyena",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.hyena",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 4125,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "jackal",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 90,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.jackal",
+   "source": {
+    "clause": "Darkvision 90 ft.",
+    "file": "animals.md",
+    "line": 4199,
+    "quote": "**Senses** Darkvision 90 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "killer_whale",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.killer_whale",
+   "source": {
+    "clause": "Blindsight 120 ft.",
+    "file": "animals.md",
+    "line": 4267,
+    "quote": "**Senses** Blindsight 120 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "lion",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.lion",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 4341,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "lizard",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.lizard",
+   "source": {
+    "clause": "Darkvision 30 ft.",
+    "file": "animals.md",
+    "line": 4420,
+    "quote": "**Senses** Darkvision 30 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "mastiff",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.mastiff",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 4569,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "octopus",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.octopus",
+   "source": {
+    "clause": "Darkvision 30 ft.",
+    "file": "animals.md",
+    "line": 4710,
+    "quote": "**Senses** Darkvision 30 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "owl",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.owl",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "animals.md",
+    "line": 4792,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "panther",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.panther",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 4866,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "piranha",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.piranha",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 4939,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "polar_bear",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.polar_bear",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 5088,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "rat",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.rat",
+   "source": {
+    "clause": "Darkvision 30 ft.",
+    "file": "animals.md",
+    "line": 5299,
+    "quote": "**Senses** Darkvision 30 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "reef_shark",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.reef_shark",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "animals.md",
+    "line": 5447,
+    "quote": "**Senses** Blindsight 30 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "saber_toothed_tiger",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.saber_toothed_tiger",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 5657,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "scorpion",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.scorpion",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "animals.md",
+    "line": 5738,
+    "quote": "**Senses** Blindsight 10 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "spider",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.spider",
+   "source": {
+    "clause": "Darkvision 30 ft.",
+    "file": "animals.md",
+    "line": 5880,
+    "quote": "**Senses** Darkvision 30 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "swarm_of_bats",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.swarm_of_bats",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "animals.md",
+    "line": 5957,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "swarm_of_insects",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.swarm_of_insects",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "animals.md",
+    "line": 6032,
+    "quote": "**Senses** Blindsight 30 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "swarm_of_piranhas",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.swarm_of_piranhas",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 6109,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "swarm_of_rats",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.swarm_of_rats",
+   "source": {
+    "clause": "Darkvision 30 ft.",
+    "file": "animals.md",
+    "line": 6186,
+    "quote": "**Senses** Darkvision 30 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "swarm_of_venomous_snakes",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.swarm_of_venomous_snakes",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "animals.md",
+    "line": 6339,
+    "quote": "**Senses** Blindsight 10 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "tiger",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.tiger",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 6413,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "venomous_snake",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "animals.venomous_snake",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "animals.md",
+    "line": 6627,
+    "quote": "**Senses** Blindsight 10 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "weasel",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.weasel",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 6836,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "wolf",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "animals.wolf",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "animals.md",
+    "line": 6904,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "aboleth",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.aboleth.aboleth",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 63,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 20<br>"
+   }
+  },
+  {
+   "component_key": "air_elemental",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.air_elemental.air_elemental",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 167,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "animated_armor",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.animated_objects.animated_armor",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 247,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 6<br>"
+   }
+  },
+  {
+   "component_key": "animated_flying_sword",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.animated_objects.animated_flying_sword",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 317,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 7<br>"
+   }
+  },
+  {
+   "component_key": "animated_rug_of_smothering",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.animated_objects.animated_rug_of_smothering",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 385,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 6<br>"
+   }
+  },
+  {
+   "component_key": "ankheg",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.ankheg.ankheg",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 455,
+    "quote": "**Senses** Darkvision 60 ft., Tremorsense 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "ankheg",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "tremorsense"
+   },
+   "record_key": "monsters.ankheg.ankheg",
+   "source": {
+    "clause": "Tremorsense 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 455,
+    "quote": "**Senses** Darkvision 60 ft., Tremorsense 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "balor",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.balor.balor",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 910,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 19<br>"
+   }
+  },
+  {
+   "component_key": "barbed_devil",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision",
+    "unimpeded_by_magical_darkness": true
+   },
+   "record_key": "monsters.barbed_devil.barbed_devil",
+   "source": {
+    "clause": "Darkvision 120 ft. (unimpeded by magical Darkness)",
+    "file": "monsters-A-Z.md",
+    "line": 1155,
+    "quote": "**Senses** Darkvision 120 ft. (unimpeded by magical Darkness); Passive Perception 18<br>"
+   }
+  },
+  {
+   "component_key": "basilisk",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.basilisk.basilisk",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 1240,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "bearded_devil",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision",
+    "unimpeded_by_magical_darkness": true
+   },
+   "record_key": "monsters.bearded_devil.bearded_devil",
+   "source": {
+    "clause": "Darkvision 120 ft. (unimpeded by magical Darkness)",
+    "file": "monsters-A-Z.md",
+    "line": 1317,
+    "quote": "**Senses** Darkvision 120 ft. (unimpeded by magical Darkness); Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "behir",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 90,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.behir.behir",
+   "source": {
+    "clause": "Darkvision 90 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 1398,
+    "quote": "**Senses** Darkvision 90 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "black_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.black_dragons.black_dragon_wyrmling",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 1558,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "black_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.black_dragons.black_dragon_wyrmling",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 1558,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "young_black_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.black_dragons.young_black_dragon",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 1637,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "young_black_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.black_dragons.young_black_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 1637,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "adult_black_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.black_dragons.adult_black_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 1716,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 21<br>"
+   }
+  },
+  {
+   "component_key": "adult_black_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.black_dragons.adult_black_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 1716,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 21<br>"
+   }
+  },
+  {
+   "component_key": "ancient_black_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.black_dragons.ancient_black_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 1813,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 26<br>"
+   }
+  },
+  {
+   "component_key": "ancient_black_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.black_dragons.ancient_black_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 1813,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 26<br>"
+   }
+  },
+  {
+   "component_key": "black_pudding",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.black_pudding.black_pudding",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 1911,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "blink_dog",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.blink_dog.blink_dog",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 1998,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "blue_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.blue_dragons.blue_dragon_wyrmling",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2075,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "blue_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.blue_dragons.blue_dragon_wyrmling",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2075,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "young_blue_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.blue_dragons.young_blue_dragon",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2148,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 19<br>"
+   }
+  },
+  {
+   "component_key": "young_blue_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.blue_dragons.young_blue_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2148,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 19<br>"
+   }
+  },
+  {
+   "component_key": "adult_blue_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.blue_dragons.adult_blue_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2221,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 22<br>"
+   }
+  },
+  {
+   "component_key": "adult_blue_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.blue_dragons.adult_blue_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2221,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 22<br>"
+   }
+  },
+  {
+   "component_key": "ancient_blue_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.blue_dragons.ancient_blue_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2316,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 27<br>"
+   }
+  },
+  {
+   "component_key": "ancient_blue_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.blue_dragons.ancient_blue_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2316,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 27<br>"
+   }
+  },
+  {
+   "component_key": "bone_devil",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision",
+    "unimpeded_by_magical_darkness": true
+   },
+   "record_key": "monsters.bone_devil.bone_devil",
+   "source": {
+    "clause": "Darkvision 120 ft. (unimpeded by magical Darkness)",
+    "file": "monsters-A-Z.md",
+    "line": 2414,
+    "quote": "**Senses** Darkvision 120 ft. (unimpeded by magical Darkness); Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "brass_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.brass_dragons.brass_dragon_wyrmling",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2497,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "brass_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.brass_dragons.brass_dragon_wyrmling",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2497,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "young_brass_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.brass_dragons.young_brass_dragon",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2570,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "young_brass_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.brass_dragons.young_brass_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2570,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "adult_brass_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.brass_dragons.adult_brass_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2645,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 21<br>"
+   }
+  },
+  {
+   "component_key": "adult_brass_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.brass_dragons.adult_brass_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2645,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 21<br>"
+   }
+  },
+  {
+   "component_key": "ancient_brass_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.brass_dragons.ancient_brass_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2742,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 24<br>"
+   }
+  },
+  {
+   "component_key": "ancient_brass_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.brass_dragons.ancient_brass_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2742,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 24<br>"
+   }
+  },
+  {
+   "component_key": "bronze_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.bronze_dragons.bronze_dragon_wyrmling",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2841,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "bronze_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.bronze_dragons.bronze_dragon_wyrmling",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2841,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "young_bronze_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.bronze_dragons.young_bronze_dragon",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2922,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 17<br>"
+   }
+  },
+  {
+   "component_key": "young_bronze_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.bronze_dragons.young_bronze_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 2922,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 17<br>"
+   }
+  },
+  {
+   "component_key": "adult_bronze_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.bronze_dragons.adult_bronze_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 3003,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 22<br>"
+   }
+  },
+  {
+   "component_key": "adult_bronze_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.bronze_dragons.adult_bronze_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 3003,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 22<br>"
+   }
+  },
+  {
+   "component_key": "ancient_bronze_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.bronze_dragons.ancient_bronze_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 3103,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 27<br>"
+   }
+  },
+  {
+   "component_key": "ancient_bronze_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.bronze_dragons.ancient_bronze_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 3103,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 27<br>"
+   }
+  },
+  {
+   "component_key": "bugbear_stalker",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.bugbears.bugbear_stalker",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 3204,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "bugbear_warrior",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.bugbears.bugbear_warrior",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 3289,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "bulette",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.bulette.bulette",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 3367,
+    "quote": "**Senses** Darkvision 60 ft., Tremorsense 120 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "bulette",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "tremorsense"
+   },
+   "record_key": "monsters.bulette.bulette",
+   "source": {
+    "clause": "Tremorsense 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 3367,
+    "quote": "**Senses** Darkvision 60 ft., Tremorsense 120 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "chain_devil",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision",
+    "unimpeded_by_magical_darkness": true
+   },
+   "record_key": "monsters.chain_devil.chain_devil",
+   "source": {
+    "clause": "Darkvision 120 ft. (unimpeded by magical Darkness)",
+    "file": "monsters-A-Z.md",
+    "line": 3529,
+    "quote": "**Senses** Darkvision 120 ft. (unimpeded by magical Darkness); Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "chimera",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.chimera.chimera",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 3617,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 18<br>"
+   }
+  },
+  {
+   "component_key": "chuul",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.chuul.chuul",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 3696,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "clay_golem",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.clay_golem.clay_golem",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 3779,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "cloaker",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.cloaker.cloaker",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 3870,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "cockatrice",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.cockatrice.cockatrice",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4043,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "copper_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.copper_dragons.copper_dragon_wyrmling",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4190,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "copper_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.copper_dragons.copper_dragon_wyrmling",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4190,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "young_copper_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.copper_dragons.young_copper_dragon",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4263,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 17<br>"
+   }
+  },
+  {
+   "component_key": "young_copper_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.copper_dragons.young_copper_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4263,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 17<br>"
+   }
+  },
+  {
+   "component_key": "adult_copper_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.copper_dragons.adult_copper_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4338,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 22<br>"
+   }
+  },
+  {
+   "component_key": "adult_copper_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.copper_dragons.adult_copper_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4338,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 22<br>"
+   }
+  },
+  {
+   "component_key": "ancient_copper_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.copper_dragons.ancient_copper_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4435,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 27<br>"
+   }
+  },
+  {
+   "component_key": "ancient_copper_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.copper_dragons.ancient_copper_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4435,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 27<br>"
+   }
+  },
+  {
+   "component_key": "couatl",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.couatl.couatl",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4534,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "swarm_of_crawling_claws",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.crawling_claw.swarm_of_crawling_claws",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4623,
+    "quote": "**Senses** Blindsight 30 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "darkmantle",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.darkmantle.darkmantle",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4850,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "death_dog",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.death_dog.death_dog",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4925,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "deva",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.deva.deva",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 4999,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 19<br>"
+   }
+  },
+  {
+   "component_key": "djinni",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.djinni.djinni",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 5089,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "doppelganger",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.doppelganger.doppelganger",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 5182,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "dragon_turtle",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.dragon_turtle.dragon_turtle",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 5264,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "dretch",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.dretch.dretch",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 5347,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "drider",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.drider.drider",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 5419,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "dryad",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.dryad.dryad",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 5589,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "earth_elemental",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.earth_elemental.earth_elemental",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 5682,
+    "quote": "**Senses** Darkvision 60 ft., Tremorsense 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "earth_elemental",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "tremorsense"
+   },
+   "record_key": "monsters.earth_elemental.earth_elemental",
+   "source": {
+    "clause": "Tremorsense 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 5682,
+    "quote": "**Senses** Darkvision 60 ft., Tremorsense 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "efreeti",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.efreeti.efreeti",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 5764,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "erinyes",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.erinyes.erinyes",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 5854,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "ettercap",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.ettercap.ettercap",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 5944,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "ettin",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.ettin.ettin",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 6036,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "fire_elemental",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.fire_elemental.fire_elemental",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 6111,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "flesh_golem",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.flesh_golem.flesh_golem",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 6270,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "shrieker_fungus",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.fungi.shrieker_fungus",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 6438,
+    "quote": "**Senses** Blindsight 30 ft.; Passive Perception 6<br>"
+   }
+  },
+  {
+   "component_key": "violet_fungus",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.fungi.violet_fungus",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 6506,
+    "quote": "**Senses** Blindsight 30 ft.; Passive Perception 6<br>"
+   }
+  },
+  {
+   "component_key": "gargoyle",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.gargoyle.gargoyle",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 6579,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "gelatinous_cube",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.gelatinous_cube.gelatinous_cube",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 6657,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "ghast",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.ghast.ghast",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 6740,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "ghost",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.ghost.ghost",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 6819,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "ghoul",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.ghoul.ghoul",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 6907,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "gibbering_mouther",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.gibbering_mouther.gibbering_mouther",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 6981,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "glabrezu",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.glabrezu.glabrezu",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7066,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 17<br>"
+   }
+  },
+  {
+   "component_key": "gnoll_warrior",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.gnoll.gnoll_warrior",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7232,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "goblin_minion",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.goblins.goblin_minion",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7311,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "goblin_warrior",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.goblins.goblin_warrior",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7386,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "goblin_boss",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.goblins.goblin_boss",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7463,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "gold_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.gold_dragons.gold_dragon_wyrmling",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7550,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "gold_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.gold_dragons.gold_dragon_wyrmling",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7550,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "young_gold_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.gold_dragons.young_gold_dragon",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7631,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 19<br>"
+   }
+  },
+  {
+   "component_key": "young_gold_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.gold_dragons.young_gold_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7631,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 19<br>"
+   }
+  },
+  {
+   "component_key": "adult_gold_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.gold_dragons.adult_gold_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7712,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 24<br>"
+   }
+  },
+  {
+   "component_key": "adult_gold_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.gold_dragons.adult_gold_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7712,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 24<br>"
+   }
+  },
+  {
+   "component_key": "ancient_gold_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.gold_dragons.ancient_gold_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7811,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 27<br>"
+   }
+  },
+  {
+   "component_key": "ancient_gold_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.gold_dragons.ancient_gold_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7811,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 27<br>"
+   }
+  },
+  {
+   "component_key": "gorgon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.gorgon.gorgon",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7912,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 17<br>"
+   }
+  },
+  {
+   "component_key": "gray_ooze",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.gray_ooze.gray_ooze",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 7992,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "green_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.green_dragons.green_dragon_wyrmling",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8072,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "green_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.green_dragons.green_dragon_wyrmling",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8072,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "young_green_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.green_dragons.young_green_dragon",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8151,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 17<br>"
+   }
+  },
+  {
+   "component_key": "young_green_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.green_dragons.young_green_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8151,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 17<br>"
+   }
+  },
+  {
+   "component_key": "adult_green_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.green_dragons.adult_green_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8230,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 22<br>"
+   }
+  },
+  {
+   "component_key": "adult_green_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.green_dragons.adult_green_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8230,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 22<br>"
+   }
+  },
+  {
+   "component_key": "ancient_green_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.green_dragons.ancient_green_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8327,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 27<br>"
+   }
+  },
+  {
+   "component_key": "ancient_green_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.green_dragons.ancient_green_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8327,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 27<br>"
+   }
+  },
+  {
+   "component_key": "green_hag",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.green_hag.green_hag",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8425,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "grick",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.grick.grick",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8510,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "griffon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.griffon.griffon",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8584,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "grimlock",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.grimlock.grimlock",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8656,
+    "quote": "**Senses** Blindsight 30 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "guardian_naga",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.guardian_naga.guardian_naga",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8727,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "half_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.half_dragon.half_dragon",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8956,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "half_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.half_dragon.half_dragon",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 8956,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "hell_hound",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.hell_hound.hell_hound",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 9114,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "hezrou",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.hezrou.hezrou",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 9195,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "hobgoblin_warrior",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.hobgoblins.hobgoblin_warrior",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 9435,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "hobgoblin_captain",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.hobgoblins.hobgoblin_captain",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 9511,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "homunculus",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.homunculus.homunculus",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 9591,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "horned_devil",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 150,
+    "sense": "darkvision",
+    "unimpeded_by_magical_darkness": true
+   },
+   "record_key": "monsters.horned_devil.horned_devil",
+   "source": {
+    "clause": "Darkvision 150 ft. (unimpeded by magical Darkness)",
+    "file": "monsters-A-Z.md",
+    "line": 9668,
+    "quote": "**Senses** Darkvision 150 ft. (unimpeded by magical Darkness); Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "hydra",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.hydra.hydra",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 9753,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "ice_devil",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.ice_devil.ice_devil",
+   "source": {
+    "clause": "Blindsight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 9836,
+    "quote": "**Senses** Blindsight 120 ft.; Passive Perception 17<br>"
+   }
+  },
+  {
+   "component_key": "imp",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision",
+    "unimpeded_by_magical_darkness": true
+   },
+   "record_key": "monsters.imp.imp",
+   "source": {
+    "clause": "Darkvision 120 ft. (unimpeded by magical Darkness)",
+    "file": "monsters-A-Z.md",
+    "line": 9922,
+    "quote": "**Senses** Darkvision 120 ft. (unimpeded by magical Darkness); Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "incubus",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.incubus.incubus",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 10003,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "invisible_stalker",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.invisible_stalker.invisible_stalker",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 10093,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 18<br>"
+   }
+  },
+  {
+   "component_key": "iron_golem",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.iron_golem.iron_golem",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 10175,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "kobold_warrior",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.kobold.kobold_warrior",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 10342,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "kraken",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.kraken.kraken",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 10421,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 21<br>"
+   }
+  },
+  {
+   "component_key": "lamia",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.lamia.lamia",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 10520,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "lemure",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision",
+    "unimpeded_by_magical_darkness": true
+   },
+   "record_key": "monsters.lemure.lemure",
+   "source": {
+    "clause": "Darkvision 120 ft. (unimpeded by magical Darkness)",
+    "file": "monsters-A-Z.md",
+    "line": 10605,
+    "quote": "**Senses** Darkvision 120 ft. (unimpeded by magical Darkness); Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "lich",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.lich.lich",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 10684,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 19<br>"
+   }
+  },
+  {
+   "component_key": "magmin",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.magmin.magmin",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 10974,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "manticore",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.manticore.manticore",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 11055,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "marilith",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.marilith.marilith",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 11131,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 18<br>"
+   }
+  },
+  {
+   "component_key": "medusa",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 150,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.medusa.medusa",
+   "source": {
+    "clause": "Darkvision 150 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 11227,
+    "quote": "**Senses** Darkvision 150 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "dust_mephit",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.mephits.dust_mephit",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 11307,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "ice_mephit",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.mephits.ice_mephit",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 11387,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "magma_mephit",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.mephits.magma_mephit",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 11467,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "steam_mephit",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.mephits.steam_mephit",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 11544,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10 <br>"
+   }
+  },
+  {
+   "component_key": "merrow",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.merrow.merrow",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 11698,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10 <br>"
+   }
+  },
+  {
+   "component_key": "mimic",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.mimic.mimic",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 11781,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 11 <br>"
+   }
+  },
+  {
+   "component_key": "minotaur_of_baphomet",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.minotaur_of_baphomet.minotaur_of_baphomet",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 11865,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 17<br>"
+   }
+  },
+  {
+   "component_key": "mummy",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.mummies.mummy",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 11938,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "mummy_lord",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.mummies.mummy_lord",
+   "source": {
+    "clause": "Truesight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 12012,
+    "quote": "**Senses** Truesight 60 ft.; Passive Perception 19<br>"
+   }
+  },
+  {
+   "component_key": "nalfeshnee",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.nalfeshnee.nalfeshnee",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 12121,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "night_hag",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.night_hag.night_hag",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 12218,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "ochre_jelly",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.ochre_jelly.ochre_jelly",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 12472,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "ogre",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.ogre.ogre",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 12556,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "oni",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.oni.oni",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 12629,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "otyugh",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.otyugh.otyugh",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 12719,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "owlbear",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.owlbear.owlbear",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 12795,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "phase_spider",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.phase_spider.phase_spider",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 12937,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "pit_fiend",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.pit_fiend.pit_fiend",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 13186,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 20<br>"
+   }
+  },
+  {
+   "component_key": "planetar",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.planetar.planetar",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 13278,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 21<br>"
+   }
+  },
+  {
+   "component_key": "pseudodragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.pseudodragon.pseudodragon",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 13537,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "pseudodragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.pseudodragon.pseudodragon",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 13537,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "purple_worm",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.purple_worm.purple_worm",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 13616,
+    "quote": "**Senses** Blindsight 30 ft., Tremorsense 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "purple_worm",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "tremorsense"
+   },
+   "record_key": "monsters.purple_worm.purple_worm",
+   "source": {
+    "clause": "Tremorsense 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 13616,
+    "quote": "**Senses** Blindsight 30 ft., Tremorsense 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "quasit",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.quasit.quasit",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 13705,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "rakshasa",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.rakshasa.rakshasa",
+   "source": {
+    "clause": "Truesight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 13789,
+    "quote": "**Senses** Truesight 60 ft.; Passive Perception 18<br>"
+   }
+  },
+  {
+   "component_key": "red_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.red_dragons.red_dragon_wyrmling",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 13876,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "red_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.red_dragons.red_dragon_wyrmling",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 13876,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "young_red_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.red_dragons.young_red_dragon",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 13949,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 18<br>"
+   }
+  },
+  {
+   "component_key": "young_red_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.red_dragons.young_red_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 13949,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 18<br>"
+   }
+  },
+  {
+   "component_key": "adult_red_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.red_dragons.adult_red_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 14022,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 23<br>"
+   }
+  },
+  {
+   "component_key": "adult_red_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.red_dragons.adult_red_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 14022,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 23<br>"
+   }
+  },
+  {
+   "component_key": "ancient_red_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.red_dragons.ancient_red_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 14117,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 26<br>"
+   }
+  },
+  {
+   "component_key": "ancient_red_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.red_dragons.ancient_red_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 14117,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 26<br>"
+   }
+  },
+  {
+   "component_key": "remorhaz",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.remorhaz.remorhaz",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 14213,
+    "quote": "**Senses** Darkvision 60 ft., Tremorsense 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "remorhaz",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "tremorsense"
+   },
+   "record_key": "monsters.remorhaz.remorhaz",
+   "source": {
+    "clause": "Tremorsense 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 14213,
+    "quote": "**Senses** Darkvision 60 ft., Tremorsense 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "roper",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.roper.roper",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 14376,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "rust_monster",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.rust_monster.rust_monster",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 14458,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "sahuagin_warrior",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.sahuagin.sahuagin_warrior",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 14547,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "salamander",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.salamander.salamander",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 14636,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "sea_hag",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.sea_hag.sea_hag",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 14868,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "shadow",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.shadow.shadow",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 14955,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "shambling_mound",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.shambling_mound.shambling_mound",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15041,
+    "quote": "**Senses** Blindsight 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "shield_guardian",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.shield_guardian.shield_guardian",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15121,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "shield_guardian",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.shield_guardian.shield_guardian",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15121,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "silver_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.silver_dragons.silver_dragon_wyrmling",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15210,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>  "
+   }
+  },
+  {
+   "component_key": "silver_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.silver_dragons.silver_dragon_wyrmling",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15210,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>  "
+   }
+  },
+  {
+   "component_key": "young_silver_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.silver_dragons.young_silver_dragon",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15285,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 18<br>  "
+   }
+  },
+  {
+   "component_key": "young_silver_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.silver_dragons.young_silver_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15285,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 18<br>  "
+   }
+  },
+  {
+   "component_key": "adult_silver_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.silver_dragons.adult_silver_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15360,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 21<br>  "
+   }
+  },
+  {
+   "component_key": "adult_silver_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.silver_dragons.adult_silver_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15360,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 21<br>  "
+   }
+  },
+  {
+   "component_key": "ancient_silver_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.silver_dragons.ancient_silver_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15457,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 26<br>"
+   }
+  },
+  {
+   "component_key": "ancient_silver_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.silver_dragons.ancient_silver_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15457,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 26<br>"
+   }
+  },
+  {
+   "component_key": "skeleton",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.skeletons.skeleton",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15557,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "warhorse_skeleton",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.skeletons.warhorse_skeleton",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15628,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "minotaur_skeleton",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.skeletons.minotaur_skeleton",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15697,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "solar",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.solar.solar",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15770,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 24<br>"
+   }
+  },
+  {
+   "component_key": "specter",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.specter.specter",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15877,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "sphinx_of_wonder",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.sphinxes.sphinx_of_wonder",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 15956,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "sphinx_of_lore",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.sphinxes.sphinx_of_lore",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 16038,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 18<br>"
+   }
+  },
+  {
+   "component_key": "sphinx_of_valor",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.sphinxes.sphinx_of_valor",
+   "source": {
+    "clause": "Truesight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 16134,
+    "quote": "**Senses** Truesight 120 ft.; Passive Perception 22<br>"
+   }
+  },
+  {
+   "component_key": "spirit_naga",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.spirit_naga.spirit_naga",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 16236,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "stirge",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.stirge.stirge",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 16474,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "stone_giant",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.stone_giant.stone_giant",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 16545,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "stone_golem",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.stone_golem.stone_golem",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 16625,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "storm_giant",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.storm_giant.storm_giant",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 16715,
+    "quote": "**Senses** Darkvision 120 ft., Truesight 30 ft.; Passive Perception 20<br>"
+   }
+  },
+  {
+   "component_key": "storm_giant",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "truesight"
+   },
+   "record_key": "monsters.storm_giant.storm_giant",
+   "source": {
+    "clause": "Truesight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 16715,
+    "quote": "**Senses** Darkvision 120 ft., Truesight 30 ft.; Passive Perception 20<br>"
+   }
+  },
+  {
+   "component_key": "succubus",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.succubus.succubus",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 16802,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "tarrasque",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.tarrasque.tarrasque",
+   "source": {
+    "clause": "Blindsight 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 16892,
+    "quote": "**Senses** Blindsight 120 ft.; Passive Perception 19<br>"
+   }
+  },
+  {
+   "component_key": "troll",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.troll.troll",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 17238,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "troll_limb",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.troll.troll_limb",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 17321,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 9<br>"
+   }
+  },
+  {
+   "component_key": "unicorn",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.unicorn.unicorn",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 17399,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13 <br>"
+   }
+  },
+  {
+   "component_key": "vampire_familiar",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.vampires.vampire_familiar",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 17505,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14 <br>"
+   }
+  },
+  {
+   "component_key": "vampire_spawn",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.vampires.vampire_spawn",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 17588,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "vampire",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.vampires.vampire",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 17683,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 17<br>"
+   }
+  },
+  {
+   "component_key": "vrock",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.vrock.vrock",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 17799,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 11<br>"
+   }
+  },
+  {
+   "component_key": "water_elemental",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.water_elemental.water_elemental",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18039,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 10<br>"
+   }
+  },
+  {
+   "component_key": "werebear",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.werebear.werebear",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18122,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 17<br>"
+   }
+  },
+  {
+   "component_key": "wererat",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.wererat.wererat",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18288,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "weretiger",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.weretiger.weretiger",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18371,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 15<br>"
+   }
+  },
+  {
+   "component_key": "werewolf",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.werewolf.werewolf",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18456,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "white_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 10,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.white_dragons.white_dragon_wyrmling",
+   "source": {
+    "clause": "Blindsight 10 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18545,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "white_dragon_wyrmling",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.white_dragons.white_dragon_wyrmling",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18545,
+    "quote": "**Senses** Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "young_white_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.white_dragons.young_white_dragon",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18624,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "young_white_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.white_dragons.young_white_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18624,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 120 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "adult_white_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.white_dragons.adult_white_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18703,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 21<br>"
+   }
+  },
+  {
+   "component_key": "adult_white_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.white_dragons.adult_white_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18703,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 21<br>"
+   }
+  },
+  {
+   "component_key": "ancient_white_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "blindsight"
+   },
+   "record_key": "monsters.white_dragons.ancient_white_dragon",
+   "source": {
+    "clause": "Blindsight 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18796,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 23<br>"
+   }
+  },
+  {
+   "component_key": "ancient_white_dragon",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.white_dragons.ancient_white_dragon",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18796,
+    "quote": "**Senses** Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 23<br>"
+   }
+  },
+  {
+   "component_key": "wight",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.wight.wight",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18893,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 13<br>"
+   }
+  },
+  {
+   "component_key": "will_o_wisp",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.will_o_wisp.will_o_wisp",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 18979,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "worg",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.worg.worg",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 19153,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "wraith",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.wraith.wraith",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 19228,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 12<br>"
+   }
+  },
+  {
+   "component_key": "wyvern",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 120,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.wyvern.wyvern",
+   "source": {
+    "clause": "Darkvision 120 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 19310,
+    "quote": "**Senses** Darkvision 120 ft.; Passive Perception 14<br>"
+   }
+  },
+  {
+   "component_key": "xorn",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.xorn.xorn",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 19385,
+    "quote": "**Senses** Darkvision 60 ft., Tremorsense 60 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "xorn",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "tremorsense"
+   },
+   "record_key": "monsters.xorn.xorn",
+   "source": {
+    "clause": "Tremorsense 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 19385,
+    "quote": "**Senses** Darkvision 60 ft., Tremorsense 60 ft.; Passive Perception 16<br>"
+   }
+  },
+  {
+   "component_key": "zombie",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.zombies.zombie",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 19473,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "ogre_zombie",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "monsters.zombies.ogre_zombie",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "monsters-A-Z.md",
+    "line": 19547,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 8<br>"
+   }
+  },
+  {
+   "component_key": "animated_object",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "spells.animate_objects.animated_object",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "spells.md",
+    "line": 468,
+    "quote": "**Senses** Blindsight 30 ft.; Passive Perception 6"
+   }
+  },
+  {
+   "component_key": "giant_insect",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "spells.giant_insect.giant_insect",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "spells.md",
+    "line": 2810,
+    "quote": "**Senses** Darkvision 60 ft.; Passive Perception 12"
+   }
+  },
+  {
+   "component_key": "draconic_spirit",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 30,
+    "sense": "blindsight"
+   },
+   "record_key": "spells.summon_dragon.draconic_spirit",
+   "source": {
+    "clause": "Blindsight 30 ft.",
+    "file": "spells.md",
+    "line": 5336,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 60 ft.; Passive Perception 12"
+   }
+  },
+  {
+   "component_key": "draconic_spirit",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "spells.summon_dragon.draconic_spirit",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "spells.md",
+    "line": 5336,
+    "quote": "**Senses** Blindsight 30 ft., Darkvision 60 ft.; Passive Perception 12"
+   }
+  },
+  {
+   "component_key": "giant_fly",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "darkvision"
+   },
+   "record_key": "magic_items.figurine_of_wondrous_power.giant_fly",
+   "source": {
+    "clause": "Darkvision 60 ft.",
+    "file": "magic-items.md",
+    "line": 2181,
+    "quote": "**Senses** Darkvision 60 ft., Passive Perception 10"
+   }
+  },
+  {
+   "component_key": "avatar_of_death",
+   "fact": {
+    "can_perceive": true,
+    "family": "sensory_capability",
+    "range_feet": 60,
+    "sense": "truesight"
+   },
+   "record_key": "magic_items.mysterious_deck.avatar_of_death",
+   "source": {
+    "clause": "Truesight 60 ft.",
+    "file": "magic-items.md",
+    "line": 3007,
+    "quote": "**Senses** Truesight 60 ft., Passive Perception 13<br>"
+   }
+  }
+ ],
+ "facts_added_to_mixed": [
+  {
+   "component_key": "badger",
+   "record_key": "animals.badger"
+  },
+  {
+   "component_key": "bat",
+   "record_key": "animals.bat"
+  },
+  {
+   "component_key": "black_bear",
+   "record_key": "animals.black_bear"
+  },
+  {
+   "component_key": "brown_bear",
+   "record_key": "animals.brown_bear"
+  },
+  {
+   "component_key": "camel",
+   "record_key": "animals.camel"
+  },
+  {
+   "component_key": "cat",
+   "record_key": "animals.cat"
+  },
+  {
+   "component_key": "constrictor_snake",
+   "record_key": "animals.constrictor_snake"
+  },
+  {
+   "component_key": "crab",
+   "record_key": "animals.crab"
+  },
+  {
+   "component_key": "deer",
+   "record_key": "animals.deer"
+  },
+  {
+   "component_key": "dire_wolf",
+   "record_key": "animals.dire_wolf"
+  },
+  {
+   "component_key": "elk",
+   "record_key": "animals.elk"
+  },
+  {
+   "component_key": "flying_snake",
+   "record_key": "animals.flying_snake"
+  },
+  {
+   "component_key": "frog",
+   "record_key": "animals.frog"
+  },
+  {
+   "component_key": "giant_badger",
+   "record_key": "animals.giant_badger"
+  },
+  {
+   "component_key": "giant_bat",
+   "record_key": "animals.giant_bat"
+  },
+  {
+   "component_key": "giant_centipede",
+   "record_key": "animals.giant_centipede"
+  },
+  {
+   "component_key": "giant_constrictor_snake",
+   "record_key": "animals.giant_constrictor_snake"
+  },
+  {
+   "component_key": "giant_crab",
+   "record_key": "animals.giant_crab"
+  },
+  {
+   "component_key": "giant_elk",
+   "record_key": "animals.giant_elk"
+  },
+  {
+   "component_key": "giant_fire_beetle",
+   "record_key": "animals.giant_fire_beetle"
+  },
+  {
+   "component_key": "giant_frog",
+   "record_key": "animals.giant_frog"
+  },
+  {
+   "component_key": "giant_goat",
+   "record_key": "animals.giant_goat"
+  },
+  {
+   "component_key": "giant_hyena",
+   "record_key": "animals.giant_hyena"
+  },
+  {
+   "component_key": "giant_lizard",
+   "record_key": "animals.giant_lizard"
+  },
+  {
+   "component_key": "giant_octopus",
+   "record_key": "animals.giant_octopus"
+  },
+  {
+   "component_key": "giant_owl",
+   "record_key": "animals.giant_owl"
+  },
+  {
+   "component_key": "giant_rat",
+   "record_key": "animals.giant_rat"
+  },
+  {
+   "component_key": "giant_scorpion",
+   "record_key": "animals.giant_scorpion"
+  },
+  {
+   "component_key": "giant_shark",
+   "record_key": "animals.giant_shark"
+  },
+  {
+   "component_key": "giant_spider",
+   "record_key": "animals.giant_spider"
+  },
+  {
+   "component_key": "giant_toad",
+   "record_key": "animals.giant_toad"
+  },
+  {
+   "component_key": "giant_venomous_snake",
+   "record_key": "animals.giant_venomous_snake"
+  },
+  {
+   "component_key": "giant_vulture",
+   "record_key": "animals.giant_vulture"
+  },
+  {
+   "component_key": "giant_weasel",
+   "record_key": "animals.giant_weasel"
+  },
+  {
+   "component_key": "giant_wolf_spider",
+   "record_key": "animals.giant_wolf_spider"
+  },
+  {
+   "component_key": "goat",
+   "record_key": "animals.goat"
+  },
+  {
+   "component_key": "hunter_shark",
+   "record_key": "animals.hunter_shark"
+  },
+  {
+   "component_key": "hyena",
+   "record_key": "animals.hyena"
+  },
+  {
+   "component_key": "jackal",
+   "record_key": "animals.jackal"
+  },
+  {
+   "component_key": "killer_whale",
+   "record_key": "animals.killer_whale"
+  },
+  {
+   "component_key": "lion",
+   "record_key": "animals.lion"
+  },
+  {
+   "component_key": "lizard",
+   "record_key": "animals.lizard"
+  },
+  {
+   "component_key": "mastiff",
+   "record_key": "animals.mastiff"
+  },
+  {
+   "component_key": "octopus",
+   "record_key": "animals.octopus"
+  },
+  {
+   "component_key": "owl",
+   "record_key": "animals.owl"
+  },
+  {
+   "component_key": "panther",
+   "record_key": "animals.panther"
+  },
+  {
+   "component_key": "piranha",
+   "record_key": "animals.piranha"
+  },
+  {
+   "component_key": "polar_bear",
+   "record_key": "animals.polar_bear"
+  },
+  {
+   "component_key": "rat",
+   "record_key": "animals.rat"
+  },
+  {
+   "component_key": "reef_shark",
+   "record_key": "animals.reef_shark"
+  },
+  {
+   "component_key": "saber_toothed_tiger",
+   "record_key": "animals.saber_toothed_tiger"
+  },
+  {
+   "component_key": "scorpion",
+   "record_key": "animals.scorpion"
+  },
+  {
+   "component_key": "spider",
+   "record_key": "animals.spider"
+  },
+  {
+   "component_key": "swarm_of_bats",
+   "record_key": "animals.swarm_of_bats"
+  },
+  {
+   "component_key": "swarm_of_insects",
+   "record_key": "animals.swarm_of_insects"
+  },
+  {
+   "component_key": "swarm_of_piranhas",
+   "record_key": "animals.swarm_of_piranhas"
+  },
+  {
+   "component_key": "swarm_of_rats",
+   "record_key": "animals.swarm_of_rats"
+  },
+  {
+   "component_key": "swarm_of_venomous_snakes",
+   "record_key": "animals.swarm_of_venomous_snakes"
+  },
+  {
+   "component_key": "tiger",
+   "record_key": "animals.tiger"
+  },
+  {
+   "component_key": "venomous_snake",
+   "record_key": "animals.venomous_snake"
+  },
+  {
+   "component_key": "weasel",
+   "record_key": "animals.weasel"
+  },
+  {
+   "component_key": "wolf",
+   "record_key": "animals.wolf"
+  },
+  {
+   "component_key": "giant_fly",
+   "record_key": "magic_items.figurine_of_wondrous_power.giant_fly"
+  },
+  {
+   "component_key": "avatar_of_death",
+   "record_key": "magic_items.mysterious_deck.avatar_of_death"
+  },
+  {
+   "component_key": "aboleth",
+   "record_key": "monsters.aboleth.aboleth"
+  },
+  {
+   "component_key": "air_elemental",
+   "record_key": "monsters.air_elemental.air_elemental"
+  },
+  {
+   "component_key": "animated_armor",
+   "record_key": "monsters.animated_objects.animated_armor"
+  },
+  {
+   "component_key": "animated_flying_sword",
+   "record_key": "monsters.animated_objects.animated_flying_sword"
+  },
+  {
+   "component_key": "animated_rug_of_smothering",
+   "record_key": "monsters.animated_objects.animated_rug_of_smothering"
+  },
+  {
+   "component_key": "ankheg",
+   "record_key": "monsters.ankheg.ankheg"
+  },
+  {
+   "component_key": "balor",
+   "record_key": "monsters.balor.balor"
+  },
+  {
+   "component_key": "barbed_devil",
+   "record_key": "monsters.barbed_devil.barbed_devil"
+  },
+  {
+   "component_key": "basilisk",
+   "record_key": "monsters.basilisk.basilisk"
+  },
+  {
+   "component_key": "bearded_devil",
+   "record_key": "monsters.bearded_devil.bearded_devil"
+  },
+  {
+   "component_key": "behir",
+   "record_key": "monsters.behir.behir"
+  },
+  {
+   "component_key": "adult_black_dragon",
+   "record_key": "monsters.black_dragons.adult_black_dragon"
+  },
+  {
+   "component_key": "ancient_black_dragon",
+   "record_key": "monsters.black_dragons.ancient_black_dragon"
+  },
+  {
+   "component_key": "black_dragon_wyrmling",
+   "record_key": "monsters.black_dragons.black_dragon_wyrmling"
+  },
+  {
+   "component_key": "young_black_dragon",
+   "record_key": "monsters.black_dragons.young_black_dragon"
+  },
+  {
+   "component_key": "black_pudding",
+   "record_key": "monsters.black_pudding.black_pudding"
+  },
+  {
+   "component_key": "blink_dog",
+   "record_key": "monsters.blink_dog.blink_dog"
+  },
+  {
+   "component_key": "adult_blue_dragon",
+   "record_key": "monsters.blue_dragons.adult_blue_dragon"
+  },
+  {
+   "component_key": "ancient_blue_dragon",
+   "record_key": "monsters.blue_dragons.ancient_blue_dragon"
+  },
+  {
+   "component_key": "blue_dragon_wyrmling",
+   "record_key": "monsters.blue_dragons.blue_dragon_wyrmling"
+  },
+  {
+   "component_key": "young_blue_dragon",
+   "record_key": "monsters.blue_dragons.young_blue_dragon"
+  },
+  {
+   "component_key": "bone_devil",
+   "record_key": "monsters.bone_devil.bone_devil"
+  },
+  {
+   "component_key": "adult_brass_dragon",
+   "record_key": "monsters.brass_dragons.adult_brass_dragon"
+  },
+  {
+   "component_key": "ancient_brass_dragon",
+   "record_key": "monsters.brass_dragons.ancient_brass_dragon"
+  },
+  {
+   "component_key": "brass_dragon_wyrmling",
+   "record_key": "monsters.brass_dragons.brass_dragon_wyrmling"
+  },
+  {
+   "component_key": "young_brass_dragon",
+   "record_key": "monsters.brass_dragons.young_brass_dragon"
+  },
+  {
+   "component_key": "adult_bronze_dragon",
+   "record_key": "monsters.bronze_dragons.adult_bronze_dragon"
+  },
+  {
+   "component_key": "ancient_bronze_dragon",
+   "record_key": "monsters.bronze_dragons.ancient_bronze_dragon"
+  },
+  {
+   "component_key": "bronze_dragon_wyrmling",
+   "record_key": "monsters.bronze_dragons.bronze_dragon_wyrmling"
+  },
+  {
+   "component_key": "young_bronze_dragon",
+   "record_key": "monsters.bronze_dragons.young_bronze_dragon"
+  },
+  {
+   "component_key": "bugbear_stalker",
+   "record_key": "monsters.bugbears.bugbear_stalker"
+  },
+  {
+   "component_key": "bugbear_warrior",
+   "record_key": "monsters.bugbears.bugbear_warrior"
+  },
+  {
+   "component_key": "bulette",
+   "record_key": "monsters.bulette.bulette"
+  },
+  {
+   "component_key": "chain_devil",
+   "record_key": "monsters.chain_devil.chain_devil"
+  },
+  {
+   "component_key": "chimera",
+   "record_key": "monsters.chimera.chimera"
+  },
+  {
+   "component_key": "chuul",
+   "record_key": "monsters.chuul.chuul"
+  },
+  {
+   "component_key": "clay_golem",
+   "record_key": "monsters.clay_golem.clay_golem"
+  },
+  {
+   "component_key": "cloaker",
+   "record_key": "monsters.cloaker.cloaker"
+  },
+  {
+   "component_key": "cockatrice",
+   "record_key": "monsters.cockatrice.cockatrice"
+  },
+  {
+   "component_key": "adult_copper_dragon",
+   "record_key": "monsters.copper_dragons.adult_copper_dragon"
+  },
+  {
+   "component_key": "ancient_copper_dragon",
+   "record_key": "monsters.copper_dragons.ancient_copper_dragon"
+  },
+  {
+   "component_key": "copper_dragon_wyrmling",
+   "record_key": "monsters.copper_dragons.copper_dragon_wyrmling"
+  },
+  {
+   "component_key": "young_copper_dragon",
+   "record_key": "monsters.copper_dragons.young_copper_dragon"
+  },
+  {
+   "component_key": "couatl",
+   "record_key": "monsters.couatl.couatl"
+  },
+  {
+   "component_key": "swarm_of_crawling_claws",
+   "record_key": "monsters.crawling_claw.swarm_of_crawling_claws"
+  },
+  {
+   "component_key": "darkmantle",
+   "record_key": "monsters.darkmantle.darkmantle"
+  },
+  {
+   "component_key": "death_dog",
+   "record_key": "monsters.death_dog.death_dog"
+  },
+  {
+   "component_key": "deva",
+   "record_key": "monsters.deva.deva"
+  },
+  {
+   "component_key": "djinni",
+   "record_key": "monsters.djinni.djinni"
+  },
+  {
+   "component_key": "doppelganger",
+   "record_key": "monsters.doppelganger.doppelganger"
+  },
+  {
+   "component_key": "dragon_turtle",
+   "record_key": "monsters.dragon_turtle.dragon_turtle"
+  },
+  {
+   "component_key": "dretch",
+   "record_key": "monsters.dretch.dretch"
+  },
+  {
+   "component_key": "drider",
+   "record_key": "monsters.drider.drider"
+  },
+  {
+   "component_key": "dryad",
+   "record_key": "monsters.dryad.dryad"
+  },
+  {
+   "component_key": "earth_elemental",
+   "record_key": "monsters.earth_elemental.earth_elemental"
+  },
+  {
+   "component_key": "efreeti",
+   "record_key": "monsters.efreeti.efreeti"
+  },
+  {
+   "component_key": "erinyes",
+   "record_key": "monsters.erinyes.erinyes"
+  },
+  {
+   "component_key": "ettercap",
+   "record_key": "monsters.ettercap.ettercap"
+  },
+  {
+   "component_key": "ettin",
+   "record_key": "monsters.ettin.ettin"
+  },
+  {
+   "component_key": "fire_elemental",
+   "record_key": "monsters.fire_elemental.fire_elemental"
+  },
+  {
+   "component_key": "flesh_golem",
+   "record_key": "monsters.flesh_golem.flesh_golem"
+  },
+  {
+   "component_key": "shrieker_fungus",
+   "record_key": "monsters.fungi.shrieker_fungus"
+  },
+  {
+   "component_key": "violet_fungus",
+   "record_key": "monsters.fungi.violet_fungus"
+  },
+  {
+   "component_key": "gargoyle",
+   "record_key": "monsters.gargoyle.gargoyle"
+  },
+  {
+   "component_key": "gelatinous_cube",
+   "record_key": "monsters.gelatinous_cube.gelatinous_cube"
+  },
+  {
+   "component_key": "ghast",
+   "record_key": "monsters.ghast.ghast"
+  },
+  {
+   "component_key": "ghost",
+   "record_key": "monsters.ghost.ghost"
+  },
+  {
+   "component_key": "ghoul",
+   "record_key": "monsters.ghoul.ghoul"
+  },
+  {
+   "component_key": "gibbering_mouther",
+   "record_key": "monsters.gibbering_mouther.gibbering_mouther"
+  },
+  {
+   "component_key": "glabrezu",
+   "record_key": "monsters.glabrezu.glabrezu"
+  },
+  {
+   "component_key": "gnoll_warrior",
+   "record_key": "monsters.gnoll.gnoll_warrior"
+  },
+  {
+   "component_key": "goblin_boss",
+   "record_key": "monsters.goblins.goblin_boss"
+  },
+  {
+   "component_key": "goblin_minion",
+   "record_key": "monsters.goblins.goblin_minion"
+  },
+  {
+   "component_key": "goblin_warrior",
+   "record_key": "monsters.goblins.goblin_warrior"
+  },
+  {
+   "component_key": "adult_gold_dragon",
+   "record_key": "monsters.gold_dragons.adult_gold_dragon"
+  },
+  {
+   "component_key": "ancient_gold_dragon",
+   "record_key": "monsters.gold_dragons.ancient_gold_dragon"
+  },
+  {
+   "component_key": "gold_dragon_wyrmling",
+   "record_key": "monsters.gold_dragons.gold_dragon_wyrmling"
+  },
+  {
+   "component_key": "young_gold_dragon",
+   "record_key": "monsters.gold_dragons.young_gold_dragon"
+  },
+  {
+   "component_key": "gorgon",
+   "record_key": "monsters.gorgon.gorgon"
+  },
+  {
+   "component_key": "gray_ooze",
+   "record_key": "monsters.gray_ooze.gray_ooze"
+  },
+  {
+   "component_key": "adult_green_dragon",
+   "record_key": "monsters.green_dragons.adult_green_dragon"
+  },
+  {
+   "component_key": "ancient_green_dragon",
+   "record_key": "monsters.green_dragons.ancient_green_dragon"
+  },
+  {
+   "component_key": "green_dragon_wyrmling",
+   "record_key": "monsters.green_dragons.green_dragon_wyrmling"
+  },
+  {
+   "component_key": "young_green_dragon",
+   "record_key": "monsters.green_dragons.young_green_dragon"
+  },
+  {
+   "component_key": "green_hag",
+   "record_key": "monsters.green_hag.green_hag"
+  },
+  {
+   "component_key": "grick",
+   "record_key": "monsters.grick.grick"
+  },
+  {
+   "component_key": "griffon",
+   "record_key": "monsters.griffon.griffon"
+  },
+  {
+   "component_key": "grimlock",
+   "record_key": "monsters.grimlock.grimlock"
+  },
+  {
+   "component_key": "guardian_naga",
+   "record_key": "monsters.guardian_naga.guardian_naga"
+  },
+  {
+   "component_key": "half_dragon",
+   "record_key": "monsters.half_dragon.half_dragon"
+  },
+  {
+   "component_key": "hell_hound",
+   "record_key": "monsters.hell_hound.hell_hound"
+  },
+  {
+   "component_key": "hezrou",
+   "record_key": "monsters.hezrou.hezrou"
+  },
+  {
+   "component_key": "hobgoblin_captain",
+   "record_key": "monsters.hobgoblins.hobgoblin_captain"
+  },
+  {
+   "component_key": "hobgoblin_warrior",
+   "record_key": "monsters.hobgoblins.hobgoblin_warrior"
+  },
+  {
+   "component_key": "homunculus",
+   "record_key": "monsters.homunculus.homunculus"
+  },
+  {
+   "component_key": "horned_devil",
+   "record_key": "monsters.horned_devil.horned_devil"
+  },
+  {
+   "component_key": "hydra",
+   "record_key": "monsters.hydra.hydra"
+  },
+  {
+   "component_key": "ice_devil",
+   "record_key": "monsters.ice_devil.ice_devil"
+  },
+  {
+   "component_key": "imp",
+   "record_key": "monsters.imp.imp"
+  },
+  {
+   "component_key": "incubus",
+   "record_key": "monsters.incubus.incubus"
+  },
+  {
+   "component_key": "invisible_stalker",
+   "record_key": "monsters.invisible_stalker.invisible_stalker"
+  },
+  {
+   "component_key": "iron_golem",
+   "record_key": "monsters.iron_golem.iron_golem"
+  },
+  {
+   "component_key": "kobold_warrior",
+   "record_key": "monsters.kobold.kobold_warrior"
+  },
+  {
+   "component_key": "kraken",
+   "record_key": "monsters.kraken.kraken"
+  },
+  {
+   "component_key": "lamia",
+   "record_key": "monsters.lamia.lamia"
+  },
+  {
+   "component_key": "lemure",
+   "record_key": "monsters.lemure.lemure"
+  },
+  {
+   "component_key": "lich",
+   "record_key": "monsters.lich.lich"
+  },
+  {
+   "component_key": "magmin",
+   "record_key": "monsters.magmin.magmin"
+  },
+  {
+   "component_key": "manticore",
+   "record_key": "monsters.manticore.manticore"
+  },
+  {
+   "component_key": "marilith",
+   "record_key": "monsters.marilith.marilith"
+  },
+  {
+   "component_key": "medusa",
+   "record_key": "monsters.medusa.medusa"
+  },
+  {
+   "component_key": "dust_mephit",
+   "record_key": "monsters.mephits.dust_mephit"
+  },
+  {
+   "component_key": "ice_mephit",
+   "record_key": "monsters.mephits.ice_mephit"
+  },
+  {
+   "component_key": "magma_mephit",
+   "record_key": "monsters.mephits.magma_mephit"
+  },
+  {
+   "component_key": "steam_mephit",
+   "record_key": "monsters.mephits.steam_mephit"
+  },
+  {
+   "component_key": "merrow",
+   "record_key": "monsters.merrow.merrow"
+  },
+  {
+   "component_key": "mimic",
+   "record_key": "monsters.mimic.mimic"
+  },
+  {
+   "component_key": "minotaur_of_baphomet",
+   "record_key": "monsters.minotaur_of_baphomet.minotaur_of_baphomet"
+  },
+  {
+   "component_key": "mummy",
+   "record_key": "monsters.mummies.mummy"
+  },
+  {
+   "component_key": "mummy_lord",
+   "record_key": "monsters.mummies.mummy_lord"
+  },
+  {
+   "component_key": "nalfeshnee",
+   "record_key": "monsters.nalfeshnee.nalfeshnee"
+  },
+  {
+   "component_key": "night_hag",
+   "record_key": "monsters.night_hag.night_hag"
+  },
+  {
+   "component_key": "ochre_jelly",
+   "record_key": "monsters.ochre_jelly.ochre_jelly"
+  },
+  {
+   "component_key": "ogre",
+   "record_key": "monsters.ogre.ogre"
+  },
+  {
+   "component_key": "oni",
+   "record_key": "monsters.oni.oni"
+  },
+  {
+   "component_key": "otyugh",
+   "record_key": "monsters.otyugh.otyugh"
+  },
+  {
+   "component_key": "owlbear",
+   "record_key": "monsters.owlbear.owlbear"
+  },
+  {
+   "component_key": "phase_spider",
+   "record_key": "monsters.phase_spider.phase_spider"
+  },
+  {
+   "component_key": "pit_fiend",
+   "record_key": "monsters.pit_fiend.pit_fiend"
+  },
+  {
+   "component_key": "planetar",
+   "record_key": "monsters.planetar.planetar"
+  },
+  {
+   "component_key": "pseudodragon",
+   "record_key": "monsters.pseudodragon.pseudodragon"
+  },
+  {
+   "component_key": "purple_worm",
+   "record_key": "monsters.purple_worm.purple_worm"
+  },
+  {
+   "component_key": "quasit",
+   "record_key": "monsters.quasit.quasit"
+  },
+  {
+   "component_key": "rakshasa",
+   "record_key": "monsters.rakshasa.rakshasa"
+  },
+  {
+   "component_key": "adult_red_dragon",
+   "record_key": "monsters.red_dragons.adult_red_dragon"
+  },
+  {
+   "component_key": "ancient_red_dragon",
+   "record_key": "monsters.red_dragons.ancient_red_dragon"
+  },
+  {
+   "component_key": "red_dragon_wyrmling",
+   "record_key": "monsters.red_dragons.red_dragon_wyrmling"
+  },
+  {
+   "component_key": "young_red_dragon",
+   "record_key": "monsters.red_dragons.young_red_dragon"
+  },
+  {
+   "component_key": "remorhaz",
+   "record_key": "monsters.remorhaz.remorhaz"
+  },
+  {
+   "component_key": "roper",
+   "record_key": "monsters.roper.roper"
+  },
+  {
+   "component_key": "rust_monster",
+   "record_key": "monsters.rust_monster.rust_monster"
+  },
+  {
+   "component_key": "sahuagin_warrior",
+   "record_key": "monsters.sahuagin.sahuagin_warrior"
+  },
+  {
+   "component_key": "salamander",
+   "record_key": "monsters.salamander.salamander"
+  },
+  {
+   "component_key": "sea_hag",
+   "record_key": "monsters.sea_hag.sea_hag"
+  },
+  {
+   "component_key": "shadow",
+   "record_key": "monsters.shadow.shadow"
+  },
+  {
+   "component_key": "shambling_mound",
+   "record_key": "monsters.shambling_mound.shambling_mound"
+  },
+  {
+   "component_key": "shield_guardian",
+   "record_key": "monsters.shield_guardian.shield_guardian"
+  },
+  {
+   "component_key": "adult_silver_dragon",
+   "record_key": "monsters.silver_dragons.adult_silver_dragon"
+  },
+  {
+   "component_key": "ancient_silver_dragon",
+   "record_key": "monsters.silver_dragons.ancient_silver_dragon"
+  },
+  {
+   "component_key": "silver_dragon_wyrmling",
+   "record_key": "monsters.silver_dragons.silver_dragon_wyrmling"
+  },
+  {
+   "component_key": "young_silver_dragon",
+   "record_key": "monsters.silver_dragons.young_silver_dragon"
+  },
+  {
+   "component_key": "minotaur_skeleton",
+   "record_key": "monsters.skeletons.minotaur_skeleton"
+  },
+  {
+   "component_key": "skeleton",
+   "record_key": "monsters.skeletons.skeleton"
+  },
+  {
+   "component_key": "warhorse_skeleton",
+   "record_key": "monsters.skeletons.warhorse_skeleton"
+  },
+  {
+   "component_key": "solar",
+   "record_key": "monsters.solar.solar"
+  },
+  {
+   "component_key": "specter",
+   "record_key": "monsters.specter.specter"
+  },
+  {
+   "component_key": "sphinx_of_lore",
+   "record_key": "monsters.sphinxes.sphinx_of_lore"
+  },
+  {
+   "component_key": "sphinx_of_valor",
+   "record_key": "monsters.sphinxes.sphinx_of_valor"
+  },
+  {
+   "component_key": "sphinx_of_wonder",
+   "record_key": "monsters.sphinxes.sphinx_of_wonder"
+  },
+  {
+   "component_key": "spirit_naga",
+   "record_key": "monsters.spirit_naga.spirit_naga"
+  },
+  {
+   "component_key": "stirge",
+   "record_key": "monsters.stirge.stirge"
+  },
+  {
+   "component_key": "stone_giant",
+   "record_key": "monsters.stone_giant.stone_giant"
+  },
+  {
+   "component_key": "stone_golem",
+   "record_key": "monsters.stone_golem.stone_golem"
+  },
+  {
+   "component_key": "storm_giant",
+   "record_key": "monsters.storm_giant.storm_giant"
+  },
+  {
+   "component_key": "succubus",
+   "record_key": "monsters.succubus.succubus"
+  },
+  {
+   "component_key": "tarrasque",
+   "record_key": "monsters.tarrasque.tarrasque"
+  },
+  {
+   "component_key": "troll",
+   "record_key": "monsters.troll.troll"
+  },
+  {
+   "component_key": "troll_limb",
+   "record_key": "monsters.troll.troll_limb"
+  },
+  {
+   "component_key": "unicorn",
+   "record_key": "monsters.unicorn.unicorn"
+  },
+  {
+   "component_key": "vampire",
+   "record_key": "monsters.vampires.vampire"
+  },
+  {
+   "component_key": "vampire_familiar",
+   "record_key": "monsters.vampires.vampire_familiar"
+  },
+  {
+   "component_key": "vampire_spawn",
+   "record_key": "monsters.vampires.vampire_spawn"
+  },
+  {
+   "component_key": "vrock",
+   "record_key": "monsters.vrock.vrock"
+  },
+  {
+   "component_key": "water_elemental",
+   "record_key": "monsters.water_elemental.water_elemental"
+  },
+  {
+   "component_key": "werebear",
+   "record_key": "monsters.werebear.werebear"
+  },
+  {
+   "component_key": "wererat",
+   "record_key": "monsters.wererat.wererat"
+  },
+  {
+   "component_key": "weretiger",
+   "record_key": "monsters.weretiger.weretiger"
+  },
+  {
+   "component_key": "werewolf",
+   "record_key": "monsters.werewolf.werewolf"
+  },
+  {
+   "component_key": "adult_white_dragon",
+   "record_key": "monsters.white_dragons.adult_white_dragon"
+  },
+  {
+   "component_key": "ancient_white_dragon",
+   "record_key": "monsters.white_dragons.ancient_white_dragon"
+  },
+  {
+   "component_key": "white_dragon_wyrmling",
+   "record_key": "monsters.white_dragons.white_dragon_wyrmling"
+  },
+  {
+   "component_key": "young_white_dragon",
+   "record_key": "monsters.white_dragons.young_white_dragon"
+  },
+  {
+   "component_key": "wight",
+   "record_key": "monsters.wight.wight"
+  },
+  {
+   "component_key": "will_o_wisp",
+   "record_key": "monsters.will_o_wisp.will_o_wisp"
+  },
+  {
+   "component_key": "worg",
+   "record_key": "monsters.worg.worg"
+  },
+  {
+   "component_key": "wraith",
+   "record_key": "monsters.wraith.wraith"
+  },
+  {
+   "component_key": "wyvern",
+   "record_key": "monsters.wyvern.wyvern"
+  },
+  {
+   "component_key": "xorn",
+   "record_key": "monsters.xorn.xorn"
+  },
+  {
+   "component_key": "ogre_zombie",
+   "record_key": "monsters.zombies.ogre_zombie"
+  },
+  {
+   "component_key": "zombie",
+   "record_key": "monsters.zombies.zombie"
+  },
+  {
+   "component_key": "animated_object",
+   "record_key": "spells.animate_objects.animated_object"
+  },
+  {
+   "component_key": "giant_insect",
+   "record_key": "spells.giant_insect.giant_insect"
+  },
+  {
+   "component_key": "draconic_spirit",
+   "record_key": "spells.summon_dragon.draconic_spirit"
+  }
+ ],
+ "facts_added_to_structured": [],
+ "handling_moves": [],
+ "left_prose_bound_added": [],
+ "not_in_this_candidate": [
+  {
+   "what": "every C17 to C28 fact",
+   "why": "carried from the base unchanged; C29 adds only the 309 grants"
+  },
+  {
+   "what": "Passive Perception",
+   "why": "derived (10 + Perception bonus, else Wisdom modifier), never typed; 336 = 336"
+  },
+  {
+   "what": "Truesight against illusions, shape-shifters and the Ethereal Plane",
+   "why": "M4 (S-creature-senses); the grant and C28's glossary rules are typed, the uses are not"
+  },
+  {
+   "what": "range, Total Cover, light level, Invisible, airborne, shared surface",
+   "why": "scene facts: the GameMaster's or #211's, never inferred"
+  }
+ ],
+ "pins": {
+  ".claude-pr/m2-native/frozen-inc13/c28.json": "8f67d58055e9d4119354b9978670e032549647ca0159316f2eb0b1fff91872f7",
+  "docs/sources/community/dnd-5e-srd-markdown/animals.md": "c42082103eb868c5b8b2f6c0cbdcc8146545c149cfc7af32524f9938eed658f9",
+  "docs/sources/community/dnd-5e-srd-markdown/magic-items.md": "3b5ca6f44a15f9cfda7be876c94de7c63cfcbe633c3680db8c076843d6c5283e",
+  "docs/sources/community/dnd-5e-srd-markdown/monsters-A-Z.md": "e6581e2a330cd900dacbc321d9cb9533362f3b81e3f4adef342baf1b1a4864c2",
+  "docs/sources/community/dnd-5e-srd-markdown/spells.md": "767d50542d8f26a9fff4a0c101ab48df4845a055d70734fee6e9e37d2e821aeb",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c27.json": "919da727a285b704fd216b4f9b7795d7364a26fb6f370e1c7ab3ca89628f392b",
+  "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c28.json": "344bb8a83546b4188e4e5997194f46b738f96b30251927c3125a8213ae15aca6"
+ },
+ "readings_to_check": {
+  "c27_reading_stat_block_senses_corrected": "CORRECTS C28 reading stat_block_senses_format_only (frozen inc13 reviewed.json, 'Each stat block's own senses and Passive Perception stay its C27 facts'). That holds for Passive Perception only. C27 types no creature sense at all (0 sensory_capability facts on 336 stat-block components); the named senses were bound prose. C29 types them here. The format rows glossary.stat_block/senses and monsters.parts_of_a_stat_block/senses stay out (format only), unchanged.",
+  "passive_perception_derived": "Passive Perception is derived, never typed: 10 + the stat block's Perception bonus (creature_skills), else its Wisdom modifier (creature_ability_score). Equal to the printed number on all 336 Senses lines (passive_perception.json).",
+  "printed_sense_is_the_stat_blocks": "Each printed sense and range is the stat block's fact (effective SRD). Whether a target is within range, behind Total Cover, airborne, on the same surface, in which light, or Invisible is the scene's or the GameMaster's judgment; the glossary rules C28 typed state what each sense then perceives.",
+  "tremorsense_is_not_sight": "A Tremorsense grant perceives through the ground only: glossary.tremorsense not_a_form_of_sight and cant_detect_in_air (rules-glossary.md:1475, typed in C28). It never makes its holder see, never pierces darkness, Invisibility or obscurement as sight, and never answers whether the creature can see a target.",
+  "unimpeded_is_darkvision_only": "'(unimpeded by magical Darkness)' is printed on seven Darkvision grants only (monsters-A-Z.md :1155, :1317, :2414, :3529, :9668, :9922, :10605); sensory_capability.unimpeded_by_magical_darkness is true on exactly those and refused on any other sense or a removal."
+ },
+ "reasons_kept": [],
+ "rulings": {},
+ "schema_delta": {
+  "new_families": [],
+  "new_fields_on_accepted_families": {
+   "sensory_capability": [
+    "unimpeded_by_magical_darkness"
+   ]
+  },
+  "new_value_objects": [],
+  "new_vocabulary": [],
+  "new_vocabulary_members": {
+   "Sense": [
+    "blindsight",
+    "truesight"
+   ]
+  },
+  "reused_families": [
+   "sensory_capability"
+  ],
+  "to": "5d-representation-schema-41"
+ },
+ "status": "RAW CANDIDATE: not accepted, recorded or published",
+ "supersedes_deferrals": []
+}

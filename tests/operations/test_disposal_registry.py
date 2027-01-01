@@ -43,6 +43,7 @@ def test_restrictive_children_precede_their_parents() -> None:
         ("action_resolution_sequences", "rpg_character_sheet_bases"),
         ("rpg_session_states", "rpg_character_sheet_bases"),
         ("provider_refusal_log", "turns"),
+        ("rpg_companion_events", "stories"),
         ("turns", "stories"),
     ):
         assert order.index(child) < order.index(parent), (child, parent)

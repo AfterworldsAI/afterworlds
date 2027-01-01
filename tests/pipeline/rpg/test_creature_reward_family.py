@@ -23,8 +23,16 @@ death and the printed value is unambiguous. Held, by class:
   mandatory effect the kill does not execute (Death Burst): held as an
   engineering choice, not a source ambiguity;
 * ``unapplied_defense``: an always-on trait changes attacks against it and
-  the attack path does not read it (the Invisible Stalker's Invisibility),
-  so the kill's own resolution can be wrong.
+  the attack path did not read it when C16 screened it (the Invisible
+  Stalker's Invisibility), so the kill's own resolution could be wrong.
+
+The classes record C16's historical screening, not the engine's current
+behaviour. Since C29 types creature senses (#231 M2), an attack on the
+Invisible Stalker reads its standing Invisible and resolves correctly; it is
+not yet reclassified for the reward (a separate review of the 77 holds), so
+its kill still pays nothing
+(``tests/ingestion/mechanical/test_creature_reward_family_on_published_release.py``,
+``test_a_held_template_kill_pays_nothing[unapplied_defense]``).
 
 Optional reactions (Parry, Redirect Attack, Deflect Missile and the like)
 are not held: the creature may decline them, so a kill without them is a
@@ -49,8 +57,8 @@ from tests.services.dnd5e_state.builders import real_index
 
 _REPO = Path(__file__).resolve().parents[3]
 _SNAPSHOT = _REPO / "docs" / "sources" / "community" / "dnd-5e-srd-markdown"
-#: The selected C27 successor, which carries C16's XP facts unchanged.
-_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c27.json"
+#: The selected C30 successor, which carries C16's XP facts unchanged.
+_ORACLE = COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c30.json"
 _HEADING = re.compile(r"#{2,4} (.+?)\s*$")
 _SECTIONS = {"Traits", "Actions", "Bonus Actions", "Reactions", "Legendary Actions"}
 _CR = re.compile(r"\*\*CR\*\* (\S+) \((?:XP )?([\d,]+)")
@@ -189,8 +197,10 @@ _TRAITS: dict[str, tuple[str, str]] = {
     "monsters.mephits.magma_mephit": ("on_death_effect", "Death Burst"),
     "monsters.mephits.steam_mephit": ("on_death_effect", "Death Burst"),
     "monsters.magmin.magmin": ("on_death_effect", "Death Burst"),
-    # "The stalker has the Invisible condition": the attack path reads only
-    # recorded conditions, so a hit against it can skip its Disadvantage.
+    # "The stalker has the Invisible condition": held by C16's screening,
+    # when the attack path read only recorded conditions and a hit could
+    # skip its Disadvantage. C29's typed sight now applies it; the hold
+    # stays until the reward review reclassifies it (module docstring).
     "monsters.invisible_stalker.invisible_stalker": (
         "unapplied_defense",
         "Invisibility",

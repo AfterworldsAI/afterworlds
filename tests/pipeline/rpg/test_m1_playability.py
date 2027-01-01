@@ -723,26 +723,37 @@ def test_an_unknown_earlier_bound_keeps_the_later_turn_refusal() -> None:
 CHAMPION = "classes.fighter.champion"
 
 
-def _champion(level: int) -> TurnCharacter:
+def _champion(level: int, index: Any = None) -> TurnCharacter:
+    index = index or real_index()
     state = legal_character(
-        real_index(), "classes.fighter", level, hit_die=DieSize.D10, subclass=CHAMPION
+        index, "classes.fighter", level, hit_die=DieSize.D10, subclass=CHAMPION
     )
-    return srd_character(state, items=(CLUB,))
+    return srd_character(state, items=(CLUB,), index=index)
 
 
 @pytest.mark.parametrize("level", [3, 7])
 def test_a_champions_attack_refuses_on_improved_critical_alone(level: int) -> None:
-    """C26 types Improved Critical as a progression entry only, so its 19-20
-    can't execute: the Champion's own attack refuses before any die, naming
-    only it (Superior Critical, level 15, is not gained)."""
+    """Linked proof ID kept (#231). Untyped, as C26 recorded it (a progression
+    entry only), Improved Critical's 19-20 can't execute: the Champion's own
+    attack refuses before any die, naming only it (Superior Critical, level
+    15, is not gained). The selected release types it (#231 M2 martial): the
+    same attack plays, a 19 critical (test_m2_martial.py proves the rest)."""
+    from tests.pipeline.rpg import c28_martial
+
     wolf = _creature(hp=40)
+    untyped = c28_martial.untyped(
+        real_index(), (f"{CHAMPION}.improved_critical", "improved_critical")
+    )
     refusal = _refused(
         RefusalKind.UNSUPPORTED_CAPABILITY,
-        _champion(level),
+        _champion(level, untyped),
         wolf,
         _proposal(wolf, CLUB),
     )
     assert refusal.detail.startswith("classes.fighter.champion.improved_critical can")
+    played = _run(_champion(level), wolf, _proposal(wolf, CLUB), _dice((19,), (3,)))
+    assert played.outcome == "critical_success"
+    assert json.loads(played.modifiers_json)["critical_from"] == 19
 
 
 def test_improved_critical_blocks_nothing_but_the_champions_attack() -> None:

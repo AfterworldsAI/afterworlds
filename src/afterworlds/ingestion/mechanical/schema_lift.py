@@ -155,6 +155,12 @@ __all__ = [
     "SCHEMA_38_VERSION",
     "SCHEMA_39_HASH",
     "SCHEMA_39_VERSION",
+    "SCHEMA_40_HASH",
+    "SCHEMA_40_VERSION",
+    "SCHEMA_41_HASH",
+    "SCHEMA_41_VERSION",
+    "SCHEMA_42_HASH",
+    "SCHEMA_42_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -246,6 +252,12 @@ SCHEMA_38_VERSION = "5d-representation-schema-38"
 SCHEMA_38_HASH = "b919a86fb31928555013ec9f93d635041c6ed35b0e5984fedc35809b9f803f29"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_39_VERSION = "5d-representation-schema-39"
 SCHEMA_39_HASH = "439ea11180c3d63339a87cb67236e763e1d623749315a20883a1aa5854e70171"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_40_VERSION = "5d-representation-schema-40"
+SCHEMA_40_HASH = "c983d73c93968b987cd21553eb4e258d147e1f56745619f23f9fee658667fdbd"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_41_VERSION = "5d-representation-schema-41"
+SCHEMA_41_HASH = "6dd5c8e09ee746ad28869393c2671a42b2c93db4108d6c8a60d579a94448f7b7"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_42_VERSION = "5d-representation-schema-42"
+SCHEMA_42_HASH = "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1341,6 +1353,69 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "schema-38 declaration carrying a new family is refused by the "
             "introduction manifest, never flattened. The policy contract does "
             "not move with it."
+        ),
+    ),
+    (SCHEMA_39_VERSION, SCHEMA_39_HASH): SchemaLift(
+        lift_id="5d-lift-schema-39-to-40",
+        from_version=SCHEMA_39_VERSION,
+        from_hash=SCHEMA_39_HASH,
+        to_version=SCHEMA_40_VERSION,
+        to_hash=SCHEMA_40_HASH,
+        rationale=(
+            "Schema 40 (CRD Issue 15d C28, #231 M2) admits new fact families, the "
+            "whole vocabularies minted with them, new members on accepted "
+            "vocabularies (AllowanceScope, ApplicabilityKind, Sense) and new "
+            "fields on accepted families and on Applicability; the introduction "
+            "manifest and the post-schema-3 field registry enumerate each. "
+            "Each field is omitted when unset and no "
+            "accepted component states a new family, member or field, so every "
+            "accepted payload -- and its fact key and provenance coordinate -- "
+            "is byte-identical under both contracts, which verify_lift proves "
+            "element by element rather than asserting. A schema-39 declaration "
+            "carrying any of them is refused by the introduction manifest or "
+            "the post-schema-3 field registry, never flattened. The policy "
+            "contract does not move with it."
+        ),
+    ),
+    (SCHEMA_40_VERSION, SCHEMA_40_HASH): SchemaLift(
+        lift_id="5d-lift-schema-40-to-41",
+        from_version=SCHEMA_40_VERSION,
+        from_hash=SCHEMA_40_HASH,
+        to_version=SCHEMA_41_VERSION,
+        to_hash=SCHEMA_41_HASH,
+        rationale=(
+            "Schema 41 (CRD Issue 15d C29, #231 M2 printed creature senses) "
+            "admits two members on the accepted Sense vocabulary (blindsight, "
+            "truesight) and one field on the accepted sensory_capability "
+            "family (unimpeded_by_magical_darkness); the introduction manifest "
+            "and the post-schema-3 field registry enumerate each. The field is "
+            "omitted when false and no accepted component states a new member "
+            "or the field, so every accepted payload -- and its fact key and "
+            "provenance coordinate -- is byte-identical under both contracts, "
+            "which verify_lift proves element by element rather than "
+            "asserting. A schema-40 declaration carrying either is refused, "
+            "never flattened. It adds no family, value object or component "
+            "key, and the policy contract does not move with it."
+        ),
+    ),
+    (SCHEMA_41_VERSION, SCHEMA_41_HASH): SchemaLift(
+        lift_id="5d-lift-schema-41-to-42",
+        from_version=SCHEMA_41_VERSION,
+        from_hash=SCHEMA_41_HASH,
+        to_version=SCHEMA_42_VERSION,
+        to_hash=SCHEMA_42_HASH,
+        rationale=(
+            "Schema 42 (CRD Issue 15d C30, #231 M2) admits nothing: no "
+            "family, vocabulary member, field, value object or component "
+            "key. It corrects the introduction manifest, which under "
+            "schemas 40 and 41 rendered no value set for the 113 "
+            "vocabulary_member rows they registered; each now names its "
+            "whole vocabulary, as every earlier row does. Admission (the "
+            "member indexes) is unchanged, so every accepted payload -- and "
+            "its fact key and provenance coordinate -- is byte-identical "
+            "under both contracts, which verify_lift proves element by "
+            "element rather than asserting. The policy contract does not "
+            "move with it."
         ),
     ),
 }

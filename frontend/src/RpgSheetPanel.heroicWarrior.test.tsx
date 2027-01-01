@@ -58,6 +58,8 @@ function offer(heroic: boolean, warrior = false): Offer {
     primal_knowledge_fallback: false,
     heroic_inspiration_preference_offered: heroic,
     heroic_warrior_preference_offered: warrior,
+    uncanny_metabolism_preference_offered: false,
+    tactical_mind_preference_offered: false,
     schema_version: 1,
   };
 }

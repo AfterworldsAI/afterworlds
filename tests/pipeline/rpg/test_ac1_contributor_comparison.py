@@ -705,6 +705,8 @@ def _creature_attack(case: dict[str, Any]) -> dict[str, Any]:
         # *rider*: judged on the condition instead (``_rider``).
         **_rider(case, record.sheet_effects, provenance),
     }
+    if "storms_thunder" in provenance:  # the target's own offer after the hit
+        out["storms_thunder"] = provenance["storms_thunder"]
     return _with_aura(out, provenance)
 
 
@@ -1554,12 +1556,67 @@ def _check(case: dict[str, Any]) -> dict[str, Any]:
     return _prepared_check(checks.prepare(proposal, _character(case["subject"])))
 
 
+def _escape_check(case: dict[str, Any]) -> dict[str, Any]:
+    """The character's check to escape a grapple (#231 M2), as
+    ``grapple_ops`` prepares it: the contest check on the escape."""
+    character = _character(case["subject"])
+    assert character.index is not None
+    return _prepared_check(
+        checks.contest_check(
+            character,
+            AbilityScore(case["ability"]),
+            None,
+            certify(Operation.ESCAPE_GRAPPLE, character.index),
+            Operation.ESCAPE_GRAPPLE,
+        )
+    )
+
+
+class _Faces:
+    """Backend dice showing *face* on every die; no decision source."""
+
+    def __init__(self, face: int) -> None:
+        self.face = face
+
+    def roll(self, expression: str) -> Any:
+        from afterworlds.models.rpg import DiceResult
+
+        return DiceResult(
+            expression=expression, raw_rolls=(self.face,), chosen=self.face
+        )
+
+
+def _rolled_check(case: dict[str, Any]) -> dict[str, Any]:
+    """The character's own ability check resolved through the adapter on a
+    d20 showing *face* (1 by default: it fails), so what follows the die (a
+    failed check's offer) is observed, not only the preparation."""
+    proposal = _op(
+        "difficulty_check",
+        ability=case["ability"],
+        skill=case.get("skill"),
+        difficulty="easy",
+    )
+    record = D20RulesSystemAdapter().resolve_roll(
+        proposal,
+        _character(case["subject"]),
+        None,
+        _Faces(case.get("face", 1)),
+        gm_cheating=False,
+    )
+    modifiers = json.loads(record.modifiers_json)
+    modifiers.pop("certificate", None)
+    return {"outcome": record.outcome, "modifiers": modifiers}
+
+
 def _initiative(case: dict[str, Any]) -> dict[str, Any]:
-    """The character's Initiative roll as an encounter starts."""
+    """The character's Initiative roll as an encounter starts, with the
+    authorities it relied on (an executed contributor that adds a bonus,
+    such as Alert's Proficiency Bonus, is named there)."""
     character = _character(case["subject"])
     assert character.index is not None
     certificate = certify(Operation.INITIATIVE, character.index)
-    return _prepared_check(checks.initiative_check(character, certificate))
+    prepared = checks.initiative_check(character, certificate)
+    return {**_prepared_check(prepared), "authorities": sorted(prepared.authorities)}
 
 
 def _fall(case: dict[str, Any]) -> dict[str, Any]:
@@ -1753,6 +1810,8 @@ PROBES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "aura_check": _aura_check,
     "shared_damage": _shared_damage,
     "check": _check,
+    "escape_check": _escape_check,
+    "rolled_check": _rolled_check,
     "initiative": _initiative,
     "fall": _fall,
     "reroll": _reroll,
@@ -2237,21 +2296,17 @@ def test_bypassing_superior_defense_is_reported(
 
 def test_dropping_studied_attacks_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """The attack refusal names every contributor: with Studied Attacks
-    dropped, a Champion 13's attack still refuses (Improved Critical) but no
-    longer names it (reported), so naming is not Improved Critical's."""
+    dropped, a Champion 13's attack no longer names it, reported. Since #231
+    M2 executes Improved Critical, nothing else refuses that attack: it rolls
+    unasked, an omission (before, Improved Critical still refused it)."""
     monkeypatch.setattr(
         attacks,
         "ATTACK_CONTRIBUTORS",
         attacks.ATTACK_CONTRIBUTORS - {"classes.fighter.studied_attacks"},
     )
-    problems = compare("studied_attacks")
-    assert any(
-        p.startswith(
-            "studied_attacks[0] applicable weapon_attack: expected refused_naming, "
-            "observed refused_other"
-        )
-        for p in problems
-    ), problems
+    assert _omitted(
+        compare("studied_attacks"), "studied_attacks[0] applicable weapon_attack"
+    )
 
 
 class _Unread:

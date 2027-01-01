@@ -77,6 +77,7 @@ eligibility, choices, sequencing.
 
 from __future__ import annotations
 
+import math
 import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -233,6 +234,8 @@ __all__ = [
     "MovementAllowanceFact",
     "MovementInterleaveFact",
     "ObscurementState",
+    "PerceptionRelation",
+    "TargetRole",
     "ReactionProvocationFact",
     "RecurringActionRequirementFact",
     "ResolutionTiming",
@@ -1023,6 +1026,19 @@ class Sense(StrEnum):
 
     SIGHT = "sight"
     HEARING = "hearing"
+    #: Schema 40 (CRD Issue 15d C28), the seam above taken with its evidence:
+    #: six species print *"You have Darkvision with a range of 60 feet"* (Dwarf
+    #: and Orc 120). The sense's own rules stay with ``glossary.darkvision``.
+    DARKVISION = "darkvision"
+    #: Schema 40 (CRD Issue 15d C28): Stonecunning's activated *"Tremorsense
+    #: with a range of 60 feet"*. The sense's rules stay with
+    #: ``glossary.tremorsense``.
+    TREMORSENSE = "tremorsense"
+    #: Schema 41 (CRD Issue 15d C29): stat blocks print *"Blindsight 60
+    #: ft."* and *"Truesight 120 ft."* on their Senses line. The senses'
+    #: rules stay with ``glossary.blindsight`` and ``glossary.truesight``.
+    BLINDSIGHT = "blindsight"
+    TRUESIGHT = "truesight"
 
 
 class LevelDirection(StrEnum):
@@ -1217,6 +1233,11 @@ class AllowanceScope(StrEnum):
     #: *"one weapon when you make an attack"* (``Attack``, p177) — renewed per
     #: attack of an action that may make several.
     ATTACK = "attack"
+    #: Schema 40 (CRD Issue 15d C28). *"whenever you take the Attack action on
+    #: your turn"* (Extra Attack): only the Attack action, and only on the
+    #: subject's own turn, so an attack outside it (a Readied attack, an
+    #: Opportunity Attack) keeps its own count.
+    ATTACK_ACTION_ON_OWN_TURN = "attack_action_on_own_turn"
 
 
 class GrantedActivity(StrEnum):
@@ -1913,6 +1934,9 @@ class ObscurementState(StrEnum):
     """
 
     HEAVILY_OBSCURED = "heavily_obscured"
+    #: Schema 40 (CRD Issue 15d C28): Dim Light *"creates a Lightly Obscured
+    #: area"*. ``Lightly Obscured`` is its own Rules Glossary entry.
+    LIGHTLY_OBSCURED = "lightly_obscured"
 
 
 class CoverDegree(StrEnum):
@@ -2020,6 +2044,68 @@ class ApplicabilityKind(StrEnum):
     #: (``Magic``, p185), over :class:`CastingTimeThreshold` — a threshold on
     #: the printed casting-time descriptor, not on time elapsed in play.
     SPELL_CASTING_TIME = "spell_casting_time"
+    #: Schema 40 (CRD Issue 15d C28). Who can see whom, or what a check needs,
+    #: over :class:`PerceptionRelation`: Dodge's *"if you can see the
+    #: attacker"*, Frightened's *"while the source of fear is within line of
+    #: sight"*, Blinded's *"any ability check that requires sight"*.
+    PERCEPTION = "perception"
+    #: Schema 40. Which creature the qualified roll is made against, over
+    #: :class:`TargetRole`: Grappled's *"any target other than the grappler"*
+    #: is this kind negated.
+    TARGET_ROLE = "target_role"
+    #: Schema 40. The creature making the qualified roll is within ``value``
+    #: feet of the subject: Prone's *"if the attacker is within 5 feet of
+    #: you"*, and negated its *"Otherwise"*.
+    ROLLER_WITHIN_FEET = "roller_within_feet"
+    #: Schema 40. The qualified roll is an ability check made with the skill or
+    #: tool the helper chose from its own proficiencies when it helped: Help's
+    #: *"Choose one of your skill or tool proficiencies ... That ally has
+    #: Advantage on the next ability check they make with the chosen skill or
+    #: tool."* Over the runtime's record of the Help, not the scene; no choice
+    #: recorded, or one the helper lacks, is False (fail closed).
+    ROLL_WITH_HELPERS_CHOSEN_PROFICIENCY = "roll_with_helpers_chosen_proficiency"
+
+
+class PerceptionRelation(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): a printed sight or hearing relation a
+    roll or check depends on. Each member is one printed wording; the GM
+    supplies whether it holds in the scene, never whether the rule applies.
+    """
+
+    #: Dodge: *"if you can see the attacker"* -- the subject sees the other
+    #: creature of the qualified roll.
+    SUBJECT_SEES_COUNTERPART = "subject_sees_counterpart"
+    #: Invisible: *"If a creature can somehow see you, you don't gain this
+    #: benefit against that creature"* -- the other creature of the qualified
+    #: roll (the attacker, or the subject's target) sees the subject.
+    COUNTERPART_SEES_SUBJECT = "counterpart_sees_subject"
+    #: Frightened: *"while the source of fear is within line of sight"*.
+    CONDITION_SOURCE_IN_LINE_OF_SIGHT = "condition_source_in_line_of_sight"
+    #: Hide: *"you must be out of any enemy's line of sight"* (negated:
+    #: in some enemy's line of sight).
+    SUBJECT_IN_ENEMY_LINE_OF_SIGHT = "subject_in_enemy_line_of_sight"
+    #: Blinded: *"any ability check that requires sight"*.
+    CHECK_REQUIRES_SIGHT = "check_requires_sight"
+    #: Deafened: *"any ability check that requires hearing"*.
+    CHECK_REQUIRES_HEARING = "check_requires_hearing"
+    #: Heavily Obscured: *"while trying to see something in a Heavily Obscured
+    #: space"* (glossary), *"when trying to see something there"* (Playing the
+    #: Game) -- the subject is trying to see into the obscured space. Being in
+    #: it is not enough: an occupant who is not looking is not Blinded.
+    TRYING_TO_SEE_INTO_OBSCURED_SPACE = "trying_to_see_into_obscured_space"
+
+
+class TargetRole(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): which creature a qualified roll targets,
+    relative to the condition the subject has.
+
+    Several grapplers: Owner choice A (30 December 2026) -- each Grappled
+    instance applies separately, against every target except its own
+    grappler, so two distinct grapplers give Disadvantage once, even against
+    either of them. The fact states one instance; the runtime evaluates each."""
+
+    #: Grappled: *"the grappler"* -- the creature that imposed the condition.
+    CONDITION_SOURCE = "condition_source"
 
 
 class Currency(StrEnum):
@@ -3685,6 +3771,142 @@ class FactFamily(StrEnum):
     CREATURE_ROLL_BONUS_REACTION = "creature_roll_bonus_reaction"
     #: Schema 39. A creature's Reactions per turn of combat.
     CREATURE_REACTION_ALLOWANCE = "creature_reaction_allowance"
+    #: Schema 40, CRD Issue 15d C28 (#231 M2). Extra damage dice on a hit.
+    EXTRA_DAMAGE_DICE = "extra_damage_dice"
+    #: Schema 40. A class's weapon set and the state its benefits require.
+    WEAPON_SET_BENEFIT_GATE = "weapon_set_benefit_gate"
+    #: Schema 40. Named actions or attacks the subject can take as a Bonus Action.
+    BONUS_ACTION_GRANT = "bonus_action_grant"
+    #: Schema 40. A level-indexed die the subject can roll in place of damage.
+    DAMAGE_DIE_OPTION = "damage_die_option"
+    #: Schema 40. One ability's modifier usable instead of another's.
+    ABILITY_SUBSTITUTION = "ability_substitution"
+    #: Schema 40. The save, DC and limits of an Unarmed Strike option.
+    UNARMED_STRIKE_OPTION = "unarmed_strike_option"
+    #: Schema 40. Escaping a grapple, and the other ways it ends.
+    GRAPPLE_ESCAPE = "grapple_escape"
+    #: Schema 40. A die added to an ability check the subject has failed.
+    FAILED_CHECK_BONUS = "failed_check_bonus"
+    #: Schema 40. Uses of another feature an option expends.
+    FEATURE_USE_COST = "feature_use_cost"
+    #: Schema 40. A fixed benefit of finishing a rest.
+    REST_BENEFIT = "rest_benefit"
+    #: Schema 40. Spending Hit Point Dice to regain Hit Points.
+    HIT_POINT_DICE_SPEND = "hit_point_dice_spend"
+    #: Schema 40. A feature usable only if the subject hasn't moved this turn.
+    UNMOVED_THIS_TURN_REQUIREMENT = "unmoved_this_turn_requirement"
+    #: Schema 40. A Reaction reducing an attack's damage once it hits.
+    HIT_DAMAGE_REDUCTION_REACTION = "hit_damage_reduction_reaction"
+    #: Schema 40. A feature's own saving throw DC.
+    FEATURE_SAVE_DC = "feature_save_dc"
+    #: Schema 40. Knowing the location and type of nearby creatures.
+    CREATURE_DETECTION = "creature_detection"
+    #: Schema 40. A pool of healing points spent by amount.
+    HEALING_POOL = "healing_pool"
+    #: Schema 40. A printed rule about what a creature perceives or conceals.
+    PERCEPTION_RULE = "perception_rule"
+    #: Schema 40. Uses of this feature an option of it expends.
+    OPTION_USE_COST = "option_use_cost"
+    #: Schema 40. The size a species gives its character.
+    CHARACTER_SIZE = "character_size"
+    #: Schema 40. A printed limit on grappling.
+    GRAPPLE_RULE = "grapple_rule"
+    #: Schema 40. A printed Hit Point rule that is not an amount.
+    HIT_POINT_RULE = "hit_point_rule"
+    #: Schema 40. An item's fixed number of uses.
+    ITEM_USES = "item_uses"
+    #: Schema 40. Stabilizing a creature by expending an item's use.
+    ITEM_STABILIZATION = "item_stabilization"
+    #: Schema 40. A half-Speed move after an event, provoking no Opportunity
+    #: Attacks.
+    HALF_SPEED_UNPROVOKED_MOVE = "half_speed_unprovoked_move"
+    #: Schema 40. A saving throw a feature forces, and its failure.
+    SAVE_RIDER = "save_rider"
+    #: Schema 40. Uses equal to the Proficiency Bonus, regained on a rest.
+    USES_BY_PROFICIENCY_BONUS = "uses_by_proficiency_bonus"
+    #: Schema 40. A rider's effects on its target until a turn edge, after a
+    #: saving throw's outcomes or with none.
+    TURN_RIDER = "turn_rider"
+    #: Schema 40. The printed event a class feature is used on.
+    FEATURE_TRIGGER = "feature_trigger"
+    #: Schema 40. An option's cost in another feature's damage dice.
+    DIE_COST = "die_cost"
+    #: Schema 40. Bright and Dim Light an item or feature sheds.
+    LIGHT_EMISSION = "light_emission"
+    #: Schema 40. How obscured an area of each illumination level is.
+    LIGHT_LEVEL = "light_level"
+    #: Schema 40. A class's or background's lettered starting kits.
+    STARTING_EQUIPMENT = "starting_equipment"
+    #: Schema 40. A trait's once-made choice and its table rows.
+    TRAIT_CHOICE = "trait_choice"
+    #: Schema 40. An area save replacing one attack (Breath Weapon).
+    AREA_SAVE_ATTACK = "area_save_attack"
+    #: Schema 40. An item spread on the ground, and the save entering it calls.
+    AREA_HAZARD = "area_hazard"
+    #: Schema 40. The events that end a rule's or feature's effect.
+    EFFECT_ENDS_ON = "effect_ends_on"
+    #: Schema 40. Sacred Weapon's imbued weapon.
+    IMBUED_WEAPON = "imbued_weapon"
+    #: Schema 40. One option-scoped benefit of a trait's choice (Giant Ancestry).
+    ANCESTRY_BENEFIT = "ancestry_benefit"
+    #: Schema 40. A species trait's own Bonus Action activation.
+    SPECIES_ACTIVATION = "species_activation"
+    #: Schema 40. What a size difference allows (Halfling).
+    SIZE_ALLOWANCE = "size_allowance"
+    #: Schema 40. Several acts together as one Bonus Action, with its own cost.
+    BONUS_ACTION_PACKAGE = "bonus_action_package"
+    #: Schema 40. A feat's printed benefit (Alert, Grappler, Savage Attacker).
+    FEAT_RULE = "feat_rule"
+    #: Schema 40, equipment use and catalogues.
+    THROWN_ITEM_SAVE = "thrown_item_save"
+    BURNING_AREA = "burning_area"
+    FUEL_DURATION = "fuel_duration"
+    ITEM_CHECK = "item_check"
+    BINDING = "binding"
+    ITEM_WEAPON_USE = "item_weapon_use"
+    KINDLING = "kindling"
+    LIGHT_MODE = "light_mode"
+    SOUND = "sound"
+    ITEM_CHECK_BONUS = "item_check_bonus"
+    COIN_VALUES = "coin_values"
+    COIN_WEIGHT = "coin_weight"
+    GEAR_CATALOGUE = "gear_catalogue"
+    #: Schema 40. Extra dice counted by another feature's column (Frenzy).
+    BONUS_DICE_DAMAGE = "bonus_dice_damage"
+    #: Schema 40. One printed rule of improvised weapons.
+    IMPROVISED_WEAPON = "improvised_weapon"
+    #: Schema 40. Languages a feature grants, fixed and chosen.
+    LANGUAGE_GRANT = "language_grant"
+    #: Schema 40. A standing choice among sibling options, swapped on a rest.
+    FEATURE_OPTION_SELECTION = "feature_option_selection"
+    #: Schema 40. Extra weapon damage on a hit (Colossus Slayer).
+    WEAPON_HIT_EXTRA_DAMAGE = "weapon_hit_extra_damage"
+    #: Schema 40. Another attack against a nearby creature (Horde Breaker).
+    FOLLOW_UP_ATTACK = "follow_up_attack"
+    #: Schema 40. What a die cost means (Cunning Strike).
+    DIE_COST_RULE = "die_cost_rule"
+    #: Schema 40. An item the effect needs on the subject's person.
+    ITEM_POSSESSION_REQUIREMENT = "item_possession_requirement"
+    #: Schema 40. Drinking or administering an item, and its reach.
+    ITEM_ADMINISTER = "item_administer"
+    #: Schema 40. A feature's skill check and what it is for (Fast Hands).
+    SKILL_CHECK_USE = "skill_check_use"
+    #: Schema 40. The Carrying Capacity table.
+    CARRYING_CAPACITY = "carrying_capacity"
+    #: Schema 40. Counting as a larger size for carrying (Powerful Build).
+    CARRYING_SIZE_BONUS = "carrying_size_bonus"
+    #: Schema 40. Speed while moving more than one can carry.
+    OVER_CARRY_SPEED_LIMIT = "over_carry_speed_limit"
+    #: Schema 40. A thrown item that restrains until escape (Net).
+    THROWN_RESTRAINT = "thrown_restraint"
+    #: Schema 40. What a pack contains.
+    PACK_CONTENTS = "pack_contents"
+    #: Schema 40. Armor don and doff times by category.
+    ARMOR_DON_DOFF = "armor_don_doff"
+    #: Schema 40. A rule's label of an effect as magical.
+    MAGICAL_EFFECT = "magical_effect"
+    FLIGHT_RULE = "flight_rule"
+    GEAR_RULE = "gear_rule"
 
 
 # ---------------------------------------------------------------------------
@@ -4482,6 +4704,17 @@ class HealingFact:
     dice: DiceExpression | None = None
     flat_amount: int | None = None
     restores_all_hit_points: bool = False
+    #: Schema 40 (CRD Issue 15d C28), omitted when unset so every accepted
+    #: healing keeps its key. A class record whose level the subject adds to
+    #: ``dice``: Second Wind's *"1d10 plus your Fighter level"*. Stated only
+    #: with ``dice``; that it names a class of this release is relational.
+    plus_class_level: str | None = None
+    #: Schema 40 (CRD Issue 15d C28), omitted when unset. The component whose
+    #: ``damage_die_option`` gives the one die rolled, at the subject's level
+    #: in that class: Uncanny Metabolism's *"roll your Martial Arts die, and
+    #: regain a number of Hit Points equal to your Monk level plus the number
+    #: rolled"*. Stated in place of ``dice``, always with ``plus_class_level``.
+    die_from: ComponentReference | None = None
 
 
 @dataclass(frozen=True)
@@ -4679,6 +4912,20 @@ class AdvantageFact:
     #: term. Canonically ordered and without repeats, so one requirement has
     #: one payload.
     requires_proficiencies: tuple[ProficiencyKind, ...] = ()
+    #: The ability an attack roll uses, where the source limits the advantage
+    #: to it: Reckless Attack's *"Advantage on attack rolls using Strength"*.
+    #: Schema 40 (CRD Issue 15d C28), omitted when unset, so every accepted
+    #: advantage keeps its key. **Why not** ``roll.ability``: the accepted
+    #: :class:`RollSpec` rule names an ability only for checks and saves, and
+    #: an attack roll's ability is the attack's (Strength or Dexterity by
+    #: weapon), not a different roll. Set only for an attack roll.
+    attack_ability: AbilityScore | None = None
+    #: The condition an ability check is made to end, where the source limits
+    #: the advantage to it: Powerful Build's *"Advantage on any ability check
+    #: you make to end the Grappled condition"*. Schema 40 (CRD Issue 15d C28),
+    #: omitted when unset. Consumer: the grapple escape check. Set only for the
+    #: subject's own ability check.
+    to_end_condition: ConditionKind | None = None
 
 
 @dataclass(frozen=True)
@@ -4747,12 +4994,19 @@ class CriticalHitRuleFact:
     ``AUTOMATIC_ON_HIT`` states no threshold: any hit is a Critical Hit, and the
     circumstance under which the rule applies (*"if the attacker is within 5
     feet of you"*) is governing prose.
+
+    ``made_with`` (schema 40, CRD Issue 15d C28) limits the rule to attack
+    rolls made with the printed means, in :class:`AttackMadeWith` order:
+    Improved Critical's *"Your attack rolls with weapons and Unarmed Strikes"*.
+    Empty states no such limit and is omitted, so every accepted rule keeps
+    its key.
     """
 
     FAMILY: ClassVar[FactFamily] = FactFamily.CRITICAL_HIT_RULE
 
     change: CriticalHitChange
     threshold: int | None = None
+    made_with: tuple[AttackMadeWith, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -4779,6 +5033,10 @@ class SensoryCapabilityFact:
     contextual is a fact about narration, not about the rule, so these are
     typed rather than prose-bound. ``range_feet`` is set only for a grant that
     states one; a removal has no range.
+
+    ``unimpeded_by_magical_darkness`` (schema 41, CRD Issue 15d C29) is a
+    Darkvision grant's printed *"(unimpeded by magical Darkness)"*. False
+    states nothing and is omitted, so every accepted grant keeps its key.
     """
 
     FAMILY: ClassVar[FactFamily] = FactFamily.SENSORY_CAPABILITY
@@ -4786,6 +5044,7 @@ class SensoryCapabilityFact:
     sense: Sense
     can_perceive: bool
     range_feet: int | None = None
+    unimpeded_by_magical_darkness: bool = False
 
 
 @dataclass(frozen=True)
@@ -8393,8 +8652,10 @@ class EffectOptionChoiceFact:
     option as its own component, with its own accepted facts and provenance,
     and folding them into one component would move them. This names them in
     place. That each option is a component of the record is relational and
-    checked by the representation validator. Sits only on a glossary rule, at
-    most once per component."""
+    checked by the representation validator. Sits only on a glossary rule or
+    (schema 40, CRD Issue 15d C28) a class feature, whose options are used the
+    same way (Open Hand Technique, Cunning Strike), at most once per
+    component."""
 
     FAMILY: ClassVar[FactFamily] = FactFamily.EFFECT_OPTION_CHOICE
 
@@ -9012,6 +9273,2243 @@ class CreatureReactionAllowanceFact:
     reactions_per_turn: int
 
 
+# ---------------------------------------------------------------------------
+# Schema 40 -- CRD Issue 15d C28 (#231 M2, the martial party)
+# ---------------------------------------------------------------------------
+#
+# Each family names the clause forcing it, its consumer and why no accepted
+# family can say it. None asserts a GameMaster judgment the source leaves
+# open: where a rule turns on a fact of the scene (sight, cover, a consecrated
+# place), the family states the rule and the consumer reads the fact.
+
+
+class SubstitutedRoll(StrEnum):
+    """Schema 40: what an ability substitution applies to."""
+
+    #: *"for the attack ... rolls"*.
+    ATTACK_ROLL = "attack_roll"
+    #: *"and damage rolls"*.
+    DAMAGE_ROLL = "damage_roll"
+    #: *"when you use the Grapple or Shove option of your Unarmed Strike ...
+    #: to determine the save DC"*.
+    UNARMED_STRIKE_SAVE_DC = "unarmed_strike_save_dc"
+    #: Thief's Jumper: *"You can determine your jump distance using your
+    #: Dexterity rather than your Strength."* Consumer: RPG movement (#231).
+    JUMP_DISTANCE = "jump_distance"
+
+
+class RestBenefitKind(StrEnum):
+    """Schema 40: a fixed benefit of finishing a rest, other than healing."""
+
+    #: *"You regain ... all spent Hit Point Dice."* (Long Rest)
+    REGAIN_ALL_SPENT_HIT_POINT_DICE = "regain_all_spent_hit_point_dice"
+    #: *"If your Hit Point maximum was reduced, it returns to normal."*
+    RESTORE_HIT_POINT_MAXIMUM = "restore_hit_point_maximum"
+    #: *"If any of your ability scores were reduced, they return to normal."*
+    RESTORE_REDUCED_ABILITY_SCORES = "restore_reduced_ability_scores"
+    #: *"Temporary Hit Points last until they're depleted or you finish a Long
+    #: Rest"* (Playing the Game).
+    END_TEMPORARY_HIT_POINTS = "end_temporary_hit_points"
+
+
+class ShoveOutcome(StrEnum):
+    """Schema 40: *"you either push it 5 feet away or cause it to have the Prone
+    condition"* -- the shover's choice on a failed save."""
+
+    PUSH = "push"
+    PRONE = "prone"
+
+
+class DetectionReveal(StrEnum):
+    """Schema 40: what a detection lets the subject know of each creature."""
+
+    LOCATION = "location"
+    CREATURE_TYPE = "creature_type"
+
+
+@dataclass(frozen=True, kw_only=True)
+class LevelDie:
+    """Schema 40: one row of a Features-table die column (Martial Arts)."""
+
+    level: int
+    die: DieSize
+
+
+@dataclass(frozen=True, kw_only=True)
+class WeaponSetMember:
+    """Schema 40: one line of a class's weapon list: a category and range
+    class, and (``requires_property``) a property the weapon must have.
+    *"Martial Melee weapons that have the Light property"*."""
+
+    category: WeaponCategory
+    range_class: RangeClass
+    requires_property: WeaponProperty | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class SaveDc:
+    """Schema 40: a printed save DC, ``base`` plus the subject's ``ability``
+    modifier and (``plus_proficiency_bonus``) its Proficiency Bonus. *"8 plus
+    your Strength modifier and Proficiency Bonus"*."""
+
+    base: int
+    ability: AbilityScore
+    plus_proficiency_bonus: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class DeflectRedirect:
+    """Schema 40: Deflect Attacks' follow-up, as printed (classes.md, Level 3:
+    Deflect Attacks). Possible only when the reduction took the damage to 0
+    (``only_when_reduced_to_zero``), for ``cost`` uses of the feature on
+    ``cost_uses_of``. The target is a creature the subject can see
+    (``target_must_be_seen``) within ``melee_within_ft`` for a melee attack, or
+    within ``ranged_within_ft`` and not behind Total Cover
+    (``ranged_target_not_behind_total_cover``) for a ranged attack. It makes a
+    ``save_ability`` save against the DC on ``save_dc_of`` or takes
+    ``damage_die_rolls`` rolls of the die on ``damage_die_of`` plus the
+    ``damage_plus_ability`` modifier, of the attack's own type
+    (``damage_type_of_attack``). A success takes nothing."""
+
+    only_when_reduced_to_zero: bool
+    cost_uses_of: ComponentReference
+    cost: int
+    target_must_be_seen: bool
+    melee_within_ft: int
+    ranged_within_ft: int
+    ranged_target_not_behind_total_cover: bool
+    save_ability: AbilityScore
+    save_dc_of: ComponentReference
+    damage_die_of: ComponentReference
+    damage_die_rolls: int
+    damage_plus_ability: AbilityScore
+    damage_type_of_attack: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class PoolCure:
+    """Schema 40: a condition a healing pool can remove, for ``cost`` points
+    that restore no Hit Points (``restores_hit_points`` is False as printed:
+    *"those points don't also restore Hit Points to the creature"*)."""
+
+    condition: ConditionKind
+    cost: int
+    restores_hit_points: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExtraDamageDiceFact:
+    """Schema 40 (CRD Issue 15d C28): extra ``die`` damage to one creature the
+    subject hits with an attack roll, the count being the ``count_by_level``
+    row of the subject's level in the record's class. Sneak Attack: *"Once per
+    turn, you can deal an extra 1d6 damage to one creature you hit with an
+    attack roll if you have Advantage on the roll and the attack uses a Finesse
+    or a Ranged weapon. The extra damage's type is the same as the weapon's
+    type."* and *"You don't need Advantage on the attack roll if at least one
+    of your allies is within 5 feet of the target, the ally doesn't have the
+    Incapacitated condition, and you don't have Disadvantage on the attack
+    roll."*
+
+    **Weapon.** The attack qualifies if its weapon has any of
+    ``weapon_properties`` or is of any of ``weapon_range_classes``.
+    **Eligibility**, either arm: ``with_advantage`` (Advantage on the roll),
+    or an ally within ``ally_within_ft_of_target`` of the target without
+    ``ally_not`` while the subject has no Disadvantage
+    (``ally_arm_requires_no_disadvantage``). Advantage and Disadvantage
+    cancelling is the general rule and is not restated. ``optional`` is the
+    printed *"you can"*; ``once_per_turn`` the printed *"Once per turn"*.
+    Critical doubling is :class:`CriticalDamageFact`'s, not restated.
+
+    **The column rides on the fact**, as Rage Damage's does
+    (:class:`AttackDamageBonusFact`): delivered readers take every
+    ``progression_entry`` of a level as a gain. **Why not**
+    :class:`DamageFact`: it states an amount, with no eligibility, frequency or
+    level column. Consumer: ``attacks`` (offer after an eligible hit, before
+    damage). Sits only on a class feature."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.EXTRA_DAMAGE_DICE
+
+    die: DieSize
+    count_by_level: tuple[LevelCount, ...]
+    once_per_turn: bool
+    optional: bool
+    weapon_properties: tuple[WeaponProperty, ...]
+    weapon_range_classes: tuple[RangeClass, ...]
+    damage_type_of_weapon: bool
+    with_advantage: bool
+    ally_within_ft_of_target: int | None
+    ally_not: ConditionKind | None
+    ally_arm_requires_no_disadvantage: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class WeaponSetBenefitGateFact:
+    """Schema 40 (CRD Issue 15d C28): a class's weapon set (``members``), and
+    the state the feature's benefits require: unarmed or wielding only set
+    weapons (``unarmed_or_only_set_weapons``), wearing no armor
+    (``no_armor``) and wielding no Shield (``no_shield``). Martial Arts: *"Monk
+    weapons, which are the following: Simple Melee weapons; Martial Melee
+    weapons that have the Light property"* and *"You gain the following
+    benefits while you are unarmed or wielding only Monk weapons and you aren't
+    wearing armor or wielding a Shield."*
+
+    The benefits are their own components, each naming this one as its gate.
+    **Why not** :class:`UnarmoredArmorClassFact`: an AC formula with an armor
+    gate, not a weapon set. Consumer: ``attacks`` (lifts the holder-wide Martial
+    Arts refusal). Sits only on a class feature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.WEAPON_SET_BENEFIT_GATE
+
+    members: tuple[WeaponSetMember, ...]
+    unarmed_or_only_set_weapons: bool
+    no_armor: bool
+    no_shield: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class BonusActionGrantFact:
+    """Schema 40 (CRD Issue 15d C28): the subject can take or make each of
+    ``grants`` (rule records) as a Bonus Action, while (``while_gate``, when
+    set) the gate on that component holds. Martial Arts: *"You can make an
+    Unarmed Strike as a Bonus Action."* Cunning Action: *"you can take one of
+    the following actions as a Bonus Action: Dash, Disengage, or Hide."*
+
+    **No other prerequisite is stated, so none is implied**: the Monk's Bonus
+    Unarmed Strike does not require the Attack action (classes.md, Level 1:
+    Martial Arts). **Why not** :class:`ActionEconomyFact`: it says what slot a
+    component's *own* effect consumes, and Unarmed Strike is another record's
+    effect. **Why not** :class:`ActionAllowanceFact`: a count per scope, not
+    which named act a slot may hold. ``grants`` is non-empty, sorted, each once;
+    each names a record of this release, and the gate holds a
+    ``weapon_set_benefit_gate`` -- both relational. Consumer: ``economy``.
+    Sits only on a class feature."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.BONUS_ACTION_GRANT
+
+    grants: tuple[str, ...]
+    while_gate: ComponentReference | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class DamageDieOptionFact:
+    """Schema 40 (CRD Issue 15d C28): the subject can roll the ``die_by_level``
+    die of its level in the record's class in place of the normal damage of an
+    attack made with any of ``made_with``, while the gate on ``while_gate``
+    holds (which limits weapons to the gate's set). Martial Arts Die: *"You can
+    roll 1d6 in place of the normal damage of your Unarmed Strike or Monk
+    weapons. This die changes as you gain Monk levels, as shown in the Martial
+    Arts column of the Monk Features table."*
+
+    ``optional`` is the printed *"You can"*. The column rides on the fact (the
+    :class:`AttackDamageBonusFact` precedent); every other feature rolling *"your
+    Martial Arts die"* names this component. **Why not**
+    :class:`DamageDieFloorFact`: it reads a rolled die up, not a die swapped
+    in. Consumer: ``attacks``. Sits only on a class feature."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.DAMAGE_DIE_OPTION
+
+    die_by_level: tuple[LevelDie, ...]
+    made_with: tuple[AttackMadeWith, ...]
+    while_gate: ComponentReference
+    optional: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class AbilitySubstitutionFact:
+    """Schema 40 (CRD Issue 15d C28): the subject can use its ``to_ability``
+    modifier instead of its ``from_ability`` modifier for each of ``rolls``,
+    while the gate on ``while_gate`` holds. Dexterous Attacks: *"You can use
+    your Dexterity modifier instead of your Strength modifier for the attack
+    and damage rolls of your Unarmed Strikes and Monk weapons. In addition,
+    when you use the Grapple or Shove option of your Unarmed Strike, you can
+    use your Dexterity modifier instead of your Strength modifier to determine
+    the save DC."*
+
+    **Why not** :class:`AttackAbilityOptionFact`: Finesse is a weapon's own
+    property, with no gate and no save DC. **Why not**
+    :class:`CheckAbilityOptionFact`: an ability check by skill. ``rolls`` is in
+    :class:`SubstitutedRoll` order, each once; the two abilities differ.
+    Consumer: ``attacks`` and the Unarmed Strike options. Sits only on a class
+    feature."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ABILITY_SUBSTITUTION
+
+    from_ability: AbilityScore
+    to_ability: AbilityScore
+    rolls: tuple[SubstitutedRoll, ...]
+    optional: bool
+    while_gate: ComponentReference | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class UnarmedStrikeOptionFact:
+    """Schema 40 (CRD Issue 15d C28): an Unarmed Strike option forcing a save.
+    The target makes a save of one of ``save_abilities``, choosing which
+    (``target_chooses_ability``), against ``dc``; the option is possible only
+    if the target is no more than ``target_max_sizes_larger`` sizes larger than
+    the subject and (``requires_free_hand``) the subject has a hand free. Grapple:
+    *"The target must succeed on a Strength or Dexterity saving throw (it
+    chooses which), or it has the Grappled condition. The DC for the saving
+    throw and any escape attempts equals 8 plus your Strength modifier and
+    Proficiency Bonus. This grapple is possible only if the target is no more
+    than one size larger than you and if you have a hand free to grab it."*
+    Shove: *"... or you either push it 5 feet away or cause it to have the
+    Prone condition."*
+
+    **Failure.** Grapple's is the accepted ``condition_effect`` (Grappled)
+    beside it, and ``dc_is_escape_dc`` says its DC is the escape DC too. Shove's
+    is the shover's choice of ``shove_outcomes``, a push of ``push_ft``. Exactly
+    one of the two shapes is stated. **The size limit** compares the two
+    creatures' sizes; reading each size is the consumer's, so no counterpart is
+    typed (Known Unknown "Counterpart establishment outside transport" is not
+    touched). Consumer: ``attacks`` (lifts the Grapple/Shove refusal); the push
+    is #211 forced movement. Sits only on a glossary rule."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.UNARMED_STRIKE_OPTION
+
+    save_abilities: tuple[AbilityScore, ...]
+    target_chooses_ability: bool
+    dc: SaveDc
+    target_max_sizes_larger: int
+    requires_free_hand: bool
+    dc_is_escape_dc: bool
+    shove_outcomes: tuple[ShoveOutcome, ...]
+    push_ft: int | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class GrappleEscapeFact:
+    """Schema 40 (CRD Issue 15d C28): how a grapple ends. The Grappled creature
+    can use ``cost`` to make one of ``checks`` against the escape DC of the
+    option on ``escape_dc_of``, ending the condition on itself on a success;
+    the condition also ends if the grappler is Incapacitated
+    (``ends_if_grappler_incapacitated``) or the distance exceeds the grapple's
+    range (``ends_beyond_range``); and the grappler can release the target at
+    any time, no action required (``grappler_can_release_freely``). Grappling:
+    *"A Grappled creature can use its action to make a Strength (Athletics) or
+    Dexterity (Acrobatics) check against the grapple's escape DC, ending the
+    condition on itself on a success. The condition also ends if the grappler
+    has the Incapacitated condition or if the distance between the Grappled
+    target and the grappler exceeds the grapple's range. In addition, the
+    grappler can release the target at any time (no action required)."*
+
+    The grappled creature chooses the check. **Why not**
+    :class:`ClauseGrappleFact`: a stat block's printed escape DC. Consumer: a
+    new escape operation. Sits only on a glossary rule."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.GRAPPLE_ESCAPE
+
+    cost: ActionCost
+    checks: tuple[RollSpec, ...]
+    escape_dc_of: ComponentReference
+    ends_if_grappler_incapacitated: bool
+    ends_beyond_range: bool
+    grappler_can_release_freely: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class FailedCheckBonusFact:
+    """Schema 40 (CRD Issue 15d C28): when the subject fails an ability check,
+    it can (``optional``) roll ``dice`` and add the number rolled to the check,
+    potentially turning it into a success; if the check still fails, the cost
+    beside it is not spent (``refunded_if_still_failed``). Tactical Mind: *"When
+    you fail an ability check, you can expend a use of your Second Wind to push
+    yourself toward success. Rather than regaining Hit Points, you roll 1d10
+    and add the number rolled to the ability check, potentially turning it into
+    a success. If the check still fails, this use of Second Wind isn't
+    expended."*
+
+    The cost is the ``feature_use_cost`` on the same component. Only an actual
+    failed check triggers it (a contest is not offered, readiness R-TM-1).
+    **Why not** :class:`AbilityCheckBonusFact`: a standing addend, decided
+    before the roll. Consumer: checks. Sits only on a class feature."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FAILED_CHECK_BONUS
+
+    dice: DiceExpression
+    optional: bool
+    refunded_if_still_failed: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class FeatureUseCostFact:
+    """Schema 40 (CRD Issue 15d C28): using this component's effect expends
+    ``uses`` of the feature whose ``feature_uses`` sits on ``uses_of``.
+    Tactical Mind's *"expend a use of your Second Wind"*; Divine Sense as a
+    Channel Divinity option.
+
+    **Why not** :class:`FeatureUsesFact`: that states a feature's own count and
+    regain; this is another component spending it. That ``uses_of`` holds a
+    ``feature_uses`` is relational. Sits only on a class feature."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FEATURE_USE_COST
+
+    uses_of: ComponentReference
+    uses: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class OptionUseCostFact:
+    """Schema 40 (CRD Issue 15d C28): the feature on this component, which
+    holds its own ``feature_uses``, spends ``uses`` of them when ``option`` is
+    used. Channel Divinity's *"You can use this feature twice. ... Divine
+    Sense"*, read with *"you can expend one use of this class's Channel
+    Divinity to ..."* as the Codex SRD reading that Divine Sense costs one use.
+
+    **Why not** :class:`FeatureUseCostFact` on the option: the printed cost is
+    Channel Divinity's text, so it stays on Channel Divinity's span and names
+    the option it charges. Sits only on a class feature beside its
+    ``feature_uses``; ``option`` is a class feature component of this release,
+    each named once."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.OPTION_USE_COST
+
+    option: ComponentReference
+    uses: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class UsesByProficiencyBonusFact:
+    """Schema 40 (CRD Issue 15d C28): the component's effect may be used a
+    number of times equal to the character's Proficiency Bonus, and all
+    expended uses return on finishing one of ``regained_on_finishing``.
+    Adrenaline Rush: *"You can use this trait a number of times equal to your
+    Proficiency Bonus, and you regain all expended uses when you finish a
+    Short or Long Rest."*
+
+    **Why not** :class:`UsesUntilRestFact`: its ``uses`` is a printed number,
+    and the Proficiency Bonus is the sheet's, by reference, so it is never
+    restated. ``regained_on_finishing`` is non-empty, each rest once, in
+    order. A sheet grant: sits on a species, class feature or feat."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.USES_BY_PROFICIENCY_BONUS
+
+    regained_on_finishing: tuple[RestKind, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class SaveRiderFact:
+    """Schema 40 (CRD Issue 15d C28): the effect's target makes a
+    ``save_ability`` saving throw against the DC on ``dc_of``; on a failure it
+    gains ``on_failure_condition`` or is pushed ``on_failure_push_ft`` feet
+    away from the subject. Topple: *"The target must succeed on a Dexterity
+    saving throw or have the Prone condition."*; Push, Trip and Poison
+    likewise.
+
+    ``target_max_size`` is Trip's *"If the target is Large or smaller"*.
+    ``lasts`` is Poison's *"for 1 minute"*; without it the condition lasts
+    until its own rules end it (Prone).
+    ``repeat_save_at_end_of_target_turns`` is Poison's *"At the end of each of
+    its turns, the Poisoned target repeats the save, ending the effect on
+    itself on a success."* **A success has no effect**: a rider whose success
+    does something (Stunning Strike's halved Speed) is not this family.
+
+    **Why not** :class:`ClauseTimedConditionFact`: that is a stat block's
+    clause with its own printed DC; a rider's DC is a feature's, by
+    reference, so its modifiers are never restated. When the rider may be
+    used (a hit, a Flurry hit, Sneak Attack damage) is its feature's. Sits
+    only on a class feature, at most once per component; ``dc_of`` holds a
+    ``feature_save_dc``."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.SAVE_RIDER
+
+    save_ability: AbilityScore
+    dc_of: ComponentReference
+    target_max_size: CreatureSize | None
+    on_failure_condition: ConditionKind | None
+    on_failure_push_ft: int | None
+    lasts: ElapsedSpan | None
+    repeat_save_at_end_of_target_turns: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class LightEmissionFact:
+    """Schema 40 (CRD Issue 15d C28): sheds Bright Light in a
+    ``bright_radius_ft`` radius and Dim Light ``dim_beyond_ft`` feet beyond
+    it. Candle: *"For 1 hour, a lit Candle sheds Bright Light in a 5-foot
+    radius and Dim Light for an additional 5 feet."*; Sacred Weapon: *"The
+    weapon also emits Bright Light in a 20-foot radius and Dim Light 20 feet
+    beyond that."*
+
+    ``lasts`` is a printed burn time (Candle, Torch); ``fuel`` is the item a
+    Lamp or Lantern *"burns ... as fuel"*. Neither is stated for a feature's
+    light, which lasts as its effect does. What the light reveals is the
+    light rules' and where it falls is the scene's (#211). Sits on equipment
+    or a class feature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.LIGHT_EMISSION
+
+    bright_radius_ft: int
+    dim_beyond_ft: int
+    lasts: ElapsedSpan | None
+    fuel: ComponentReference | None
+    #: Bullseye Lantern: *"Bright Light in a 60-foot Cone"*: the bright light
+    #: is a ``bright_radius_ft``-foot Cone, the dim light that far beyond it.
+    cone: bool = False
+
+
+@dataclass(frozen=True, kw_only=True)
+class AreaHazardFact:
+    """Schema 40 (CRD Issue 15d C28): taking ``action``, the user spreads the
+    item to cover a ``square_ft``-foot-square area within ``within_ft`` feet
+    of itself (``level`` ground only, where printed). A creature that enters
+    the area for the first time on a turn makes a ``save_ability`` saving
+    throw against ``save_dc``; on a failure it has ``on_failure_condition``,
+    or takes ``on_failure_damage`` ``on_failure_damage_type`` damage and its
+    Speed is 0 until ``speed_zero_until``. Recovering the item takes
+    ``recover_minutes``. Ball Bearings and Caltrops print this shape whole.
+
+    **Why not** :class:`SaveRiderFact`: its DC is a feature's and its target
+    is the one hit; here the DC is printed and anyone entering the area saves.
+    Where the area lies is the scene's (#211). Sits only on equipment, at most
+    once per component; ``action`` is a record of this release."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.AREA_HAZARD
+
+    action: str
+    square_ft: int
+    within_ft: int
+    level: bool
+    save_ability: AbilityScore
+    save_dc: int
+    on_failure_condition: ConditionKind | None
+    on_failure_damage: int | None
+    on_failure_damage_type: DamageType | None
+    speed_zero_until: TurnBoundary | None
+    recover_minutes: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class KitItem:
+    """Schema 40 (CRD Issue 15d C28): one printed entry of a starting kit:
+    ``quantity`` of one item of ``any_of`` (each the item's own component).
+    ``quantity`` is the printed count (*"4 Handaxes"*, *"20 Arrows"*,
+    *"Parchment (10 sheets)"*). ``as_chosen_tool_proficiency`` is *"chosen for
+    the tool proficiency above"* / *"(same as above)"*: the item is the one
+    the character's chosen tool proficiency names. ``detail`` is any other
+    printed parenthetical, verbatim (*"Book (prayers)"*: the Book's topic)."""
+
+    any_of: tuple[ComponentReference, ...]
+    quantity: int
+    as_chosen_tool_proficiency: bool
+    detail: str | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class KitOption:
+    """Schema 40 (CRD Issue 15d C28): one lettered option, *"(A) Greataxe, 4
+    Handaxes, Explorer's Pack, and 15 GP"*: its items and its Gold Pieces."""
+
+    label: str
+    items: tuple[KitItem, ...]
+    gold_pieces: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class StartingEquipmentFact:
+    """Schema 40 (CRD Issue 15d C28): the character takes exactly one of
+    ``options`` at creation. *"Choose A or B: (A) Greataxe, 4 Handaxes,
+    Explorer's Pack, and 15 GP; or (B) 75 GP"* (Barbarian Core Traits table);
+    a background's *"Equipment:"* line likewise.
+
+    Every item names a component of this release, so the sheet's inventory
+    is typed from the record, never from a name. **Why not** a catalogue of
+    the item's cost and weight: that is each item's own entry. Sits on a
+    class or background, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.STARTING_EQUIPMENT
+
+    options: tuple[KitOption, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class TraitOption:
+    """Schema 40 (CRD Issue 15d C28): one row of a trait's choice table: the
+    printed ``option`` in lower snake case (as :class:`ChosenOption` names
+    it) and the ``damage_type`` the row gives, where it gives one (Giant
+    Ancestry's Cloud, Hill and Stone give none). A choice another fact's
+    ``damage_type_from`` names must give a type on every option (relational)."""
+
+    option: str
+    damage_type: DamageType | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class TraitChoiceFact:
+    """Schema 40 (CRD Issue 15d C28): the character chooses one of
+    ``options`` once, when it gains the trait; grants elsewhere carrying a
+    :class:`ChosenOption` naming this component hold for that option only.
+    Draconic Ancestry: *"Choose the kind of dragon from the Draconic
+    Ancestors table. Your choice affects your Breath Weapon and Damage
+    Resistance traits as well as your appearance."* (the table's rows, in
+    printed order, with their damage types).
+
+    **Why not** :class:`EffectOptionChoiceFact`: that is chosen each use,
+    among sibling components. Sits only on a species, at most once per
+    component; options are named once each."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.TRAIT_CHOICE
+
+    options: tuple[TraitOption, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class AreaSaveAttackFact:
+    """Schema 40 (CRD Issue 15d C28): when the subject takes the Attack action
+    on its turn, it can replace one of its attacks with an area of
+    ``areas`` (choosing the shape each time when there are several). Each
+    creature in it makes a ``save_ability`` saving throw against ``dc``,
+    taking the ``damage_die`` dice of ``dice_by_character_level`` on a
+    failure, and half as much on a success when ``half_on_success``. The
+    damage type is the subject's option of the ``trait_choice`` on
+    ``damage_type_from``. Breath Weapon (character-origins.md:152).
+
+    **Why not** :class:`SaveRiderFact`: no hit precedes it and its DC is
+    printed with it. Uses are the component's ``uses_by_proficiency_bonus``.
+    The rows are character levels, not class levels. Sits only on a species,
+    at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.AREA_SAVE_ATTACK
+
+    areas: tuple[SaveArea, ...]
+    save_ability: AbilityScore
+    dc: SaveDc
+    damage_die: DieSize
+    dice_by_character_level: tuple[LevelCount, ...]
+    damage_type_from: ComponentReference
+    half_on_success: bool
+
+
+class EndingTrigger(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): a printed event that ends the effect a
+    rule or feature is about. Closed: each member is one clause's words."""
+
+    #: Dodge: *"if you have the Incapacitated condition"*.
+    HAS_INCAPACITATED_CONDITION = "has_incapacitated_condition"
+    #: Dodge: *"or if your Speed is 0"*.
+    SPEED_IS_ZERO = "speed_is_zero"
+    #: Hide: *"you make a sound louder than a whisper"*. The GameMaster answers
+    #: whether a sound was; unanswered, the consumer asks and never assumes.
+    MAKES_SOUND_LOUDER_THAN_WHISPER = "makes_sound_louder_than_whisper"
+    #: Hide: *"an enemy finds you"* -- the Wisdom (Perception) check against
+    #: the recorded total that C27's ``hidden`` states.
+    FOUND_BY_ENEMY = "found_by_enemy"
+    #: Hide: *"you make an attack roll"*.
+    MAKES_ATTACK_ROLL = "makes_attack_roll"
+    #: Hide: *"you cast a spell with a Verbal component"*.
+    CASTS_SPELL_WITH_VERBAL_COMPONENT = "casts_spell_with_verbal_component"
+    #: Sacred Weapon: *"until you use this feature again"*.
+    FEATURE_USED_AGAIN = "feature_used_again"
+    #: Sacred Weapon: *"You can end this effect early (no action required)"*.
+    SUBJECT_ENDS_IT = "subject_ends_it"
+    #: Sacred Weapon: *"This effect also ends if you aren't carrying the
+    #: weapon."*
+    WEAPON_NOT_CARRIED = "weapon_not_carried"
+
+
+@dataclass(frozen=True, kw_only=True)
+class EffectEndsOnFact:
+    """Schema 40 (CRD Issue 15d C28): the effect this component's rule or
+    feature is about ends when any one of ``on`` happens. Dodge: *"You lose
+    these benefits if you have the Incapacitated condition or if your Speed is
+    0."* Hide: *"You stop being hidden immediately after any of the following
+    occurs: ..."*.
+
+    **Why not** :class:`EffectEndsEarlyFact`: its events are armor and
+    conditions, and it sits only on a class feature beside ``effect_lasts``.
+    **Why not** a trigger on C27's ``effect_termination``: that payload is
+    accepted and trigger-less; this states the triggers beside it. ``on`` is
+    non-empty, each once, in vocabulary order. Sits on a glossary rule or class
+    feature, at most once per component.
+
+    **Ends means lost, not suspended:** once a trigger occurs the effect is
+    gone for its remaining duration and does not resume when the trigger stops
+    holding (Dodge's benefits do not return when the Speed rises above 0 or the
+    Incapacitated condition ends; a creature that stopped hiding must Hide
+    again). Triggers the runtime cannot observe (a sound louder than a whisper,
+    an enemy finding the subject) are the GameMaster's answers, asked and never
+    assumed."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.EFFECT_ENDS_ON
+
+    on: tuple[EndingTrigger, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ImbuedWeaponFact:
+    """Schema 40 (CRD Issue 15d C28): the subject imbues one Melee weapon it is
+    holding; for ``lasts`` the subject adds its ``attack_bonus_ability``
+    modifier (at least ``minimum_bonus``) to attack rolls with that weapon, and
+    each hit deals the weapon's normal damage type or ``alternative_damage_type``
+    (the subject's choice). Sacred Weapon: *"imbue one Melee weapon that you are
+    holding with positive energy. For 10 minutes or until you use this feature
+    again, you add your Charisma modifier to attack rolls you make with that
+    weapon (minimum bonus of +1), and each time you hit with it, you cause it to
+    deal its normal damage type or Radiant damage."* The trigger, cost, light
+    and endings are the component's other facts. Sits only on a class feature,
+    at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.IMBUED_WEAPON
+
+    attack_bonus_ability: AbilityScore
+    minimum_bonus: int
+    alternative_damage_type: DamageType
+    lasts: ElapsedSpan
+
+
+class AncestryBenefitKind(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): the shape of one Giant Ancestry benefit."""
+
+    #: Cloud's Jaunt: a Bonus Action teleport up to ``distance_ft`` to an
+    #: unoccupied space the subject can see.
+    TELEPORT = "teleport"
+    #: Fire's Burn, Frost's Chill: on a hit with an attack roll that deals
+    #: damage, also ``dice`` of ``damage_type`` (and, Frost, the Speed rider).
+    HIT_EXTRA_DAMAGE = "hit_extra_damage"
+    #: Hill's Tumble: on such a hit against a creature of ``target_max_size``
+    #: or smaller, give it the Prone condition.
+    HIT_PRONE = "hit_prone"
+    #: Stone's Endurance: when the subject takes damage, a Reaction to roll
+    #: ``dice``, add its ``plus_ability`` modifier and reduce the damage by it.
+    DAMAGE_REDUCTION_REACTION = "damage_reduction_reaction"
+    #: Storm's Thunder: when damaged by a creature within ``distance_ft``, a
+    #: Reaction to deal ``dice`` of ``damage_type`` to that creature.
+    DAMAGED_RETALIATION_REACTION = "damaged_retaliation_reaction"
+
+
+@dataclass(frozen=True, kw_only=True)
+class AncestryBenefitFact:
+    """Schema 40 (CRD Issue 15d C28): one benefit of a trait's choice, held only
+    by a character who chose ``chosen``'s option. Giant Ancestry: *"Choose one
+    of the following benefits ..."*, six printed in one component, so the
+    option is part of each fact's identity, as on C27's Dragonborn Damage
+    Resistance grants. Its uses are the component's
+    ``uses_by_proficiency_bonus``; each use is one benefit use.
+
+    Each ``kind`` states exactly its own fields (see
+    :class:`AncestryBenefitKind`); the others are null. A damage type equals the
+    chosen option's ``damage_type`` in the ``trait_choice`` (relational). Sits
+    on a species, class feature or feat, any number per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ANCESTRY_BENEFIT
+
+    chosen: ChosenOption
+    kind: AncestryBenefitKind
+    distance_ft: int | None
+    dice: DiceExpression | None
+    damage_type: DamageType | None
+    plus_ability: AbilityScore | None
+    speed_reduction_ft: int | None
+    until: TurnBoundary | None
+    target_max_size: CreatureSize | None
+    #: The action a use takes, as printed: Cloud's Jaunt *"As a Bonus
+    #: Action"*, Stone's and Storm's *"take a Reaction"*; null for the on-hit
+    #: benefits, which ride on the hit. Fixed by ``kind``.
+    cost: ActionCost | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpeciesActivationFact:
+    """Schema 40 (CRD Issue 15d C28): a species trait the subject activates as a
+    Bonus Action -- from ``from_character_level`` when set; by taking the
+    ``takes`` action record as that Bonus Action when set -- with what it gives
+    for ``lasts``. Draconic Flight: wings for 10 minutes, ending early if the
+    subject retracts them (no action) or is Incapacitated, a Fly Speed equal to
+    its Speed. Stonecunning: Tremorsense 60 feet for 10 minutes, usable only on
+    or touching stone. Large Form: Large if the space is big enough, Advantage
+    on Strength checks, Speed +10, ending when the subject chooses. Adrenaline
+    Rush: taking Dash as a Bonus Action gives Temporary Hit Points equal to the
+    Proficiency Bonus.
+
+    Uses are the component's ``uses_until_rest`` / ``uses_by_proficiency_bonus``.
+    **Why not** :class:`BonusActionGrantFact`: that lets another record's act
+    take the slot; this states the trait's own timed effect. At least one
+    benefit; a sense with its range; a stone requirement only with a sense; a
+    space requirement only with a size; early ends only with ``lasts``;
+    ``takes`` is a record (relational) and lasts nothing. Sits only on a
+    species, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.SPECIES_ACTIVATION
+
+    from_character_level: int | None
+    takes: str | None
+    lasts: ElapsedSpan | None
+    ends_when_subject_chooses: bool
+    ends_on_condition: ConditionKind | None
+    becomes_size: CreatureSize | None
+    requires_space_for_size: bool
+    fly_speed_equal_to_speed: bool
+    strength_check_advantage: bool
+    speed_increase_ft: int | None
+    sense: Sense | None
+    sense_range_ft: int | None
+    sense_requires_stone: bool
+    temporary_hit_points_proficiency_bonus: bool
+
+
+class SizeAllowanceKind(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): what a size difference allows."""
+
+    #: Halfling Nimbleness: *"You can move through the space of any creature
+    #: that is a size larger than you, but you can't stop in the same space."*
+    MOVE_THROUGH_SPACE_WITHOUT_STOPPING = "move_through_space_without_stopping"
+    #: Naturally Stealthy: *"You can take the Hide action even when you are
+    #: obscured only by a creature that is at least one size larger than you."*
+    HIDE_OBSCURED_BY_CREATURE = "hide_obscured_by_creature"
+
+
+@dataclass(frozen=True, kw_only=True)
+class SizeAllowanceFact:
+    """Schema 40 (CRD Issue 15d C28): ``allowance`` holds with respect to a
+    creature at least ``larger_by_at_least`` sizes larger than the subject.
+    Halfling Nimbleness's *"a size larger"* is read as at least one larger
+    (the reading is recorded in ``reviewed.json``). Sits only on a species, at
+    most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.SIZE_ALLOWANCE
+
+    allowance: SizeAllowanceKind
+    larger_by_at_least: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class BonusActionPackageFact:
+    """Schema 40 (CRD Issue 15d C28): as one Bonus Action the subject takes or
+    makes **all** of ``takes`` (rule records), ``times`` each, and its jump
+    distance is doubled for the turn when ``jump_distance_doubled``. Flurry of
+    Blows: *"make two Unarmed Strikes as a Bonus Action"*. Patient Defense:
+    *"expend 1 Focus Point to take both the Disengage and the Dodge actions as
+    a Bonus Action."* Step of the Wind likewise, with Dash and the jump.
+
+    **Why not** :class:`BonusActionGrantFact`: its ``grants`` are each a
+    separate choice for the slot ("one of"), never all together. **The cost
+    belongs to the mode**: ``uses_of``/``uses`` charge this package only, so a
+    component's free mode (a ``bonus_action_grant`` beside) is not charged; a
+    component whose ``feature_use_cost`` already charges its only effect
+    (Flurry) states none here. ``takes`` is non-empty, sorted, each once; more
+    than one ``times`` only for a single take. Sits only on a class feature, at
+    most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.BONUS_ACTION_PACKAGE
+
+    takes: tuple[str, ...]
+    times: int
+    uses_of: ComponentReference | None
+    uses: int | None
+    jump_distance_doubled: bool
+
+
+class FeatRule(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): a printed feat benefit with no numeric
+    operand of its own. Closed: each member is one benefit's words, and its
+    consumer is named."""
+
+    #: Alert: *"When you roll Initiative, you can add your Proficiency Bonus to
+    #: the roll."* Consumer: initiative.
+    INITIATIVE_ADD_PROFICIENCY_BONUS = "initiative_add_proficiency_bonus"
+    #: Alert: *"Immediately after you roll Initiative, you can swap your
+    #: Initiative with the Initiative of one willing ally in the same combat.
+    #: You can't make this swap if you or the ally has the Incapacitated
+    #: condition."* Consumer: initiative (the ally's willingness is asked).
+    INITIATIVE_SWAP_WITH_WILLING_ALLY = "initiative_swap_with_willing_ally"
+    #: Savage Attacker: *"Once per turn when you hit a target with a weapon, you
+    #: can roll the weapon's damage dice twice and use either roll against the
+    #: target."* Consumer: damage.
+    WEAPON_DAMAGE_DICE_TWICE_ONCE_PER_TURN = "weapon_damage_dice_twice_once_per_turn"
+    #: Punch and Grab: *"When you hit a creature with an Unarmed Strike as part
+    #: of the Attack action on your turn, you can use both the Damage and the
+    #: Grapple option. You can use this benefit only once per turn."*
+    UNARMED_STRIKE_DAMAGE_AND_GRAPPLE_ONCE_PER_TURN = (
+        "unarmed_strike_damage_and_grapple_once_per_turn"
+    )
+    #: Attack Advantage: *"You have Advantage on attack rolls against a creature
+    #: Grappled by you."* Consumer: attacks (the target's grappler is the
+    #: subject).
+    ADVANTAGE_AGAINST_CREATURE_GRAPPLED_BY_YOU = (
+        "advantage_against_creature_grappled_by_you"
+    )
+    #: Fast Wrestler: *"You don't have to spend extra movement to move a
+    #: creature Grappled by you if the creature is your size or smaller."*
+    NO_EXTRA_MOVEMENT_MOVING_GRAPPLED_SIZE_OR_SMALLER = (
+        "no_extra_movement_moving_grappled_size_or_smaller"
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class FeatRuleFact:
+    """Schema 40 (CRD Issue 15d C28): the feat grants ``rule``. **Why not**
+    :class:`AdvantageFact` for Attack Advantage: no applicability kind names
+    the target's grappler, and a bare attack-roll advantage would be
+    unconditional. Sits only on a feat, each rule once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FEAT_RULE
+
+    rule: FeatRule
+
+
+@dataclass(frozen=True, kw_only=True)
+class BonusDiceDamageFact:
+    """Schema 40 (CRD Issue 15d C28): extra ``die`` damage, as many dice as the
+    bonus ``count_of``'s column gives at the subject's level, to the first
+    target the subject hits on its turn with an attack using
+    ``attack_ability``, while ``while_active``'s effect is active and after
+    using ``after_using`` this turn. Frenzy: *"If you use Reckless Attack while
+    your Rage is active, you deal extra damage to the first target you hit on
+    your turn with a Strength-based attack. To determine the extra damage, roll
+    a number of d6s equal to your Rage Damage bonus, and add them together.
+    The damage has the same type as the weapon or Unarmed Strike used for the
+    attack."*
+
+    **Why not** :class:`ExtraDamageDiceFact`: its count is its own level column
+    and its gate is Advantage or an ally; here the count is another
+    component's bonus and the gate is two features in use. ``count_of`` holds
+    an ``attack_damage_bonus``; ``while_active`` and ``after_using`` are
+    records. Consumer: ``attacks`` (after the first qualifying hit of the
+    turn, before damage). Sits only on a class feature, once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.BONUS_DICE_DAMAGE
+
+    die: DieSize
+    count_of: ComponentReference
+    while_active: str
+    after_using: str
+    first_target_hit_on_turn: bool
+    attack_ability: AbilityScore
+    damage_type_of_attack: bool
+
+
+class ImprovisedWeaponRule(StrEnum):
+    """One rule of Improvised Weapons (Rules Glossary)."""
+
+    #: *"if you use a Ranged weapon to make a melee attack or throw a Melee
+    #: weapon that lacks the Thrown property, the weapon counts as an
+    #: improvised weapon."*
+    MISUSED_WEAPON_COUNTS_AS_IMPROVISED = "misused_weapon_counts_as_improvised"
+    #: *"Don't add your Proficiency Bonus to attack rolls with an improvised
+    #: weapon."*
+    NO_PROFICIENCY_BONUS = "no_proficiency_bonus"
+    #: *"On a hit, the weapon deals 1d4 damage of a type the GM thinks is
+    #: appropriate for the object."* The type is the GM's, asked, never
+    #: assumed; the dice are ``damage``.
+    DAMAGE_OF_GM_CHOSEN_TYPE = "damage_of_gm_chosen_type"
+    #: *"If you throw the weapon, it has a normal range of 20 feet and a long
+    #: range of 60 feet."*
+    THROWN_RANGE = "thrown_range"
+
+
+@dataclass(frozen=True, kw_only=True)
+class ImprovisedWeaponFact:
+    """Schema 40 (CRD Issue 15d C28): one printed rule of improvised weapons.
+    ``damage`` is stated exactly for ``DAMAGE_OF_GM_CHOSEN_TYPE``, the two
+    ranges exactly for ``THROWN_RANGE`` (normal below long). Consumer:
+    ``attacks``. Sits only on a glossary rule, each rule once per
+    component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.IMPROVISED_WEAPON
+
+    rule: ImprovisedWeaponRule
+    damage: DiceExpression | None = None
+    normal_range_ft: int | None = None
+    long_range_ft: int | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class LanguageGrantFact:
+    """Schema 40 (CRD Issue 15d C28): the subject knows ``known`` (each a
+    language as printed in a table of ``from_tables``) and ``choose`` more of
+    its choice from ``from_tables``. Thieves' Cant: *"You know Thieves' Cant
+    and one other language of your choice, which you choose from the language
+    tables in "Character Creation.""* Deft Explorer: *"You know two languages
+    of your choice from the language tables in "Character Creation.""*
+
+    ``from_tables`` are the Standard and Rare Languages components; a chosen
+    language is one the subject does not already know. Consumer: sheet
+    creation and level-up (the choice is the player's, asked). Sits only on
+    a class feature, once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.LANGUAGE_GRANT
+
+    known: tuple[str, ...]
+    choose: int
+    from_tables: tuple[ComponentReference, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class FeatureOptionSelectionFact:
+    """Schema 40 (CRD Issue 15d C28): the subject holds exactly one of
+    ``options`` (sibling components of this record, in printed order), chosen
+    when it gains the feature, and may replace it with another on finishing any
+    rest of ``replace_on_finishing``. Hunter's Prey: *"You gain one of the
+    following feature options of your choice. Whenever you finish a Short or
+    Long Rest, you can replace the chosen option with the other one."*
+
+    **Why not** :class:`EffectOptionChoiceFact`: that is a choice made each
+    time the effect is used; this is a standing choice, and an unchosen
+    option's facts do not apply at all. **Why not** :class:`TraitChoiceFact`:
+    its options are rows of one component, chosen once. Consumer: sheet (the
+    held option, asked at gain and at a qualifying rest; none held means
+    neither applies). Sits only on a class feature, once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FEATURE_OPTION_SELECTION
+
+    options: tuple[str, ...]
+    replace_on_finishing: tuple[RestKind, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class WeaponHitExtraDamageFact:
+    """Schema 40 (CRD Issue 15d C28): when the subject hits a creature with a
+    weapon, the weapon deals an extra ``dice`` damage (its own type) to it --
+    only if the target is missing any of its Hit Points when
+    ``target_missing_hit_points`` -- at most once per turn when
+    ``once_per_turn``. Colossus Slayer: *"When you hit a creature with a
+    weapon, the weapon deals an extra 1d8 damage to the target if it's missing
+    any of its Hit Points. You can deal this extra damage only once per
+    turn."*
+
+    **Why not** :class:`ExtraDamageDiceFact`: no level column, no Advantage or
+    ally gate. The target's Hit Points are the runtime's own state, compared
+    with its maximum, never asked. Consumer: ``attacks``. Sits only on a class
+    feature, once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.WEAPON_HIT_EXTRA_DAMAGE
+
+    dice: DiceExpression
+    target_missing_hit_points: bool
+    once_per_turn: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class FollowUpAttackFact:
+    """Schema 40 (CRD Issue 15d C28): once on each of the subject's turns when
+    it makes an attack with a weapon, it can make another attack with the same
+    weapon against a different creature within ``within_ft_of_original_target``
+    of the original target, within the weapon's range, that it has not
+    attacked this turn. Horde Breaker: *"Once on each of your turns when you
+    make an attack with a weapon, you can make another attack with the same
+    weapon against a different creature that is within 5 feet of the original
+    target, that is within the weapon's range, and that you haven't attacked
+    this turn."*
+
+    The distances are the scene's (#211) or the GameMaster's answer, asked and
+    never assumed; *"haven't attacked this turn"* is the runtime's own turn
+    record. Consumer: ``attacks``. Sits only on a class feature, once per
+    component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FOLLOW_UP_ATTACK
+
+    within_ft_of_original_target: int
+    once_on_each_own_turn: bool
+    same_weapon: bool
+    within_weapon_range: bool
+    target_not_attacked_this_turn: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class DieCostRuleFact:
+    """Schema 40 (CRD Issue 15d C28): what an option's ``die_cost`` means. Each
+    is a number of ``forgone_from``'s damage dice the subject forgoes to add
+    the option; the dice are removed before rolling
+    (``removed_before_rolling``) and the effect occurs immediately after the
+    attack's damage is dealt (``effect_after_damage_dealt``). Cunning Strike:
+    *"Each effect has a die cost, which is the number of Sneak Attack damage
+    dice you must forgo to add the effect. You remove the die before rolling,
+    and the effect occurs immediately after the attack's damage is dealt."*
+
+    ``forgone_from`` holds the ``extra_damage_dice`` each option's
+    ``die_cost`` forgoes (relational). Consumer: ``attacks``. Sits only on a
+    class feature, once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.DIE_COST_RULE
+
+    forgone_from: ComponentReference
+    removed_before_rolling: bool
+    effect_after_damage_dealt: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class ItemPossessionRequirementFact:
+    """Schema 40 (CRD Issue 15d C28): the subject can use this component's
+    effect only with ``item`` on its person. Poison (Cunning Strike): *"To use
+    this effect, you must have a Poisoner's Kit on your person."* ``item`` is
+    an equipment component of the release (relational). Consumer: the
+    inventory; no item recorded means the effect is refused. Sits only on a
+    class feature, once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ITEM_POSSESSION_REQUIREMENT
+
+    item: ComponentReference
+
+
+@dataclass(frozen=True, kw_only=True)
+class ItemAdministerFact:
+    """Schema 40 (CRD Issue 15d C28): the subject can drink this item or
+    administer it to another creature within ``within_ft`` of itself. Potion
+    of Healing: *"As a Bonus Action, you can drink it or administer it to
+    another creature within 5 feet of yourself."* The cost is the component's
+    ``action_economy``. The distance is the scene's (#211). Sits only on
+    equipment, once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ITEM_ADMINISTER
+
+    within_ft: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class ThrownRestraintFact:
+    """Schema 40 (CRD Issue 15d C28): when the subject takes the Attack action
+    it can replace one attack with throwing this item at a creature within
+    ``range_ft`` (one it can see when ``must_see_target``), which makes a
+    ``save_ability`` save against ``dc`` or has ``condition`` until it
+    escapes. A target of ``auto_success_min_size`` or larger succeeds
+    automatically. To escape, the target or a creature within
+    ``escape_helper_within_ft`` of it takes ``escape_cost`` to make
+    ``escape_check`` against ``escape_dc``; a success frees the target.
+    Destroying the item (``object_ac``, ``object_hit_points``,
+    ``object_immunities``) also frees it, ending the effect. Net. **Why not**
+    :class:`ThrownItemSaveFact`: no damage and no coating; **why not**
+    :class:`BindingFact`: the target need not already be Grappled,
+    Incapacitated or Restrained. Sits only on equipment, at most once."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.THROWN_RESTRAINT
+
+    must_see_target: bool
+    range_ft: int
+    save_ability: AbilityScore
+    dc: SaveDc
+    condition: ConditionKind
+    auto_success_min_size: CreatureSize
+    escape_cost: ActionCost
+    escape_helper_within_ft: int
+    escape_check: RollSpec
+    escape_dc: int
+    object_ac: int
+    object_hit_points: int
+    object_immunities: tuple[DamageType, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class PackItem:
+    """One item of a pack: ``quantity`` of the equipment component
+    ``component``. *"10 Torches"*."""
+
+    component: ComponentReference
+    quantity: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class PackContentsFact:
+    """Schema 40 (CRD Issue 15d C28): the items a pack contains, in printed
+    order, each once. Explorer's Pack: *"Backpack, Bedroll, 2 flasks of Oil,
+    …"*. Each item is an equipment component of the release (relational).
+    Consumer: unpacking at creation. Sits only on the pack's own equipment
+    component, at most once."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.PACK_CONTENTS
+
+    contents: tuple[PackItem, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ArmorDonDoffRow:
+    """One armor category's printed times: ``don_minutes`` to don and
+    ``doff_minutes`` to doff. *"Medium Armor (5 Minutes to Don and 1 Minute
+    to Doff)"*."""
+
+    category: ArmorCategory
+    don_minutes: int
+    doff_minutes: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class ArmorDonDoffFact:
+    """Schema 40 (CRD Issue 15d C28): the Armor table's don and doff times,
+    one row per category in printed order (light, medium, heavy), and the
+    Shield's ``shield_action`` (a rule record): *"Shield (Utilize Action to Don
+    or Doff)"*. Sits only on a general rule (the armor Category rule, which
+    points at the table), at most once."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ARMOR_DON_DOFF
+
+    rows: tuple[ArmorDonDoffRow, ...]
+    shield_action: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class MagicalEffectFact:
+    """Schema 40 (CRD Issue 15d C28): a rule labels this component's
+    ``of_family`` effect magical, so it is magical (rules-glossary.md, Magical
+    Effect). Breath Weapon: *"exhale magical energy"*. Typed only where the
+    source prints the label: never inferred for a similar effect (a monster's
+    breath). The effect must sit beside it. Sits only on a species trait, once
+    per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.MAGICAL_EFFECT
+
+    of_family: FactFamily
+
+
+class FlightRule(StrEnum):
+    """One rule of flight (Rules Glossary: Flying, Fly Speed, Hover)."""
+
+    #: *"A Fly Speed can be used to travel through the air."*
+    FLY_SPEED_TRAVELS_THROUGH_AIR = "fly_speed_travels_through_air"
+    #: *"While you have a Fly Speed, you can stay aloft until you land, fall,
+    #: or die."*
+    ALOFT_UNTIL_LAND_FALL_OR_DIE = "aloft_until_land_fall_or_die"
+    #: *"While flying, you fall if you have the Incapacitated or Prone
+    #: condition or your Fly Speed is reduced to 0."*
+    FALLS_ON_TRIGGER = "falls_on_trigger"
+    #: *"You can stay aloft in those circumstances if you can hover."* /
+    #: *"Hovering while flying prevents you from falling in certain
+    #: circumstances."* The circumstances are ``hover_holds_against``.
+    HOVER_HOLDS_ALOFT = "hover_holds_aloft"
+    #: *"Some creatures can hover, as noted in their stat blocks, and some
+    #: spells and other effects grant the ability to hover."*
+    HOVER_FROM_STAT_BLOCK_OR_EFFECT = "hover_from_stat_block_or_effect"
+
+
+@dataclass(frozen=True, kw_only=True)
+class FlightRuleFact:
+    """Schema 40 (CRD Issue 15d C28): one printed rule of flight. For
+    ``FALLS_ON_TRIGGER``, ``fall_conditions`` (vocabulary order) and
+    ``fall_on_fly_speed_zero`` state the triggers exactly; for
+    ``HOVER_HOLDS_ALOFT``, ``hover_holds_against`` names the component holding
+    those triggers. Where the creature is, and when a trigger happens, are the
+    map's (Claude Duet, ``afterworlds.flight/1``); the consumer
+    ``pipeline/rpg/flight.py`` resolves a fall when its trigger occurs, on any
+    creature's turn, after checking remaining flight and hover sources. Sits
+    only on a glossary rule, each rule once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FLIGHT_RULE
+
+    rule: FlightRule
+    fall_conditions: tuple[ConditionKind, ...] = ()
+    fall_on_fly_speed_zero: bool = False
+    hover_holds_against: ComponentReference | None = None
+
+
+class GearRule(StrEnum):
+    """One printed rule of an adventuring-gear item (equipment.md)."""
+
+    #: Antitoxin: *"As a Bonus Action, you can drink a vial of Antitoxin to
+    #: gain Advantage on saving throws to avoid or end the Poisoned condition
+    #: for 1 hour."*
+    DRINK_FOR_CONDITION_SAVE_ADVANTAGE = "drink_for_condition_save_advantage"
+    #: Basic Poison: *"As a Bonus Action, you can use a vial of Basic Poison
+    #: to coat one weapon or up to three pieces of ammunition."*
+    COAT_WEAPON_OR_AMMUNITION = "coat_weapon_or_ammunition"
+    #: *"A creature that takes Piercing or Slashing damage from the poisoned
+    #: weapon or ammunition takes an extra 1d4 Poison damage."*
+    COATED_HIT_EXTRA_DAMAGE = "coated_hit_extra_damage"
+    #: *"Once applied, the poison retains potency for 1 minute or until its
+    #: damage is dealt, whichever comes first."*
+    COATING_POTENCY = "coating_potency"
+    #: Costume: *"While wearing a Costume, you have Advantage on any ability
+    #: check you make to impersonate the person or type of person it
+    #: represents."* Whether a check impersonates is the GameMaster's.
+    WORN_IMPERSONATION_ADVANTAGE = "worn_impersonation_advantage"
+    #: A container's printed capacity (*"A Backpack holds up to 30 pounds
+    #: within 1 cubic foot."*); ``capacity_alternatives`` where it holds one
+    #: kind *or* another (Barrel: liquid or dry goods).
+    CONTAINER_CAPACITY = "container_capacity"
+    #: Quiver: *"A Quiver holds up to 20 Arrows."*
+    HOLDS_ITEMS = "holds_items"
+    #: Climber's Kit: *"As a Utilize action, you can use the Climber's Kit to
+    #: anchor yourself; when you do, you can't fall more than 25 feet from the
+    #: anchor point, and you can't move more than 25 feet from there without
+    #: undoing the anchor as a Bonus Action."*
+    ANCHOR = "anchor"
+    #: Grappling Hook: *"As a Utilize action, you can throw the Grappling Hook
+    #: at a railing, a ledge, or another catch within 50 feet of yourself, and
+    #: the hook catches on if you succeed on a DC 13 Dexterity (Acrobatics)
+    #: check."* Whether a catch is there is the scene's (#211).
+    THROW_HOOK_TO_CATCH = "throw_hook_to_catch"
+    #: *"If you tied a Rope to the hook, you can then climb it."*
+    CLIMB_TIED_ROPE = "climb_tied_rope"
+    #: Pole: *"You can use it to touch something up to 10 feet away."*
+    TOUCH_AT_REACH = "touch_at_reach"
+    #: *"If you must make a Strength (Athletics) check as part of a High or
+    #: Long Jump, you can use the Pole to vault, giving yourself Advantage on
+    #: the check."*
+    VAULT_JUMP_ADVANTAGE = "vault_jump_advantage"
+    #: Iron Spikes: *"Iron Spikes come in bundles of ten."*
+    SOLD_IN_BUNDLES = "sold_in_bundles"
+    #: *"As a Utilize action, you can use a blunt object, such as a Light
+    #: Hammer, to hammer a spike into wood, earth, or a similar material."*
+    #: Whether an object is blunt, and the material, are the scene's.
+    HAMMER_SPIKE = "hammer_spike"
+    #: Block and Tackle: *"A Block and Tackle allows you to hoist up to four
+    #: times the weight you can normally lift."*
+    HOIST_MULTIPLE_OF_LIFT = "hoist_multiple_of_lift"
+
+
+class CapacityUnit(StrEnum):
+    """A unit a container's capacity is printed in."""
+
+    POUND = "pound"
+    CUBIC_FOOT = "cubic_foot"
+    GALLON = "gallon"
+    PINT = "pint"
+
+
+@dataclass(frozen=True, kw_only=True)
+class Capacity:
+    """``amount``/``per`` of ``unit`` (*"1½ pints"* is 3/2 pint; *"one-fifth
+    of a cubic foot"* 1/5), in lowest terms."""
+
+    amount: int
+    per: int
+    unit: CapacityUnit
+
+
+@dataclass(frozen=True, kw_only=True)
+class GearRuleFact:
+    """Schema 40 (CRD Issue 15d C28): one printed rule of an adventuring-gear
+    item. Each :class:`GearRule` states exactly its own fields
+    (``_GEAR_RULE_FIELDS``) and no other. ``cost`` is the action economy it
+    takes and ``action`` the rule record (Utilize) where printed; ``lasts`` a
+    printed duration, ``ends_when_damage_dealt`` its *"or until its damage is
+    dealt"*. Where the item is and what it touches are the scene's (#211). Sits
+    only on equipment, each rule once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.GEAR_RULE
+
+    rule: GearRule
+    cost: ActionCost | None = None
+    action: str | None = None
+    condition: ConditionKind | None = None
+    lasts: ElapsedSpan | None = None
+    ends_when_damage_dealt: bool = False
+    weapons: int | None = None
+    ammunition: int | None = None
+    dice: DiceExpression | None = None
+    damage_type: DamageType | None = None
+    on_damage_types: tuple[DamageType, ...] = ()
+    capacity: tuple[Capacity, ...] = ()
+    capacity_alternatives: bool = False
+    holds_item: ComponentReference | None = None
+    count: int | None = None
+    within_ft: int | None = None
+    max_fall_ft: int | None = None
+    max_move_ft: int | None = None
+    undo_cost: ActionCost | None = None
+    check: RollSpec | None = None
+    dc: int | None = None
+    requires_item: ComponentReference | None = None
+    for_rules: tuple[str, ...] = ()
+    lift_multiplier: int | None = None
+
+
+#: Per rule: the fields it must state, and those it may.
+_GEAR_RULE_FIELDS: dict[GearRule, tuple[frozenset[str], frozenset[str]]] = {
+    GearRule.DRINK_FOR_CONDITION_SAVE_ADVANTAGE: (
+        frozenset({"cost", "condition", "lasts"}),
+        frozenset(),
+    ),
+    GearRule.COAT_WEAPON_OR_AMMUNITION: (
+        frozenset({"cost", "weapons", "ammunition"}),
+        frozenset(),
+    ),
+    GearRule.COATED_HIT_EXTRA_DAMAGE: (
+        frozenset({"dice", "damage_type", "on_damage_types"}),
+        frozenset(),
+    ),
+    GearRule.COATING_POTENCY: (
+        frozenset({"lasts", "ends_when_damage_dealt"}),
+        frozenset(),
+    ),
+    GearRule.WORN_IMPERSONATION_ADVANTAGE: (frozenset(), frozenset()),
+    GearRule.CONTAINER_CAPACITY: (
+        frozenset({"capacity"}),
+        frozenset({"capacity_alternatives"}),
+    ),
+    GearRule.HOLDS_ITEMS: (frozenset({"holds_item", "count"}), frozenset()),
+    GearRule.ANCHOR: (
+        frozenset({"cost", "action", "max_fall_ft", "max_move_ft", "undo_cost"}),
+        frozenset(),
+    ),
+    GearRule.THROW_HOOK_TO_CATCH: (
+        frozenset({"cost", "action", "within_ft", "check", "dc"}),
+        frozenset(),
+    ),
+    GearRule.CLIMB_TIED_ROPE: (frozenset({"requires_item"}), frozenset()),
+    GearRule.TOUCH_AT_REACH: (frozenset({"within_ft"}), frozenset()),
+    GearRule.VAULT_JUMP_ADVANTAGE: (frozenset({"check", "for_rules"}), frozenset()),
+    GearRule.SOLD_IN_BUNDLES: (frozenset({"count"}), frozenset()),
+    GearRule.HAMMER_SPIKE: (frozenset({"cost", "action"}), frozenset()),
+    GearRule.HOIST_MULTIPLE_OF_LIFT: (frozenset({"lift_multiplier"}), frozenset()),
+}
+
+
+@dataclass(frozen=True, kw_only=True)
+class CarryingRow:
+    """One row of the Carrying Capacity table: for each of ``sizes``, the
+    weight carried, and dragged, lifted or pushed, per point of Strength."""
+
+    sizes: tuple[CreatureSize, ...]
+    carry_lb_per_strength: Rational
+    drag_lb_per_strength: Rational
+
+
+@dataclass(frozen=True, kw_only=True)
+class CarryingCapacityFact:
+    """Schema 40 (CRD Issue 15d C28): *"Your size and Strength score determine
+    the maximum weight in pounds that you can carry, as shown in the Carrying
+    Capacity table. The table also shows the maximum weight you can drag,
+    lift, or push."* ``rows`` cover every size once, in size order; each drag
+    weight is at least the carry weight. Consumer: inventory weight (the gear
+    catalogue's). Sits only on a glossary rule, once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CARRYING_CAPACITY
+
+    rows: tuple[CarryingRow, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class OverCarrySpeedLimitFact:
+    """Schema 40 (CRD Issue 15d C28): *"While dragging, lifting, or pushing
+    weight in excess of the maximum weight you can carry, your Speed can be no
+    more than 5 feet."* The weights are the ``carrying_capacity`` table's.
+    Sits only on a glossary rule, once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.OVER_CARRY_SPEED_LIMIT
+
+    speed_max_ft: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class CarryingSizeBonusFact:
+    """Schema 40 (CRD Issue 15d C28): the subject counts as ``sizes_larger``
+    sizes larger when its carrying capacity is determined. Powerful Build:
+    *"You also count as one size larger when determining your carrying
+    capacity."* Past Gargantuan, the Gargantuan row applies (no larger row is
+    printed; a reading). Sits only on a species, once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CARRYING_SIZE_BONUS
+
+    sizes_larger: int
+
+
+class SkillCheckUse(StrEnum):
+    """Schema 40: what a feature's skill check is made to do."""
+
+    #: With Thieves' Tools; the DC is the tool's own Utilize activity DC.
+    PICK_A_LOCK = "pick_a_lock"
+    DISARM_A_TRAP = "disarm_a_trap"
+    #: The DC is the GameMaster's.
+    PICK_A_POCKET = "pick_a_pocket"
+
+
+@dataclass(frozen=True, kw_only=True)
+class SkillCheckUseFact:
+    """Schema 40 (CRD Issue 15d C28): the subject makes an ``ability``
+    (``skill``) check for any one of ``uses``; the tool uses are made with
+    ``tool``. Fast Hands, Sleight of Hand: *"Make a Dexterity (Sleight of
+    Hand) check to pick a lock or disarm a trap with Thieves' Tools or to pick
+    a pocket."*
+
+    The DC of a tool use is ``tool``'s accepted activity DC (Thieves' Tools,
+    15); a pocket's DC is the GameMaster's. ``tool`` is stated exactly when a
+    use needs it, and holds a ``tool_entry`` (relational). Consumer: the
+    check; the cost is the parent's ``action_economy``. Sits only on a class
+    feature, once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.SKILL_CHECK_USE
+
+    ability: AbilityScore
+    skill: Skill
+    uses: tuple[SkillCheckUse, ...]
+    tool: ComponentReference | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class OilCoating:
+    """Oil: *"or be covered in oil. If the target takes Fire damage before the
+    oil dries (after 1 minute), the target takes an extra 5 Fire damage from
+    burning oil."*"""
+
+    extra_fire_damage: int
+    dries_after_minutes: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class ThrownItemSaveFact:
+    """Schema 40 (CRD Issue 15d C28): when the subject takes the Attack action
+    it can replace one attack with throwing this item at one creature (or
+    object, when ``objects_too``) within ``range_ft`` -- one it can see when
+    ``must_see_target`` -- which makes a ``save_ability`` save against ``dc``
+    or takes ``damage`` of ``damage_type`` (only if of ``only_creature_types``,
+    when non-empty) and/or gets ``coating``. With ``starts_burning`` the
+    damaged target also starts burning: the component it names is the Burning
+    hazard's recurring damage (relational), whose ending rules sit beside it.
+    Holy Water; Oil; Acid; Alchemist's Fire. **Why not**
+    :class:`AreaSaveAttackFact`: one target, a DC by Dexterity, no level rows.
+    Sits only on equipment, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.THROWN_ITEM_SAVE
+
+    objects_too: bool
+    must_see_target: bool
+    range_ft: int
+    save_ability: AbilityScore
+    dc: SaveDc
+    damage: DiceExpression | None
+    damage_type: DamageType | None
+    only_creature_types: tuple[CreatureTypeKind, ...]
+    coating: OilCoating | None
+    starts_burning: ComponentReference | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class BurningAreaFact:
+    """Schema 40 (CRD Issue 15d C28): taking ``action`` (a rule record), the
+    subject covers a ``square_ft`` square on level ground within ``within_ft``;
+    if lit, it burns for ``burns_rounds`` rounds (to the end of that turn) and
+    deals ``damage`` ``damage_type`` damage to a creature entering it or ending
+    its turn there, once per turn per creature. Oil, *Dousing a Space*. Sits
+    only on equipment, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.BURNING_AREA
+
+    action: str
+    square_ft: int
+    within_ft: int
+    burns_rounds: int
+    damage: int
+    damage_type: DamageType
+    once_per_turn: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class FuelDurationFact:
+    """Schema 40 (CRD Issue 15d C28): once lit, one unit of this item burns for
+    ``burns_hours`` in any of ``in_any_of`` (the lights it fuels). Oil: *"Once
+    lit, a flask of Oil burns for 6 hours in a Lamp or Lantern."* ``in_any_of``
+    names present equipment components, each once (relational). Sits only on
+    equipment, at most once per component.
+
+    ``cumulative``: the hours need not be consecutive (*"That duration doesn't
+    need to be consecutive; you can extinguish the burning Oil (as a Utilize
+    action) and rekindle it again until it has burned for a total of 6
+    hours."*); extinguishing takes ``extinguish_action`` (a rule record), and
+    the runtime keeps the burned total. ``extinguish_action`` is stated exactly
+    when ``cumulative``."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FUEL_DURATION
+
+    burns_hours: int
+    in_any_of: tuple[ComponentReference, ...]
+    cumulative: bool
+    extinguish_action: str | None
+
+
+class ItemCheckUse(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): what an item's printed check does."""
+
+    #: Rope: *"you can tie a knot with Rope if you succeed on a DC 10 Dexterity
+    #: (Sleight of Hand) check"*.
+    TIE_KNOT = "tie_knot"
+    #: Rope: *"The Rope can be burst with a successful DC 20 Strength
+    #: (Athletics) check."*
+    BURST = "burst"
+
+
+@dataclass(frozen=True, kw_only=True)
+class ItemCheckFact:
+    """Schema 40 (CRD Issue 15d C28): ``use`` succeeds on a ``check`` against
+    ``dc``, taking ``action`` (a rule record) when one is printed. Sits only on
+    equipment, each use once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ITEM_CHECK
+
+    use: ItemCheckUse
+    action: str | None
+    check: RollSpec
+    dc: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class BindingFact:
+    """Schema 40 (CRD Issue 15d C28): the item binds an unwilling creature only
+    if it has any of ``target_must_have_any_of``; bound legs give it
+    ``legs_bound_condition`` until it escapes, which takes ``escape_cost`` and a
+    successful ``escape_check`` against ``escape_dc``. Rope. Sits only on
+    equipment, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.BINDING
+
+    target_must_have_any_of: tuple[ConditionKind, ...]
+    legs_bound_condition: ConditionKind
+    escape_cost: ActionCost
+    escape_check: RollSpec
+    escape_dc: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class ItemWeaponUseFact:
+    """Schema 40 (CRD Issue 15d C28): when the subject takes the Attack action
+    it can attack with the item as a ``category`` ``range_class`` weapon,
+    dealing ``on_hit_damage`` ``damage_type`` damage on a hit. Torch. Sits only
+    on equipment, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ITEM_WEAPON_USE
+
+    category: WeaponCategory
+    range_class: RangeClass
+    on_hit_damage: int
+    damage_type: DamageType
+
+
+@dataclass(frozen=True, kw_only=True)
+class KindlingFact:
+    """Schema 40 (CRD Issue 15d C28): lighting anything with exposed fuel (a
+    Candle, Lamp, Lantern or Torch) takes ``exposed_fuel_cost``; any other fire
+    takes ``other_fire_minutes``. Tinderbox. Sits only on equipment, at most
+    once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.KINDLING
+
+    exposed_fuel_cost: ActionCost
+    other_fire_minutes: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class LightModeFact:
+    """Schema 40 (CRD Issue 15d C28): for ``cost`` the subject lowers the hood,
+    reducing the item's light to Dim Light in a ``dim_radius_ft`` radius, or
+    raises it again (back to the item's ``light_emission``). Hooded Lantern.
+    Sits only on equipment, at most once per component, beside its
+    ``light_emission`` (relational)."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.LIGHT_MODE
+
+    cost: ActionCost
+    dim_radius_ft: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class SoundFact:
+    """Schema 40 (CRD Issue 15d C28): used with ``action`` (a rule record), the
+    item makes a sound heard up to ``heard_within_ft`` away. Bell. Sits only on
+    equipment, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.SOUND
+
+    action: str
+    heard_within_ft: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class ItemCheckBonusFact:
+    """Schema 40 (CRD Issue 15d C28): consulting the item gives a flat
+    ``bonus`` to ``ability`` checks with any of ``skills`` about its topic.
+    Book: *"If you consult an accurate nonfiction Book about its topic, you
+    gain a +5 bonus to Intelligence (Arcana, History, Nature, or Religion)
+    checks you make about that topic."* Whether the book is accurate
+    nonfiction on that topic is the GameMaster's answer. Skills in printed
+    order, each once. Sits only on equipment, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ITEM_CHECK_BONUS
+
+    ability: AbilityScore
+    skills: tuple[Skill, ...]
+    bonus: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class CoinValue:
+    """One Coin Values row: ``coin`` is worth ``value_gp`` Gold Pieces."""
+
+    coin: Currency
+    value_gp: Rational
+
+
+@dataclass(frozen=True, kw_only=True)
+class CoinValuesFact:
+    """Schema 40 (CRD Issue 15d C28): the Coin Values table, every coin once in
+    :class:`Currency` order, the Gold Piece at 1. Consumer: purchase and
+    change-making at creation. Sits only on equipment, at most once."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.COIN_VALUES
+
+    rows: tuple[CoinValue, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class CoinWeightFact:
+    """Schema 40 (CRD Issue 15d C28): *"fifty coins weigh a pound"*. Sits only
+    on equipment, at most once."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.COIN_WEIGHT
+
+    coins_per_pound: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class GearRow:
+    """One priced row as printed (Adventuring Gear, Weapons, Armor or Tools).
+    ``component`` is the item's component of this release when one exists by
+    its printed name. ``variant`` names a Gaming Set or Musical Instrument
+    kind priced on its own (*"Dice (1 SP)"*); the kind's own row then prints
+    "Varies". ``amount`` is how many one purchase gives, where the table
+    prints it (Ammunition: *"Arrows | 20 | … | 1 GP"*); the weight and cost
+    are then the bundle's. Weight: ``weight_lb``, or ``weight_varies``, or
+    neither (printed "—"); ``weight_when_full`` qualifies a weight (Waterskin).
+    Cost: ``cost`` or ``cost_varies``, exactly one."""
+
+    item: str
+    variant: ToolVariant | None
+    amount: int | None
+    component: ComponentReference | None
+    weight_lb: Rational | None
+    weight_varies: bool
+    weight_when_full: bool
+    cost: Money | None
+    cost_varies: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class GearCatalogueFact:
+    """Schema 40 (CRD Issue 15d C28): a printed price list, its rows in
+    printed order, each item (and variant) once: the Adventuring Gear,
+    Ammunition, Weapons and Armor tables, and the Tools section's priced
+    entries. The release prices each component (and variant) in one catalogue
+    only; this family checks one catalogue, and a consumer refuses an item
+    priced twice rather than pick one. Consumer: buying gear at creation and
+    carrying weight; what is available is the GameMaster's call
+    (character-creation.md:849). Sits only on equipment, at most once per
+    component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.GEAR_CATALOGUE
+
+    rows: tuple[GearRow, ...]
+
+
+class RiderEffect(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): an effect a rider imposes on its target
+    until a turn edge. Closed: each member is one clause's words."""
+
+    #: Stunning Strike: *"the target's Speed is halved"*.
+    SPEED_HALVED = "speed_halved"
+    #: Stunning Strike: *"the next attack roll made against the target before
+    #: then has Advantage"*; one roll, by anyone.
+    NEXT_ATTACK_ROLL_AGAINST_HAS_ADVANTAGE = "next_attack_roll_against_has_advantage"
+    #: Addle: *"The target can't make Opportunity Attacks"*.
+    NO_OPPORTUNITY_ATTACKS = "no_opportunity_attacks"
+
+
+@dataclass(frozen=True, kw_only=True)
+class TurnRiderFact:
+    """Schema 40 (CRD Issue 15d C28): a rider whose every outcome ends at one
+    turn edge, ``until``.
+
+    With a save, the target makes a ``save_ability`` saving throw against the
+    DC on ``dc_of``: on a failure it has ``on_failure_condition``, on a
+    success ``effects``. Stunning Strike: *"The target must make a
+    Constitution saving throw. On a failed save, the target has the Stunned
+    condition until the start of your next turn. On a successful save, the
+    target's Speed is halved until the start of your next turn, and the next
+    attack roll made against the target before then has Advantage."* Without
+    one, ``effects`` simply apply. Addle: *"The target can't make Opportunity
+    Attacks until the start of its next turn."*
+
+    **Why not** :class:`SaveRiderFact`: its success has no effect and its
+    condition lasts a span or its own rules, never to a turn edge; widening it
+    would change the payload the frozen increment pins. **Why not**
+    :class:`SpeedModificationFact`, :class:`AdvantageFact` and
+    :class:`ReactionProvocationFact` beside one another: separately qualified,
+    they would read as standing effects on the subject, losing that they fall
+    on the target, only after a success, and end at one shared edge (the
+    reason :class:`HalfSpeedUnprovokedMoveFact` is one fact). **Why not**
+    :class:`EffectLastsFact`: that is the duration of the feature's own effect
+    on its subject, not of a rider on a target. When the rider may be used (a
+    hit, a Flurry hit) is its feature's. Sits only on a class feature, at most
+    once per component; ``dc_of`` holds a ``feature_save_dc``."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.TURN_RIDER
+
+    save_ability: AbilityScore | None
+    dc_of: ComponentReference | None
+    on_failure_condition: ConditionKind | None
+    effects: tuple[RiderEffect, ...]
+    until: TurnBoundary
+
+
+class FeatureEvent(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): the printed moment a class feature's
+    benefit becomes available. Closed: each member is one clause's words."""
+
+    #: Tactical Shift: *"Whenever you activate your Second Wind with a Bonus
+    #: Action"*.
+    SECOND_WIND_ACTIVATED_WITH_BONUS_ACTION = "second_wind_activated_with_bonus_action"
+    #: Remarkable Athlete: *"immediately after you score a Critical Hit"*.
+    CRITICAL_HIT_SCORED = "critical_hit_scored"
+    #: Cunning Strike's Withdraw: *"Immediately after the attack"* the effect
+    #: was applied to.
+    CUNNING_STRIKE_ATTACK_MADE = "cunning_strike_attack_made"
+    #: Reckless Attack: *"When you make your first attack roll on your turn"*.
+    FIRST_ATTACK_ROLL_ON_OWN_TURN = "first_attack_roll_on_own_turn"
+    #: Stunning Strike: *"when you hit a creature with a Monk weapon or an
+    #: Unarmed Strike"*. Which weapons are Monk weapons is Martial Arts'.
+    HIT_WITH_MONK_WEAPON_OR_UNARMED_STRIKE = "hit_with_monk_weapon_or_unarmed_strike"
+    #: Open Hand Technique: *"Whenever you hit a creature with an attack granted
+    #: by your Flurry of Blows"*.
+    FLURRY_OF_BLOWS_HIT = "flurry_of_blows_hit"
+    #: Sacred Weapon: *"When you take the Attack action"*.
+    ATTACK_ACTION_TAKEN = "attack_action_taken"
+    #: Cunning Strike: *"When you deal Sneak Attack damage"*.
+    SNEAK_ATTACK_DAMAGE_DEALT = "sneak_attack_damage_dealt"
+
+
+@dataclass(frozen=True, kw_only=True)
+class FeatureTriggerFact:
+    """Schema 40 (CRD Issue 15d C28): the subject may use the class feature
+    when ``on`` happens, and at most once per turn when ``once_per_turn``.
+    Stunning Strike: *"Once per turn when you hit a creature with a Monk weapon
+    or an Unarmed Strike, you can expend 1 Focus Point to attempt a stunning
+    strike."*; Reckless Attack: *"When you make your first attack roll on your
+    turn, you can decide to attack recklessly."*
+
+    **Why not** :class:`ApplicabilityKind`'s ``TRIGGER``: it ranges over rests.
+    **Why not** a qualifier on the feature's facts: a qualifier reads as a
+    standing condition (while hit), not a moment the user chooses to act on.
+    The cost, where there is one, is the component's ``feature_use_cost``.
+    Sits only on a class feature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FEATURE_TRIGGER
+
+    on: FeatureEvent
+    once_per_turn: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class DieCostFact:
+    """Schema 40 (CRD Issue 15d C28): using this option forgoes ``dice`` of
+    the damage dice ``forgone_from`` rolls. *"Poison (Cost: 1d6)"* is
+    ``dice=1`` of Sneak Attack's. As Cunning Strike defines a die cost, the
+    dice are removed before rolling and the effect occurs immediately after
+    the attack's damage is dealt; both timings are fixed by the family.
+
+    **Why not** :class:`OptionUseCostFact`: that spends a feature's uses, not
+    another roll's dice. Each option prints its own cost in its own heading,
+    so the cost sits on the option's component, not on the choice.
+    ``forgone_from`` holds an ``extra_damage_dice``. Sits only on a class
+    feature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.DIE_COST
+
+    dice: int
+    forgone_from: ComponentReference
+
+
+@dataclass(frozen=True, kw_only=True)
+class HalfSpeedUnprovokedMoveFact:
+    """Schema 40 (CRD Issue 15d C28): right ``after`` the event, the subject
+    can move up to half its Speed, and that move doesn't provoke Opportunity
+    Attacks. *"you can move up to half your Speed without provoking
+    Opportunity Attacks"* (Tactical Shift, Remarkable Athlete, Withdraw).
+
+    **Why not** :class:`MovementAllowanceFact` beside a
+    :class:`ReactionProvocationFact`: separately qualified, the two would read
+    as "after the event, your movement doesn't provoke", never limited to the
+    one move. The move is one printed benefit, so it is one fact; the
+    distance and the exemption are fixed by the family. Where the subject
+    moves is the scene's (#211). Sits only on a class feature, at most once per
+    component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.HALF_SPEED_UNPROVOKED_MOVE
+
+    after: FeatureEvent
+
+
+@dataclass(frozen=True, kw_only=True)
+class CharacterSizeFact:
+    """Schema 40 (CRD Issue 15d C28): the size a species gives its character.
+    *"Size: Medium (about 5-7 feet tall)"*; with two sizes, the one *"chosen
+    when you select this species"* (Human, Tiefling). Heights are description
+    and are not stated.
+
+    **Why not** :class:`CreatureSizeFact`: that marks a stat block, and its
+    presence makes a component a creature profile the stat-block validators
+    read. ``sizes`` is non-empty, each once, in size order; more than one
+    means the player chooses one when selecting the species. Consumer: the
+    sheet's size, which Grapple, Shove and size comparisons read. Sits only on
+    a species, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CHARACTER_SIZE
+
+    sizes: tuple[CreatureSize, ...]
+
+
+class GrappleRule(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): *One Grapple per Hand*'s printed limits,
+    for every grapple however it is initiated."""
+
+    #: *"A creature must have a hand free to grapple another creature."* Some
+    #: stat blocks grapple with another part; their own text states that.
+    REQUIRES_FREE_HAND = "requires_free_hand"
+    #: *"it can grapple only one creature at a time with that part"*.
+    ONE_CREATURE_PER_PART = "one_creature_per_part"
+    #: *"the grappler can't use that part to target another creature unless it
+    #: ends the grapple."*
+    PART_CANT_TARGET_OTHERS = "part_cant_target_others"
+
+
+@dataclass(frozen=True, kw_only=True)
+class GrappleRuleFact:
+    """Schema 40 (CRD Issue 15d C28): one printed limit on grappling. The
+    GameMaster supplies which part a grappler uses and what it holds; the
+    limit is fixed. **Why not** ``UnarmedStrikeOptionFact.requires_free_hand``:
+    that gates one option of an Unarmed Strike, while these hold for any
+    grapple, a monster's included. Sits only on a glossary rule, each rule
+    once."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.GRAPPLE_RULE
+
+    rule: GrappleRule
+
+
+class HitPointRule(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): printed rules about Hit Points that are
+    not an amount: Temporary Hit Points and death."""
+
+    #: *"Temporary Hit Points can't be added together. If you have Temporary
+    #: Hit Points and receive more of them, you decide whether to keep the
+    #: ones you have or to gain the new ones."*
+    TEMPORARY_DONT_STACK_KEEP_OR_GAIN = "temporary_dont_stack_keep_or_gain"
+    #: *"Temporary Hit Points can't be added to your Hit Points"*.
+    TEMPORARY_NOT_ADDED_TO_HIT_POINTS = "temporary_not_added_to_hit_points"
+    #: *"healing can't restore them"*.
+    TEMPORARY_NOT_RESTORED_BY_HEALING = "temporary_not_restored_by_healing"
+    #: *"receiving Temporary Hit Points doesn't count as healing"*.
+    TEMPORARY_NOT_HEALING = "temporary_not_healing"
+    #: *"If you have 0 Hit Points, receiving Temporary Hit Points doesn't
+    #: restore you to consciousness."*
+    TEMPORARY_NO_CONSCIOUSNESS_AT_ZERO = "temporary_no_consciousness_at_zero"
+    #: Dead: *"A dead creature has no Hit Points and can't regain them unless
+    #: it is first revived by magic"*. Revival is the spell's.
+    DEAD_NO_HIT_POINTS_UNTIL_REVIVED = "dead_no_hit_points_until_revived"
+
+
+@dataclass(frozen=True, kw_only=True)
+class HitPointRuleFact:
+    """Schema 40 (CRD Issue 15d C28): one printed Hit Point ``rule``. Its
+    consequence is fixed; which creature it concerns is the runtime's state.
+    Consumers: the damage, healing and Temporary Hit Point paths, which today
+    hold this behaviour in code. Sits only on a glossary or general rule,
+    each rule once."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.HIT_POINT_RULE
+
+    rule: HitPointRule
+
+
+@dataclass(frozen=True, kw_only=True)
+class ItemUsesFact:
+    """Schema 40 (CRD Issue 15d C28): an item with a fixed number of uses.
+    Healer's Kit: *"A Healer's Kit has ten uses."* Nothing regains them.
+    **Why not** :class:`UsesUntilRestFact`: those are regained on a rest. Sits
+    only on equipment, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ITEM_USES
+
+    uses: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class ItemStabilizationFact:
+    """Schema 40 (CRD Issue 15d C28): as the ``action`` record, expend
+    ``expends_uses`` of this item's ``item_uses`` to make an Unconscious
+    creature at ``target_at_hit_points`` Hit Points ``outcome``, with no
+    check. Healer's Kit: *"As a Utilize action, you can expend one of its
+    uses to stabilize an Unconscious creature that has 0 Hit Points without
+    needing to make a Wisdom (Medicine) check."*
+
+    **Why not** :class:`StabilizationFact`: that is stabilizing with the Help
+    action and its Medicine check. ``action`` names a record of the release,
+    and the component holds ``item_uses``. Sits only on equipment, at most
+    once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.ITEM_STABILIZATION
+
+    action: str
+    expends_uses: int
+    outcome: StabilizeOutcome
+    target_at_hit_points: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class RestBenefitFact:
+    """Schema 40 (CRD Issue 15d C28): finishing a rest of kind ``on`` gives
+    ``kind``. Long Rest: *"You regain all lost Hit Points and all spent Hit
+    Point Dice. If your Hit Point maximum was reduced, it returns to normal."*
+    and *"If any of your ability scores were reduced, they return to
+    normal."* Temporary Hit Points: *"last until they're depleted or you finish
+    a Long Rest"*.
+
+    *"regain all lost Hit Points"* is the accepted ``healing`` and the
+    Exhaustion decrease is ``glossary.exhaustion``'s: neither is restated.
+    **Why not** :class:`ResourceRecoveryFact`: its ``resource_key`` is a bare
+    string nothing resolves. One fact per benefit, each kind once per
+    component. Consumer: ``rest``. Sits only on a glossary or play rule."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.REST_BENEFIT
+
+    on: RestKind
+    kind: RestBenefitKind
+
+
+@dataclass(frozen=True, kw_only=True)
+class HitPointDiceSpendFact:
+    """Schema 40 (CRD Issue 15d C28): on finishing a rest of kind ``on`` the
+    subject can spend Hit Point Dice, one at a time: each is rolled, the
+    ``adds`` modifier added, and that total regained, minimum
+    ``minimum_per_die``; after each roll the subject decides whether to spend
+    another (``decide_after_each_roll``). Short Rest: *"You can spend one or
+    more of your Hit Point Dice to regain Hit Points. For each Hit Point Die
+    you spend in this way, roll the die and add your Constitution modifier to
+    it. You regain Hit Points equal to the total (minimum of 1 Hit Point). You
+    can decide to spend an additional Hit Point Die after each roll."*
+
+    Each step is a fixed one-die option of the existing decision protocol, so
+    no parameter is involved (readiness R-HPD). Consumer: ``rest``. Sits only
+    on a glossary rule."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.HIT_POINT_DICE_SPEND
+
+    on: RestKind
+    adds: AbilityScore
+    minimum_per_die: int
+    decide_after_each_roll: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class UnmovedThisTurnRequirementFact:
+    """Schema 40 (CRD Issue 15d C28): the component's effect can be used only if
+    the subject hasn't moved during this turn. Steady Aim: *"You can use this
+    feature only if you haven't moved during this turn"*.
+
+    A precondition read **before** the effect, so Steady Aim is taken before
+    the attack it benefits; its Advantage is the accepted-shape ``advantage``
+    on the next attack roll and its *"your Speed is 0 until the end of the
+    current turn"* a ``speed_modification`` with an ``effect_duration``, all
+    beside it. **Why not** :class:`EffectProhibitionFact` or
+    :class:`RestStartRequirementFact`: neither is a movement precondition.
+    Consumer: ``economy``. Sits only on a class feature, at most once per
+    component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.UNMOVED_THIS_TURN_REQUIREMENT
+
+    requires_not_moved: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class HitDamageReductionReactionFact:
+    """Schema 40 (CRD Issue 15d C28): when an attack roll hits the subject, it
+    can take a Reaction (the ``action_economy`` beside) to reduce that
+    attack's damage against it. Exactly one reduction is stated:
+    ``halved_round_down`` (Uncanny Dodge: *"When an attacker that you can see
+    hits you with an attack roll, you can take a Reaction to halve the
+    attack's damage against you (round down)."*) or ``reduction_dice`` plus the
+    ``reduction_plus_ability`` modifier and the subject's level in
+    ``reduction_plus_class_level`` (Deflect Attacks: *"When an attack roll hits
+    you and its damage includes Bludgeoning, Piercing, or Slashing damage, you
+    can take a Reaction to reduce the attack's total damage against you. The
+    reduction equals 1d10 plus your Dexterity modifier and Monk level."*).
+
+    **Trigger.** ``requires_seeing_attacker``; and, when non-empty,
+    ``damage_includes_any_of`` -- the attack's damage includes one of them,
+    and then the reduction is of the attack's **total** damage
+    (``reduces_total_damage``), not only that part. ``redirect`` is Deflect
+    Attacks' follow-up, possible only at 0 (:class:`DeflectRedirect`). **Why
+    not** :class:`CreatureHitArmorClassReactionFact` (Parry): a creature's AC
+    bonus, not a damage reduction. Consumer: ``defense`` (lifts the holder-wide
+    refusal for Rogue 5 and Monk 3). Sits only on a class feature, at most once
+    per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.HIT_DAMAGE_REDUCTION_REACTION
+
+    requires_seeing_attacker: bool
+    damage_includes_any_of: tuple[DamageType, ...]
+    reduces_total_damage: bool
+    halved_round_down: bool
+    reduction_dice: DiceExpression | None
+    reduction_plus_ability: AbilityScore | None
+    reduction_plus_class_level: str | None
+    redirect: DeflectRedirect | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class FeatureSaveDcFact:
+    """Schema 40 (CRD Issue 15d C28): the save DC of the features using this
+    component's resource. Monk's Focus: *"Some features that use Focus Points
+    require your target to make a saving throw. The save DC equals 8 plus your
+    Wisdom modifier and Proficiency Bonus."*
+
+    **Why not** :class:`SpellSaveDcFormulaFact`: its terms are a spellcasting
+    ability's, and no spellcasting is involved. Consumer: every Focus save
+    (Stunning Strike, Open Hand Technique, the Deflect redirect). Sits only on
+    a class feature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.FEATURE_SAVE_DC
+
+    dc: SaveDc
+
+
+@dataclass(frozen=True, kw_only=True)
+class CreatureDetectionFact:
+    """Schema 40 (CRD Issue 15d C28): for ``lasts_minutes`` minutes, or until
+    the subject is Incapacitated (``ends_if_incapacitated``), it knows
+    ``reveals`` of any creature of ``creature_types`` within ``within_ft`` of
+    itself, and (``detects_consecrated_or_desecrated``) the presence of any
+    place or object within the same radius that has been consecrated or
+    desecrated. Divine Sense: *"As a Bonus Action, you can open your awareness
+    to detect Celestials, Fiends, and Undead. For the next 10 minutes or until
+    you have the Incapacitated condition, you know the location of any creature
+    of those types within 60 feet of yourself, and you know its creature type.
+    Within the same radius, you also detect the presence of any place or object
+    that has been consecrated or desecrated, as with the Hallow spell."*
+
+    Everything fixed is typed: the Bonus Action (``action_economy``), types,
+    radius, what is known, duration and early end. Its cost of one use is
+    Channel Divinity's ``option_use_cost`` naming this component, on Channel
+    Divinity's own span: the Codex SRD reading that it is the initial Channel
+    Divinity effect (:5588-90). **What the GameMaster supplies** is only the
+    scene's facts the rule reads -- which creatures and consecrated places are
+    there -- never whether the sense works. No sight or cover is printed, so
+    none is stated. Consumer: a new Divine Sense operation. Sits only on a
+    class feature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.CREATURE_DETECTION
+
+    creature_types: tuple[CreatureTypeKind, ...]
+    within_ft: int
+    reveals: tuple[DetectionReveal, ...]
+    lasts_minutes: int
+    ends_if_incapacitated: bool
+    detects_consecrated_or_desecrated: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class HealingPoolFact:
+    """Schema 40 (CRD Issue 15d C28): a pool of ``pool`` healing points,
+    replenished on finishing ``replenished_on``. A use touches a creature
+    (``touch``; the subject itself included) and draws any amount up to what
+    remains (``any_amount_up_to_remaining``) to restore that many Hit Points;
+    ``cure`` removes a condition for its own cost, restoring nothing, and
+    (``cure_combines_with_amount``) may be paid in the same use as an amount.
+    Lay on Hands: *"You have a pool of healing power that replenishes when you
+    finish a Long Rest. With that pool, you can restore a total number of Hit
+    Points equal to five times your Paladin level."*, *"As a Bonus Action, you
+    can touch a creature (which could be yourself) and draw power from the
+    pool of healing to restore a number of Hit Points to that creature, up to
+    the maximum amount remaining in the pool."* and *"You can also expend 5
+    Hit Points from the pool of healing power to remove the Poisoned condition
+    from the creature; those points don't also restore Hit Points to the
+    creature."*
+
+    Each legal amount is one fixed option of the existing decision protocol
+    (Owner decision of 27 December 2026); no numeric parameter. **Why not**
+    :class:`FeatureUsesFact`: its count is a table column of uses, not points
+    spent by amount. Consumer: a new Lay on Hands operation. Sits only on a
+    class feature, at most once per component."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.HEALING_POOL
+
+    pool: ClassLevelMultiple
+    replenished_on: RestKind
+    touch: bool
+    any_amount_up_to_remaining: bool
+    cure: PoolCure
+    cure_combines_with_amount: bool
+
+
+class PerceptionRule(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): a printed rule about what a creature
+    perceives or conceals, as opposed to a roll it modifies."""
+
+    #: Hide: *"if you can see a creature, you can discern whether it can see
+    #: you."*
+    DISCERN_WHETHER_SEEN = "discern_whether_seen"
+    #: Invisible: *"You aren't affected by any effect that requires its target
+    #: to be seen unless the effect's creator can somehow see you."*
+    UNAFFECTED_BY_SEEN_TARGET_EFFECTS = "unaffected_by_seen_target_effects"
+    #: Invisible: *"Any equipment you are wearing or carrying is also
+    #: concealed."*
+    WORN_AND_CARRIED_CONCEALED = "worn_and_carried_concealed"
+    #: Darkvision: *"you can see in Dim Light within a specified range as if it
+    #: were Bright Light"*. The range is the sense's ``sensory_capability``.
+    SEES_DIM_LIGHT_AS_BRIGHT_IN_RANGE = "sees_dim_light_as_bright_in_range"
+    #: Darkvision: *"and in Darkness within that range as if it were Dim
+    #: Light"*.
+    SEES_DARKNESS_AS_DIM_IN_RANGE = "sees_darkness_as_dim_in_range"
+    #: Blindsight: *"Within that range, you can see anything that isn't behind
+    #: Total Cover even if you have the Blinded condition or are in Darkness."*
+    SEES_IN_RANGE_UNLESS_TOTAL_COVER = "sees_in_range_unless_total_cover"
+    #: Blindsight: *"in that range, you can see something that has the
+    #: Invisible condition"*; Truesight: *"You see creatures and objects that
+    #: have the Invisible condition."*, within its range.
+    SEES_INVISIBLE_IN_RANGE = "sees_invisible_in_range"
+    #: Truesight: *"You can see in normal and magical Darkness."*
+    SEES_IN_NORMAL_AND_MAGICAL_DARKNESS_IN_RANGE = (
+        "sees_in_normal_and_magical_darkness_in_range"
+    )
+    #: Tremorsense: *"can pinpoint the location of creatures and moving objects
+    #: within a specific range, provided that the creature with Tremorsense and
+    #: anything it is detecting are both in contact with the same surface ...
+    #: or the same liquid."* Whether they are is the scene's (#211).
+    PINPOINTS_ON_SHARED_SURFACE_IN_RANGE = "pinpoints_on_shared_surface_in_range"
+    #: Tremorsense: *"Tremorsense can't detect creatures or objects in the
+    #: air"*.
+    CANT_DETECT_IN_AIR = "cant_detect_in_air"
+    #: Tremorsense: *"it doesn't count as a form of sight"*.
+    NOT_A_FORM_OF_SIGHT = "not_a_form_of_sight"
+
+
+class LightLevel(StrEnum):
+    """Schema 40 (CRD Issue 15d C28): the three categories of illumination,
+    *"as defined below"* (Playing the Game, Light), at their printed
+    closure."""
+
+    BRIGHT_LIGHT = "bright_light"
+    DIM_LIGHT = "dim_light"
+    DARKNESS = "darkness"
+
+
+@dataclass(frozen=True, kw_only=True)
+class LightLevelFact:
+    """Schema 40 (CRD Issue 15d C28): an area of ``level`` illumination is
+    ``obscurement``, or not obscured (``None``). *"An area with Dim Light is
+    Lightly Obscured."*, *"An area of Darkness is Heavily Obscured."*, *"Bright
+    Light is normal illumination."* What being obscured does is the accepted
+    obscurement facts'; which level an area has is the scene's (#211), from
+    the light sources it holds. Each level at most once per component; sits
+    on a glossary or general rule."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.LIGHT_LEVEL
+
+    level: LightLevel
+    obscurement: ObscurementState | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class PerceptionRuleFact:
+    """Schema 40 (CRD Issue 15d C28): one printed perception ``rule`` the
+    subject's state carries. The GameMaster supplies who can see whom in the
+    scene; the rule's consequence is fixed. Each rule at most once per
+    component. **Why not** :class:`SensoryCapabilityFact`: that holds the
+    subject's own sense, not a relation to another creature or to effects.
+    Consumers: attacks, effect targeting and what a sense lets its holder
+    perceive (Darkvision, Blindsight, Tremorsense, Truesight, each within the
+    range its ``sensory_capability`` states). Sits only on a glossary rule
+    (Hide, the senses) or a condition (Invisible)."""
+
+    FAMILY: ClassVar[FactFamily] = FactFamily.PERCEPTION_RULE
+
+    rule: PerceptionRule
+
+
 @dataclass(frozen=True, kw_only=True)
 class CheckAbilityOptionFact:
     """Schema 29 (CRD Issue 15d C17): an ability check using one of
@@ -9196,6 +11694,16 @@ class ActionAllowanceFact:
     per: AllowanceScope
     cost: ActionCost | None = None
     activity: GrantedActivity | None = None
+    #: Schema 40 (CRD Issue 15d C28), omitted when unset so every accepted
+    #: allowance keeps its key. The accepted allowance this one stands in place
+    #: of, never beside: Extra Attack's *"attack twice instead of once"* is
+    #: ``count=2`` instead of ``glossary.attack/attack_roll``'s ``count=1``, so
+    #: the two never add to three.
+    instead_of: ComponentReference | None = None
+    #: Schema 40, omitted when empty. Records of what the granted slot may not
+    #: be used for: Action Surge's *"one additional action, except the Magic
+    #: action"* is ``("glossary.magic",)``. Sorted, without a repeat.
+    excluding: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -10284,6 +12792,80 @@ MechanicalFact = (
     | CreatureHitArmorClassReactionFact
     | CreatureRollBonusReactionFact
     | CreatureReactionAllowanceFact
+    | ExtraDamageDiceFact
+    | WeaponSetBenefitGateFact
+    | BonusActionGrantFact
+    | DamageDieOptionFact
+    | AbilitySubstitutionFact
+    | UnarmedStrikeOptionFact
+    | GrappleEscapeFact
+    | FailedCheckBonusFact
+    | FeatureUseCostFact
+    | RestBenefitFact
+    | HitPointDiceSpendFact
+    | UnmovedThisTurnRequirementFact
+    | HitDamageReductionReactionFact
+    | FeatureSaveDcFact
+    | CreatureDetectionFact
+    | HealingPoolFact
+    | PerceptionRuleFact
+    | OptionUseCostFact
+    | CharacterSizeFact
+    | GrappleRuleFact
+    | HitPointRuleFact
+    | ItemUsesFact
+    | ItemStabilizationFact
+    | HalfSpeedUnprovokedMoveFact
+    | SaveRiderFact
+    | UsesByProficiencyBonusFact
+    | TurnRiderFact
+    | FeatureTriggerFact
+    | DieCostFact
+    | LightEmissionFact
+    | LightLevelFact
+    | StartingEquipmentFact
+    | TraitChoiceFact
+    | AreaSaveAttackFact
+    | AreaHazardFact
+    | EffectEndsOnFact
+    | ImbuedWeaponFact
+    | AncestryBenefitFact
+    | SpeciesActivationFact
+    | SizeAllowanceFact
+    | BonusActionPackageFact
+    | FeatRuleFact
+    | ThrownItemSaveFact
+    | BurningAreaFact
+    | FuelDurationFact
+    | ItemCheckFact
+    | BindingFact
+    | ItemWeaponUseFact
+    | KindlingFact
+    | LightModeFact
+    | SoundFact
+    | ItemCheckBonusFact
+    | CoinValuesFact
+    | CoinWeightFact
+    | GearCatalogueFact
+    | BonusDiceDamageFact
+    | ImprovisedWeaponFact
+    | LanguageGrantFact
+    | FeatureOptionSelectionFact
+    | WeaponHitExtraDamageFact
+    | FollowUpAttackFact
+    | DieCostRuleFact
+    | ItemPossessionRequirementFact
+    | ItemAdministerFact
+    | ThrownRestraintFact
+    | PackContentsFact
+    | ArmorDonDoffFact
+    | MagicalEffectFact
+    | FlightRuleFact
+    | GearRuleFact
+    | SkillCheckUseFact
+    | CarryingCapacityFact
+    | CarryingSizeBonusFact
+    | OverCarrySpeedLimitFact
 )
 
 _FACT_TYPES: dict[FactFamily, type] = {
@@ -11536,17 +14118,26 @@ def _check_healing(fact: HealingFact) -> list[str]:
     if findings:
         return findings
     stated = [
-        fact.dice is not None,
+        fact.dice is not None or fact.die_from is not None,
         fact.flat_amount is not None,
         fact.restores_all_hit_points,
     ]
-    if sum(stated) != 1:
+    if sum(stated) != 1 or (fact.dice is not None and fact.die_from is not None):
         findings.append(
             "healing states exactly one of a dice expression, a flat amount, or "
             "full restoration"
         )
     if fact.flat_amount is not None and fact.flat_amount < 1:
         findings.append(f"flat_amount {fact.flat_amount} restores nothing")
+    # Schema 40 (CRD Issue 15d C28): a class level is added only to dice.
+    if fact.plus_class_level is not None:
+        if bad := _str_field(fact.plus_class_level, "plus_class_level"):
+            return [*findings, *bad]
+        rolled = fact.dice is not None or fact.die_from is not None
+        if not rolled or not fact.plus_class_level.startswith("classes."):
+            findings.append("a class level is added only to dice, by class record")
+    if fact.die_from is not None and fact.plus_class_level is None:
+        findings.append("a class die is rolled with its class level added")
     return findings
 
 
@@ -11682,6 +14273,12 @@ def _check_critical_hit_rule(fact: CriticalHitRuleFact) -> list[str]:
         findings.append(
             "automatic_on_hit carries a threshold; any hit is a Critical Hit"
         )
+    if not isinstance(fact.made_with, tuple) or not all(
+        isinstance(m, AttackMadeWith) for m in fact.made_with
+    ):
+        findings.append("made_with is a tuple of AttackMadeWith")
+    elif fact.made_with and not _in_order(fact.made_with, list(AttackMadeWith)):
+        findings.append("a critical-hit rule names each means once, in order")
     return findings
 
 
@@ -11719,6 +14316,9 @@ def _check_sensory_capability(fact: SensoryCapabilityFact) -> list[str]:
         *_enum_field(fact.sense, Sense, "sense"),
         *_bool_field(fact.can_perceive, "can_perceive"),
         *_optional_int_field(fact.range_feet, "range_feet"),
+        *_bool_field(
+            fact.unimpeded_by_magical_darkness, "unimpeded_by_magical_darkness"
+        ),
     ]
     if findings:
         return findings
@@ -11726,6 +14326,13 @@ def _check_sensory_capability(fact: SensoryCapabilityFact) -> list[str]:
         findings.append("a removed capability carries a range; the source states none")
     elif fact.range_feet is not None and fact.range_feet <= 0:
         findings.append(f"sense range {fact.range_feet} is not a distance")
+    elif fact.unimpeded_by_magical_darkness and (
+        fact.sense is not Sense.DARKVISION or not fact.can_perceive
+    ):
+        findings.append(
+            "only a Darkvision grant is unimpeded by magical Darkness; "
+            f"{fact.sense.value} states no such exception"
+        )
     return findings
 
 
@@ -11997,6 +14604,21 @@ def _check_advantage(fact: AdvantageFact) -> list[str]:
         *_enum_field(fact.state, AdvantageState, "state"),
         *_check_rollspec(fact.roll, "roll"),
     ]
+    if fact.attack_ability is not None:
+        findings.extend(
+            _enum_field(fact.attack_ability, AbilityScore, "attack_ability")
+        )
+        if fact.roll.context is not RollContext.ATTACK_ROLL:
+            findings.append("attack_ability limits an attack roll only")
+    if fact.to_end_condition is not None:
+        findings.extend(
+            _enum_field(fact.to_end_condition, ConditionKind, "to_end_condition")
+        )
+        if (fact.roll.context, fact.roll.actor) != (
+            RollContext.ABILITY_CHECK,
+            RollActor.SUBJECT,
+        ):
+            findings.append("to_end_condition limits the subject's ability check")
     if drift := exact_tuple_violations(
         fact.requires_proficiencies, "requires_proficiencies"
     ):
@@ -12198,6 +14820,29 @@ def _check_action_allowance(fact: ActionAllowanceFact) -> list[str]:
         # An allowance of zero is not an allowance. The absence of a grant is
         # the absence of this fact, not a fact stating none.
         findings.append(f"an allowance of {fact.count} grants nothing")
+    # Schema 40 (CRD Issue 15d C28).
+    findings += _declared_typed_findings(
+        ComponentReference | None, fact.instead_of, "instead_of"
+    )
+    findings += _declared_typed_findings(tuple[str, ...], fact.excluding, "excluding")
+    if findings:
+        return findings
+    if list(fact.excluding) != sorted(set(fact.excluding)) or "" in fact.excluding:
+        findings.append("an allowance's exclusions are sorted, once each")
+    if fact.excluding and fact.cost is None:
+        findings.append("only a granted action-economy slot excludes a use")
+    if (fact.per is AllowanceScope.ATTACK_ACTION_ON_OWN_TURN) != (
+        fact.instead_of is not None
+    ):
+        findings.append(
+            "an Attack-action allowance stands instead of the accepted attack "
+            "allowance, and only it does"
+        )
+    if (
+        fact.per is AllowanceScope.ATTACK_ACTION_ON_OWN_TURN
+        and fact.activity is not GrantedActivity.ATTACK_ROLL
+    ):
+        findings.append("an Attack-action allowance counts attack rolls")
     return findings
 
 
@@ -12729,11 +15374,19 @@ def _build_applicability(value: object, where: str) -> Applicability:
             "cover",
             "any_of_terms",
             "casting_time",
+            "perception",
+            "target_role",
         ),
     )
     _reject_at(
         where,
         [
+            *_optional_json_enum(
+                p.get("perception"), PerceptionRelation, f"{where}.perception"
+            ),
+            *_optional_json_enum(
+                p.get("target_role"), TargetRole, f"{where}.target_role"
+            ),
             *_json_enum(p["kind"], ApplicabilityKind, f"{where}.kind"),
             *_optional_json_enum(p["quantity"], TrackedQuantity, f"{where}.quantity"),
             *_optional_json_enum(p["comparison"], Comparison, f"{where}.comparison"),
@@ -12859,6 +15512,12 @@ def _build_applicability(value: object, where: str) -> Applicability:
             None
             if raw_casting_time is None
             else build_casting_time_threshold(raw_casting_time, f"{where}.casting_time")
+        ),
+        perception=(
+            None if p.get("perception") is None else PerceptionRelation(p["perception"])
+        ),
+        target_role=(
+            None if p.get("target_role") is None else TargetRole(p["target_role"])
         ),
     )
     _reject_at(where, applicability_violations(built))
@@ -13326,12 +15985,27 @@ def _build_healing(p: Mapping[str, Any]) -> HealingFact:
         [
             *_optional_int_field(p["flat_amount"], "flat_amount"),
             *_bool_field(p["restores_all_hit_points"], "restores_all_hit_points"),
+            # Schema 40: omitted when unset, so accepted payloads lack the key.
+            *(
+                []
+                if p.get("plus_class_level") is None
+                else _str_field(p["plus_class_level"], "plus_class_level")
+            ),
         ],
     )
     return HealingFact(
         dice=None if p["dice"] is None else _build_dice(p["dice"], "dice"),
         flat_amount=p["flat_amount"],
         restores_all_hit_points=p["restores_all_hit_points"],
+        plus_class_level=p.get("plus_class_level"),
+        die_from=(
+            None
+            if p.get("die_from") is None
+            else cast(
+                ComponentReference,
+                _declared_from_json(ComponentReference, p["die_from"], "die_from"),
+            )
+        ),
     )
 
 
@@ -13393,15 +16067,25 @@ def _build_action_restriction(p: Mapping[str, Any]) -> ActionRestrictionFact:
 
 
 def _build_critical_hit_rule(p: Mapping[str, Any]) -> CriticalHitRuleFact:
+    raw_made_with = p.get("made_with", [])
+    if not isinstance(raw_made_with, list):
+        raise MalformedFactPayloadError("made_with is not a list")
     _reject(
         FactFamily.CRITICAL_HIT_RULE,
         [
             *_json_enum(p["change"], CriticalHitChange, "change"),
             *_optional_int_field(p["threshold"], "threshold"),
+            *(
+                finding
+                for i, m in enumerate(raw_made_with)
+                for finding in _json_enum(m, AttackMadeWith, f"made_with[{i}]")
+            ),
         ],
     )
     return CriticalHitRuleFact(
-        change=CriticalHitChange(p["change"]), threshold=p["threshold"]
+        change=CriticalHitChange(p["change"]),
+        threshold=p["threshold"],
+        made_with=tuple(AttackMadeWith(m) for m in raw_made_with),
     )
 
 
@@ -13429,18 +16113,22 @@ def _build_speed_modification(p: Mapping[str, Any]) -> SpeedModificationFact:
 
 
 def _build_sensory_capability(p: Mapping[str, Any]) -> SensoryCapabilityFact:
+    # Schema 41's field is omitted when false, so an accepted grant has no key.
+    raw_unimpeded = p.get("unimpeded_by_magical_darkness", False)
     _reject(
         FactFamily.SENSORY_CAPABILITY,
         [
             *_json_enum(p["sense"], Sense, "sense"),
             *_bool_field(p["can_perceive"], "can_perceive"),
             *_optional_int_field(p["range_feet"], "range_feet"),
+            *_bool_field(raw_unimpeded, "unimpeded_by_magical_darkness"),
         ],
     )
     return SensoryCapabilityFact(
         sense=Sense(p["sense"]),
         can_perceive=p["can_perceive"],
         range_feet=p["range_feet"],
+        unimpeded_by_magical_darkness=raw_unimpeded,
     )
 
 
@@ -13657,6 +16345,12 @@ def _build_advantage(p: Mapping[str, Any]) -> AdvantageFact:
         [
             *_json_enum(p["state"], AdvantageState, "state"),
             *_optional_json_enum(p.get("use_limit"), BenefitUseLimit, "use_limit"),
+            *_optional_json_enum(
+                p.get("attack_ability"), AbilityScore, "attack_ability"
+            ),
+            *_optional_json_enum(
+                p.get("to_end_condition"), ConditionKind, "to_end_condition"
+            ),
             *[
                 finding
                 for index, kind in enumerate(raw_requires)
@@ -13673,6 +16367,16 @@ def _build_advantage(p: Mapping[str, Any]) -> AdvantageFact:
             None if p.get("use_limit") is None else BenefitUseLimit(p["use_limit"])
         ),
         requires_proficiencies=tuple(ProficiencyKind(k) for k in raw_requires),
+        attack_ability=(
+            None
+            if p.get("attack_ability") is None
+            else AbilityScore(p["attack_ability"])
+        ),
+        to_end_condition=(
+            None
+            if p.get("to_end_condition") is None
+            else ConditionKind(p["to_end_condition"])
+        ),
     )
 
 
@@ -13862,11 +16566,27 @@ def _build_action_allowance(p: Mapping[str, Any]) -> ActionAllowanceFact:
             *_optional_json_enum(p["activity"], GrantedActivity, "activity"),
         ],
     )
+    # Schema 40: ``instead_of`` and ``excluding`` are omitted when unset, so an
+    # accepted payload has neither key and rebuilds to the declared defaults.
     return ActionAllowanceFact(
         count=p["count"],
         per=AllowanceScope(p["per"]),
         cost=None if p["cost"] is None else ActionCost(p["cost"]),
         activity=None if p["activity"] is None else GrantedActivity(p["activity"]),
+        instead_of=cast(
+            "ComponentReference | None",
+            _declared_from_json(
+                ComponentReference | None,
+                p.get("instead_of"),
+                "action_allowance.instead_of",
+            ),
+        ),
+        excluding=cast(
+            "tuple[str, ...]",
+            _declared_from_json(
+                tuple[str, ...], p.get("excluding", []), "action_allowance.excluding"
+            ),
+        ),
     )
 
 
@@ -14789,6 +17509,85 @@ _SCHEMA_19_INT_DOMAINS: dict[type, dict[str, int | str]] = {
     CreatureHitArmorClassReactionFact: {"armor_class_bonus": 1},
     CreatureRollBonusReactionFact: {"bonus": 1, "also_others_within_ft": 1},
     CreatureReactionAllowanceFact: {"reactions_per_turn": 1},
+    # Schema 40 (CRD Issue 15d C28): levels, distances, costs and counts.
+    LevelDie: {"level": 1},
+    SaveDc: {"base": 1},
+    DeflectRedirect: {
+        "cost": 1,
+        "melee_within_ft": 1,
+        "ranged_within_ft": 1,
+        "damage_die_rolls": 1,
+    },
+    PoolCure: {"cost": 1},
+    ExtraDamageDiceFact: {"ally_within_ft_of_target": 1},
+    UnarmedStrikeOptionFact: {"target_max_sizes_larger": 0, "push_ft": 1},
+    FeatureUseCostFact: {"uses": 1},
+    OptionUseCostFact: {"uses": 1},
+    DieCostFact: {"dice": 1},
+    KitItem: {"quantity": 1},
+    KitOption: {"gold_pieces": 0},
+    LightEmissionFact: {"bright_radius_ft": 5, "dim_beyond_ft": 5},
+    AreaHazardFact: {
+        "square_ft": 5,
+        "within_ft": 5,
+        "save_dc": 1,
+        "on_failure_damage": 1,
+        "recover_minutes": 1,
+    },
+    SaveRiderFact: {"on_failure_push_ft": 5},
+    ItemUsesFact: {"uses": 1},
+    ItemStabilizationFact: {"expends_uses": 1, "target_at_hit_points": 0},
+    HitPointDiceSpendFact: {"minimum_per_die": 1},
+    CreatureDetectionFact: {"within_ft": 1, "lasts_minutes": 1},
+    ImbuedWeaponFact: {"minimum_bonus": 1},
+    AncestryBenefitFact: {"distance_ft": 5, "speed_reduction_ft": 5},
+    SpeciesActivationFact: {
+        "from_character_level": 1,
+        "speed_increase_ft": 5,
+        "sense_range_ft": 5,
+    },
+    SizeAllowanceFact: {"larger_by_at_least": 1},
+    BonusActionPackageFact: {"times": 1, "uses": 1},
+    ThrownItemSaveFact: {"range_ft": 5},
+    OilCoating: {"extra_fire_damage": 1, "dries_after_minutes": 1},
+    BurningAreaFact: {"square_ft": 5, "within_ft": 5, "burns_rounds": 1, "damage": 1},
+    FuelDurationFact: {"burns_hours": 1},
+    ItemCheckFact: {"dc": 1},
+    BindingFact: {"escape_dc": 1},
+    ItemWeaponUseFact: {"on_hit_damage": 1},
+    KindlingFact: {"other_fire_minutes": 1},
+    LightModeFact: {"dim_radius_ft": 5},
+    SoundFact: {"heard_within_ft": 5},
+    ItemCheckBonusFact: {"bonus": 1},
+    CoinWeightFact: {"coins_per_pound": 1},
+    Money: {"amount": 0},
+    ImprovisedWeaponFact: {"normal_range_ft": 1, "long_range_ft": 1},
+    GearRuleFact: {
+        "weapons": 1,
+        "ammunition": 1,
+        "count": 1,
+        "within_ft": 1,
+        "max_fall_ft": 1,
+        "max_move_ft": 1,
+        "dc": 1,
+        "lift_multiplier": 2,
+    },
+    Capacity: {"amount": 1, "per": 1},
+    LanguageGrantFact: {"choose": 0},
+    FollowUpAttackFact: {"within_ft_of_original_target": 1},
+    ItemAdministerFact: {"within_ft": 1},
+    ThrownRestraintFact: {
+        "range_ft": 5,
+        "escape_helper_within_ft": 5,
+        "escape_dc": 1,
+        "object_ac": 1,
+        "object_hit_points": 1,
+    },
+    PackItem: {"quantity": 1},
+    GearRow: {"amount": 1},
+    ArmorDonDoffRow: {"don_minutes": 1, "doff_minutes": 1},
+    OverCarrySpeedLimitFact: {"speed_max_ft": 0},
+    CarryingSizeBonusFact: {"sizes_larger": 1},
 }
 
 
@@ -15481,6 +18280,553 @@ def _rule_creature_reaction_allowance(
     return []
 
 
+# Schema 40 (CRD Issue 15d C28) family rules. Relational rules (a referenced
+# component holds the right family, a record exists) are in ``validation``.
+
+
+def _ascending_levels(levels: list[int], what: str) -> list[str]:
+    if not levels or levels != sorted(set(levels)) or levels[-1] > 20:
+        return [f"{what} lists levels 1-20 once each, ascending"]
+    return []
+
+
+def _sorted_once(values: tuple[Any, ...], what: str) -> list[str]:
+    if list(values) != sorted(set(values)):
+        return [f"{what} are sorted, once each"]
+    return []
+
+
+def _rule_extra_damage_dice(fact: ExtraDamageDiceFact) -> list[str]:
+    findings = _ascending_levels(
+        [r.level for r in fact.count_by_level], "an extra damage column"
+    )
+    counts = [r.count for r in fact.count_by_level]
+    if counts != sorted(counts):
+        findings.append("an extra damage column never decreases")
+    findings += _sorted_once(fact.weapon_properties, "the qualifying properties")
+    findings += _sorted_once(fact.weapon_range_classes, "the qualifying ranges")
+    ally = (fact.ally_within_ft_of_target, fact.ally_not)
+    if (ally[0] is None) != (ally[1] is None):
+        findings.append("the ally arm states its distance and its condition")
+    if fact.ally_arm_requires_no_disadvantage and ally[0] is None:
+        findings.append("only the ally arm requires no Disadvantage")
+    if not fact.with_advantage and ally[0] is None:
+        findings.append("extra damage states at least one eligibility arm")
+    return findings
+
+
+def _rule_weapon_set_benefit_gate(fact: WeaponSetBenefitGateFact) -> list[str]:
+    if not fact.members or len(set(fact.members)) != len(fact.members):
+        return ["a weapon set names each line once"]
+    return []
+
+
+def _rule_bonus_action_grant(fact: BonusActionGrantFact) -> list[str]:
+    if not fact.grants or "" in fact.grants:
+        return ["a Bonus Action grant names what it grants"]
+    return _sorted_once(fact.grants, "the granted records")
+
+
+def _rule_damage_die_option(fact: DamageDieOptionFact) -> list[str]:
+    findings = _ascending_levels(
+        [r.level for r in fact.die_by_level], "a damage die column"
+    )
+    order = list(DieSize)
+    dice = [order.index(r.die) for r in fact.die_by_level]
+    if dice != sorted(dice):
+        findings.append("a damage die column never shrinks")
+    if not _in_order(fact.made_with, list(AttackMadeWith)):
+        findings.append("a damage die option names each means once, in order")
+    return findings
+
+
+def _rule_ability_substitution(fact: AbilitySubstitutionFact) -> list[str]:
+    findings = []
+    if fact.from_ability is fact.to_ability:
+        findings.append("an ability substitution names two abilities")
+    if not _in_order(fact.rolls, list(SubstitutedRoll)):
+        findings.append("an ability substitution names each roll once, in order")
+    return findings
+
+
+def _rule_unarmed_strike_option(fact: UnarmedStrikeOptionFact) -> list[str]:
+    findings = []
+    if not _in_order(fact.save_abilities, list(AbilityScore)):
+        findings.append("an option's save abilities are each once, in order")
+    shove = bool(fact.shove_outcomes) or fact.push_ft is not None
+    grapple = fact.requires_free_hand or fact.dc_is_escape_dc
+    if shove == grapple:
+        findings.append("an option is either a grapple or a shove")
+    if shove and (
+        not _in_order(fact.shove_outcomes, list(ShoveOutcome))
+        or (ShoveOutcome.PUSH in fact.shove_outcomes) != (fact.push_ft is not None)
+    ):
+        findings.append("a shove names its outcomes in order, a push with its feet")
+    return findings
+
+
+def _rule_grapple_escape(fact: GrappleEscapeFact) -> list[str]:
+    if not fact.checks or len(set(fact.checks)) != len(fact.checks):
+        return ["an escape names each check once"]
+    if any(
+        s.actor is not RollActor.SUBJECT or s.context is not RollContext.ABILITY_CHECK
+        for s in fact.checks
+    ):
+        return ["an escape check is the subject's own ability check"]
+    return []
+
+
+def _rule_failed_check_bonus(fact: FailedCheckBonusFact) -> list[str]:
+    if fact.dice.modifier != 0:
+        return ["a failed-check bonus adds the number rolled"]
+    return []
+
+
+def _rule_hit_damage_reduction_reaction(
+    fact: HitDamageReductionReactionFact,
+) -> list[str]:
+    findings = _sorted_once(fact.damage_includes_any_of, "the triggering types")
+    dice = (
+        fact.reduction_dice,
+        fact.reduction_plus_ability,
+        fact.reduction_plus_class_level,
+    )
+    if fact.halved_round_down == (dice[0] is not None):
+        findings.append("a reduction is either halving or an amount")
+    if fact.halved_round_down and any(d is not None for d in dice):
+        findings.append("halving states no amount")
+    if fact.reduces_total_damage != bool(fact.damage_includes_any_of):
+        findings.append("the total is reduced exactly when a type triggers it")
+    if fact.redirect is not None and dice[0] is None:
+        findings.append("only an amount can reduce the damage to 0 for a redirect")
+    if (
+        fact.reduction_plus_class_level is not None
+        and not fact.reduction_plus_class_level.startswith("classes.")
+    ):
+        findings.append("a class level is named by its class record")
+    return findings
+
+
+def _rule_creature_detection(fact: CreatureDetectionFact) -> list[str]:
+    findings = _sorted_once(fact.creature_types, "the detected types")
+    if not fact.creature_types:
+        findings.append("a detection names what it detects")
+    if not _in_order(fact.reveals, list(DetectionReveal)):
+        findings.append("a detection names what is known once each, in order")
+    return findings
+
+
+def _rule_uses_by_proficiency_bonus(fact: UsesByProficiencyBonusFact) -> list[str]:
+    if not _in_order(fact.regained_on_finishing, list(RestKind)):
+        return ["uses come back on finishing each named rest once, in rest order"]
+    return []
+
+
+def _rule_save_rider(fact: SaveRiderFact) -> list[str]:
+    findings = []
+    if (fact.on_failure_condition is None) == (fact.on_failure_push_ft is None):
+        findings.append("a save rider states one failure: a condition or a push")
+    if fact.repeat_save_at_end_of_target_turns and fact.lasts is None:
+        findings.append("a repeated save ends a condition that lasts a span")
+    if fact.on_failure_push_ft is not None and (
+        fact.lasts is not None or fact.repeat_save_at_end_of_target_turns
+    ):
+        findings.append("a push has no duration")
+    return findings
+
+
+def _rule_turn_rider(fact: TurnRiderFact) -> list[str]:
+    findings = []
+    save = (fact.save_ability is not None, fact.dc_of is not None)
+    if save[0] != save[1] or save[0] != (fact.on_failure_condition is not None):
+        findings.append("a save names its ability, its DC and its failure together")
+    if not _in_order(fact.effects, list(RiderEffect)):
+        findings.append("a rider names each effect once, in vocabulary order")
+    return findings
+
+
+def _rule_trait_choice(fact: TraitChoiceFact) -> list[str]:
+    names = [o.option for o in fact.options]
+    if len(names) < 2 or len(set(names)) != len(names):
+        return ["a trait choice names two or more options, each once"]
+    if any(not re.fullmatch(r"[a-z][a-z0-9_]*", n) for n in names):
+        return ["a trait option is its printed name in lower snake case"]
+    return []
+
+
+def _rule_area_save_attack(fact: AreaSaveAttackFact) -> list[str]:
+    findings = []
+    if not fact.areas or len(set(fact.areas)) != len(fact.areas):
+        findings.append("an area save names each area once")
+    levels = [r.level for r in fact.dice_by_character_level]
+    counts = [r.count for r in fact.dice_by_character_level]
+    if not levels or levels[0] != 1 or levels != sorted(set(levels)):
+        findings.append("dice rows start at character level 1, ascending")
+    elif counts != sorted(set(counts)):
+        findings.append("dice rows increase with level")
+    return findings
+
+
+def _rule_effect_ends_on(fact: EffectEndsOnFact) -> list[str]:
+    if not fact.on or not _in_order(fact.on, list(EndingTrigger)):
+        return ["an ending names one or more events, each once, in vocabulary order"]
+    return []
+
+
+def _rule_ancestry_benefit(fact: AncestryBenefitFact) -> list[str]:
+    kind = AncestryBenefitKind
+    wants = {
+        kind.TELEPORT: {"distance_ft"},
+        kind.HIT_EXTRA_DAMAGE: {"dice", "damage_type"},
+        kind.HIT_PRONE: {"target_max_size"},
+        kind.DAMAGE_REDUCTION_REACTION: {"dice", "plus_ability"},
+        kind.DAMAGED_RETALIATION_REACTION: {"distance_ft", "dice", "damage_type"},
+    }[fact.kind]
+    rider = {"speed_reduction_ft", "until"}
+    fields = {
+        "distance_ft",
+        "dice",
+        "damage_type",
+        "plus_ability",
+        "target_max_size",
+        *rider,
+    }
+    stated = {f for f in fields if getattr(fact, f) is not None}
+    allowed = wants | (rider if fact.kind is kind.HIT_EXTRA_DAMAGE else set())
+    findings = []
+    if not wants <= stated or not stated <= allowed:
+        findings.append(f"a {fact.kind.value} benefit states exactly {sorted(wants)}")
+    if len(stated & rider) == 1:
+        findings.append("a Speed reduction names its amount and its end together")
+    cost = {
+        kind.TELEPORT: ActionCost.BONUS_ACTION,
+        kind.DAMAGE_REDUCTION_REACTION: ActionCost.REACTION,
+        kind.DAMAGED_RETALIATION_REACTION: ActionCost.REACTION,
+    }.get(fact.kind)
+    if fact.cost is not cost:
+        findings.append(f"a {fact.kind.value} benefit costs {cost or 'no action'}")
+    return findings
+
+
+def _rule_species_activation(fact: SpeciesActivationFact) -> list[str]:
+    findings = []
+    benefits = (
+        fact.becomes_size is not None,
+        fact.fly_speed_equal_to_speed,
+        fact.strength_check_advantage,
+        fact.speed_increase_ft is not None,
+        fact.sense is not None,
+        fact.temporary_hit_points_proficiency_bonus,
+    )
+    if not any(benefits):
+        findings.append("an activation gives at least one benefit")
+    if (fact.sense is None) != (fact.sense_range_ft is None):
+        findings.append("a sense names its range")
+    if fact.sense_requires_stone and fact.sense is None:
+        findings.append("a stone requirement qualifies a sense")
+    if fact.requires_space_for_size and fact.becomes_size is None:
+        findings.append("a space requirement qualifies a size change")
+    if fact.lasts is None and (
+        fact.ends_when_subject_chooses or fact.ends_on_condition is not None
+    ):
+        findings.append("an early end qualifies a duration")
+    if fact.takes is not None and fact.lasts is not None:
+        findings.append("an activation by another record's act lasts nothing")
+    return findings
+
+
+def _rule_bonus_action_package(fact: BonusActionPackageFact) -> list[str]:
+    findings = []
+    if not fact.takes or list(fact.takes) != sorted(set(fact.takes)):
+        findings.append("a package names one or more records, sorted, each once")
+    if fact.times > 1 and len(fact.takes) != 1:
+        findings.append("a package repeats only a single act")
+    if (fact.uses_of is None) != (fact.uses is None):
+        findings.append("a package's cost names its feature and its uses together")
+    return findings
+
+
+def _rule_thrown_item_save(fact: ThrownItemSaveFact) -> list[str]:
+    findings = []
+    if (fact.damage is None) != (fact.damage_type is None):
+        findings.append("a thrown item's damage names its dice and type together")
+    if fact.damage is None and fact.coating is None:
+        findings.append("a thrown item's failed save does something")
+    if fact.only_creature_types and fact.damage is None:
+        findings.append("a creature-type limit qualifies damage")
+    if fact.starts_burning is not None and fact.damage is None:
+        findings.append("starting to burn follows the thrown item's damage")
+    if fact.only_creature_types and not _in_order(
+        fact.only_creature_types, list(CreatureTypeKind)
+    ):
+        findings.append("creature types are each once, in vocabulary order")
+    return findings
+
+
+def _rule_fuel_duration(fact: FuelDurationFact) -> list[str]:
+    findings = []
+    if not fact.in_any_of or len(set(fact.in_any_of)) != len(fact.in_any_of):
+        findings.append("a fuel names the lights it burns in, each once")
+    if fact.cumulative is (fact.extinguish_action is None):
+        findings.append("an extinguish action is stated exactly for a cumulative burn")
+    return findings
+
+
+def _rule_item_check(fact: ItemCheckFact) -> list[str]:
+    if fact.check.context is not RollContext.ABILITY_CHECK:
+        return ["an item's check is an ability check"]
+    return []
+
+
+def _rule_binding(fact: BindingFact) -> list[str]:
+    findings = []
+    if not fact.target_must_have_any_of or not _in_order(
+        fact.target_must_have_any_of, list(ConditionKind)
+    ):
+        findings.append("a binding names its conditions, each once, in order")
+    if fact.escape_check.context is not RollContext.ABILITY_CHECK:
+        findings.append("an escape is an ability check")
+    return findings
+
+
+def _rule_item_check_bonus(fact: ItemCheckBonusFact) -> list[str]:
+    if not fact.skills or len(set(fact.skills)) != len(fact.skills):
+        return ["an item's check bonus names its skills, each once"]
+    return []
+
+
+def _rule_coin_values(fact: CoinValuesFact) -> list[str]:
+    coins = [r.coin for r in fact.rows]
+    findings = []
+    if coins != list(Currency):
+        findings.append("coin values name every coin once, in vocabulary order")
+    for r in fact.rows:
+        if r.value_gp.numerator < 1 or r.value_gp.denominator < 1:
+            findings.append(f"{r.coin.value} is worth a positive fraction of a GP")
+        if r.coin is Currency.GP and (r.value_gp.numerator, r.value_gp.denominator) != (
+            1,
+            1,
+        ):
+            findings.append("the Gold Piece is worth 1 GP")
+    return findings
+
+
+def _rule_gear_catalogue(fact: GearCatalogueFact) -> list[str]:
+    findings = []
+    items = [(r.item, r.variant) for r in fact.rows]
+    if not items or len(set(items)) != len(items):
+        findings.append("a gear catalogue names each item and variant once")
+    for r in fact.rows:
+        if r.weight_lb is not None and r.weight_varies:
+            findings.append(f"{r.item}: a weight is stated or varies, not both")
+        if r.weight_when_full and r.weight_lb is None:
+            findings.append(f"{r.item}: 'when full' qualifies a stated weight")
+        if (r.cost is None) == (not r.cost_varies):
+            findings.append(f"{r.item}: a cost is stated or varies, exactly one")
+        if r.cost is not None and r.cost.amount < 1:
+            findings.append(f"{r.item}: a stated cost is positive")
+        if r.weight_lb is not None and (
+            r.weight_lb.numerator < 1 or r.weight_lb.denominator < 1
+        ):
+            findings.append(f"{r.item}: a stated weight is positive")
+    return findings
+
+
+def _rule_improvised_weapon(fact: ImprovisedWeaponFact) -> list[str]:
+    findings = []
+    damage = fact.rule is ImprovisedWeaponRule.DAMAGE_OF_GM_CHOSEN_TYPE
+    thrown = fact.rule is ImprovisedWeaponRule.THROWN_RANGE
+    if (fact.damage is not None) is not damage:
+        findings.append("improvised damage dice are stated exactly for its damage rule")
+    ranges = (fact.normal_range_ft, fact.long_range_ft)
+    if any(r is not None for r in ranges) is not thrown or (thrown and None in ranges):
+        findings.append("both ranges are stated exactly for the thrown-range rule")
+    elif thrown and cast(int, fact.normal_range_ft) >= cast(int, fact.long_range_ft):
+        findings.append("a normal range is below the long range")
+    return findings
+
+
+def _rule_language_grant(fact: LanguageGrantFact) -> list[str]:
+    findings = []
+    if not fact.known and fact.choose == 0:
+        findings.append("a language grant grants a language")
+    if len(set(fact.known)) != len(fact.known) or any(
+        not k.strip() or k != k.strip() for k in fact.known
+    ):
+        findings.append("known languages are each named once")
+    if not fact.from_tables or len(set(fact.from_tables)) != len(fact.from_tables):
+        findings.append("a language grant names its tables, each once")
+    return findings
+
+
+def _rule_feature_option_selection(fact: FeatureOptionSelectionFact) -> list[str]:
+    findings = []
+    if len(fact.options) < 2 or len(set(fact.options)) != len(fact.options):
+        findings.append("a selection names two or more options, each once")
+    if fact.replace_on_finishing and not _in_order(
+        fact.replace_on_finishing, list(RestKind)
+    ):
+        findings.append("rests are each once, in vocabulary order")
+    return findings
+
+
+def _rule_weapon_hit_extra_damage(fact: WeaponHitExtraDamageFact) -> list[str]:
+    if fact.dice.count < 1:
+        return ["extra weapon damage rolls at least one die"]
+    return []
+
+
+def _rule_follow_up_attack(fact: FollowUpAttackFact) -> list[str]:
+    if not (fact.once_on_each_own_turn and fact.same_weapon):
+        return ["a follow-up attack is once per own turn, with the same weapon"]
+    return []
+
+
+def _rule_die_cost_rule(fact: DieCostRuleFact) -> list[str]:
+    if not (fact.removed_before_rolling or fact.effect_after_damage_dealt):
+        return ["a die cost rule states when the die goes or the effect lands"]
+    return []
+
+
+def _rule_skill_check_use(fact: SkillCheckUseFact) -> list[str]:
+    findings = []
+    if not _in_order(fact.uses, list(SkillCheckUse)):
+        findings.append("uses are each once, in vocabulary order")
+    tool_uses = {SkillCheckUse.PICK_A_LOCK, SkillCheckUse.DISARM_A_TRAP}
+    if (fact.tool is not None) is not bool(tool_uses & set(fact.uses)):
+        findings.append("a tool is named exactly when a use needs it")
+    return findings
+
+
+def _rule_carrying_capacity(fact: CarryingCapacityFact) -> list[str]:
+    findings = []
+    sizes = [s for r in fact.rows for s in r.sizes]
+    if sizes != list(CreatureSize):
+        findings.append("carrying rows cover every size once, in size order")
+    for r in fact.rows:
+        carry, drag = r.carry_lb_per_strength, r.drag_lb_per_strength
+        if min(carry.numerator, carry.denominator, drag.denominator) < 1 or (
+            drag.numerator * carry.denominator < carry.numerator * drag.denominator
+        ):
+            findings.append("a carry weight is positive and at most the drag weight")
+    return findings
+
+
+def _rule_thrown_restraint(fact: ThrownRestraintFact) -> list[str]:
+    findings = []
+    if fact.escape_check.context is not RollContext.ABILITY_CHECK:
+        findings.append("an escape is an ability check")
+    if not _in_order(fact.object_immunities, list(DamageType)):
+        findings.append("the item's immunities are each once, in vocabulary order")
+    return findings
+
+
+def _rule_pack_contents(fact: PackContentsFact) -> list[str]:
+    items = [(c.component.record_key, c.component.component_key) for c in fact.contents]
+    if not items or len(set(items)) != len(items):
+        return ["a pack names each item once"]
+    return []
+
+
+def _rule_magical_effect(fact: MagicalEffectFact) -> list[str]:
+    if fact.of_family is FactFamily.MAGICAL_EFFECT:
+        return ["a magical label names an effect, not itself"]
+    return []
+
+
+def _rule_gear_rule(fact: GearRuleFact) -> list[str]:
+    findings = []
+    must, may = _GEAR_RULE_FIELDS[fact.rule]
+    for f in fields(fact):
+        if f.name == "rule":
+            continue
+        stated = getattr(fact, f.name) != f.default
+        if stated != (f.name in must) and not (stated and f.name in may):
+            findings.append(
+                f"{f.name} is stated exactly where {fact.rule.value} prints it"
+            )
+    if fact.capacity_alternatives and len(fact.capacity) < 2:
+        findings.append("alternative capacities name two or more")
+    units = [c.unit for c in fact.capacity]
+    if len(set(units)) != len(units) or any(
+        math.gcd(c.amount, c.per) != 1 for c in fact.capacity
+    ):
+        findings.append("each capacity unit once, in lowest terms")
+    if fact.on_damage_types and not _in_order(fact.on_damage_types, list(DamageType)):
+        findings.append("damage types are each once, in vocabulary order")
+    if len(set(fact.for_rules)) != len(fact.for_rules):
+        findings.append("rules are each named once")
+    return findings
+
+
+def _rule_flight_rule(fact: FlightRuleFact) -> list[str]:
+    findings = []
+    falls = fact.rule is FlightRule.FALLS_ON_TRIGGER
+    holds = fact.rule is FlightRule.HOVER_HOLDS_ALOFT
+    if bool(fact.fall_conditions or fact.fall_on_fly_speed_zero) is not falls or (
+        falls and not (fact.fall_conditions and fact.fall_on_fly_speed_zero)
+    ):
+        findings.append("fall triggers are stated exactly for the falling rule")
+    elif falls and not _in_order(fact.fall_conditions, list(ConditionKind)):
+        findings.append("fall conditions are each once, in vocabulary order")
+    if (fact.hover_holds_against is not None) is not holds:
+        findings.append("what hover holds against is stated exactly for its rule")
+    return findings
+
+
+def _rule_armor_don_doff(fact: ArmorDonDoffFact) -> list[str]:
+    if [r.category for r in fact.rows] != list(ArmorCategory):
+        return ["don and doff rows cover each armor category once, in order"]
+    return []
+
+
+def _rule_starting_equipment(fact: StartingEquipmentFact) -> list[str]:
+    findings = []
+    labels = [o.label for o in fact.options]
+    if len(labels) < 2 or labels != [chr(ord("A") + i) for i in range(len(labels))]:
+        findings.append("a kit choice letters two or more options A, B, ... in order")
+    for option in fact.options:
+        if not option.items and not option.gold_pieces:
+            findings.append(f"option {option.label} gives nothing")
+        for item in option.items:
+            refs = [(r.record_key, r.component_key) for r in item.any_of]
+            if not refs or len(set(refs)) != len(refs):
+                findings.append(f"option {option.label} names an item once or more")
+            elif len(refs) > 1 and not item.as_chosen_tool_proficiency:
+                findings.append(
+                    f"option {option.label}: alternatives are the chosen tool's"
+                )
+            if item.detail is not None and not item.detail.strip():
+                findings.append(f"option {option.label}: an empty detail")
+    return findings
+
+
+def _rule_area_hazard(fact: AreaHazardFact) -> list[str]:
+    findings = []
+    damage = fact.on_failure_damage is not None
+    if damage != (fact.on_failure_damage_type is not None):
+        findings.append("a hazard's damage states its amount and type together")
+    if (fact.on_failure_condition is None) == (
+        not damage and fact.speed_zero_until is None
+    ):
+        findings.append("a hazard's failure is a condition, or damage and Speed")
+    return findings
+
+
+def _rule_character_size(fact: CharacterSizeFact) -> list[str]:
+    if not _in_order(fact.sizes, list(CreatureSize)):
+        return ["a character size names each size once, in size order"]
+    return []
+
+
+def _rule_healing_pool(fact: HealingPoolFact) -> list[str]:
+    if fact.cure.restores_hit_points:
+        return ["a pool's cure restores no Hit Points, as printed"]
+    if not fact.pool.class_record_key.startswith("classes."):
+        return ["a pool is a multiple of a class level"]
+    return []
+
+
 _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     FactFamily.CREATURE_ATTACK: _rule_attack_bonus,
     FactFamily.CREATURE_SAVE_EFFECT: _rule_save_dc,
@@ -15547,6 +18893,51 @@ _SCHEMA_19_FAMILY_RULES: dict[FactFamily, Callable[[Any], list[str]]] = {
     ),
     FactFamily.CREATURE_ROLL_BONUS_REACTION: _rule_creature_roll_bonus_reaction,
     FactFamily.CREATURE_REACTION_ALLOWANCE: _rule_creature_reaction_allowance,
+    # Schema 40 (CRD Issue 15d C28), likewise.
+    FactFamily.EXTRA_DAMAGE_DICE: _rule_extra_damage_dice,
+    FactFamily.WEAPON_SET_BENEFIT_GATE: _rule_weapon_set_benefit_gate,
+    FactFamily.BONUS_ACTION_GRANT: _rule_bonus_action_grant,
+    FactFamily.DAMAGE_DIE_OPTION: _rule_damage_die_option,
+    FactFamily.ABILITY_SUBSTITUTION: _rule_ability_substitution,
+    FactFamily.UNARMED_STRIKE_OPTION: _rule_unarmed_strike_option,
+    FactFamily.GRAPPLE_ESCAPE: _rule_grapple_escape,
+    FactFamily.FAILED_CHECK_BONUS: _rule_failed_check_bonus,
+    FactFamily.HIT_DAMAGE_REDUCTION_REACTION: _rule_hit_damage_reduction_reaction,
+    FactFamily.CREATURE_DETECTION: _rule_creature_detection,
+    FactFamily.HEALING_POOL: _rule_healing_pool,
+    FactFamily.CHARACTER_SIZE: _rule_character_size,
+    FactFamily.SAVE_RIDER: _rule_save_rider,
+    FactFamily.USES_BY_PROFICIENCY_BONUS: _rule_uses_by_proficiency_bonus,
+    FactFamily.TURN_RIDER: _rule_turn_rider,
+    FactFamily.AREA_HAZARD: _rule_area_hazard,
+    FactFamily.STARTING_EQUIPMENT: _rule_starting_equipment,
+    FactFamily.TRAIT_CHOICE: _rule_trait_choice,
+    FactFamily.AREA_SAVE_ATTACK: _rule_area_save_attack,
+    FactFamily.EFFECT_ENDS_ON: _rule_effect_ends_on,
+    FactFamily.ANCESTRY_BENEFIT: _rule_ancestry_benefit,
+    FactFamily.SPECIES_ACTIVATION: _rule_species_activation,
+    FactFamily.BONUS_ACTION_PACKAGE: _rule_bonus_action_package,
+    FactFamily.THROWN_ITEM_SAVE: _rule_thrown_item_save,
+    FactFamily.FUEL_DURATION: _rule_fuel_duration,
+    FactFamily.ITEM_CHECK: _rule_item_check,
+    FactFamily.BINDING: _rule_binding,
+    FactFamily.ITEM_CHECK_BONUS: _rule_item_check_bonus,
+    FactFamily.COIN_VALUES: _rule_coin_values,
+    FactFamily.GEAR_CATALOGUE: _rule_gear_catalogue,
+    FactFamily.IMPROVISED_WEAPON: _rule_improvised_weapon,
+    FactFamily.LANGUAGE_GRANT: _rule_language_grant,
+    FactFamily.FEATURE_OPTION_SELECTION: _rule_feature_option_selection,
+    FactFamily.WEAPON_HIT_EXTRA_DAMAGE: _rule_weapon_hit_extra_damage,
+    FactFamily.FOLLOW_UP_ATTACK: _rule_follow_up_attack,
+    FactFamily.DIE_COST_RULE: _rule_die_cost_rule,
+    FactFamily.SKILL_CHECK_USE: _rule_skill_check_use,
+    FactFamily.CARRYING_CAPACITY: _rule_carrying_capacity,
+    FactFamily.THROWN_RESTRAINT: _rule_thrown_restraint,
+    FactFamily.PACK_CONTENTS: _rule_pack_contents,
+    FactFamily.ARMOR_DON_DOFF: _rule_armor_don_doff,
+    FactFamily.MAGICAL_EFFECT: _rule_magical_effect,
+    FactFamily.FLIGHT_RULE: _rule_flight_rule,
+    FactFamily.GEAR_RULE: _rule_gear_rule,
 }
 
 _SCHEMA_19_SHAPE_RULES: dict[type, Callable[[Any], list[str]]] = {
@@ -15974,6 +19365,97 @@ _FACT_INVARIANTS.update(
     {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_39_FACT_CLASSES}
 )
 
+#: The sixteen families schema 40 admitted (CRD Issue 15d C28), on the same
+#: terms.
+_SCHEMA_40_FACT_CLASSES: tuple[type[Any], ...] = (
+    ExtraDamageDiceFact,
+    WeaponSetBenefitGateFact,
+    BonusActionGrantFact,
+    DamageDieOptionFact,
+    AbilitySubstitutionFact,
+    UnarmedStrikeOptionFact,
+    GrappleEscapeFact,
+    FailedCheckBonusFact,
+    FeatureUseCostFact,
+    RestBenefitFact,
+    HitPointDiceSpendFact,
+    UnmovedThisTurnRequirementFact,
+    HitDamageReductionReactionFact,
+    FeatureSaveDcFact,
+    CreatureDetectionFact,
+    HealingPoolFact,
+    PerceptionRuleFact,
+    OptionUseCostFact,
+    CharacterSizeFact,
+    GrappleRuleFact,
+    HitPointRuleFact,
+    ItemUsesFact,
+    ItemStabilizationFact,
+    HalfSpeedUnprovokedMoveFact,
+    SaveRiderFact,
+    UsesByProficiencyBonusFact,
+    TurnRiderFact,
+    FeatureTriggerFact,
+    DieCostFact,
+    LightEmissionFact,
+    AreaHazardFact,
+    LightLevelFact,
+    StartingEquipmentFact,
+    TraitChoiceFact,
+    AreaSaveAttackFact,
+    EffectEndsOnFact,
+    ImbuedWeaponFact,
+    AncestryBenefitFact,
+    SpeciesActivationFact,
+    SizeAllowanceFact,
+    BonusActionPackageFact,
+    FeatRuleFact,
+    ThrownItemSaveFact,
+    BurningAreaFact,
+    FuelDurationFact,
+    ItemCheckFact,
+    BindingFact,
+    ItemWeaponUseFact,
+    KindlingFact,
+    LightModeFact,
+    SoundFact,
+    ItemCheckBonusFact,
+    CoinValuesFact,
+    CoinWeightFact,
+    GearCatalogueFact,
+    BonusDiceDamageFact,
+    ImprovisedWeaponFact,
+    LanguageGrantFact,
+    FeatureOptionSelectionFact,
+    WeaponHitExtraDamageFact,
+    FollowUpAttackFact,
+    DieCostRuleFact,
+    ItemPossessionRequirementFact,
+    ItemAdministerFact,
+    SkillCheckUseFact,
+    CarryingCapacityFact,
+    CarryingSizeBonusFact,
+    OverCarrySpeedLimitFact,
+    ThrownRestraintFact,
+    PackContentsFact,
+    ArmorDonDoffFact,
+    MagicalEffectFact,
+    FlightRuleFact,
+    GearRuleFact,
+)
+_FACT_TYPES.update(
+    {cast(FactFamily, cls.FAMILY): cls for cls in _SCHEMA_40_FACT_CLASSES}
+)
+_FACT_BUILDERS.update(
+    {
+        cast(FactFamily, cls.FAMILY): _build_declared(cls)
+        for cls in _SCHEMA_40_FACT_CLASSES
+    }
+)
+_FACT_INVARIANTS.update(
+    {cast(FactFamily, cls.FAMILY): _check_declared for cls in _SCHEMA_40_FACT_CLASSES}
+)
+
 #: Every family must declare a builder and an invariant checker. A family added
 #: to the union with neither is a family nothing validates and nothing can
 #: reconstruct — a silent hole rather than a visible omission, which is exactly
@@ -16362,7 +19844,21 @@ assert (
 #: object, no field on any accepted family and no component key, so every
 #: accepted fact key and provenance coordinate has the same canonical form
 #: under 38 and 39.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-39"
+#:
+#: Version ``40`` (CRD Issue 15d C28, #231 M2) admits sixteen fact families,
+#: four whole vocabularies with them, one member on ``AllowanceScope`` and
+#: three fields on accepted families (``ActionAllowanceFact.instead_of`` and
+#: ``excluding``, ``HealingFact.plus_class_level``). Each field is omitted
+#: when unset, so every accepted fact key and provenance coordinate has the
+#: same canonical form under 39 and 40.
+#:
+#: Version ``42`` (CRD Issue 15d C30, #231 M2) admits nothing. It corrects
+#: the introduction manifest: the 113 ``vocabulary_member`` rows schemas 40
+#: and 41 registered rendered no value set, and now each names its whole
+#: vocabulary (:data:`_SCHEMA_40_VOCABULARY_ALL`). No family, member,
+#: field, value object or component key moves, so every accepted fact key
+#: and provenance coordinate has the same canonical form under 41 and 42.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-42"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -17108,6 +20604,25 @@ def _introductions() -> tuple[_Introduction, ...]:
         _Introduction("fact_family", "FactFamily", family.value, SCHEMA_39)
         for family in _SCHEMA_39_FAMILIES
     )
+    # Schema 40 adds sixteen families, four whole vocabularies and one member
+    # on ``AllowanceScope``. Its three fields on accepted families are
+    # omit-when-empty and registered in :data:`_POST_SCHEMA_3_FIELDS`.
+    rows.extend(
+        _Introduction("fact_family", "FactFamily", family.value, SCHEMA_40)
+        for family in _SCHEMA_40_FAMILIES
+    )
+    for vocabulary, members in _SCHEMA_40_VOCABULARY_MEMBERS.items():
+        rows.extend(
+            _Introduction("vocabulary_member", vocabulary, member, SCHEMA_40)
+            for member in members
+        )
+    # Schema 41 adds two Sense members; its one field on an accepted family
+    # is omit-when-false and registered in :data:`_POST_SCHEMA_3_FIELDS`.
+    for vocabulary, members in _SCHEMA_41_VOCABULARY_MEMBERS.items():
+        rows.extend(
+            _Introduction("vocabulary_member", vocabulary, member, SCHEMA_41)
+            for member in members
+        )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -17181,6 +20696,7 @@ def _vocabulary_shape(owner: str) -> list[str] | None:
         or _SCHEMA_31_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_32_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_34_VOCABULARY_MEMBERS.get(owner)
+        or _SCHEMA_40_VOCABULARY_ALL.get(owner)
     )
     return None if members is None else sorted(members)
 
@@ -17290,6 +20806,8 @@ def _collect_post_schema_3(
             (_SCHEMA_32_MEMBER_INDEX, SCHEMA_32),
             (_SCHEMA_34_MEMBER_INDEX, SCHEMA_34),
             (_SCHEMA_35_MEMBER_INDEX, SCHEMA_35),
+            (_SCHEMA_40_MEMBER_INDEX, SCHEMA_40),
+            (_SCHEMA_41_MEMBER_INDEX, SCHEMA_41),
         ):
             if (
                 type(value).__name__,
@@ -18256,6 +21774,91 @@ _SCHEMA_39_FAMILIES: tuple[FactFamily, ...] = tuple(
     cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_39_FACT_CLASSES
 )
 
+SCHEMA_40 = "5d-representation-schema-40"
+
+#: The families schema 40 admitted, CRD Issue 15d C28.
+_SCHEMA_40_FAMILIES: tuple[FactFamily, ...] = tuple(
+    cast(FactFamily, cls.FAMILY) for cls in _SCHEMA_40_FACT_CLASSES
+)
+
+#: The vocabularies minted with them, wholly new, and the members added to
+#: vocabularies earlier schemas already had.
+_SCHEMA_40_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
+    **{
+        cls.__name__: tuple(sorted(m.value for m in cls))
+        for cls in (
+            SubstitutedRoll,
+            RestBenefitKind,
+            ShoveOutcome,
+            DetectionReveal,
+            PerceptionRelation,
+            TargetRole,
+            PerceptionRule,
+            GrappleRule,
+            HitPointRule,
+            FeatureEvent,
+            RiderEffect,
+            LightLevel,
+            EndingTrigger,
+            AncestryBenefitKind,
+            SizeAllowanceKind,
+            FeatRule,
+            ItemCheckUse,
+            ImprovisedWeaponRule,
+            SkillCheckUse,
+            FlightRule,
+            GearRule,
+            CapacityUnit,
+        )
+    },
+    "ObscurementState": (ObscurementState.LIGHTLY_OBSCURED.value,),
+    "AllowanceScope": (AllowanceScope.ATTACK_ACTION_ON_OWN_TURN.value,),
+    "ApplicabilityKind": (
+        ApplicabilityKind.PERCEPTION.value,
+        ApplicabilityKind.ROLLER_WITHIN_FEET.value,
+        ApplicabilityKind.TARGET_ROLE.value,
+        ApplicabilityKind.ROLL_WITH_HELPERS_CHOSEN_PROFICIENCY.value,
+    ),
+    "Sense": (Sense.DARKVISION.value, Sense.TREMORSENSE.value),
+}
+
+_SCHEMA_40_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
+    (vocabulary, member)
+    for vocabulary, members in _SCHEMA_40_VOCABULARY_MEMBERS.items()
+    for member in members
+)
+
+SCHEMA_41 = "5d-representation-schema-41"
+
+#: Schema 41 (CRD Issue 15d C29, printed creature senses) adds two members
+#: to an accepted vocabulary and one field on an accepted family
+#: (``SensoryCapabilityFact.unimpeded_by_magical_darkness``); no family.
+_SCHEMA_41_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
+    "Sense": (Sense.BLINDSIGHT.value, Sense.TRUESIGHT.value),
+}
+
+_SCHEMA_41_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
+    (vocabulary, member)
+    for vocabulary, members in _SCHEMA_41_VOCABULARY_MEMBERS.items()
+    for member in members
+)
+
+#: Written out because schemas 40 and 41 registered their ``_MEMBERS`` rows
+#: without a rendering, so those rows named no value set; schema 42 adds
+#: it and moves no member. Every entry is the whole live vocabulary, as
+#: :data:`_SCHEMA_16_VOCABULARY_ALL`'s is: the wholly new ones as minted,
+#: and the four widened ones named outright, so no entry depends on an
+#: earlier table answering first.
+_SCHEMA_40_VOCABULARY_ALL: dict[str, tuple[str, ...]] = {
+    **_SCHEMA_40_VOCABULARY_MEMBERS,
+    **{
+        cls.__name__: tuple(m.value for m in cls)
+        for cls in (ObscurementState, AllowanceScope, ApplicabilityKind, Sense)
+    },
+}
+
+SCHEMA_42 = "5d-representation-schema-42"
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -18355,6 +21958,7 @@ _FAMILY_INTRODUCTIONS: tuple[tuple[tuple[FactFamily, ...], str], ...] = (
     (_SCHEMA_37_FAMILIES, SCHEMA_37),
     (_SCHEMA_38_FAMILIES, SCHEMA_38),
     (_SCHEMA_39_FAMILIES, SCHEMA_39),
+    (_SCHEMA_40_FAMILIES, SCHEMA_40),
 )
 
 #: Fields a later schema made **required** on a family an earlier schema already
@@ -19215,7 +22819,97 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             SCHEMA_39,
         }
     ),
+    SCHEMA_40: frozenset(
+        {
+            "5d-representation-schema-4",
+            SCHEMA_5,
+            SCHEMA_6,
+            SCHEMA_7,
+            SCHEMA_8,
+            SCHEMA_9,
+            SCHEMA_10,
+            SCHEMA_11,
+            SCHEMA_12,
+            SCHEMA_13,
+            SCHEMA_14,
+            SCHEMA_15,
+            SCHEMA_16,
+            SCHEMA_17,
+            SCHEMA_18,
+            SCHEMA_19,
+            SCHEMA_20,
+            SCHEMA_21,
+            SCHEMA_22,
+            SCHEMA_23,
+            SCHEMA_24,
+            SCHEMA_25,
+            SCHEMA_26,
+            SCHEMA_27,
+            SCHEMA_28,
+            SCHEMA_29,
+            SCHEMA_30,
+            SCHEMA_31,
+            SCHEMA_32,
+            SCHEMA_33,
+            SCHEMA_34,
+            SCHEMA_35,
+            SCHEMA_36,
+            SCHEMA_37,
+            SCHEMA_38,
+            SCHEMA_39,
+            SCHEMA_40,
+        }
+    ),
+    SCHEMA_41: frozenset(
+        {
+            "5d-representation-schema-4",
+            *(f"5d-representation-schema-{n}" for n in range(5, 42)),
+        }
+    ),
+    SCHEMA_42: frozenset(
+        {
+            "5d-representation-schema-4",
+            *(f"5d-representation-schema-{n}" for n in range(5, 43)),
+        }
+    ),
 }
+
+_register_post_schema_3(
+    # Schema 40 (CRD Issue 15d C28). Fields on accepted families, each omitted
+    # when unset, so every accepted fact keeps its canonical payload and key.
+    *(
+        _PostSchema3Field(
+            owner=owner,
+            key=key,
+            introduced_in=SCHEMA_40,
+            is_empty=is_empty,
+        )
+        for owner, key, is_empty in (
+            ("ActionAllowanceFact", "instead_of", _empty_none),
+            ("ActionAllowanceFact", "excluding", _empty_seq),
+            ("HealingFact", "plus_class_level", _empty_none),
+            ("CriticalHitRuleFact", "made_with", _empty_seq),
+            ("AdvantageFact", "attack_ability", _empty_none),
+            ("AdvantageFact", "to_end_condition", _empty_none),
+            ("HealingFact", "die_from", _empty_none),
+            # Schema 40: two applicability fields, omitted when unset, so every
+            # accepted applicability keeps its payload.
+            ("Applicability", "perception", _empty_none),
+            ("Applicability", "target_role", _empty_none),
+        )
+    )
+)
+
+_register_post_schema_3(
+    # Schema 41 (CRD Issue 15d C29). The Darkvision exception, omitted when
+    # false, so every accepted sense grant keeps its payload and fact key.
+    _PostSchema3Field(
+        owner="SensoryCapabilityFact",
+        key="unimpeded_by_magical_darkness",
+        introduced_in=SCHEMA_41,
+        is_empty=_empty_false,
+    )
+)
 
 _register_post_schema_3(
     # Schema 23 (#211 M2b3c, raw candidate C10). CreatureSpeedFact's hover
@@ -19607,6 +23301,10 @@ class Applicability:
     #: the same minute, and one shared pair of fields would give them one
     #: canonical payload.
     casting_time: CastingTimeThreshold | None = None
+    #: PERCEPTION, schema 40. Omitted when unset.
+    perception: PerceptionRelation | None = None
+    #: TARGET_ROLE, schema 40. Omitted when unset.
+    target_role: TargetRole | None = None
 
 
 @dataclass(frozen=True)
@@ -20128,6 +23826,12 @@ _APPLICABILITY_FIELDS: Mapping[ApplicabilityKind, frozenset[str]] = {
     ApplicabilityKind.ANY_OF: frozenset({"any_of_terms"}),
     # Schema 7: one closed threshold over the printed casting-time descriptor.
     ApplicabilityKind.SPELL_CASTING_TIME: frozenset({"casting_time"}),
+    # Schema 40: each over one closed vocabulary, or a distance in feet.
+    ApplicabilityKind.PERCEPTION: frozenset({"perception"}),
+    ApplicabilityKind.TARGET_ROLE: frozenset({"target_role"}),
+    ApplicabilityKind.ROLLER_WITHIN_FEET: frozenset({"value"}),
+    # Schema 40: a bare kind; the chosen proficiency is the runtime's record.
+    ApplicabilityKind.ROLL_WITH_HELPERS_CHOSEN_PROFICIENCY: frozenset(),
 }
 
 #: Kinds whose ``value`` is a count rather than an arbitrary integer. Keyed by
@@ -20138,6 +23842,7 @@ _NONNEGATIVE_VALUE_KINDS: frozenset[ApplicabilityKind] = frozenset(
     {
         ApplicabilityKind.QUANTITY_THRESHOLD,
         ApplicabilityKind.ELAPSED_DURATION,
+        ApplicabilityKind.ROLLER_WITHIN_FEET,
     }
 )
 
@@ -20159,6 +23864,8 @@ _APPLICABILITY_ALL_FIELDS = frozenset(
         "cover",
         "any_of_terms",
         "casting_time",
+        "perception",
+        "target_role",
     }
 )
 
@@ -22173,6 +25880,8 @@ def applicability_violations(applicability: Applicability) -> list[str]:
         ("effect_state", StateEffectKind),
         ("obscurement", ObscurementState),
         ("cover", CoverDegree),
+        ("perception", PerceptionRelation),
+        ("target_role", TargetRole),
     ):
         held = getattr(applicability, name)
         if held is not None and not isinstance(held, member):

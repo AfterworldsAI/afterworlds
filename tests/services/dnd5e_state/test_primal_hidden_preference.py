@@ -10,6 +10,7 @@ Unset or legacy data keeps the skill's usual ability. Visible checks still ask.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections.abc import Callable
 from unittest.mock import MagicMock
@@ -149,6 +150,35 @@ def test_an_opted_in_skill_uses_strength_with_rages_advantage(proposed: str) -> 
     assert _hidden(state, "perception", "strength")["ability"] == "wisdom"
 
 
+def test_a_hidden_perception_check_states_whether_it_looks() -> None:
+    """By ear (null light) the preference alone decides; by sight into Dim
+    Light it also has Lightly Obscured's Disadvantage; unstated it refuses
+    before any die."""
+    from afterworlds.models.rpg import PerceptionSight
+    from afterworlds.pipeline.rpg import vision
+
+    state = _barbarian_3().model_copy(
+        update={"primal_strength_skills": (Skill.PERCEPTION,)}
+    )
+    character = srd_character(state, index=selected_index())
+    character = _with_state(character, active_effects=(_rage_effect(character),))
+    listening = _check("perception", "wisdom", hidden=True)
+    for sight, unseen in ((None, False), (PerceptionSight(light="dim"), True)):
+        if sight is not None:
+            proposal = listening.model_copy(update={"perception_sight": sight})
+        else:
+            proposal = listening
+        dice = _Deciding(None, 6, 14)
+        provenance = json.loads(_resolve(character, proposal, dice=dice).modifiers_json)
+        assert dice.asked == [] and provenance["ability"] == "strength"
+        assert (vision.LIGHTLY_OBSCURED in json.dumps(provenance)) is unseen
+    unstated = listening.model_copy(update={"perception_sight": None})
+    dice = _Deciding(None, 6, 14)
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _resolve(character, unstated, dice=dice)
+    assert "perception_sight" in caught.value.detail and dice.rolled == []
+
+
 def test_a_visible_check_still_asks_with_a_preference_set() -> None:
     character = _with_state(
         _barbarian(raging=True), primal_strength_skills=(Skill.STEALTH,)
@@ -173,10 +203,27 @@ def test_not_raging_a_hidden_check_has_no_option() -> None:
 
 
 def test_a_hidden_check_prepares_only_the_preferred_ability() -> None:
-    """Wearing Light armor, an ordinary hidden Wisdom (Survival) check rolls:
-    the unchosen Strength path is never prepared, so nothing it alone would
-    need can refuse the check. The visible check still prepares both."""
-    character = _barbarian(raging=True, items=(LEATHER,), index=real_index())
+    """Wearing Light armor an override changed, an ordinary hidden Wisdom
+    (Survival) check rolls: the unchosen Strength path is never prepared, so
+    nothing it alone would need can refuse the check. The visible check still
+    prepares both. (R-ARMOR: worn armor is certified per read on Strength and
+    Dexterity checks only.)"""
+    index = real_index()
+    leather = index.records["equipment.armor.leather_armor"]
+    overridden = dataclasses.replace(
+        index,
+        records={
+            **index.records,
+            leather.semantic_key: dataclasses.replace(
+                leather,
+                components=tuple(
+                    dataclasses.replace(c, supplied_by_override_id="house")
+                    for c in leather.components
+                ),
+            ),
+        },
+    )
+    character = _barbarian(raging=True, items=(LEATHER,), index=overridden)
     dice = _Deciding("strength", 7)
     record = _resolve(character, _check("survival", "wisdom", hidden=True), dice=dice)
     provenance = json.loads(record.modifiers_json)

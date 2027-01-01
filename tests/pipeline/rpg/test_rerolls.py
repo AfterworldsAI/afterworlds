@@ -381,7 +381,8 @@ def test_a_shown_1_asks_the_holder_and_replays_the_reroll_in_place() -> None:
     snapshot, op, index = pause.decision
     assert (op, index) == (0, 0)
     assert snapshot.prompt == (
-        "Dexterity saving throw: Your d20 shows 1. A reroll must be used."
+        "Dexterity saving throw: Your d20 shows 1. "
+        "If you reroll, you must use the new result."
     )
     assert [o.option_id for o in snapshot.options] == ["luck:0", "keep"]
     assert snapshot.source_rule_refs == (rerolls.LUCK_REF,)
@@ -404,6 +405,59 @@ def test_a_shown_1_asks_the_holder_and_replays_the_reroll_in_place() -> None:
     assert reroll.roll.snapshot.die_index == rerolls.REROLL_STRIDE
     # The original roll stays accepted as rolled.
     assert first.new_steps[0].roll.result.raw_rolls == (1,)
+
+
+def test_heroic_inspiration_alone_asks_an_optional_reroll_beside_keep() -> None:
+    """Owner playtest (#231 M2): the question never reads as a compulsory
+    reroll; Keep stays offered and keeps the roll."""
+    first = _dice(Scripted(12), _holder(heroic=HEROIC))
+    pause = _paused(first, "1d20")
+    snapshot = pause.decision[0]
+    assert snapshot.prompt == (
+        "Dexterity saving throw: Your d20 shows 12. "
+        "If you reroll, you must use the new result."
+    )
+    assert "A reroll must be used" not in snapshot.prompt
+    assert [o.player_visible_label for o in snapshot.options] == [
+        "Expend Heroic Inspiration to reroll the d20 showing 12",
+        "Keep the roll",
+    ]
+    replay = _dice(Scripted(), _holder(heroic=HEROIC), **_answer(first, pause, "keep"))
+    assert _roll(replay, "1d20").chosen == 12
+
+
+def test_a_question_stored_under_the_old_wording_still_replays_as_stored() -> None:
+    """A sequence paused, or answered, before the wording changed: its stored
+    question is reproduced and its record keeps the wording it was asked in."""
+    for holder, option, faces in (
+        (_holder(luck=LUCK), "keep", ()),
+        (_holder(heroic=HEROIC), "heroic_inspiration:0", (15,)),
+    ):
+        first = _dice(Scripted(1), holder)
+        pause = _paused(first, "1d20")
+        asked, op, index = pause.decision
+        old = asked.model_copy(
+            update={
+                "prompt": asked.prompt.removesuffix(rerolls.FINAL)
+                + rerolls.LEGACY_FINAL
+            }
+        )
+        assert old.prompt.endswith(". A reroll must be used.")
+        pending = {
+            "rolls": {0: [s.roll for s in first.new_steps if s.roll is not None]},
+            "accept": AcceptedDecision(old, option, op, index),
+        }
+        answered = _dice(Scripted(*faces), holder, **pending)
+        _roll(answered, "1d20")
+        stored = answered.new_steps[0].decision
+        assert stored is not None and stored.snapshot.prompt == old.prompt
+        # Any other change to the question is still refused.
+        other = old.model_copy(
+            update={"prompt": "Something else. A reroll must be used."}
+        )
+        pending["accept"] = AcceptedDecision(other, option, op, index)
+        with pytest.raises(ActionSequenceIntegrityError):
+            _roll(_dice(Scripted(*faces), holder, **pending), "1d20")
 
 
 def test_keep_leaves_the_roll_and_asks_nothing_more() -> None:

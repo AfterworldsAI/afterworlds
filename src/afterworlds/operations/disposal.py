@@ -61,6 +61,9 @@ REGISTRY: tuple[Disposal, ...] = (
     Disposal("rpg_parties", "dnd5e_state", "character_sheets", STORY),
     Disposal("rpg_creature_rewards", "rpg_sheet", "character_sheets", STORY),
     Disposal("rpg_sheet_advancements", "rpg_sheet", "character_sheets", STORY),
+    # Companion bind/release events (#231 M2) name sheets and Turns without
+    # a foreign key; selected by story so a release on any Turn goes too.
+    Disposal("rpg_companion_events", "companions", "character_sheets", STORY),
     Disposal("rpg_turn_coordination", "rpg_turns", "rpg_turn_state", STORY),
     Disposal("rpg_turn_edges", "rpg_turns", "rpg_turn_state", STORY),
     Disposal("rpg_turn_leases", "rpg_turns", "rpg_turn_state", STORY),

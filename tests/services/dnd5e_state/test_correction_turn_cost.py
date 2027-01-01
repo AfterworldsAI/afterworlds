@@ -553,8 +553,13 @@ def test_a_charged_turn_cannot_then_be_waived(
 # --- The play view's explicit correction request (``sheet_correction``) ---
 
 
+#: The client's words; distinctive, so finding it anywhere means it leaked
+#: (a plain "ogre" also matches the prompt's "progress").
+CLIENT_TEXT = "I attack the Zyxquorbel sentinel."
+
+
 def request_correction(
-    table: Table, r: Rig, text: str = "I attack the ogre."
+    table: Table, r: Rig, text: str = CLIENT_TEXT
 ) -> TurnSubmissionResponse:
     """The button's request; the client's words are not the Turn's."""
     return _submit_turn_sync(
@@ -585,7 +590,7 @@ def test_a_requested_correction_is_ruled_on_without_classifying_its_text(
         response.disposition is PipelineDisposition.DELIVERED
     ), response.pipeline_error_summary
     assert r.orch._intent_classifier.calls == []  # type: ignore[attr-defined]
-    assert "ogre" not in repr(r.writer.calls) + repr(r.gamemaster.requests)
+    assert "Zyxquorbel" not in repr(r.writer.calls) + repr(r.gamemaster.requests)
     assert corrections(table, story)[-1][:3] == ("settled", 1, str(response.turn_id))
     assert turn_events(table) == [
         (EntitlementEventType.HOSTED_TURN_COST_WAIVED.value, response.turn_id)

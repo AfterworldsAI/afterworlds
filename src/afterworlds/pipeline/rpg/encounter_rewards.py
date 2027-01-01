@@ -379,7 +379,7 @@ def _settle_in(
         "divisor": len(ordered),
         "share": share,
         "remainder": pool - share * len(ordered),
-        "disclosure": disclosure(claim),
+        "disclosure": disclosure(claim, sheet_id),
     }
     return EncounterSettlement(
         encounter_id=encounter.encounter_id,
@@ -435,12 +435,15 @@ def _key(recipient: Recipient) -> tuple[str, str]:
     return recipient[0], str(recipient[1])
 
 
-def disclosure(claim: ExperienceAwardProposal) -> Disclosure:
+def disclosure(claim: ExperienceAwardProposal, sheet_id: UUID) -> Disclosure:
     """Whether the character knows the settlement's cause, from the
     GameMaster's ``knowledge`` judgments only (module docstring). The
-    character's own help is its own to know."""
+    character's own help is its own to know; a classed companion's part is
+    judged like any other helper's (#231 M2, A-29)."""
     judged = [d.knowledge for d in claim.defeated] + [
-        h.knowledge for h in claim.helpers if h.kind != "character"
+        h.knowledge
+        for h in claim.helpers
+        if not (h.kind == "character" and h.subject_id == sheet_id)
     ]
     if any(k is not None and not k.known for k in judged):
         return "hidden"
@@ -476,6 +479,12 @@ def encounter_settlement(
     ]
     if not candidates:
         raise _refuse("no unsettled ended encounter has every named combatant")
+    from afterworlds.services.companions import open_companions
+
+    party = {sheet_id, *open_companions(session, story_id)}
+    if any(h.kind == "character" and h.subject_id not in party for h in claim.helpers):
+        # #231 M2 (A-24): a share goes only to the hero or an open companion.
+        raise _refuse("a character helper is not in the party")
     first: str | None = None
     for encounter in candidates:
         try:

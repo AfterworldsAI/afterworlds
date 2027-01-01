@@ -1,0 +1,201 @@
+{
+ "about": "Hand-reviewed runtime status at 98469ace (C27, 15b-manifest-24, 15b-d20-33). status: executes = a production path runs it (scope stated in note); guard = a named refusal before any die or write (quoted site); gap = no operation or admission path exists, refusal path not traced; unknown = not traced. Each evidence quote is re-found by tools/m2_probe.py. No entry is acceptance credit.",
+ "entries": {
+  "barbarian.rage": {
+   "ids": ["classes.barbarian.rage/rage", "classes.barbarian.rage/rage_damage", "classes.barbarian.rage/damage_resistance", "classes.barbarian.rage/duration", "classes.barbarian.rage/strength_advantage", "classes.barbarian.rage/no_concentration_or_spells"],
+   "status": "executes",
+   "note": "Operation.RAGE is EXECUTABLE: entry, extension, uses, attested elapsed time, Strength Advantage, Rage Damage, resistance; the pattern M2 features should copy.",
+   "evidence": [
+    {"file": "src/afterworlds/pipeline/rpg/capability.py", "quote": "Operation.RAGE: Capability("},
+    {"file": "tests/ingestion/mechanical/test_rage_on_published_release.py", "quote": "def test_entry_outside_heavy_armor_spends_a_use_on_the_delivered_turn("},
+    {"file": "tests/ingestion/mechanical/test_rage_on_published_release.py", "quote": "def test_entry_in_heavy_armor_fails_the_turn_and_spends_nothing("}
+   ]
+  },
+  "barbarian.danger_sense": {
+   "ids": ["classes.barbarian.danger_sense/danger_sense"],
+   "status": "executes",
+   "note": "On saves the adapter rolls; the standalone saving_throw operation stays HELD.",
+   "evidence": [
+    {"file": "src/afterworlds/pipeline/rpg/saves.py", "quote": "DANGER_SENSE = \"classes.barbarian.danger_sense\""},
+    {"file": "tests/pipeline/rpg/test_danger_sense.py", "quote": "def test_a_barbarian_2_plus_has_advantage_on_dexterity_saves("}
+   ]
+  },
+  "unarmored_defense": {
+   "ids": ["classes.barbarian.unarmored_defense/unarmored_defense", "classes.monk.unarmored_defense"],
+   "status": "executes",
+   "note": "A typed alternative base executes in the AC path; it is in ARMOR_CLASS_CONTRIBUTORS only so an untyped one refuses. (The advancement.py comment saying the AC guard refuses Monk 1's is older than this path.)",
+   "evidence": [
+    {"file": "src/afterworlds/pipeline/rpg/defense.py", "quote": "Typed, each is executed below; untyped, it refuses like any other."},
+    {"file": "tests/pipeline/orchestrator/test_base_armor_class_turn.py", "quote": "def test_the_recorded_choice_decides_an_incoming_attack_on_delivered_turns("}
+   ]
+  },
+  "barbarian.primal_knowledge": {
+   "ids": ["classes.barbarian.primal_knowledge/primal_knowledge"],
+   "status": "executes",
+   "note": "Skill choice at the level-3 gain, and Strength for the listed checks while raging (Operation.RAGE effects).",
+   "evidence": [
+    {"file": "src/afterworlds/pipeline/rpg/capability.py", "quote": "Knowledge's skills may be checked with Strength at the player's"},
+    {"file": "tests/pipeline/orchestrator/test_primal_hidden_turn.py", "quote": "def test_a_hidden_check_applies_the_standing_preference_on_a_delivered_turn("}
+   ]
+  },
+  "weapon_mastery": {
+   "ids": ["classes.barbarian.weapon_mastery/weapon_mastery", "classes.fighter.weapon_mastery", "classes.rogue.weapon_mastery", "classes.paladin.weapon_mastery", "classes.ranger.weapon_mastery"],
+   "status": "executes",
+   "note": "A weapon's mastery property applies when the wielder's validated choice covers it. Per-class choice legality not re-traced; advancement.py says the Rogue's proficiency restriction is not executed.",
+   "evidence": [{"file": "src/afterworlds/pipeline/rpg/attacks.py", "quote": "Mastery choice covers the weapon and the property applies (optional ones"}]
+  },
+  "fighting_style_feats": {
+   "ids": ["feats.archery", "feats.defense", "feats.great_weapon_fighting", "feats.two_weapon_fighting", "classes.fighter.fighting_style/fighting_style"],
+   "status": "executes",
+   "note": "Read in attacks only where each clause applies (C26); Defense only where armor is worn.",
+   "evidence": [
+    {"file": "src/afterworlds/pipeline/rpg/attacks.py", "quote": "# A Fighting Style feat is read below only where its clause applies."},
+    {"file": "src/afterworlds/pipeline/rpg/defense.py", "quote": "# Defense is read below, only where armor is worn."}
+   ]
+  },
+  "help.first_aid": {
+   "ids": ["glossary.help/assistance"],
+   "status": "executes",
+   "note": "Only as first aid: the stabilize operation's procedure (stabilizing a dying creature, ending a knockout). Help's Assist an Ability Check / Assist an Attack Roll options have no route (actions.no_operation).",
+   "evidence": [{"file": "src/afterworlds/pipeline/rpg/capability.py", "quote": "#: First aid (the Help action): stabilizing a dying creature, or ending a"}]
+  },
+  "speed_features": {
+   "ids": ["classes.barbarian.fast_movement/fast_movement", "classes.monk.unarmored_movement/unarmored_movement"],
+   "status": "executes",
+   "note": "Movement reads typed speed_increase on held features: Fast Movement +10 ft unless in Heavy armor; Unarmored Movement by Monk level, lapsing with armor or a Shield. Monk 2 and Barbarian 5 are not admitted level gains (see progression.reviewed_levels), so play reaches them only on a sheet that arrives with the level. Integrated cells: progression matrix m2p.barbarian.5.fast_movement and m2p.monk.2.unarmored_movement.",
+   "evidence": [
+    {"file": "src/afterworlds/pipeline/rpg/capability.py", "quote": "a move reads ``speed_increase`` and ``speed_grant`` on held ones"},
+    {"file": "tests/pipeline/rpg/test_c22_grant_runtime.py", "quote": "def test_fast_movement_adds_ten_feet_unless_in_heavy_armor("},
+    {"file": "tests/pipeline/rpg/test_c22_grant_runtime.py", "quote": "def test_unarmored_movement_follows_monk_level_and_lapses_with_a_shield("},
+    {"file": "review-15d-m2/preparation/progression/matrix.json", "quote": "\"id\": \"m2p.barbarian.5.fast_movement\""}
+   ]
+  },
+  "monk.slow_fall": {
+   "ids": ["classes.monk.slow_fall/slow_fall"],
+   "status": "executes",
+   "note": "Fall path reads fall_damage_reduction (C24).",
+   "evidence": [{"file": "src/afterworlds/pipeline/rpg/falls.py", "quote": "SLOW_FALL = \"classes.monk.slow_fall\""}]
+  },
+  "champion.remarkable_athlete": {
+   "ids": ["classes.fighter.champion.remarkable_athlete"],
+   "status": "executes",
+   "note": "Initiative and Strength (Athletics) Advantage execute; its after-a-Critical-Hit move is prose and unreachable because Champion attacks refuse on Improved Critical.",
+   "evidence": [
+    {"file": "src/afterworlds/pipeline/rpg/checks.py", "quote": "REMARKABLE_ATHLETE = \"classes.fighter.champion.remarkable_athlete\""},
+    {"file": "tests/pipeline/rpg/test_champion_c24.py", "quote": "def test_beneath_tactical_mind_athletics_has_advantage_and_acrobatics_not("}
+   ]
+  },
+  "dash_disengage": {
+   "ids": ["glossary.dash/extra_movement", "glossary.disengage/no_opportunity_attacks"],
+   "status": "executes",
+   "note": "As the action, inside a move. Bonus-action forms (Cunning Action, Step of the Wind, Patient Defense) have no route.",
+   "evidence": [{"file": "src/afterworlds/pipeline/rpg/movement.py", "quote": "\"disengage\": (\"glossary.disengage\", \"no_opportunity_attacks\"),"}]
+  },
+  "attack.extra_attack": {
+   "ids": ["classes.barbarian.extra_attack/extra_attack", "classes.fighter.extra_attack/extra_attack", "classes.monk.extra_attack/extra_attack", "classes.paladin.extra_attack/extra_attack", "classes.ranger.extra_attack/extra_attack"],
+   "status": "guard",
+   "note": "A second attack roll in one Attack action is refused MISSING_AUTHORITY before any die. Exact.",
+   "evidence": [{"file": "src/afterworlds/pipeline/rpg/economy.py", "quote": "one needs Extra Attack, which the accepted authority states only in "}]
+  },
+  "rogue.sneak_attack": {
+   "ids": ["classes.rogue.sneak_attack/sneak_attack"],
+   "status": "guard",
+   "note": "Refused only when the attack uses a Finesse or Ranged weapon (the source's precondition); other Rogue attacks execute.",
+   "evidence": [{"file": "src/afterworlds/pipeline/rpg/attacks.py", "quote": "SNEAK_ATTACK in held & contributors"}]
+  },
+  "attack.holder_wide_contributors": {
+   "ids": ["classes.monk.martial_arts", "classes.fighter.champion.improved_critical", "classes.ranger.hunter.hunters_prey", "feats.savage_attacker", "feats.grappler"],
+   "status": "guard",
+   "note": "A holder's every weapon or Unarmed Strike attack is refused: a level-1 Monk, a Champion 3, a Hunter 3 and any Savage Attacker cannot attack at all today.",
+   "evidence": [
+    {"file": "src/afterworlds/pipeline/rpg/attacks.py", "quote": "\"classes.monk.martial_arts\","},
+    {"file": "src/afterworlds/pipeline/rpg/attacks.py", "quote": "\"classes.fighter.champion.improved_critical\","},
+    {"file": "src/afterworlds/pipeline/rpg/attacks.py", "quote": "\"classes.ranger.hunter.hunters_prey\","},
+    {"file": "src/afterworlds/pipeline/rpg/attacks.py", "quote": "\"feats.savage_attacker\","},
+    {"file": "src/afterworlds/pipeline/rpg/attacks.py", "quote": "can change this attack and is not executable here"}
+   ]
+  },
+  "attack.optional_activations": {
+   "ids": ["classes.barbarian.reckless_attack/reckless_attack", "classes.rogue.steady_aim/steady_aim", "classes.paladin.oath_of_devotion.sacred_weapon/sacred_weapon", "classes.barbarian.path_of_the_berserker.frenzy/frenzy", "classes.monk.stunning_strike/stunning_strike"],
+   "status": "gap",
+   "note": "Not selectable, so never applied and never refused: a legal player choice with no route (over-narrow, not wrong arithmetic).",
+   "evidence": [{"file": "src/afterworlds/pipeline/rpg/attacks.py", "quote": "(Reckless Attack, Brutal Strike, Steady Aim, Sacred Weapon, Frenzy,"}]
+  },
+  "defense.holder_wide_contributors": {
+   "ids": ["classes.rogue.uncanny_dodge/uncanny_dodge", "classes.monk.deflect_attacks/deflect_attacks"],
+   "status": "guard",
+   "note": "Attacks against a holder are refused until executed.",
+   "evidence": [
+    {"file": "src/afterworlds/pipeline/rpg/defense.py", "quote": "A target holding one refuses until it is executed."},
+    {"file": "src/afterworlds/pipeline/rpg/defense.py", "quote": "damage), Elusive (no Advantage against), Deflect Attacks (reduce damage),"}
+   ]
+  },
+  "checks.holder_wide_contributors": {
+   "ids": ["classes.fighter.tactical_mind/tactical_mind", "feats.alert"],
+   "status": "guard",
+   "note": "Tactical Mind: every non-Initiative ability check of a Fighter 2+ refuses before any die (Initiative is excluded because it cannot fail; readiness R-TM). Alert: the holder's Initiative refuses until executed. Other holders' narrowed scopes were not re-traced here.",
+   "evidence": [
+    {"file": "src/afterworlds/pipeline/rpg/checks.py", "quote": "has its checks refused until the contributor"},
+    {"file": "src/afterworlds/pipeline/rpg/checks.py", "quote": "Each triggers on a failed check or D20 Test"},
+    {"file": "src/afterworlds/pipeline/rpg/checks.py", "quote": "Athlete; ``feats.md`` Alert's Initiative Proficiency)"}
+   ]
+  },
+  "unarmed.grapple_shove": {
+   "ids": ["glossary.unarmed_strike/grapple_option", "glossary.unarmed_strike/shove_option"],
+   "status": "guard",
+   "note": "The damage option executes; Grapple and Shove are refused UNSUPPORTED_CAPABILITY before any die.",
+   "evidence": [{"file": "src/afterworlds/pipeline/rpg/attacks.py", "quote": "its save DC and effect are "}]
+  },
+  "rest.short_hit_point_dice": {
+   "ids": ["glossary.short_rest/benefits"],
+   "status": "guard",
+   "note": "The rest episode executes; the player must say spend or decline, and spend is refused by name.",
+   "evidence": [{"file": "src/afterworlds/pipeline/rpg/rest.py", "quote": "raise _untyped(\"the player spends Hit Point Dice\")"}]
+  },
+  "rest.long_benefits": {
+   "ids": ["glossary.long_rest/benefits"],
+   "status": "guard",
+   "note": "Restoring all HP executes; a Long Rest is refused before any write when the character has Exhaustion, a reduced maximum, temporary HP, spent Hit Point Dice or a reduced ability score. Exhaustion -1 is already typed (glossary.exhaustion/removing_exhaustion_levels, EX-16): that refusal is a runtime gap, not missing authority.",
+   "evidence": [
+    {"file": "src/afterworlds/pipeline/rpg/rest.py", "quote": "raise _untyped(\"the character has Exhaustion\")"},
+    {"file": "src/afterworlds/pipeline/rpg/rest.py", "quote": "raise _untyped(\"the character has spent Hit Point Dice\")"},
+    {"file": "src/afterworlds/pipeline/rpg/rest.py", "quote": "raise _untyped(\"an ability score of the character is reduced\")"}
+   ]
+  },
+  "feature_execution.no_operation": {
+   "ids": ["classes.fighter.second_wind/second_wind", "classes.fighter.action_surge/action_surge", "classes.paladin.lay_on_hands/lay_on_hands", "classes.rogue.cunning_action/cunning_action", "classes.monk.monks_focus/monks_focus", "classes.monk.uncanny_metabolism", "classes.paladin.channel_divinity/divine_sense", "classes.rogue.cunning_strike", "classes.fighter.tactical_shift", "classes.monk.warrior_of_the_open_hand.open_hand_technique", "classes.rogue.thief.fast_hands"],
+   "status": "gap",
+   "note": "No Operation member exists; the manifest excludes general feature execution. Whether a GameMaster proposal naming one is refused or narrated around is not traced here (check against AC6 before claiming a guard).",
+   "evidence": [{"file": "src/afterworlds/pipeline/rpg/capability.py", "quote": "\"general spell and feature execution\","}]
+  },
+  "actions.no_operation": {
+   "ids": ["glossary.help/assistance", "glossary.hide/hide_check", "glossary.dodge/dodge_benefits", "glossary.search", "glossary.study", "glossary.influence", "glossary.utilize/utilize_action"],
+   "status": "gap",
+   "note": "No action operation: Hide is typed (DC 15 Stealth) but not an operation; Search/Study/Influence checks can be rolled through difficulty_check, but the action's own consequences (Hidden -> Invisible, Help's Advantage to an ally's check or attack, Dodge) have no route. Help as first aid does execute (help.first_aid).",
+   "evidence": [{"file": "src/afterworlds/pipeline/rpg/capability.py", "quote": "class Operation(StrEnum):"}]
+  },
+  "progression.reviewed_levels": {
+   "ids": ["character_creation.level_advancement"],
+   "status": "guard",
+   "note": "Admitted gains today: Barbarian 1-3, Fighter 2 and 5, Rogue 2 and 5, Monk 1 (new class only). Refused by name: every Level 4 (ASI), Fighter/Rogue/Paladin/Ranger 1 as a new class, every level 3 but Barbarian's, Monk 2, Barbarian 5, Paladin and Ranger 2, all caster levels. A level 1 gained as a new class (including today's Monk 1 and Barbarian 1) is multiclassing, M4: M2 adds none. Single-class creation at level 1 is the setup path, not one of these gains.",
+   "evidence": [
+    {"file": "src/afterworlds/pipeline/rpg/advancement.py", "quote": "every level 3 but Barbarian's (subclass;"},
+    {"file": "src/afterworlds/pipeline/rpg/advancement.py", "quote": "4 (Ability Score Improvement); Barbarian 5 and"},
+    {"file": "src/afterworlds/pipeline/rpg/advancement.py", "quote": "Monk 2 (Speed); casters (cantrips, prepared spells, slots)"},
+    {"file": "src/afterworlds/pipeline/rpg/advancement.py", "quote": "Ranger 2 (Fighting Style, Deft Explorer)"}
+   ]
+  },
+  "progression.species_levels": {
+   "ids": ["character_origins.elf/elven_lineage", "character_origins.tiefling/fiendish_legacy", "character_origins.dragonborn/draconic_flight", "character_origins.goliath/large_form"],
+   "status": "guard",
+   "note": "Character level 3 or 5 is refused for every Elf and Tiefling (species spells) and level 5 for Dragonborn and Goliath, whatever the class. Precise, but an over-refusal for M2: it blocks legal nonspell advancement because of a grant only M3 can use (P0-02, P3-03). No acceptance credit as a guard.",
+   "evidence": [{"file": "src/afterworlds/pipeline/rpg/advancement.py", "quote": "so reaching one of these levels is refused"}]
+  },
+  "progression.starting_at_higher_levels": {
+   "ids": ["character_creation.starting_at_higher_levels"],
+   "status": "unknown",
+   "note": "Whether setup can create a level 2-5 character directly, and which gate applies, was not traced.",
+   "evidence": []
+  }
+ }
+}

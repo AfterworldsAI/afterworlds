@@ -34,11 +34,13 @@ from afterworlds.models.dnd5e_state import (
     Dnd5eCharacterState,
     HitPointGain,
     HitPoints,
+    OptionChoice,
 )
 from afterworlds.pipeline.rpg import (
     advancement,
     armor_class_legality,
     checks,
+    feature_options,
     order_roles,
     proficiency_legality,
     sheet_legality,
@@ -149,13 +151,45 @@ def test_every_class_offers_its_subclass_and_the_pick_passes_the_gate(
     # put right with the pick, and Lore's skills are chosen with it.
     new = _all_failures(index, after) - _all_failures(index, state)
     assert new == set(), new
-    # Untyped acquisitions are named, only those gained by level 3.
+    # Untyped acquisitions are named, only those gained by level 3. A typed
+    # standing option (Hunter's Prey under C29) is not: it stays an open
+    # choice, offered with the pick and on the sheet, never a failure.
     gained3 = [
         k
         for k in advancement.UNRECORDED_ACQUISITIONS
-        if k.startswith(f"{sub}.") and advancement._gain_level(index, k) == 3
+        if k.startswith(f"{sub}.")
+        and advancement._gain_level(index, k) == 3
+        and feature_options.unrecorded(index, k)
     ]
     assert len(unrecorded) == len(gained3), unrecorded
+    prey = "classes.ranger.hunter.hunters_prey"
+    assert [(c.source, [o.key for o in c.options]) for c in option.feature_options] == (
+        [
+            (
+                "Hunters Prey",
+                [
+                    feature_options.key(prey, "hunters_prey", o)
+                    for o in ("colossus_slayer", "horde_breaker")
+                ],
+            )
+        ]
+        if sub == "classes.ranger.hunter"
+        else []
+    )
+    assert feature_options.choices(index, after) == option.feature_options
+    if option.feature_options:
+        # Chosen with the pick, the one option is recorded at its component.
+        (offered,) = option.feature_options
+        made = rpg_sheet._full_repair(
+            index, state, None, choose=(option.key, offered.options[0].key)
+        )[0]
+        rpg_sheet._judge_revision(index, state, made)
+        assert [
+            (c.source.record_key, c.source.component_key, c.selected)
+            for c in made.choices or ()
+            if c.source.record_key == prey
+        ] == [(prey, "hunters_prey", (OptionChoice(option_key="colossus_slayer"),))]
+        assert feature_options.choices(index, made) == ()
 
 
 def test_a_class_feature_is_not_a_subclass() -> None:

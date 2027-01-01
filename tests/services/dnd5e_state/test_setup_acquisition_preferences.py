@@ -21,7 +21,7 @@ import asyncio
 import json
 from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import pytest
@@ -67,14 +67,19 @@ def _barbarian(level: int) -> Dnd5eCharacterState:
 
 
 def _candidate(
-    table: Table, srd_content: Seeder, state: Dnd5eCharacterState
+    table: Table,
+    srd_content: Seeder,
+    state: Dnd5eCharacterState,
+    path: Literal["gm_led", "completed_sheet"] = "completed_sheet",
 ) -> tuple[UUID, RpgCharacterCandidateDTO]:
     """*state* proposed in a fresh story's character creation. The binding
     states no Hit Point rule, so the builders' sheets need no evidence; the
-    preferences do not depend on it."""
+    preferences do not depend on it. A completed sheet by default: on C28 a
+    GM-led candidate is first asked its starting equipment, which these
+    preference tests are not about."""
     seeded(table, srd_content, NO_RULE)
     story, node = _setup_story(table)
-    return story, _propose(table, story, node, state)
+    return story, _propose(table, story, node, state, path)
 
 
 def _accept(table: Table, story: UUID, body: dict[str, Any]) -> dict[str, Any]:
@@ -137,6 +142,11 @@ def test_the_gm_cannot_author_either_preference(
             "heroic_inspiration_hidden_reroll": "reroll_natural_1",
             "relentless_endurance_hidden_drop": "use",
             "heroic_warrior_hidden_turn": "decline",
+            "sneak_attack_hidden_hit": "apply",
+            "tactical_mind_hidden_fail": "spend",
+            "uncanny_metabolism_hidden_initiative": "use",
+            "alert_hidden_initiative": "take_higher",
+            "savage_attacker_hidden_hit": "use",
         }
     )
     story, shown = _candidate(table, srd_content, authored)

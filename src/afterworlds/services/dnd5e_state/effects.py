@@ -15,6 +15,10 @@ compare-and-swap against the revision and binding the turn read.
 * ``clear_condition``: by ``instance_id``, or every instance of ``condition``.
 * ``heroic_inspiration`` ``set``: a character's whether it has Heroic
   Inspiration (CRD Issue 15d), a boolean.
+* ``hit_point_dice``, ``hit_point_maximum_reduction``, ``ability_adjustments``
+  ``set`` (CRD Issue 15d M2, D4 recovery): a character's pools with only
+  ``expended`` changed; the maximum's reduction; the adjustments with only
+  reductions removed. Each set whole, so a replay is a no-op.
 * ``creature_species`` ``set``: a creature's whole
   :class:`CreatureSpeciesSelection` (CRD Issue 15c, bounded species input);
   only on a creature that records none under the same binding. Eligibility is the state
@@ -30,13 +34,18 @@ from typing import cast
 from uuid import uuid4
 
 from afterworlds.models.dnd5e_state import (
+    AbilityAdjustment,
     ActiveEffect,
+    ChoiceRecord,
     ConditionInstance,
     CreatureSpeciesSelection,
     CreatureState,
     DeathState,
     Dnd5eCharacterState,
     GrantSource,
+    HitPointDicePool,
+    ItemGrantRecord,
+    PurchaseRecord,
     RestAnchors,
     TurnSlashing,
     UsageCounter,
@@ -179,6 +188,77 @@ def _creature_species(state: _State, effect: SheetEffect, value: object) -> _Sta
     return state.model_copy(update={"species": selection})
 
 
+def _hit_point_dice(state: Dnd5eCharacterState, value: object) -> Dnd5eCharacterState:
+    """The pools set whole (CRD Issue 15d M2, D4): only ``expended`` may
+    change, so a spend or a Long Rest's regain never invents a die."""
+    if not isinstance(value, list):
+        raise ValueError("hit_point_dice: set a JSON array")
+    pools = tuple(HitPointDicePool.model_validate(p) for p in value)
+    if [(p.die, p.total) for p in pools] != [
+        (p.die, p.total) for p in state.hit_point_dice or ()
+    ]:
+        raise ValueError("hit_point_dice: only the dice expended may change")
+    return state.model_copy(update={"hit_point_dice": pools})
+
+
+def _maximum_reduction(
+    state: Dnd5eCharacterState, value: object
+) -> Dnd5eCharacterState:
+    """The Hit Point maximum's recorded reduction, set (``null`` ends it)."""
+    hp = state.hit_points
+    if hp is None or not (value is None or (type(value) is int and value >= 0)):
+        raise ValueError("hit_point_maximum_reduction: null or a whole number")
+    hp = hp.model_copy(update={"maximum_reduction": value})
+    return state.model_copy(update={"hit_points": hp})
+
+
+def _ability_adjustments(
+    state: Dnd5eCharacterState, value: object
+) -> Dnd5eCharacterState:
+    """The adjustments kept: only reductions (negative amounts) may go."""
+    if not isinstance(value, list):
+        raise ValueError("ability_adjustments: set a JSON array")
+    kept = tuple(AbilityAdjustment.model_validate(a) for a in value)
+    before = list(state.ability_adjustments or ())
+    for a in kept:
+        if a not in before:
+            raise ValueError("ability_adjustments: an adjustment may only be removed")
+        before.remove(a)
+    if any(a.amount >= 0 for a in before):
+        raise ValueError("ability_adjustments: only a reduction may be removed")
+    return state.model_copy(update={"ability_adjustments": kept})
+
+
+def _choice_record(state: Dnd5eCharacterState, value: object) -> Dnd5eCharacterState:
+    """One recorded choice replaced by its ``choice_id``, its source and
+    schema kept: a rest's typed swap (a Weapon Mastery kind) changes only
+    what is selected. Its legality is the sheet validation's at commit."""
+    if not isinstance(value, dict):
+        raise ValueError("choice_record: set a JSON object")
+    new = ChoiceRecord.model_validate(value)
+    old = [c for c in state.choices or () if c.choice_id == new.choice_id]
+    if len(old) != 1 or (old[0].source, old[0].schema_id) != (
+        new.source,
+        new.schema_id,
+    ):
+        raise ValueError("choice_record: only a recorded choice's selection changes")
+    return state.model_copy(
+        update={
+            "choices": tuple(
+                new if c.choice_id == new.choice_id else c for c in state.choices or ()
+            )
+        }
+    )
+
+
+_RECOVERY = {
+    "choice_record": _choice_record,
+    "hit_point_dice": _hit_point_dice,
+    "hit_point_maximum_reduction": _maximum_reduction,
+    "ability_adjustments": _ability_adjustments,
+}
+
+
 def apply_effects[S: _State](state: S, effects: tuple[SheetEffect, ...]) -> S:
     """*state* after *effects*, re-validated as its own document type."""
     return cast(S, _apply(state, effects))
@@ -223,6 +303,13 @@ def _apply(state: _State, effects: tuple[SheetEffect, ...]) -> _State:
                 state = state.model_copy(
                     update={"turn_slashing": TurnSlashing.model_validate(value)}
                 )
+            elif effect.target in _RECOVERY:
+                if (
+                    not isinstance(state, Dnd5eCharacterState)
+                    or effect.operation != "set"
+                ):
+                    raise ValueError(f"{effect.target}: set on a character only")
+                state = _RECOVERY[effect.target](state, value)
             elif effect.target == "heroic_inspiration":
                 # A character holds at most one; set whole, so a replay is a no-op.
                 if not isinstance(state, Dnd5eCharacterState):
@@ -230,6 +317,48 @@ def _apply(state: _State, effects: tuple[SheetEffect, ...]) -> _State:
                 if effect.operation != "set" or type(value) is not bool:
                     raise ValueError("heroic_inspiration: set true or false")
                 state = state.model_copy(update={"heroic_inspiration": value})
+            elif effect.target == "item_grants":
+                # #231 M2 gear: one GameMaster grant in play, appended once.
+                if not isinstance(state, Dnd5eCharacterState):
+                    raise ValueError("item_grants: only a character receives one")
+                if effect.operation != "delta" or not isinstance(value, dict):
+                    raise ValueError("item_grants: add one grant as a JSON object")
+                added_grant = ItemGrantRecord.model_validate(value)
+                held = state.item_grants or ()
+                if any(g.grant_key == added_grant.grant_key for g in held):
+                    raise ValueError(
+                        f"item_grants: {added_grant.grant_key!r} was already granted"
+                    )
+                update: dict[str, object] = {"item_grants": (*held, added_grant)}
+                if added_grant.coins:
+                    # The coins ride on the once-only record, so they too land once.
+                    purse = dict(state.currency or {})
+                    for coin, amount in added_grant.coins.items():
+                        purse[coin] = purse.get(coin, 0) + amount
+                    update["currency"] = purse
+                state = state.model_copy(update=update)
+            elif effect.target == "purchases":
+                # #231 M2 gear: one purchase, its coins moved in the same write.
+                if not isinstance(state, Dnd5eCharacterState):
+                    raise ValueError("purchases: only a character buys here")
+                if effect.operation != "delta" or not isinstance(value, dict):
+                    raise ValueError("purchases: add one purchase as a JSON object")
+                bought = PurchaseRecord.model_validate(value)
+                done = state.purchases or ()
+                if any(p.purchase_key == bought.purchase_key for p in done):
+                    raise ValueError(
+                        f"purchases: {bought.purchase_key!r} was already made"
+                    )
+                purse = dict(state.currency or {})
+                for coin, amount in bought.paid.items():
+                    purse[coin] = purse.get(coin, 0) - amount
+                for coin, amount in bought.change.items():
+                    purse[coin] = purse.get(coin, 0) + amount
+                if any(v < 0 for v in purse.values()):
+                    raise ValueError("purchases: the purse cannot pay that")
+                state = state.model_copy(
+                    update={"purchases": (*done, bought), "currency": purse}
+                )
             elif effect.target.startswith("spell_slot."):
                 if not isinstance(state, Dnd5eCharacterState):
                     raise ValueError(f"{effect.target}: a creature records no slots")

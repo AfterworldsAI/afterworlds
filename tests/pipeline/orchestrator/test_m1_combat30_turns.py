@@ -1,14 +1,16 @@
 """CRD Issue 15d (#231 M1, combat30): the 23 December residual combat holds
 on ordinary delivered Turns, through the orchestrator and the real
-adjudication pass on the selected release (C27).
+adjudication pass on the selected release (C29).
 
 Each held case fails the Turn closed before any die, with nothing written,
 beside a control that plays the same route:
 
-* Improved Critical (``classes.md``:4793, untyped on C27): a Champion 3's
-  Club attack; a Fighter 2's plays.
+* Improved Critical (``classes.md``:4793): typed on C29, a Champion 3's
+  Club attack plays with Critical Hits from 19; held where untyped (C27).
+  A Fighter 2's plays.
 * The Invisible Stalker's standing Invisible (``monsters-A-Z.md``:10103):
-  a Club on it; the same Club on a goblin plays.
+  with sight typed (``vision.typed``), a Club on it plays at Disadvantage;
+  held where it is untyped (C27). The Club on a goblin plays.
 * The Rakshasa's qualified Piercing Vulnerability (:13787, qualifiers
   unread): a Dagger on it; a Club on it plays.
 * Legendary Resistance (``monsters-A-Z.md``:75; its post-die GameMaster
@@ -32,6 +34,8 @@ from afterworlds.mapper import fixture
 from afterworlds.models.dnd5e_state import RecordChoice
 from afterworlds.models.enums import RollVisibility
 from afterworlds.pipeline.orchestrator import PipelineDisposition
+from afterworlds.pipeline.rpg import martial, vision
+from afterworlds.pipeline.rpg.hide import INVISIBLE_ATTACKS
 from tests.pipeline.orchestrator import test_character_reaction_turn as oa
 from tests.pipeline.orchestrator import test_retaliation_turn as rt
 from tests.pipeline.orchestrator import test_spatial_turn as spatial
@@ -59,14 +63,71 @@ CHAMPION_3 = {"cls": "classes.fighter", "level": 3, "sub": "classes.fighter.cham
 
 
 def _attack_turn(rig: spatial._Rig, adjudication: Any, foe: Any) -> Any:
-    adjudication.rolls = [_edge("begin_turn", _me(rig)), _club_attack(foe)]
+    swing = _club_attack(foe)
+    # #231 M2 AC3: on the map a Champion's attack names Remarkable Athlete's
+    # move or declines it in advance; these Turns decline it (a non-holder's
+    # decline is ignored).
+    swing = {
+        **swing,
+        "weapon_attack": {**swing["weapon_attack"], "athlete_move": False},
+    }
+    adjudication.rolls = [_edge("begin_turn", _me(rig)), swing]
     adjudication.raised.clear()
     return rig.turn("I swing my club.")
+
+
+def _untyped(monkeypatch: pytest.MonkeyPatch, names: str) -> None:
+    """A release that leaves the case's rule untyped: Improved Critical's
+    lowered threshold, or light, obscurement and the senses (C27)."""
+    if names == "improved_critical":
+        monkeypatch.setattr(martial, "improved_critical_typed", lambda index: False)
+    elif names == "invisible":
+        monkeypatch.setattr(vision, "typed", lambda index: False)
+
+
+@pytest.mark.parametrize(
+    ("spec", "foe", "critical_from", "invisible"),
+    [
+        pytest.param(CHAMPION_3, None, 19, False, id="improved-critical"),
+        pytest.param(FIGHTER_2, STALKER, None, True, id="invisible-stalker"),
+    ],
+)
+def test_a_typed_case_plays_on_the_selected_release(
+    session_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    spec: dict[str, Any],
+    foe: str | None,
+    critical_from: int | None,
+    invisible: bool,
+) -> None:
+    """On the selected release (C29) a Champion 3's Club scores a Critical Hit
+    from 19 (Improved Critical, ``classes.md``:4793), and the Invisible
+    Stalker's standing Invisible gives a Fighter who can't see it
+    Disadvantage (``glossary.invisible``). A miss on 2s, so nothing unstored
+    is written; the held negatives are below."""
+    _faces(monkeypatch, {"d20": 2})
+    target = None if foe is None else _creature(foe, hp=104)
+    rig, adjudication, goblin = _story(session_factory, monkeypatch, spec, target)
+    try:
+        result = _attack_turn(rig, adjudication, goblin)
+        assert adjudication.raised == [], result.pipeline_error_summary
+        assert result.disposition is PipelineDisposition.DELIVERED
+        [attack] = [
+            json.loads(r.modifiers_json)
+            for r in spatial._audit_rows(rig)
+            if json.loads(r.modifiers_json).get("operation") == "weapon_attack"
+        ]
+        assert attack["hit"] is False
+        assert attack.get("critical_from") == critical_from
+        assert (INVISIBLE_ATTACKS in attack["disadvantage_sources"]) is invisible
+    finally:
+        rig.orch.close()
 
 
 @pytest.mark.parametrize(
     ("spec", "foe", "weapon", "names"),
     [
+        # Typed on the selected release (above); held where untyped.
         pytest.param(
             CHAMPION_3, None, CLUB, "improved_critical", id="improved-critical"
         ),
@@ -88,7 +149,9 @@ def test_a_held_attack_fails_the_turn_closed_before_any_die(
 ) -> None:
     """Shown, the player is told what holds it (redacted where it would name
     a stat block); hidden, only the refusal's kind (#231 AC6). No die, sheet
-    revision, audit row or encounter."""
+    revision, audit row or encounter. Improved Critical and the stalker's
+    Invisible are held only where the release leaves them untyped."""
+    _untyped(monkeypatch, names)
     target = None if foe is None else _creature(foe, hp=104)
     rig, adjudication, goblin = _story(session_factory, monkeypatch, spec, target)
     adjudication.items = (weapon,)

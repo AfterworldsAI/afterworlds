@@ -2430,6 +2430,8 @@ export interface components {
             disengage: boolean;
             /** View Hash */
             view_hash?: string | null;
+            /** Drag */
+            drag?: string | null;
             /**
              * Schema Version
              * @default 1
@@ -2994,6 +2996,16 @@ export interface components {
             relentless_endurance_hidden_drop?: "use" | null;
             /** Heroic Warrior Hidden Turn */
             heroic_warrior_hidden_turn?: "decline" | null;
+            /** Sneak Attack Hidden Hit */
+            sneak_attack_hidden_hit?: "apply" | null;
+            /** Uncanny Metabolism Hidden Initiative */
+            uncanny_metabolism_hidden_initiative?: "use" | null;
+            /** Tactical Mind Hidden Fail */
+            tactical_mind_hidden_fail?: "spend" | null;
+            /** Alert Hidden Initiative */
+            alert_hidden_initiative?: "take_higher" | null;
+            /** Savage Attacker Hidden Hit */
+            savage_attacker_hidden_hit?: "use" | null;
             /** Base Armor Class */
             base_armor_class?: ("default" | "unarmored_defense" | "monk_unarmored_defense" | "draconic_resilience") | null;
             /**
@@ -3067,6 +3079,31 @@ export interface components {
              * @default false
              */
             heroic_warrior_preference_offered: boolean;
+            /**
+             * Sneak Attack Preference Offered
+             * @default false
+             */
+            sneak_attack_preference_offered: boolean;
+            /**
+             * Uncanny Metabolism Preference Offered
+             * @default false
+             */
+            uncanny_metabolism_preference_offered: boolean;
+            /**
+             * Tactical Mind Preference Offered
+             * @default false
+             */
+            tactical_mind_preference_offered: boolean;
+            /**
+             * Alert Preference Offered
+             * @default false
+             */
+            alert_preference_offered: boolean;
+            /**
+             * Savage Attacker Preference Offered
+             * @default false
+             */
+            savage_attacker_preference_offered: boolean;
             /** Base Armor Class Options */
             base_armor_class_options?: ("default" | "unarmored_defense" | "monk_unarmored_defense" | "draconic_resilience")[];
             /** Origin Choices */
@@ -3185,8 +3222,14 @@ export interface components {
             heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
             /** Heroic Warrior Hidden Turn */
             heroic_warrior_hidden_turn?: "decline" | null;
+            /** Uncanny Metabolism Hidden Initiative */
+            uncanny_metabolism_hidden_initiative?: "use" | null;
+            /** Tactical Mind Hidden Fail */
+            tactical_mind_hidden_fail?: "spend" | null;
             /** Fighting Style */
             fighting_style?: string | null;
+            /** Choose */
+            choose?: string[];
             /** Grants */
             grants?: string[];
             /**
@@ -3420,8 +3463,14 @@ export interface components {
             heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
             /** Heroic Warrior Hidden Turn */
             heroic_warrior_hidden_turn?: "decline" | null;
+            /** Uncanny Metabolism Hidden Initiative */
+            uncanny_metabolism_hidden_initiative?: "use" | null;
+            /** Tactical Mind Hidden Fail */
+            tactical_mind_hidden_fail?: "spend" | null;
             /** Fighting Style */
             fighting_style?: string | null;
+            /** Choose */
+            choose?: string[];
             /** Grants */
             grants?: string[];
             /**
@@ -3482,10 +3531,22 @@ export interface components {
              * @default false
              */
             heroic_warrior_preference_offered: boolean;
+            /**
+             * Uncanny Metabolism Preference Offered
+             * @default false
+             */
+            uncanny_metabolism_preference_offered: boolean;
+            /**
+             * Tactical Mind Preference Offered
+             * @default false
+             */
+            tactical_mind_preference_offered: boolean;
             /** Fighting Style Options */
             fighting_style_options?: string[];
             /** Fighting Style Replacing */
             fighting_style_replacing?: string | null;
+            /** Gain Choices */
+            gain_choices?: components["schemas"]["RpgGrantChoiceDTO"][];
             /**
              * Schema Version
              * @default 1
@@ -3730,8 +3791,14 @@ export interface components {
             heroic_inspiration_hidden_reroll?: "reroll_natural_1" | null;
             /** Heroic Warrior Hidden Turn */
             heroic_warrior_hidden_turn?: "decline" | null;
+            /** Uncanny Metabolism Hidden Initiative */
+            uncanny_metabolism_hidden_initiative?: "use" | null;
+            /** Tactical Mind Hidden Fail */
+            tactical_mind_hidden_fail?: "spend" | null;
             /** Fighting Style */
             fighting_style?: string | null;
+            /** Choose */
+            choose?: string[];
             /**
              * Schema Version
              * @default 1
@@ -3811,6 +3878,10 @@ export interface components {
             specialization?: components["schemas"]["RpgSpecializationRequestDTO"] | null;
             /** Level Order */
             level_order?: string[] | null;
+            /** Savage Attacker Hidden Hit */
+            savage_attacker_hidden_hit?: "use" | null;
+            /** Alert Hidden Initiative */
+            alert_hidden_initiative?: "take_higher" | null;
             /** Confirm */
             confirm: boolean;
             /**
@@ -3888,6 +3959,8 @@ export interface components {
              * @default false
              */
             heroic_inspiration_preference_offered: boolean;
+            /** Feat Preference Offers */
+            feat_preference_offers?: string[];
             /** Asks */
             asks: components["schemas"]["RpgHitPointAskDTO"][];
             proposal: components["schemas"]["RpgSheetRepairProposalDTO"] | null;

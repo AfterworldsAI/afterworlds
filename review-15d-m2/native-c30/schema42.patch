@@ -1,0 +1,179 @@
+diff --git a/src/afterworlds/ingestion/mechanical/projection.py b/src/afterworlds/ingestion/mechanical/projection.py
+--- a/src/afterworlds/ingestion/mechanical/projection.py
++++ b/src/afterworlds/ingestion/mechanical/projection.py
+@@ -131,6 +131,7 @@
+     "SCHEMA_39_VERSION",
+     "SCHEMA_40_VERSION",
+     "SCHEMA_41_VERSION",
++    "SCHEMA_42_VERSION",
+     "UnsupportedSchemaVersionError",
+     "validate_schema_binding",
+ ]
+@@ -684,6 +685,7 @@
+ SCHEMA_39_VERSION = "5d-representation-schema-39"
+ SCHEMA_40_VERSION = "5d-representation-schema-40"
+ SCHEMA_41_VERSION = "5d-representation-schema-41"
++SCHEMA_42_VERSION = "5d-representation-schema-42"
+ 
+ 
+ class LegacySchemaPayloadError(ValueError):
+@@ -1198,6 +1200,16 @@
+     ),
+     # Schema 41 adds two Sense members, one fact field and no component key.
+     SCHEMA_41_VERSION: frozenset(
++        {
++            "applies_when",
++            "options",
++            "fact_qualifiers",
++            "recurs",
++            "prose_retention_reason_code",
++        }
++    ),
++    # Schema 42 corrects the manifest rendering and adds no component key.
++    SCHEMA_42_VERSION: frozenset(
+         {
+             "applies_when",
+             "options",
+@@ -1279,6 +1291,7 @@
+         SCHEMA_39_VERSION,
+         SCHEMA_40_VERSION,
+         SCHEMA_41_VERSION,
++        SCHEMA_42_VERSION,
+     }
+ )
+ 
+@@ -1323,6 +1336,7 @@
+         SCHEMA_39_VERSION,
+         SCHEMA_40_VERSION,
+         SCHEMA_41_VERSION,
++        SCHEMA_42_VERSION,
+     }
+ )
+ 
+@@ -1363,6 +1377,7 @@
+         SCHEMA_39_VERSION,
+         SCHEMA_40_VERSION,
+         SCHEMA_41_VERSION,
++        SCHEMA_42_VERSION,
+     }
+ )
+ 
+@@ -1396,6 +1411,7 @@
+         SCHEMA_39_VERSION,
+         SCHEMA_40_VERSION,
+         SCHEMA_41_VERSION,
++        SCHEMA_42_VERSION,
+     }
+ )
+ 
+diff --git a/src/afterworlds/ingestion/mechanical/representation.py b/src/afterworlds/ingestion/mechanical/representation.py
+--- a/src/afterworlds/ingestion/mechanical/representation.py
++++ b/src/afterworlds/ingestion/mechanical/representation.py
+@@ -19851,7 +19851,14 @@
+ #: ``excluding``, ``HealingFact.plus_class_level``). Each field is omitted
+ #: when unset, so every accepted fact key and provenance coordinate has the
+ #: same canonical form under 39 and 40.
+-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-41"
++#:
++#: Version ``42`` (CRD Issue 15d C30, #231 M2) admits nothing. It corrects
++#: the introduction manifest: the 113 ``vocabulary_member`` rows schemas 40
++#: and 41 registered rendered no value set, and now each names its whole
++#: vocabulary (:data:`_SCHEMA_40_VOCABULARY_ALL`). No family, member,
++#: field, value object or component key moves, so every accepted fact key
++#: and provenance coordinate has the same canonical form under 41 and 42.
++REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-42"
+ 
+ 
+ class UnsupportedRepresentationShapeError(TypeError):
+@@ -20689,6 +20696,7 @@
+         or _SCHEMA_31_VOCABULARY_MEMBERS.get(owner)
+         or _SCHEMA_32_VOCABULARY_MEMBERS.get(owner)
+         or _SCHEMA_34_VOCABULARY_MEMBERS.get(owner)
++        or _SCHEMA_40_VOCABULARY_ALL.get(owner)
+     )
+     return None if members is None else sorted(members)
+ 
+@@ -21834,6 +21842,22 @@
+     for vocabulary, members in _SCHEMA_41_VOCABULARY_MEMBERS.items()
+     for member in members
+ )
++
++#: Written out because schemas 40 and 41 registered their ``_MEMBERS`` rows
++#: without a rendering, so those rows named no value set; schema 42 adds
++#: it and moves no member. Every entry is the whole live vocabulary, as
++#: :data:`_SCHEMA_16_VOCABULARY_ALL`'s is: the wholly new ones as minted,
++#: and the four widened ones named outright, so no entry depends on an
++#: earlier table answering first.
++_SCHEMA_40_VOCABULARY_ALL: dict[str, tuple[str, ...]] = {
++    **_SCHEMA_40_VOCABULARY_MEMBERS,
++    **{
++        cls.__name__: tuple(m.value for m in cls)
++        for cls in (ObscurementState, AllowanceScope, ApplicabilityKind, Sense)
++    },
++}
++
++SCHEMA_42 = "5d-representation-schema-42"
+ 
+ #: The seven families schema 11 admitted, for batch ``speed-1``. One per
+ #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
+@@ -22842,6 +22866,12 @@
+             *(f"5d-representation-schema-{n}" for n in range(5, 42)),
+         }
+     ),
++    SCHEMA_42: frozenset(
++        {
++            "5d-representation-schema-4",
++            *(f"5d-representation-schema-{n}" for n in range(5, 43)),
++        }
++    ),
+ }
+ 
+ _register_post_schema_3(
+diff --git a/src/afterworlds/ingestion/mechanical/schema_lift.py b/src/afterworlds/ingestion/mechanical/schema_lift.py
+--- a/src/afterworlds/ingestion/mechanical/schema_lift.py
++++ b/src/afterworlds/ingestion/mechanical/schema_lift.py
+@@ -159,6 +159,8 @@
+     "SCHEMA_40_VERSION",
+     "SCHEMA_41_HASH",
+     "SCHEMA_41_VERSION",
++    "SCHEMA_42_HASH",
++    "SCHEMA_42_VERSION",
+     "SchemaLiftRecord",
+     "UnknownSchemaLiftError",
+     "lift_for",
+@@ -254,6 +256,8 @@
+ SCHEMA_40_HASH = "c983d73c93968b987cd21553eb4e258d147e1f56745619f23f9fee658667fdbd"  # noqa: E501  # pragma: allowlist secret
+ SCHEMA_41_VERSION = "5d-representation-schema-41"
+ SCHEMA_41_HASH = "6dd5c8e09ee746ad28869393c2671a42b2c93db4108d6c8a60d579a94448f7b7"  # noqa: E501  # pragma: allowlist secret
++SCHEMA_42_VERSION = "5d-representation-schema-42"
++SCHEMA_42_HASH = "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177"  # noqa: E501  # pragma: allowlist secret
+ 
+ 
+ class SchemaLiftError(ValueError):
+@@ -1394,6 +1398,26 @@
+             "key, and the policy contract does not move with it."
+         ),
+     ),
++    (SCHEMA_41_VERSION, SCHEMA_41_HASH): SchemaLift(
++        lift_id="5d-lift-schema-41-to-42",
++        from_version=SCHEMA_41_VERSION,
++        from_hash=SCHEMA_41_HASH,
++        to_version=SCHEMA_42_VERSION,
++        to_hash=SCHEMA_42_HASH,
++        rationale=(
++            "Schema 42 (CRD Issue 15d C30, #231 M2) admits nothing: no "
++            "family, vocabulary member, field, value object or component "
++            "key. It corrects the introduction manifest, which under "
++            "schemas 40 and 41 rendered no value set for the 113 "
++            "vocabulary_member rows they registered; each now names its "
++            "whole vocabulary, as every earlier row does. Admission (the "
++            "member indexes) is unchanged, so every accepted payload -- and "
++            "its fact key and provenance coordinate -- is byte-identical "
++            "under both contracts, which verify_lift proves element by "
++            "element rather than asserting. The policy contract does not "
++            "move with it."
++        ),
++    ),
+ }
+ 
+ 

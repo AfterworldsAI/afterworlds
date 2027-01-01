@@ -808,6 +808,7 @@ def test_a_purple_worm_bite_commits_a_restraint_lasting_while_its_grapple(
     from afterworlds.models.dnd5e_state import (
         CreatureState,
         DeathState,
+        GraspingPart,
         HitPoints,
         ZeroHitPointTreatment,
     )
@@ -857,6 +858,9 @@ def test_a_purple_worm_bite_commits_a_restraint_lasting_while_its_grapple(
             "target_light": "bright",
             "target_within_5_feet": False,
             "allies_within_5_feet_of_target": [],
+            # The Bite prints no grasping part: the GameMaster states its one
+            # maw (rules-glossary.md:840, grasp.parts; #231 M2).
+            "grasp_parts": 1,
         },
     }
     gm.append([_edge_roll("begin_turn", str(worm)), bite])
@@ -867,6 +871,7 @@ def test_a_purple_worm_bite_commits_a_restraint_lasting_while_its_grapple(
     by_kind = {c.condition.value: c for c in conditions}
     assert by_kind["restrained"].lasts_while_instance == by_kind["grappled"].instance_id
     assert by_kind["grappled"].escape_dc == 19
+    assert by_kind["grappled"].grasping_part == GraspingPart(entry="Bite", part=1, of=1)
 
 
 def test_holdings_changed_after_the_turn_read_them_fail_it_with_nothing_spent(

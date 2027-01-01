@@ -1,0 +1,3367 @@
+{
+ "candidate_sha256": "434f172d25fb272d07a6a0f52fb34cf7b12af1e29a90fc076fbef9541a16b2cf",
+ "lines": [
+  {
+   "component": "animals.allosaurus/allosaurus",
+   "derived": 15,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 61,
+   "printed": 15,
+   "senses_span": "f9f7e158-35fd-5d34-9e94-cbf576df73c5",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.ankylosaurus/ankylosaurus",
+   "derived": 11,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 130,
+   "printed": 11,
+   "senses_span": "a49b928a-f1f1-55b6-bf0c-b92befeb8375",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.ape/ape",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 200,
+   "printed": 13,
+   "senses_span": "56b3064a-7c8c-5479-8211-939dc49f9cfc",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.archelon/archelon",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 272,
+   "printed": 12,
+   "senses_span": "fd5c7a97-1b3f-52c2-a45e-923c606c046b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.baboon/baboon",
+   "derived": 11,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 347,
+   "printed": 11,
+   "senses_span": "8aa2bb78-3e94-51f5-a04b-c4a419665e56",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.badger/badger",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 422,
+   "printed": 13,
+   "senses_span": "ee2413a6-7948-58ba-802a-eca1a5f6659e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.bat/bat",
+   "derived": 11,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 489,
+   "printed": 11,
+   "senses_span": "c1c65bdc-e2e6-5864-89a7-cf5245be57b8",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.black_bear/black_bear",
+   "derived": 15,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 557,
+   "printed": 15,
+   "senses_span": "882476e9-013c-5c55-8675-2754a227b08c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.blood_hawk/blood_hawk",
+   "derived": 16,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 627,
+   "printed": 16,
+   "senses_span": "c882b54b-92eb-51c4-a522-aa654289af45",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.boar/boar",
+   "derived": 9,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 700,
+   "printed": 9,
+   "senses_span": "455a0fae-d009-52a7-a60b-0a0456e054e7",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.brown_bear/brown_bear",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 774,
+   "printed": 13,
+   "senses_span": "6a327564-9b00-5d08-8fce-392d93233b75",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.camel/camel",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 845,
+   "printed": 10,
+   "senses_span": "7c2a1149-b81e-5d09-8f9d-8cb0b01f8657",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.cat/cat",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 913,
+   "printed": 13,
+   "senses_span": "4fb244fe-5b65-53da-8aa2-d8ef6b9dfb10",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.constrictor_snake/constrictor_snake",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 987,
+   "printed": 12,
+   "senses_span": "caa8bddf-4868-58fd-a24d-1b5eac284dca",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.crab/crab",
+   "derived": 9,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1057,
+   "printed": 9,
+   "senses_span": "35a595cf-597d-52b6-b921-fa8f7e5da3d8",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.crocodile/crocodile",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1131,
+   "printed": 10,
+   "senses_span": "5540f3de-2330-5881-a2d2-47a715706bd4",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.deer/deer",
+   "derived": 14,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 1205,
+   "printed": 14,
+   "senses_span": "25d7fd8f-4692-51c3-9651-b55a9eda45ac",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.dire_wolf/dire_wolf",
+   "derived": 15,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 1279,
+   "printed": 15,
+   "senses_span": "8107deb0-09fc-5dbc-b8a7-88c115c51fe9",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.draft_horse/draft_horse",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1352,
+   "printed": 10,
+   "senses_span": "cc811f1a-56c4-51c6-9b2a-0f87a6871287",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.eagle/eagle",
+   "derived": 16,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 1420,
+   "printed": 16,
+   "senses_span": "6813905e-aef2-5c45-bec7-68b379e5ef84",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.elephant/elephant",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1487,
+   "printed": 10,
+   "senses_span": "2c6f7f4f-5b3c-5291-8aba-825934e4c5f1",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.elk/elk",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 1563,
+   "printed": 12,
+   "senses_span": "00e549f6-1808-5351-918d-1f369e22b14b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.flying_snake/flying_snake",
+   "derived": 11,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1630,
+   "printed": 11,
+   "senses_span": "ef4f8c62-2740-5276-80ff-aa47dbddda73",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.frog/frog",
+   "derived": 11,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 1704,
+   "printed": 11,
+   "senses_span": "b73f2077-9654-5d66-9347-23bd134ee22c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_ape/giant_ape",
+   "derived": 14,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 1780,
+   "printed": 14,
+   "senses_span": "37dab602-e344-5de2-a940-4d631aea0e63",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_badger/giant_badger",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 1859,
+   "printed": 13,
+   "senses_span": "56ef7876-3002-5589-90f3-c85c116538cc",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_bat/giant_bat",
+   "derived": 11,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1926,
+   "printed": 11,
+   "senses_span": "45048684-82ae-5924-b632-aaa5279d9bea",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_boar/giant_boar",
+   "derived": 8,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1993,
+   "printed": 8,
+   "senses_span": "4709783e-5b34-5215-92ad-d1dc855c8052",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_centipede/giant_centipede",
+   "derived": 8,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 2066,
+   "printed": 8,
+   "senses_span": "b78bb336-da30-5d25-8b9a-86923d6f36a6",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_constrictor_snake/giant_constrictor_snake",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 2134,
+   "printed": 12,
+   "senses_span": "53a27977-51df-5b7f-9f4c-2c1e8d4127b8",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_crab/giant_crab",
+   "derived": 9,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 2206,
+   "printed": 9,
+   "senses_span": "a5e61f30-2837-5276-b391-9e66a4c06075",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_crocodile/giant_crocodile",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 2280,
+   "printed": 10,
+   "senses_span": "14c7fcba-7bf6-52d3-abb7-511324104e94",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_eagle/giant_eagle",
+   "derived": 16,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 2359,
+   "printed": 16,
+   "senses_span": "6c382bbb-e834-5b59-8fdb-c14a3443faec",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_elk/giant_elk",
+   "derived": 14,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 2430,
+   "printed": 14,
+   "senses_span": "9952bb93-dbed-5e4b-8df5-514cf3170368",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_fire_beetle/giant_fire_beetle",
+   "derived": 8,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 2498,
+   "printed": 8,
+   "senses_span": "3e0658ff-6afe-50a0-babe-88a54a8fbce2",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_frog/giant_frog",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 2572,
+   "printed": 12,
+   "senses_span": "219a4ee3-67e2-5634-926d-5a1dc5924863",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_goat/giant_goat",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 2651,
+   "printed": 13,
+   "senses_span": "8c3bf4a2-96ea-5c7d-9c80-927a33b03829",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_hyena/giant_hyena",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 2719,
+   "printed": 13,
+   "senses_span": "f84c9c48-db11-5907-b160-9199de9f2e61",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_lizard/giant_lizard",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 2792,
+   "printed": 10,
+   "senses_span": "97bd696e-b81b-507f-acf8-8be0ee915f27",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_octopus/giant_octopus",
+   "derived": 14,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 2866,
+   "printed": 14,
+   "senses_span": "713ddcb6-752e-5764-80b5-18c4338555f5",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_owl/giant_owl",
+   "derived": 16,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 2947,
+   "printed": 16,
+   "senses_span": "162a33de-91cf-5769-9642-dd3b1ffa08fc",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_rat/giant_rat",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 3025,
+   "printed": 12,
+   "senses_span": "19643e3a-c26b-5aaf-b46a-9310267bcfba",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_scorpion/giant_scorpion",
+   "derived": 9,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 3098,
+   "printed": 9,
+   "senses_span": "a86b1015-2c86-56a8-8990-6b1b438dec34",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_seahorse/giant_seahorse",
+   "derived": 11,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 3169,
+   "printed": 11,
+   "senses_span": "c2bc0d0b-8460-5786-b439-4743a2d85d49",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_shark/giant_shark",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 3249,
+   "printed": 13,
+   "senses_span": "2a815824-4a67-5030-a104-ddec8c7a7b2b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_spider/giant_spider",
+   "derived": 14,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 3325,
+   "printed": 14,
+   "senses_span": "f8cf3a11-db7d-582e-aebe-3877d5bedf1c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_toad/giant_toad",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 3402,
+   "printed": 10,
+   "senses_span": "3fb2134a-9a49-5745-aa12-ec68f480279a",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_venomous_snake/giant_venomous_snake",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 3481,
+   "printed": 12,
+   "senses_span": "f7fc3612-3f74-5595-acf6-e9911640f7a8",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_vulture/giant_vulture",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 3550,
+   "printed": 13,
+   "senses_span": "3b3150c6-41a6-513e-8b80-4f6d58b11698",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_wasp/giant_wasp",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 3623,
+   "printed": 10,
+   "senses_span": "518739ab-d092-562f-9d16-04804f329e4e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_weasel/giant_weasel",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 3697,
+   "printed": 13,
+   "senses_span": "a1ec0e2a-b068-5585-8a02-4128f3b5b9b8",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.giant_wolf_spider/giant_wolf_spider",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 3765,
+   "printed": 13,
+   "senses_span": "46017a8a-772b-5966-a473-349fb6147360",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.goat/goat",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 3839,
+   "printed": 12,
+   "senses_span": "1c259247-80c9-5b69-b533-9f5d1508c30d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.hawk/hawk",
+   "derived": 16,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 3907,
+   "printed": 16,
+   "senses_span": "3d7004b5-28ad-52c0-87e9-f71714fded79",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.hippopotamus/hippopotamus",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 3975,
+   "printed": 13,
+   "senses_span": "1853964f-46fc-5458-af0b-fabec773e057",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.hunter_shark/hunter_shark",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 4051,
+   "printed": 12,
+   "senses_span": "63a11c95-7ea6-5cb9-b7d9-580cc2748613",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.hyena/hyena",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 4125,
+   "printed": 13,
+   "senses_span": "3be7926a-c3f9-5a06-99cb-3b3b8ef632ce",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.jackal/jackal",
+   "derived": 15,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 4199,
+   "printed": 15,
+   "senses_span": "df8e3216-6c0f-511a-aa26-3292395e8450",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.killer_whale/killer_whale",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 4267,
+   "printed": 13,
+   "senses_span": "d6b97a80-7d36-5225-93cf-a53fb2d7f0a0",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.lion/lion",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 4341,
+   "printed": 13,
+   "senses_span": "0e831b93-bd14-54f2-8036-4fe152410e8b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.lizard/lizard",
+   "derived": 9,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 4420,
+   "printed": 9,
+   "senses_span": "f6c647ee-b170-5233-85a3-cbbdacf4b640",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.mammoth/mammoth",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 4493,
+   "printed": 10,
+   "senses_span": "434e0418-cf3d-569a-bba0-0ddeebf4ab0d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.mastiff/mastiff",
+   "derived": 15,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 4569,
+   "printed": 15,
+   "senses_span": "b2f5134e-3477-5e5e-8914-2677bd13671e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.mule/mule",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 4636,
+   "printed": 10,
+   "senses_span": "7f3d3eef-6803-51b4-bc05-f50bcd9be7dc",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.octopus/octopus",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 4710,
+   "printed": 12,
+   "senses_span": "0d56b61d-fc74-5099-a32d-bfd155409bf1",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.owl/owl",
+   "derived": 15,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 4792,
+   "printed": 15,
+   "senses_span": "1900d236-5f00-5d4b-acd9-f15217897145",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.panther/panther",
+   "derived": 14,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 4866,
+   "printed": 14,
+   "senses_span": "5fc30c44-0bab-5c00-841d-3d9528801b53",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.piranha/piranha",
+   "derived": 8,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 4939,
+   "printed": 8,
+   "senses_span": "0b67ef47-c7a3-58e7-a28f-c387a6db39de",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.plesiosaurus/plesiosaurus",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 5013,
+   "printed": 13,
+   "senses_span": "c0b01dea-167c-5f37-b2b4-5076e8d3a1ba",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.polar_bear/polar_bear",
+   "derived": 15,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 5088,
+   "printed": 15,
+   "senses_span": "f304fc52-c43d-5795-a635-3ea362e77766",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.pony/pony",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5157,
+   "printed": 10,
+   "senses_span": "00707dc7-7024-595d-ae98-7b111aa75c37",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.pteranodon/pteranodon",
+   "derived": 11,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 5225,
+   "printed": 11,
+   "senses_span": "ff24fe04-c555-5f33-a7f3-9c4566b82c30",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.rat/rat",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 5299,
+   "printed": 12,
+   "senses_span": "cd104091-c4d0-5bf9-a208-14353a100740",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.raven/raven",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 5373,
+   "printed": 13,
+   "senses_span": "f06e93c6-3408-51a5-b31e-168c07dc923d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.reef_shark/reef_shark",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 5447,
+   "printed": 12,
+   "senses_span": "3cfcbdc5-0546-5c01-b3c9-031b124669b5",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.rhinoceros/rhinoceros",
+   "derived": 11,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5522,
+   "printed": 11,
+   "senses_span": "b6790d70-17c2-5b39-8fa1-fc0601dfdd91",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.riding_horse/riding_horse",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5589,
+   "printed": 10,
+   "senses_span": "2ae47a4a-933f-562b-bf81-02e0574d0fac",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.saber_toothed_tiger/saber_toothed_tiger",
+   "derived": 15,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 5657,
+   "printed": 15,
+   "senses_span": "509e2039-5044-5bdf-b645-b9a14dc1d804",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.scorpion/scorpion",
+   "derived": 9,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5738,
+   "printed": 9,
+   "senses_span": "b4aca582-ce61-53af-ba53-5c751cdafee4",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.seahorse/seahorse",
+   "derived": 12,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 5806,
+   "printed": 12,
+   "senses_span": "327db099-f315-55d8-b6b1-e2d5a8c63f4d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.spider/spider",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5880,
+   "printed": 10,
+   "senses_span": "c1206784-2877-58b9-9a17-f7a2f94859d5",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.swarm_of_bats/swarm_of_bats",
+   "derived": 11,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5957,
+   "printed": 11,
+   "senses_span": "855fb54f-4d86-5b8a-b878-d2a5f193faa9",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.swarm_of_insects/swarm_of_insects",
+   "derived": 8,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6032,
+   "printed": 8,
+   "senses_span": "bc1178bc-4b24-57e1-9b67-c007fdbcbcae",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.swarm_of_piranhas/swarm_of_piranhas",
+   "derived": 8,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6109,
+   "printed": 8,
+   "senses_span": "1375070e-34cf-5755-bba7-23a80b4680b8",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.swarm_of_rats/swarm_of_rats",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6186,
+   "printed": 10,
+   "senses_span": "72cfd4d2-2989-592b-9d1a-c7aad1b80120",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.swarm_of_ravens/swarm_of_ravens",
+   "derived": 15,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 6262,
+   "printed": 15,
+   "senses_span": "a46334d3-f5e3-5051-bda7-00834315f19f",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.swarm_of_venomous_snakes/swarm_of_venomous_snakes",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6339,
+   "printed": 10,
+   "senses_span": "22898d68-a7f7-5878-a69d-44deb520fe1e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.tiger/tiger",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 6413,
+   "printed": 13,
+   "senses_span": "ba90a850-e878-5211-8e73-5b457588fbc2",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.triceratops/triceratops",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6486,
+   "printed": 10,
+   "senses_span": "d641115d-e6c8-574b-abab-002bb4314372",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.tyrannosaurus_rex/tyrannosaurus_rex",
+   "derived": 14,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 6556,
+   "printed": 14,
+   "senses_span": "8718066e-ab2d-58fd-846a-3201f0f8556c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.venomous_snake/venomous_snake",
+   "derived": 10,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6627,
+   "printed": 10,
+   "senses_span": "8c96bba1-69f0-5871-ab2a-cf3bb5fe37e3",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.vulture/vulture",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 6695,
+   "printed": 13,
+   "senses_span": "68fdfa5d-0f98-58a6-bba8-793f23d9070f",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.warhorse/warhorse",
+   "derived": 11,
+   "file": "animals.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6768,
+   "printed": 11,
+   "senses_span": "cd7f97fb-8c77-528c-9919-714c02218db7",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.weasel/weasel",
+   "derived": 13,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 6836,
+   "printed": 13,
+   "senses_span": "e9835287-4666-5cb8-96a0-70ef2ab3ea47",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "animals.wolf/wolf",
+   "derived": 15,
+   "file": "animals.md",
+   "from": "creature_skills.perception",
+   "line": 6904,
+   "printed": 15,
+   "senses_span": "d1e28c69-3a5c-5319-a64a-564b5ef98a22",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.aboleth.aboleth/aboleth",
+   "derived": 20,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 63,
+   "printed": 20,
+   "senses_span": "18d1ec5e-2e7f-59bf-a522-f77042f237af",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.air_elemental.air_elemental/air_elemental",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 167,
+   "printed": 10,
+   "senses_span": "a2b5197e-858e-501f-b5ee-faa0dea4d980",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.animated_objects.animated_armor/animated_armor",
+   "derived": 6,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 247,
+   "printed": 6,
+   "senses_span": "f87c5623-2be9-5063-81a2-0401b0df22b4",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.animated_objects.animated_flying_sword/animated_flying_sword",
+   "derived": 7,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 317,
+   "printed": 7,
+   "senses_span": "608ee93b-070d-5100-aef9-7ebd2dacf2f3",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.animated_objects.animated_rug_of_smothering/animated_rug_of_smothering",
+   "derived": 6,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 385,
+   "printed": 6,
+   "senses_span": "28bb1a06-f0a9-5859-a934-43a03e3a5386",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.ankheg.ankheg/ankheg",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 455,
+   "printed": 11,
+   "senses_span": "c5a03177-17d1-5f42-8cfc-59f4392a8bf9",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.assassin.assassin/assassin",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 535,
+   "printed": 16,
+   "senses_span": "de503114-cdd5-5db0-9ffc-d062127b95e8",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.awakened_plants.awakened_shrub/awakened_shrub",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 622,
+   "printed": 10,
+   "senses_span": "d31b72eb-0f6f-506c-b896-952a938038dd",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.awakened_plants.awakened_tree/awakened_tree",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 691,
+   "printed": 10,
+   "senses_span": "8fadf8d2-09d8-5e49-9503-dce3f6f5ced2",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.axe_beak.axe_beak/axe_beak",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 760,
+   "printed": 10,
+   "senses_span": "fcb597e1-885b-573f-a635-9833fbe85c8f",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.azer.azer_sentinel/azer_sentinel",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 830,
+   "printed": 11,
+   "senses_span": "24bd2766-f82d-59f5-b712-cbd8a05afec1",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.balor.balor/balor",
+   "derived": 19,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 910,
+   "printed": 19,
+   "senses_span": "fcec2ada-1e8b-5189-ba06-cd87855d3fe8",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.bandits.bandit/bandit",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1002,
+   "printed": 10,
+   "senses_span": "3c87ea31-d4b4-5947-b78a-0bdf913bb4f9",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.bandits.bandit_captain/bandit_captain",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1073,
+   "printed": 10,
+   "senses_span": "44864065-c5db-5f38-b07b-8339b39d331c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.barbed_devil.barbed_devil/barbed_devil",
+   "derived": 18,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 1155,
+   "printed": 18,
+   "senses_span": "8933474a-2eec-55ea-bb35-a6321f4c486a",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.basilisk.basilisk/basilisk",
+   "derived": 9,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1240,
+   "printed": 9,
+   "senses_span": "3b0d311a-3bed-56ff-87f1-b6551c258db7",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.bearded_devil.bearded_devil/bearded_devil",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1317,
+   "printed": 10,
+   "senses_span": "2c43abc8-02b8-55b2-81de-a2c6f2cfe09c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.behir.behir/behir",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 1398,
+   "printed": 16,
+   "senses_span": "759b9c3f-b886-554b-aef6-4c7c2adc0c69",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.berserker.berserker/berserker",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1481,
+   "printed": 10,
+   "senses_span": "5eb0d3e9-1192-56aa-abde-3f3a6ae5cd7b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.black_dragons.black_dragon_wyrmling/black_dragon_wyrmling",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 1558,
+   "printed": 14,
+   "senses_span": "b7d24174-271a-5c88-9cce-1dfdb66e1923",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.black_dragons.young_black_dragon/young_black_dragon",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 1637,
+   "printed": 16,
+   "senses_span": "a45bff59-a5f3-50cd-8a6b-565a511f2d53",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.black_dragons.adult_black_dragon/adult_black_dragon",
+   "derived": 21,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 1716,
+   "printed": 21,
+   "senses_span": "6bb34441-ff25-5e72-bde1-5822602206c5",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.black_dragons.ancient_black_dragon/ancient_black_dragon",
+   "derived": 26,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 1813,
+   "printed": 26,
+   "senses_span": "8c3feed7-caec-54e9-ad0c-6bb71c5c447b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.black_pudding.black_pudding/black_pudding",
+   "derived": 8,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 1911,
+   "printed": 8,
+   "senses_span": "61db09b2-d9cd-52b4-b1cd-2bb262d83f82",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.blink_dog.blink_dog/blink_dog",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 1998,
+   "printed": 15,
+   "senses_span": "64e7b2ce-2021-5940-87c8-a92ffcb96745",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.blue_dragons.blue_dragon_wyrmling/blue_dragon_wyrmling",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 2075,
+   "printed": 14,
+   "senses_span": "cf4fd8fd-c948-5ba8-96c6-688066a1fb35",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.blue_dragons.young_blue_dragon/young_blue_dragon",
+   "derived": 19,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 2148,
+   "printed": 19,
+   "senses_span": "61913f1b-3ca7-5694-9dd9-8b14b31ef20d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.blue_dragons.adult_blue_dragon/adult_blue_dragon",
+   "derived": 22,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 2221,
+   "printed": 22,
+   "senses_span": "4dae29fc-fc56-586c-83ca-902d9496ec1a",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.blue_dragons.ancient_blue_dragon/ancient_blue_dragon",
+   "derived": 27,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 2316,
+   "printed": 27,
+   "senses_span": "d9c17552-f926-5a52-9ab4-6495f010ab8a",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.bone_devil.bone_devil/bone_devil",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 2414,
+   "printed": 12,
+   "senses_span": "6b93e744-ec15-50bc-8092-2ef1322d3346",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.brass_dragons.brass_dragon_wyrmling/brass_dragon_wyrmling",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 2497,
+   "printed": 14,
+   "senses_span": "5dd34723-6c93-5d97-a06d-96d013b63fd6",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.brass_dragons.young_brass_dragon/young_brass_dragon",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 2570,
+   "printed": 16,
+   "senses_span": "392973db-dd3b-5e80-aaad-e77f6285dfca",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.brass_dragons.adult_brass_dragon/adult_brass_dragon",
+   "derived": 21,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 2645,
+   "printed": 21,
+   "senses_span": "54c53ad8-2d32-5c17-ae44-749b282eff84",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.brass_dragons.ancient_brass_dragon/ancient_brass_dragon",
+   "derived": 24,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 2742,
+   "printed": 24,
+   "senses_span": "78c57090-70b9-5c74-8a3a-b8bf88399606",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.bronze_dragons.bronze_dragon_wyrmling/bronze_dragon_wyrmling",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 2841,
+   "printed": 14,
+   "senses_span": "38807553-8d88-5162-b747-30af1b7750d6",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.bronze_dragons.young_bronze_dragon/young_bronze_dragon",
+   "derived": 17,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 2922,
+   "printed": 17,
+   "senses_span": "4618cc44-965e-5aae-9d2e-f19ac5590b71",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.bronze_dragons.adult_bronze_dragon/adult_bronze_dragon",
+   "derived": 22,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 3003,
+   "printed": 22,
+   "senses_span": "31d85c29-2cdf-5cf7-8927-6b399d720ba8",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.bronze_dragons.ancient_bronze_dragon/ancient_bronze_dragon",
+   "derived": 27,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 3103,
+   "printed": 27,
+   "senses_span": "1650293a-47bf-5a9f-9866-5bad08857b13",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.bugbears.bugbear_stalker/bugbear_stalker",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 3204,
+   "printed": 11,
+   "senses_span": "aa1dbba3-59ba-5516-866e-a2981e74bd0e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.bugbears.bugbear_warrior/bugbear_warrior",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 3289,
+   "printed": 10,
+   "senses_span": "3441c857-20db-5d77-bdd8-445e2edcbb4d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.bulette.bulette/bulette",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 3367,
+   "printed": 16,
+   "senses_span": "86bdbc2f-6cac-5cfb-8191-c979e98e3e3e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.centaur.centaur_trooper/centaur_trooper",
+   "derived": 13,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 3448,
+   "printed": 13,
+   "senses_span": "af28874c-d5a1-5099-8ed0-98114984128c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.chain_devil.chain_devil/chain_devil",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 3529,
+   "printed": 11,
+   "senses_span": "260b0400-76fa-5235-901e-74f53a3a1013",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.chimera.chimera/chimera",
+   "derived": 18,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 3617,
+   "printed": 18,
+   "senses_span": "e0ab2426-8f49-54cb-aebb-b030c57c6578",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.chuul.chuul/chuul",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 3696,
+   "printed": 14,
+   "senses_span": "78041289-ccfa-512c-85de-b933912d33c3",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.clay_golem.clay_golem/clay_golem",
+   "derived": 9,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 3779,
+   "printed": 9,
+   "senses_span": "89367780-b38f-5a4e-a6e3-d479bda7ec66",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.cloaker.cloaker/cloaker",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 3870,
+   "printed": 12,
+   "senses_span": "6252f7e2-3ce5-5b40-be17-50c66ad4487f",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.cloud_giant.cloud_giant/cloud_giant",
+   "derived": 21,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 3959,
+   "printed": 21,
+   "senses_span": "5754c4b0-6ac5-5a53-87e2-2aaa59870a99",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.cockatrice.cockatrice/cockatrice",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 4043,
+   "printed": 11,
+   "senses_span": "1aa052e7-ed7a-5709-a30e-87bc2782b0c4",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.commoner.commoner/commoner",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 4113,
+   "printed": 10,
+   "senses_span": "b98f0e35-f777-587e-bc78-7a7936358d8b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.copper_dragons.copper_dragon_wyrmling/copper_dragon_wyrmling",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 4190,
+   "printed": 14,
+   "senses_span": "1fd9415b-496a-5edf-a665-e5e71d2ce600",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.copper_dragons.young_copper_dragon/young_copper_dragon",
+   "derived": 17,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 4263,
+   "printed": 17,
+   "senses_span": "a6acdf41-08df-5773-87b9-0b769ee86684",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.copper_dragons.adult_copper_dragon/adult_copper_dragon",
+   "derived": 22,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 4338,
+   "printed": 22,
+   "senses_span": "f74024d7-9e6b-5844-b1f4-1bf333fdcf1b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.copper_dragons.ancient_copper_dragon/ancient_copper_dragon",
+   "derived": 27,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 4435,
+   "printed": 27,
+   "senses_span": "c034eaf8-fc35-5ef2-add7-817977e225fd",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.couatl.couatl/couatl",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 4534,
+   "printed": 15,
+   "senses_span": "eba9f087-a14c-583b-9b2a-066ac3d6be09",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.crawling_claw.swarm_of_crawling_claws/swarm_of_crawling_claws",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 4623,
+   "printed": 10,
+   "senses_span": "01fa5a26-4523-5306-a731-0e70701b4eb8",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.cultists.cultist/cultist",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 4700,
+   "printed": 10,
+   "senses_span": "46e0feeb-1fed-510c-a7df-6c929a951270",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.cultists.cultist_fanatic/cultist_fanatic",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 4769,
+   "printed": 12,
+   "senses_span": "43a84aa3-7ae9-5c44-b509-504fb48945d3",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.darkmantle.darkmantle/darkmantle",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 4850,
+   "printed": 10,
+   "senses_span": "12fcd352-9667-596e-aa86-1a07ed6dc59e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.death_dog.death_dog/death_dog",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 4925,
+   "printed": 15,
+   "senses_span": "1ceaf080-e850-5831-8c64-c17a5e2995ee",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.deva.deva/deva",
+   "derived": 19,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 4999,
+   "printed": 19,
+   "senses_span": "a7106fa9-96f5-51f4-90da-3eb2f2ca2c15",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.djinni.djinni/djinni",
+   "derived": 13,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5089,
+   "printed": 13,
+   "senses_span": "0411f84d-c4ba-5454-aa7f-1f4fc674dbf5",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.doppelganger.doppelganger/doppelganger",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5182,
+   "printed": 11,
+   "senses_span": "1106cf50-3234-5bb0-86c1-442c99b16648",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.dragon_turtle.dragon_turtle/dragon_turtle",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5264,
+   "printed": 11,
+   "senses_span": "3b630b3a-4643-507f-b8b2-50ca86125c87",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.dretch.dretch/dretch",
+   "derived": 9,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5347,
+   "printed": 9,
+   "senses_span": "6ec63b13-2f61-53c9-bc3e-74e480c35d66",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.drider.drider/drider",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 5419,
+   "printed": 16,
+   "senses_span": "6c1ccced-004f-5a01-86d9-9a1855fb46c2",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.druid.druid/druid",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 5510,
+   "printed": 15,
+   "senses_span": "5ba40a04-4619-5d9d-b670-0f316d84e4fe",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.dryad.dryad/dryad",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 5589,
+   "printed": 14,
+   "senses_span": "8fbc0739-511d-5030-ac24-cb448a065e75",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.earth_elemental.earth_elemental/earth_elemental",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5682,
+   "printed": 10,
+   "senses_span": "38507e09-d3d6-5181-91a3-5fe26c40dae2",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.efreeti.efreeti/efreeti",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5764,
+   "printed": 12,
+   "senses_span": "7a1a888a-93d0-5400-975a-a78a3531eb77",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.erinyes.erinyes/erinyes",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 5854,
+   "printed": 16,
+   "senses_span": "c564b83d-6b1d-53ec-94f6-f257dd7f42e8",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.ettercap.ettercap/ettercap",
+   "derived": 13,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 5944,
+   "printed": 13,
+   "senses_span": "3e4ea1fa-de7c-55ce-8e04-18907bd2889e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.ettin.ettin/ettin",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 6036,
+   "printed": 14,
+   "senses_span": "7b35e8d1-3c84-5953-82bd-a14813cc6975",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.fire_elemental.fire_elemental/fire_elemental",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6111,
+   "printed": 10,
+   "senses_span": "ef8c3fd4-ebc0-5623-aa7d-edbb431223ac",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.fire_giant.fire_giant/fire_giant",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 6196,
+   "printed": 16,
+   "senses_span": "1db26627-c94a-5302-b436-8babb5827fc4",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.flesh_golem.flesh_golem/flesh_golem",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6270,
+   "printed": 10,
+   "senses_span": "1722e41b-08e8-5326-95f0-041348a18149",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.frost_giant.frost_giant/frost_giant",
+   "derived": 13,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 6358,
+   "printed": 13,
+   "senses_span": "f96c3c9c-e96a-55ab-b6f1-4a0eaea8096f",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.fungi.shrieker_fungus/shrieker_fungus",
+   "derived": 6,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6438,
+   "printed": 6,
+   "senses_span": "0114b6d6-56ec-5e91-a405-cb9b98a02d46",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.fungi.violet_fungus/violet_fungus",
+   "derived": 6,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6506,
+   "printed": 6,
+   "senses_span": "b808d947-929a-5468-ad24-1ae5d6270830",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.gargoyle.gargoyle/gargoyle",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6579,
+   "printed": 10,
+   "senses_span": "4cdc9f2a-43d2-564f-bb66-12f831ef893d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.gelatinous_cube.gelatinous_cube/gelatinous_cube",
+   "derived": 8,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6657,
+   "printed": 8,
+   "senses_span": "803c9695-d253-5ebe-bdaa-dbe6f2ec4adb",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.ghast.ghast/ghast",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6740,
+   "printed": 10,
+   "senses_span": "410867ff-9c19-5154-ae82-51fff48d4046",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.ghost.ghost/ghost",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6819,
+   "printed": 11,
+   "senses_span": "a7ddbdca-9505-51de-9f0b-d666299cdfda",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.ghoul.ghoul/ghoul",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6907,
+   "printed": 10,
+   "senses_span": "606557d8-a14b-5af0-91a6-5764094dcdcd",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.gibbering_mouther.gibbering_mouther/gibbering_mouther",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 6981,
+   "printed": 10,
+   "senses_span": "97bcfad3-9f13-5cb7-a248-714bba357962",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.glabrezu.glabrezu/glabrezu",
+   "derived": 17,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 7066,
+   "printed": 17,
+   "senses_span": "25a0d027-4456-5feb-aabe-de04c395d434",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.gladiator.gladiator/gladiator",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 7153,
+   "printed": 11,
+   "senses_span": "72884613-a75b-521b-98c4-9c8f9ad51489",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.gnoll.gnoll_warrior/gnoll_warrior",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 7232,
+   "printed": 10,
+   "senses_span": "956863fb-c08c-5e3b-9366-25b45691b108",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.goblins.goblin_minion/goblin_minion",
+   "derived": 9,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 7311,
+   "printed": 9,
+   "senses_span": "67e03107-252a-5b1a-ae3c-dd4a9299f873",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.goblins.goblin_warrior/goblin_warrior",
+   "derived": 9,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 7386,
+   "printed": 9,
+   "senses_span": "21a32302-5062-5414-9e49-aece9aa8aab3",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.goblins.goblin_boss/goblin_boss",
+   "derived": 9,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 7463,
+   "printed": 9,
+   "senses_span": "21c2ea83-a7eb-585c-b42d-7f9fe7122dbe",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.gold_dragons.gold_dragon_wyrmling/gold_dragon_wyrmling",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 7550,
+   "printed": 14,
+   "senses_span": "39fc0e4f-f8ff-56ba-bffb-f3ba5e495a72",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.gold_dragons.young_gold_dragon/young_gold_dragon",
+   "derived": 19,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 7631,
+   "printed": 19,
+   "senses_span": "11bcf680-7e5d-5bab-8a97-c57369887d49",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.gold_dragons.adult_gold_dragon/adult_gold_dragon",
+   "derived": 24,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 7712,
+   "printed": 24,
+   "senses_span": "a59ff8c2-abc0-5fac-8d96-9b97d3cde764",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.gold_dragons.ancient_gold_dragon/ancient_gold_dragon",
+   "derived": 27,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 7811,
+   "printed": 27,
+   "senses_span": "3eb2d4ba-4001-5833-8700-0c9e61c240ae",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.gorgon.gorgon/gorgon",
+   "derived": 17,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 7912,
+   "printed": 17,
+   "senses_span": "50f22677-a221-55c3-88cc-2669e33d3049",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.gray_ooze.gray_ooze/gray_ooze",
+   "derived": 8,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 7992,
+   "printed": 8,
+   "senses_span": "d97ff13f-1542-5550-b296-f6fb4377be48",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.green_dragons.green_dragon_wyrmling/green_dragon_wyrmling",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 8072,
+   "printed": 14,
+   "senses_span": "95b726f0-a816-5148-b597-d6c5c9162de0",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.green_dragons.young_green_dragon/young_green_dragon",
+   "derived": 17,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 8151,
+   "printed": 17,
+   "senses_span": "fe6c4b5e-e0db-58e9-bb63-a496ccd7ce7b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.green_dragons.adult_green_dragon/adult_green_dragon",
+   "derived": 22,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 8230,
+   "printed": 22,
+   "senses_span": "b7e98853-ce44-5711-a29b-a39828b82de1",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.green_dragons.ancient_green_dragon/ancient_green_dragon",
+   "derived": 27,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 8327,
+   "printed": 27,
+   "senses_span": "bb26a93c-1922-58c7-9a38-5c7eeae9719a",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.green_hag.green_hag/green_hag",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 8425,
+   "printed": 14,
+   "senses_span": "ca6fc829-e770-58fd-9089-858bf975b4c1",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.grick.grick/grick",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 8510,
+   "printed": 12,
+   "senses_span": "e8ae0e46-f156-50ca-aaaf-5cd57a8dd4e5",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.griffon.griffon/griffon",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 8584,
+   "printed": 15,
+   "senses_span": "ea46d8c2-dbf4-5d0b-a6e9-ee48452fceac",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.grimlock.grimlock/grimlock",
+   "derived": 13,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 8656,
+   "printed": 13,
+   "senses_span": "c3e91091-0e18-5b3f-8401-73408df1d783",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.guardian_naga.guardian_naga/guardian_naga",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 8727,
+   "printed": 14,
+   "senses_span": "39ace2ec-c0b5-524c-a811-402d4d45a69c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.guards.guard/guard",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 8812,
+   "printed": 12,
+   "senses_span": "18fb14ab-3a29-5197-b0c5-31fbd070466b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.guards.guard_captain/guard_captain",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 8881,
+   "printed": 14,
+   "senses_span": "79ed318a-64a4-5c05-b587-b904d3b4e1d4",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.half_dragon.half_dragon/half_dragon",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 8956,
+   "printed": 15,
+   "senses_span": "b9de03e1-96a4-5b91-9a7a-97796ea56f0d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.harpy.harpy/harpy",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 9041,
+   "printed": 10,
+   "senses_span": "122260c4-7102-5189-9f58-7af7c7e97814",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.hell_hound.hell_hound/hell_hound",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 9114,
+   "printed": 15,
+   "senses_span": "e790b060-ac98-5601-bb51-d5762ab59d25",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.hezrou.hezrou/hezrou",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 9195,
+   "printed": 11,
+   "senses_span": "8407c00d-c903-5dcc-8510-506827700a04",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.hill_giant.hill_giant/hill_giant",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 9283,
+   "printed": 12,
+   "senses_span": "94855a60-cb12-515d-8950-de642f476a28",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.hippogriff.hippogriff/hippogriff",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 9357,
+   "printed": 15,
+   "senses_span": "d713775e-3389-575e-8cc6-b363cd1c8b85",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.hobgoblins.hobgoblin_warrior/hobgoblin_warrior",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 9435,
+   "printed": 10,
+   "senses_span": "0333372b-6f2a-5c0e-a949-710a805a1096",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.hobgoblins.hobgoblin_captain/hobgoblin_captain",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 9511,
+   "printed": 10,
+   "senses_span": "6b0a0520-29c5-5b36-bf0f-c9e63c6023fb",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.homunculus.homunculus/homunculus",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 9591,
+   "printed": 10,
+   "senses_span": "b8d78e2c-6e8e-5fe0-84cc-3b68bd478b08",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.horned_devil.horned_devil/horned_devil",
+   "derived": 13,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 9668,
+   "printed": 13,
+   "senses_span": "f06d11d0-79a2-5a5b-a368-53284de7124c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.hydra.hydra/hydra",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 9753,
+   "printed": 16,
+   "senses_span": "c79c0d47-bca6-59e8-b75a-878b710b2453",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.ice_devil.ice_devil/ice_devil",
+   "derived": 17,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 9836,
+   "printed": 17,
+   "senses_span": "11f6dbd6-942c-507b-bb7d-90a6aff640f9",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.imp.imp/imp",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 9922,
+   "printed": 11,
+   "senses_span": "d1202d08-3fd0-55ba-8b9f-7f735990093d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.incubus.incubus/incubus",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 10003,
+   "printed": 15,
+   "senses_span": "0211be02-2058-547e-b652-2e93ee930a05",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.invisible_stalker.invisible_stalker/invisible_stalker",
+   "derived": 18,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 10093,
+   "printed": 18,
+   "senses_span": "3d081853-4621-500e-9df3-91a45eaa254d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.iron_golem.iron_golem/iron_golem",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 10175,
+   "printed": 10,
+   "senses_span": "5a74d538-0e14-5eae-b7c7-e23fcff68798",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.knight.knight/knight",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 10262,
+   "printed": 10,
+   "senses_span": "f041b588-a307-59be-9270-b4ae4bc44a0b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.kobold.kobold_warrior/kobold_warrior",
+   "derived": 8,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 10342,
+   "printed": 8,
+   "senses_span": "9a91475b-e8fd-5d61-9dcf-b79ec8d58575",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.kraken.kraken/kraken",
+   "derived": 21,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 10421,
+   "printed": 21,
+   "senses_span": "91bd7854-3d6d-5bc1-bfd5-7b57cf304277",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.lamia.lamia/lamia",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 10520,
+   "printed": 12,
+   "senses_span": "e41f9455-be95-51b8-8aba-72855f96e4e9",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.lemure.lemure/lemure",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 10605,
+   "printed": 10,
+   "senses_span": "6d69134c-123f-5322-b298-aa2f3e13a935",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.lich.lich/lich",
+   "derived": 19,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 10684,
+   "printed": 19,
+   "senses_span": "1205ce9a-488c-55fa-b2dc-1d290615b48e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.mages.mage/mage",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 10790,
+   "printed": 14,
+   "senses_span": "7742a046-56c2-52e7-bfb1-378a1264cec2",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.mages.archmage/archmage",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 10879,
+   "printed": 16,
+   "senses_span": "a0f20ad8-f0c5-54c9-8f17-a7e25b9a967a",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.magmin.magmin/magmin",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 10974,
+   "printed": 10,
+   "senses_span": "561eea2b-8884-5992-9ca3-32d0743c8702",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.manticore.manticore/manticore",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 11055,
+   "printed": 11,
+   "senses_span": "f0563dc3-747f-5eec-aafd-69867ad19560",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.marilith.marilith/marilith",
+   "derived": 18,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 11131,
+   "printed": 18,
+   "senses_span": "ec5f7164-efed-58e6-b7b1-ae22bb40bf7e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.medusa.medusa/medusa",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 11227,
+   "printed": 14,
+   "senses_span": "7a685a1e-818a-511b-962c-b6f2b598bd88",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.mephits.dust_mephit/dust_mephit",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 11307,
+   "printed": 12,
+   "senses_span": "b8370a86-9af7-5504-80ff-e9e00da944fb",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.mephits.ice_mephit/ice_mephit",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 11387,
+   "printed": 12,
+   "senses_span": "9832c2e0-6f9e-5155-8804-182aa0aeb507",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.mephits.magma_mephit/magma_mephit",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 11467,
+   "printed": 10,
+   "senses_span": "ee1d661b-c072-5619-9fe8-047b19fb19aa",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.mephits.steam_mephit/steam_mephit",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 11544,
+   "printed": 10,
+   "senses_span": "72912811-d933-55bf-b334-e14c4a44a672",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.merfolk.merfolk_skirmisher/merfolk_skirmisher",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 11623,
+   "printed": 12,
+   "senses_span": "3788694e-7f24-5b89-bad3-7ca10d2ffd8d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.merrow.merrow/merrow",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 11698,
+   "printed": 10,
+   "senses_span": "1d6f4fbd-b456-5f81-aa51-37f88a83838d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.mimic.mimic/mimic",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 11781,
+   "printed": 11,
+   "senses_span": "7c413eac-65cc-5a9f-b6be-7b8cbcfabdd0",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.minotaur_of_baphomet.minotaur_of_baphomet/minotaur_of_baphomet",
+   "derived": 17,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 11865,
+   "printed": 17,
+   "senses_span": "a9dac387-4473-598e-9da4-bea3d39b7a42",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.mummies.mummy/mummy",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 11938,
+   "printed": 11,
+   "senses_span": "2d20c7ff-3b78-5095-9ebb-7e63350d0b41",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.mummies.mummy_lord/mummy_lord",
+   "derived": 19,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 12012,
+   "printed": 19,
+   "senses_span": "1ab47950-81ca-551a-b6f5-de4a33859bc1",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.nalfeshnee.nalfeshnee/nalfeshnee",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 12121,
+   "printed": 11,
+   "senses_span": "bf3866ac-1f1b-573c-bf2c-4e06f2cc6ad5",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.night_hag.night_hag/night_hag",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 12218,
+   "printed": 15,
+   "senses_span": "2def1e61-70fe-52e0-9df6-af1df1392d08",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.nightmare.nightmare/nightmare",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 12314,
+   "printed": 11,
+   "senses_span": "79920cfd-e065-5640-bbf5-b04704a7f25e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.noble.noble/noble",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 12395,
+   "printed": 12,
+   "senses_span": "797ebcbf-cc44-5b6b-a709-42f8905e788f",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.ochre_jelly.ochre_jelly/ochre_jelly",
+   "derived": 8,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 12472,
+   "printed": 8,
+   "senses_span": "aec4cfed-ea73-558e-bde4-7abc00ac3b7b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.ogre.ogre/ogre",
+   "derived": 8,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 12556,
+   "printed": 8,
+   "senses_span": "edbf60d6-2891-56ce-a850-5c48d71e564f",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.oni.oni/oni",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 12629,
+   "printed": 14,
+   "senses_span": "06b5d9ce-d43e-58c1-8969-a469ebb58735",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.otyugh.otyugh/otyugh",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 12719,
+   "printed": 11,
+   "senses_span": "8ede9121-7ffe-5cad-83e3-53b505a30a5e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.owlbear.owlbear/owlbear",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 12795,
+   "printed": 15,
+   "senses_span": "b0654c8f-a2b2-5499-9f2f-8f33e4260e20",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.pegasus.pegasus/pegasus",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 12867,
+   "printed": 16,
+   "senses_span": "33de459c-77f0-5f47-970c-630e52ad4b39",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.phase_spider.phase_spider/phase_spider",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 12937,
+   "printed": 10,
+   "senses_span": "fb2f3cc0-9c84-5d34-b87d-93730d484ee1",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.pirates.pirate/pirate",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 13025,
+   "printed": 11,
+   "senses_span": "ddf68069-60e4-5f9e-9d61-162782577876",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.pirates.pirate_captain/pirate_captain",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 13098,
+   "printed": 15,
+   "senses_span": "b3d3526f-5e21-589e-b3b8-27e85274fdda",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.pit_fiend.pit_fiend/pit_fiend",
+   "derived": 20,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 13186,
+   "printed": 20,
+   "senses_span": "2e73c533-a7a4-5701-8544-b601e7c45a75",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.planetar.planetar/planetar",
+   "derived": 21,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 13278,
+   "printed": 21,
+   "senses_span": "8c1eb6bc-c012-5d0a-891b-9f1a5869247d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.priests.priest_acolyte/priest_acolyte",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 13373,
+   "printed": 12,
+   "senses_span": "f65f970f-5be6-5566-9ca7-b1a8c86e6dc8",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.priests.priest/priest",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 13453,
+   "printed": 15,
+   "senses_span": "fcf09668-e3b9-5c75-b065-a154d3c0a3bf",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.pseudodragon.pseudodragon/pseudodragon",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 13537,
+   "printed": 15,
+   "senses_span": "56805c2f-7d1a-5da5-aaf6-a771f40413bd",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.purple_worm.purple_worm/purple_worm",
+   "derived": 9,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 13616,
+   "printed": 9,
+   "senses_span": "90fad71d-dc78-560a-8202-eedb6db8f339",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.quasit.quasit/quasit",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 13705,
+   "printed": 10,
+   "senses_span": "63d01bfb-19c8-566f-89d3-3c321f6dfc4c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.rakshasa.rakshasa/rakshasa",
+   "derived": 18,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 13789,
+   "printed": 18,
+   "senses_span": "538de909-97b1-5b03-a723-2fc604c199ce",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.red_dragons.red_dragon_wyrmling/red_dragon_wyrmling",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 13876,
+   "printed": 14,
+   "senses_span": "8d2cb311-fa7c-5c3a-abb7-90610a5249da",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.red_dragons.young_red_dragon/young_red_dragon",
+   "derived": 18,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 13949,
+   "printed": 18,
+   "senses_span": "3b7d5135-615e-5c50-809c-e7150f04e5cb",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.red_dragons.adult_red_dragon/adult_red_dragon",
+   "derived": 23,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 14022,
+   "printed": 23,
+   "senses_span": "9e812583-db4e-56d2-a8e1-e3aefab8ad2b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.red_dragons.ancient_red_dragon/ancient_red_dragon",
+   "derived": 26,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 14117,
+   "printed": 26,
+   "senses_span": "4e683564-dfea-5189-b5ef-8344ab2e003c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.remorhaz.remorhaz/remorhaz",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 14213,
+   "printed": 10,
+   "senses_span": "d744e2af-0430-5c76-9f21-201bd3198dbc",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.roc.roc/roc",
+   "derived": 18,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 14296,
+   "printed": 18,
+   "senses_span": "affdf0a0-81e6-5592-b3b7-b4dffb9addf4",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.roper.roper/roper",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 14376,
+   "printed": 16,
+   "senses_span": "4631c205-3f24-5c20-a6fc-c88fe0d4428d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.rust_monster.rust_monster/rust_monster",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 14458,
+   "printed": 11,
+   "senses_span": "c9d27a47-acf0-58d3-b53f-26ea52db51bd",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.sahuagin.sahuagin_warrior/sahuagin_warrior",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 14547,
+   "printed": 15,
+   "senses_span": "ee9c233a-ba29-5537-9413-46efe2c4e5e3",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.salamander.salamander/salamander",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 14636,
+   "printed": 10,
+   "senses_span": "93a8b318-80af-5edc-9b94-2a36e5bd8e72",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.satyr.satyr/satyr",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 14716,
+   "printed": 12,
+   "senses_span": "c7d30dd4-c796-5922-99fa-881e7725962a",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.scout.scout/scout",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 14795,
+   "printed": 15,
+   "senses_span": "e9a8fd1f-3533-5fc6-802c-9d7e6efb3a49",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.sea_hag.sea_hag/sea_hag",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 14868,
+   "printed": 11,
+   "senses_span": "4dbca40e-df62-5d4f-b3f6-59b95f4789c9",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.shadow.shadow/shadow",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 14955,
+   "printed": 10,
+   "senses_span": "de95f8c6-e105-5b05-90b3-acbe83e29555",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.shambling_mound.shambling_mound/shambling_mound",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 15041,
+   "printed": 10,
+   "senses_span": "555fa6b2-ee72-515e-87db-0b01870f4743",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.shield_guardian.shield_guardian/shield_guardian",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 15121,
+   "printed": 10,
+   "senses_span": "5423e287-d8d1-55ba-8a2d-1ea8515f986b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.silver_dragons.silver_dragon_wyrmling/silver_dragon_wyrmling",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 15210,
+   "printed": 14,
+   "senses_span": "412ceca9-55f7-57a9-b603-f9e2144661c0",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.silver_dragons.young_silver_dragon/young_silver_dragon",
+   "derived": 18,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 15285,
+   "printed": 18,
+   "senses_span": "71a909b3-7955-5a88-a8a8-26f77768a847",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.silver_dragons.adult_silver_dragon/adult_silver_dragon",
+   "derived": 21,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 15360,
+   "printed": 21,
+   "senses_span": "85c2515f-b041-5dc5-8029-9379b16fff25",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.silver_dragons.ancient_silver_dragon/ancient_silver_dragon",
+   "derived": 26,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 15457,
+   "printed": 26,
+   "senses_span": "fba340e5-fa2d-586d-a019-d9eb9015b547",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.skeletons.skeleton/skeleton",
+   "derived": 9,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 15557,
+   "printed": 9,
+   "senses_span": "1d210ff4-bf74-5706-8ec2-0c4f3c63f626",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.skeletons.warhorse_skeleton/warhorse_skeleton",
+   "derived": 9,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 15628,
+   "printed": 9,
+   "senses_span": "1dc86260-f42e-5aa3-943d-8e41d5dea943",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.skeletons.minotaur_skeleton/minotaur_skeleton",
+   "derived": 9,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 15697,
+   "printed": 9,
+   "senses_span": "a364d49a-d8f2-5a63-adde-2e92c4985925",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.solar.solar/solar",
+   "derived": 24,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 15770,
+   "printed": 24,
+   "senses_span": "fd288598-510d-5541-8048-6772779692bf",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.specter.specter/specter",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 15877,
+   "printed": 10,
+   "senses_span": "a837124b-f94b-5536-8cc5-432343ce4d89",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.sphinxes.sphinx_of_wonder/sphinx_of_wonder",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 15956,
+   "printed": 11,
+   "senses_span": "6cb2465a-7090-5076-b02f-7287911e7684",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.sphinxes.sphinx_of_lore/sphinx_of_lore",
+   "derived": 18,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 16038,
+   "printed": 18,
+   "senses_span": "38a0b9e9-cffb-596f-8ef7-73314c2230d2",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.sphinxes.sphinx_of_valor/sphinx_of_valor",
+   "derived": 22,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 16134,
+   "printed": 22,
+   "senses_span": "0337564f-8c9e-5971-a607-53ad3bfc6e21",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.spirit_naga.spirit_naga/spirit_naga",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 16236,
+   "printed": 12,
+   "senses_span": "4da18398-cdbd-5bd4-bfff-71d453f5bff0",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.sprite.sprite/sprite",
+   "derived": 13,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 16320,
+   "printed": 13,
+   "senses_span": "c519572e-58fd-5bb7-9ee9-3e878b21775d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.spy.spy/spy",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 16397,
+   "printed": 16,
+   "senses_span": "7ee254d1-ac70-5685-999d-9cff527e751a",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.stirge.stirge/stirge",
+   "derived": 9,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 16474,
+   "printed": 9,
+   "senses_span": "a97d98ad-3193-59a6-8dba-95473c4f30ce",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.stone_giant.stone_giant/stone_giant",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 16545,
+   "printed": 14,
+   "senses_span": "492624df-6e55-5842-ba60-dfef05165b4c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.stone_golem.stone_golem/stone_golem",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 16625,
+   "printed": 10,
+   "senses_span": "04925d9c-5d06-5ebd-84e4-0e4a1b971d1b",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.storm_giant.storm_giant/storm_giant",
+   "derived": 20,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 16715,
+   "printed": 20,
+   "senses_span": "42842eee-6305-592a-8037-8856966eb06a",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.succubus.succubus/succubus",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 16802,
+   "printed": 15,
+   "senses_span": "492c6cc2-d0b4-5f02-8df7-4654844486c3",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.tarrasque.tarrasque/tarrasque",
+   "derived": 19,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 16892,
+   "printed": 19,
+   "senses_span": "a0e725f2-3a6d-5c8c-9819-16556c1d8999",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.toughs.tough/tough",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 16999,
+   "printed": 10,
+   "senses_span": "250dd03d-4052-5255-ba2c-22a2556e0992",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.toughs.tough_boss/tough_boss",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 17075,
+   "printed": 10,
+   "senses_span": "4e46339c-dd19-5bb9-b817-94219bfb2d38",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.treant.treant/treant",
+   "derived": 13,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 17156,
+   "printed": 13,
+   "senses_span": "32f8b541-25ad-53a7-a6f9-07bbd3b07a94",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.troll.troll/troll",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 17238,
+   "printed": 15,
+   "senses_span": "f2713e3e-06bd-5736-9790-3e2204322d6e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.troll.troll_limb/troll_limb",
+   "derived": 9,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 17321,
+   "printed": 9,
+   "senses_span": "12344e9a-55a2-59ca-99fd-99a5bee96a4d",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.unicorn.unicorn/unicorn",
+   "derived": 13,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 17399,
+   "printed": 13,
+   "senses_span": "eb2fee50-a1aa-5183-b55e-b050b7431789",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.vampires.vampire_familiar/vampire_familiar",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 17505,
+   "printed": 14,
+   "senses_span": "8b1898f1-3a03-56f3-a40f-899d9336c2e3",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.vampires.vampire_spawn/vampire_spawn",
+   "derived": 13,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 17588,
+   "printed": 13,
+   "senses_span": "0ca744c1-f47c-5876-9010-ab2e413a7662",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.vampires.vampire/vampire",
+   "derived": 17,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 17683,
+   "printed": 17,
+   "senses_span": "e994ba0d-4df8-5bdd-907c-cef723cfcea6",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.vrock.vrock/vrock",
+   "derived": 11,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 17799,
+   "printed": 11,
+   "senses_span": "9c4b4050-8724-5de9-b7ba-70ab42b78bb6",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.warriors.warrior_infantry/warrior_infantry",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 17883,
+   "printed": 10,
+   "senses_span": "28ba840d-181d-5c7f-a81a-a860fdba8111",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.warriors.veteran_warrior/veteran_warrior",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 17958,
+   "printed": 12,
+   "senses_span": "4f8520c5-eeb9-588c-a355-6dd9af2780b7",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.water_elemental.water_elemental/water_elemental",
+   "derived": 10,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 18039,
+   "printed": 10,
+   "senses_span": "bbb7fb93-93b4-507a-a8ce-d40a31a59b58",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.werebear.werebear/werebear",
+   "derived": 17,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 18122,
+   "printed": 17,
+   "senses_span": "89186f42-32dc-5eac-9003-5effad26266a",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.wereboar.wereboar/wereboar",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 18205,
+   "printed": 12,
+   "senses_span": "1a94afa4-10fc-5a3a-98ff-23d8a2d02aa7",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.wererat.wererat/wererat",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 18288,
+   "printed": 14,
+   "senses_span": "0a9487bf-7af5-5288-afed-af0bc84cb099",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.weretiger.weretiger/weretiger",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 18371,
+   "printed": 15,
+   "senses_span": "d52de4c3-27d1-576f-839b-99f758c258d3",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.werewolf.werewolf/werewolf",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 18456,
+   "printed": 14,
+   "senses_span": "809d4174-9f1d-5c3a-a278-859cc9639fcc",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.white_dragons.white_dragon_wyrmling/white_dragon_wyrmling",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 18545,
+   "printed": 14,
+   "senses_span": "220fd4eb-b2b9-5436-952c-45834b347908",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.white_dragons.young_white_dragon/young_white_dragon",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 18624,
+   "printed": 16,
+   "senses_span": "16dbf220-d0d9-53fc-935c-8f4f3a7e63b7",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.white_dragons.adult_white_dragon/adult_white_dragon",
+   "derived": 21,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 18703,
+   "printed": 21,
+   "senses_span": "090980af-9874-515c-863f-721bdfff0d4a",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.white_dragons.ancient_white_dragon/ancient_white_dragon",
+   "derived": 23,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 18796,
+   "printed": 23,
+   "senses_span": "ff22bb8b-3475-5f21-aed8-9658cfb14837",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.wight.wight/wight",
+   "derived": 13,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 18893,
+   "printed": 13,
+   "senses_span": "86436269-69eb-5e32-90e6-84bf87d93d9c",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.will_o_wisp.will_o_wisp/will_o_wisp",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 18979,
+   "printed": 12,
+   "senses_span": "52b7ffd9-dece-5ab1-b1a6-be9f7f3312a6",
+   "senses_span_how": "the one span bound to this component alone, length-equal to the Senses paragraph (the CR line is a separate paragraph)"
+  },
+  {
+   "component": "monsters.winter_wolf.winter_wolf/winter_wolf",
+   "derived": 15,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 19072,
+   "printed": 15,
+   "senses_span": "8127ea59-9d9e-5f05-a6c3-77dbb00f8a56",
+   "senses_span_how": "the one span bound to this component alone, length-equal to the Senses paragraph (the CR line is a separate paragraph)"
+  },
+  {
+   "component": "monsters.worg.worg/worg",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 19153,
+   "printed": 14,
+   "senses_span": "c221041e-8799-5d5c-a7e0-316f81aef182",
+   "senses_span_how": "the one span bound to this component alone, length-equal to the Senses paragraph (the CR line is a separate paragraph)"
+  },
+  {
+   "component": "monsters.wraith.wraith/wraith",
+   "derived": 12,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 19228,
+   "printed": 12,
+   "senses_span": "bea4a541-b200-51d5-998c-b6d39a1e1116",
+   "senses_span_how": "the one span bound to this component alone, length-equal to the Senses paragraph (the CR line is a separate paragraph)"
+  },
+  {
+   "component": "monsters.wyvern.wyvern/wyvern",
+   "derived": 14,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 19310,
+   "printed": 14,
+   "senses_span": "1b23928e-1e71-5928-911f-f45a5c6d6139",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.xorn.xorn/xorn",
+   "derived": 16,
+   "file": "monsters-A-Z.md",
+   "from": "creature_skills.perception",
+   "line": 19385,
+   "printed": 16,
+   "senses_span": "bea81c4c-2dd1-5c41-a273-67ab7db62215",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.zombies.zombie/zombie",
+   "derived": 8,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 19473,
+   "printed": 8,
+   "senses_span": "2de5b01c-151d-5b2d-8e4e-436ad1bff142",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "monsters.zombies.ogre_zombie/ogre_zombie",
+   "derived": 8,
+   "file": "monsters-A-Z.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 19547,
+   "printed": 8,
+   "senses_span": "eefcc52e-849b-5d87-ac6c-bc023a810478",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "spells.animate_objects.animated_object/animated_object",
+   "derived": 6,
+   "file": "spells.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 468,
+   "printed": 6,
+   "senses_span": "3747e99a-74ba-55fe-b241-dcfbcfc16d2e",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "spells.find_steed.otherworldly_steed/otherworldly_steed",
+   "derived": 11,
+   "file": "spells.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 2376,
+   "printed": 11,
+   "senses_span": "09ca5e37-46ba-5fb0-afa0-fa43af2aca56",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "spells.giant_insect.giant_insect/giant_insect",
+   "derived": 12,
+   "file": "spells.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 2810,
+   "printed": 12,
+   "senses_span": "b40a8d4f-79eb-58ef-b444-7431f4daf607",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "spells.summon_dragon.draconic_spirit/draconic_spirit",
+   "derived": 12,
+   "file": "spells.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 5336,
+   "printed": 12,
+   "senses_span": "4ab35f85-ba7b-538d-8e30-b5dcd8ff9acc",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "magic_items.figurine_of_wondrous_power.giant_fly/giant_fly",
+   "derived": 10,
+   "file": "magic-items.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 2181,
+   "printed": 10,
+   "senses_span": "f36e4121-c037-5812-a9af-5989cf8045c6",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  },
+  {
+   "component": "magic_items.mysterious_deck.avatar_of_death/avatar_of_death",
+   "derived": 13,
+   "file": "magic-items.md",
+   "from": "creature_ability_score.wisdom",
+   "line": 3007,
+   "printed": 13,
+   "senses_span": "c9bfc7b6-14cc-5d0c-9a51-7b665ab29a94",
+   "senses_span_how": "creature_experience_points source span (C16), length-equal to the Senses paragraph"
+  }
+ ],
+ "mismatches": [],
+ "rule": "10 + Perception bonus (creature_skills), else 10 + Wisdom modifier"
+}

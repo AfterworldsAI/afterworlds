@@ -1,0 +1,117 @@
+{
+  "schema": "m2-build-options/2",
+  "note": "Enumeration for CRD Issue 15d (#231) M2 character builds. A c27 entry is [record, component, typed|prose] or [record, component, typed|prose, status]: check_builds.py checks each against the pinned oracle (typed = facts on the component or on its options) and, for species and backgrounds, that every component of the record is listed. Anchors are 'file:line#phrase', the phrase checked on that line. status: exact = typed and read by a named code path; guard = a named runtime table refuses or holds it before any die or write; unknown = not established either way here; gap = prose-only in C27 or no code path. Statuses are per component; no row-level status is claimed. No status grants acceptance credit.",
+  "statuses": ["exact", "guard", "unknown", "gap"],
+  "ability_generation": [
+    {"id": "standard_array", "anchor": "character-creation.md:304#15, 14, 13, 12, 10, 8", "c27": [["character_creation.create_your_character", "generate_scores", "prose", "gap"]], "why": "the method is not recorded; src/afterworlds/pipeline/rpg/feat_legality.py:169#Standard Array, Point Cost or 4d6; it bounds a score to 3-18 only"},
+    {"id": "point_cost", "anchor": "character-creation.md:308#27 points", "c27": [["character_creation.create_your_character", "generate_scores", "prose", "gap"]], "why": "costs parsed by check_builds.py from character-creation.md:310#Ability Score Point Costs; table to line 347"},
+    {"id": "random_4d6", "anchor": "character-creation.md:306#highest three dice", "c27": [["character_creation.create_your_character", "generate_scores", "prose", "gap"]], "why": "no recorded generation roll"}
+  ],
+  "background_rule": {"anchor": "character-origins.md:13#Increase one by 2 and another one by 1", "why": "typed ability_increase_choice per background; an open increase is guarded before play (open_increases.py)"},
+  "backgrounds": [
+    {"key": "character_origins.acolyte", "anchor": "character-origins.md:33#Acolyte", "equipment_anchor": "character-origins.md:39#Choose A or B",
+     "c27": [["character_origins.acolyte", "ability_scores", "typed", "exact"], ["character_origins.acolyte", "skill_proficiencies", "typed", "exact"], ["character_origins.acolyte", "tool_proficiency", "typed", "exact"], ["character_origins.acolyte", "feat", "typed", "gap"], ["character_origins.acolyte", "equipment", "prose", "gap"]],
+     "why": "feat is Magic Initiate (Cleric): spells unrecorded"},
+    {"key": "character_origins.criminal", "anchor": "character-origins.md:41#Criminal", "equipment_anchor": "character-origins.md:47#Choose A or B",
+     "c27": [["character_origins.criminal", "ability_scores", "typed", "exact"], ["character_origins.criminal", "skill_proficiencies", "typed", "exact"], ["character_origins.criminal", "tool_proficiency", "typed", "exact"], ["character_origins.criminal", "feat", "typed", "guard"], ["character_origins.criminal", "equipment", "prose", "gap"]],
+     "why": "feat is Alert (checks.INITIATIVE_CONTRIBUTORS); Thieves' Tools overlaps a Rogue's fixed grant, both recorded (issue doc :788)"},
+    {"key": "character_origins.sage", "anchor": "character-origins.md:49#Sage", "equipment_anchor": "character-origins.md:55#Choose A or B",
+     "c27": [["character_origins.sage", "ability_scores", "typed", "exact"], ["character_origins.sage", "skill_proficiencies", "typed", "exact"], ["character_origins.sage", "tool_proficiency", "typed", "exact"], ["character_origins.sage", "feat", "typed", "gap"], ["character_origins.sage", "equipment", "prose", "gap"]],
+     "why": "feat is Magic Initiate (Wizard): spells unrecorded"},
+    {"key": "character_origins.soldier", "anchor": "character-origins.md:57#Soldier", "equipment_anchor": "character-origins.md:63#Choose A or B",
+     "c27": [["character_origins.soldier", "ability_scores", "typed", "exact"], ["character_origins.soldier", "skill_proficiencies", "typed", "exact"], ["character_origins.soldier", "tool_proficiency", "typed", "exact"], ["character_origins.soldier", "feat", "typed", "guard"], ["character_origins.soldier", "equipment", "prose", "gap"]],
+     "why": "feat is Savage Attacker (attacks.ATTACK_CONTRIBUTORS); the Gaming Set kind is a choice"}
+  ],
+  "species": [
+    {"key": "character_origins.dragonborn", "anchor": "character-origins.md:97#Dragonborn", "variants": {"draconic_ancestry": "DraconicAncestor"}, "level_grants": {"5": "Draconic Flight"},
+     "c27": [["character_origins.dragonborn", "creature_type", "typed", "exact"], ["character_origins.dragonborn", "speed", "typed", "unknown"], ["character_origins.dragonborn", "damage_resistance", "typed", "exact"], ["character_origins.dragonborn", "draconic_ancestry", "prose", "exact"], ["character_origins.dragonborn", "breath_weapon", "prose", "gap"], ["character_origins.dragonborn", "darkvision", "prose", "gap"], ["character_origins.dragonborn", "draconic_flight", "prose", "guard"], ["character_origins.dragonborn", "size", "prose", "unknown"]],
+     "why": "ancestry is a recorded vocabulary choice keying the typed resistance; Draconic Flight refused at character level 5 by SPECIES_LEVEL_GRANTS"},
+    {"key": "character_origins.dwarf", "anchor": "character-origins.md:162#Dwarf",
+     "c27": [["character_origins.dwarf", "creature_type", "typed", "exact"], ["character_origins.dwarf", "speed", "typed", "unknown"], ["character_origins.dwarf", "dwarven_toughness", "typed", "exact"], ["character_origins.dwarf", "dwarven_resilience", "typed", "exact"], ["character_origins.dwarf", "darkvision", "prose", "gap"], ["character_origins.dwarf", "stonecunning", "prose", "gap"], ["character_origins.dwarf", "size", "prose", "unknown"]],
+     "why": "Toughness in sheet_legality.stated_maximum; poison resistance read by defense.py; Stonecunning has no operation"},
+    {"key": "character_origins.elf", "anchor": "character-origins.md:180#Elf", "variants": {"elven_lineage": "ElvenLineage"}, "level_grants": {"3": "an Elven Lineage spell", "5": "an Elven Lineage spell"},
+     "c27": [["character_origins.elf", "creature_type", "typed", "exact"], ["character_origins.elf", "speed", "typed", "unknown"], ["character_origins.elf", "elven_lineage", "typed", "gap"], ["character_origins.elf", "keen_senses", "typed", "exact"], ["character_origins.elf", "trance", "typed", "unknown"], ["character_origins.elf", "darkvision", "prose", "gap"], ["character_origins.elf", "fey_ancestry", "prose", "gap"], ["character_origins.elf", "size", "prose", "unknown"]],
+     "spells": {"anchor": "character-origins.md:222#Druidcraft", "by_lineage": {"wood_elf": ["spells.druidcraft", "spells.longstrider", "spells.pass_without_trace"], "high_elf": ["spells.prestidigitation", "spells.detect_magic", "spells.misty_step"], "drow": ["spells.dancing_lights", "spells.faerie_fire", "spells.darkness"]}},
+     "why": "only Wood Elf Speed is typed in the lineage; lineage spells unrecorded; character levels 3 and 5 refused by SPECIES_LEVEL_GRANTS"},
+    {"key": "character_origins.gnome", "anchor": "character-origins.md:235#Gnome", "variants": {"gnomish_lineage": "GnomishLineage"},
+     "c27": [["character_origins.gnome", "creature_type", "typed", "exact"], ["character_origins.gnome", "speed", "typed", "unknown"], ["character_origins.gnome", "darkvision", "prose", "gap"], ["character_origins.gnome", "gnomish_cunning", "prose", "gap"], ["character_origins.gnome", "gnomish_lineage", "prose", "gap"], ["character_origins.gnome", "size", "prose", "unknown"]],
+     "spells": {"anchor": "character-origins.md:249#Minor Illusion", "by_lineage": {"forest_gnome": ["spells.minor_illusion", "spells.speak_with_animals"], "rock_gnome": ["spells.mending", "spells.prestidigitation"]}},
+     "why": "Gnomish Cunning (save Advantage) is prose; lineage spells unrecorded"},
+    {"key": "character_origins.goliath", "anchor": "character-origins.md:253#Goliath", "variants": {"giant_ancestry": "GiantAncestry"}, "level_grants": {"5": "Large Form"},
+     "c27": [["character_origins.goliath", "creature_type", "typed", "exact"], ["character_origins.goliath", "speed", "typed", "unknown"], ["character_origins.goliath", "giant_ancestry", "prose", "guard"], ["character_origins.goliath", "large_form", "prose", "guard"], ["character_origins.goliath", "powerful_build", "prose", "guard"], ["character_origins.goliath", "size", "prose", "unknown"]],
+     "why": "attacks refuse unless the ancestry is cloud, stone or storm (src/afterworlds/pipeline/rpg/attacks.py:1405#_GOLIATH_ATTACKLESS); Large Form and Powerful Build are listed check contributors (src/afterworlds/pipeline/rpg/checks.py:144#CHECK_CONTRIBUTING_TRAITS); level 5 refused by SPECIES_LEVEL_GRANTS"},
+    {"key": "character_origins.halfling", "anchor": "character-origins.md:279#Halfling",
+     "c27": [["character_origins.halfling", "creature_type", "typed", "exact"], ["character_origins.halfling", "speed", "typed", "unknown"], ["character_origins.halfling", "luck", "typed", "exact"], ["character_origins.halfling", "brave", "prose", "gap"], ["character_origins.halfling", "halfling_nimbleness", "prose", "gap"], ["character_origins.halfling", "naturally_stealthy", "prose", "gap"], ["character_origins.halfling", "size", "prose", "unknown"]],
+     "why": "Luck executes where typed (src/afterworlds/pipeline/rpg/attacks.py:1395#luck_executable; src/afterworlds/pipeline/rpg/checks.py:803#luck_executable; src/afterworlds/pipeline/rpg/saves.py:538#luck_executable)"},
+    {"key": "character_origins.human", "anchor": "character-origins.md:295#Human",
+     "c27": [["character_origins.human", "creature_type", "typed", "exact"], ["character_origins.human", "speed", "typed", "unknown"], ["character_origins.human", "resourceful", "typed", "exact"], ["character_origins.human", "skillful", "typed", "exact"], ["character_origins.human", "versatile", "typed", "exact"], ["character_origins.human", "size", "prose", "unknown"]],
+     "why": "Resourceful regained across a Long Rest (#255 regression); the Versatile feat is judged by feat_legality"},
+    {"key": "character_origins.orc", "anchor": "character-origins.md:309#Orc",
+     "c27": [["character_origins.orc", "creature_type", "typed", "exact"], ["character_origins.orc", "speed", "typed", "unknown"], ["character_origins.orc", "relentless_endurance", "typed", "exact"], ["character_origins.orc", "adrenaline_rush", "prose", "gap"], ["character_origins.orc", "darkvision", "prose", "gap"], ["character_origins.orc", "size", "prose", "unknown"]],
+     "why": "Relentless Endurance executes (M1 readiness, issue doc :5136); Adrenaline Rush has no operation"},
+    {"key": "character_origins.tiefling", "anchor": "character-origins.md:325#Tiefling", "variants": {"fiendish_legacy": "FiendishLegacy"}, "level_grants": {"3": "a Fiendish Legacy spell", "5": "a Fiendish Legacy spell"},
+     "c27": [["character_origins.tiefling", "creature_type", "typed", "exact"], ["character_origins.tiefling", "speed", "typed", "unknown"], ["character_origins.tiefling", "fiendish_legacy", "typed", "gap"], ["character_origins.tiefling", "darkvision", "prose", "gap"], ["character_origins.tiefling", "otherworldly_presence", "prose", "gap"], ["character_origins.tiefling", "size", "prose", "unknown"]],
+     "spells": {"anchor": "character-origins.md:374#Thaumaturgy", "always": ["spells.thaumaturgy"], "by_lineage_anchor": "character-origins.md:355#Poison Spray", "by_lineage": {"abyssal": ["spells.poison_spray", "spells.ray_of_sickness", "spells.hold_person"], "chthonic": ["spells.chill_touch", "spells.false_life", "spells.ray_of_enfeeblement"], "infernal": ["spells.fire_bolt", "spells.hellish_rebuke", "spells.darkness"]}},
+     "why": "the legacy's resistance is typed; legacy and Thaumaturgy spells unrecorded; character levels 3 and 5 refused by SPECIES_LEVEL_GRANTS"}
+  ],
+  "species_status_rules": {"speed": "unknown: typed, but the movement path reads recorded Speed (#231 finding 'Character defenses and derived state')", "size": "unknown: recorded on the sheet, legality not established here", "darkvision": "gap: attacks in darkness refuse (src/afterworlds/pipeline/rpg/attacks.py:1371#_SIGHT_LIGHT); no sense range executes"},
+  "origin_feats": [
+    {"key": "feats.alert", "anchor": "feats.md:21#Alert", "c27": [["feats.alert", "initiative_proficiency", "prose", "guard"], ["feats.alert", "initiative_swap", "prose", "gap"], ["feats.alert", "category", "typed", "exact"]], "why": "INITIATIVE_CONTRIBUTORS (src/afterworlds/pipeline/rpg/checks.py:158#INITIATIVE_CONTRIBUTORS)"},
+    {"key": "feats.magic_initiate", "anchor": "feats.md:31#Magic Initiate", "c27": [["feats.magic_initiate", "two_cantrips", "prose", "gap"], ["feats.magic_initiate", "level_1_spell", "prose", "gap"], ["feats.magic_initiate", "spell_change", "prose", "gap"], ["feats.magic_initiate", "repeatable", "prose", "gap"], ["feats.magic_initiate", "category", "typed", "exact"]], "why": "spells unrecorded; 'a different spell list each time' (feats.md:43#choose a different spell) untyped"},
+    {"key": "feats.savage_attacker", "anchor": "feats.md:45#Savage Attacker", "c27": [["feats.savage_attacker", "savage_attacker", "prose", "guard"], ["feats.savage_attacker", "category", "typed", "exact"]], "why": "ATTACK_CONTRIBUTORS (src/afterworlds/pipeline/rpg/attacks.py:226#feats.savage_attacker)"},
+    {"key": "feats.skilled", "anchor": "feats.md:51#Skilled", "c27": [["feats.skilled", "skilled", "typed", "exact"], ["feats.skilled", "repeatable", "prose", "exact"], ["feats.skilled", "category", "typed", "exact"]], "why": "picks judged per selection (issue doc :803)"}
+  ],
+  "general_feats_l4": [
+    {"key": "feats.ability_score_improvement", "anchor": "feats.md:65#by 2, or increase two ability scores", "c27": [["feats.ability_score_improvement", "ability_score_improvement", "typed", "gap"], ["feats.ability_score_improvement", "category", "typed", "exact"]], "why": "every level 4 is outside advancement.REVIEWED_LEVELS"},
+    {"key": "feats.grappler", "anchor": "feats.md:71#Strength or Dexterity 13+", "c27": [["feats.grappler", "category", "typed", "exact"], ["feats.grappler", "ability_score_increase", "typed", "exact"], ["feats.grappler", "punch_and_grab", "prose", "guard"], ["feats.grappler", "attack_advantage", "prose", "guard"], ["feats.grappler", "fast_wrestler", "prose", "gap"]], "why": "ATTACK_CONTRIBUTORS (src/afterworlds/pipeline/rpg/attacks.py:227#feats.grappler); level 4 not admitted"}
+  ],
+  "fighting_styles": {
+    "c27": [["feats.archery", "archery", "typed", "exact"], ["feats.defense", "defense", "typed", "exact"], ["feats.great_weapon_fighting", "great_weapon_fighting", "typed", "exact"], ["feats.two_weapon_fighting", "two_weapon_fighting", "typed", "exact"], ["classes.paladin.fighting_style", "blessed_warrior", "typed", "gap"], ["classes.ranger.fighting_style", "druidic_warrior", "typed", "gap"]],
+    "why": "the four feats execute on C26 (issue doc :3217-3221), witnessed for a Fighter only; no Paladin or Ranger attack with a style is witnessed (:3237); the Warrior options' cantrips cannot be cast"
+  },
+  "tools": {"variant_enum": "ToolVariant", "c27": [["equipment.tools.gaming_set", "gaming_set", "typed", "exact"], ["equipment.tools.musical_instrument", "musical_instrument", "typed", "exact"]], "why": "exact: each activity option types a tool_variants fact (gaming_set: dice, dragonchess, playing_cards, three_dragon_ante; musical_instrument: ten kinds), read by validation.tool_variants (src/afterworlds/services/dnd5e_state/validation.py:343#def tool_variants); the checker reads the same option facts; kinds are the code's ToolVariant (src/afterworlds/ingestion/mechanical/representation.py:2693#class ToolVariant)"},
+  "class_equipment": {
+    "classes.barbarian": {"anchor": "classes.md:35#Greataxe, 4 Handaxes"},
+    "classes.fighter": {"anchor": "classes.md:4536#Chain Mail, Greatsword"},
+    "classes.monk": {"anchor": "classes.md:4857#Spear, 5 Daggers"},
+    "classes.paladin": {"anchor": "classes.md:5247#Chain Mail, Shield, Longsword"},
+    "classes.ranger": {"anchor": "classes.md:6026#Studded Leather Armor, Scimitar"},
+    "classes.rogue": {"anchor": "classes.md:6802#Leather Armor, 2 Daggers"},
+    "c27": [["character_creation.create_your_character", "starting_equipment", "prose", "gap"]],
+    "why": "gold and items parsed from the anchored lines; items are not part of the setup proposal (Dnd5eCharacterState forbids extra fields; setup_probe.json model)"
+  },
+  "mastery_rules": {
+    "classes.barbarian": {"c27": [["classes.barbarian.weapon_mastery", "weapon_mastery", "typed", "exact"]], "why": "Melee restriction executed (issue doc :798)"},
+    "classes.fighter": {"c27": [["classes.fighter.weapon_mastery", "weapon_mastery", "typed", "exact"]]},
+    "classes.paladin": {"c27": [["classes.paladin.weapon_mastery", "weapon_mastery", "typed", "unknown"]], "why": "no Paladin level admitted, no Paladin attack witnessed"},
+    "classes.ranger": {"c27": [["classes.ranger.weapon_mastery", "weapon_mastery", "typed", "unknown"]], "why": "as Paladin"},
+    "classes.rogue": {"c27": [["classes.rogue.weapon_mastery", "weapon_mastery", "typed", "guard"]], "why": "restriction not executed at a gain (src/afterworlds/pipeline/rpg/advancement.py:161#Rogue's Weapon); Finesse or Ranged attacks refuse on Sneak Attack (src/afterworlds/pipeline/rpg/attacks.py:1465#SNEAK_ATTACK in held)"},
+    "classes.monk": {"c27": [], "why": "no Weapon Mastery feature; Martial Arts refuses the Monk's attacks (ATTACK_CONTRIBUTORS)"}
+  },
+  "weapons": {
+    "note": "[category, range_class, mastery], each checked against C27",
+    "equipment.weapons.club": ["simple", "melee", "slow"], "equipment.weapons.dagger": ["simple", "melee", "nick"], "equipment.weapons.greatclub": ["simple", "melee", "push"], "equipment.weapons.handaxe": ["simple", "melee", "vex"], "equipment.weapons.javelin": ["simple", "melee", "slow"], "equipment.weapons.light_hammer": ["simple", "melee", "nick"], "equipment.weapons.mace": ["simple", "melee", "sap"], "equipment.weapons.quarterstaff": ["simple", "melee", "topple"], "equipment.weapons.sickle": ["simple", "melee", "nick"], "equipment.weapons.spear": ["simple", "melee", "sap"],
+    "equipment.weapons.dart": ["simple", "ranged", "vex"], "equipment.weapons.light_crossbow": ["simple", "ranged", "slow"], "equipment.weapons.shortbow": ["simple", "ranged", "vex"], "equipment.weapons.sling": ["simple", "ranged", "slow"],
+    "equipment.weapons.battleaxe": ["martial", "melee", "topple"], "equipment.weapons.flail": ["martial", "melee", "sap"], "equipment.weapons.glaive": ["martial", "melee", "graze"], "equipment.weapons.greataxe": ["martial", "melee", "cleave"], "equipment.weapons.greatsword": ["martial", "melee", "graze"], "equipment.weapons.halberd": ["martial", "melee", "cleave"], "equipment.weapons.lance": ["martial", "melee", "topple"], "equipment.weapons.longsword": ["martial", "melee", "sap"], "equipment.weapons.maul": ["martial", "melee", "topple"], "equipment.weapons.morningstar": ["martial", "melee", "sap"], "equipment.weapons.pike": ["martial", "melee", "push"], "equipment.weapons.rapier": ["martial", "melee", "vex"], "equipment.weapons.scimitar": ["martial", "melee", "nick"], "equipment.weapons.shortsword": ["martial", "melee", "vex"], "equipment.weapons.trident": ["martial", "melee", "topple"], "equipment.weapons.war_pick": ["martial", "melee", "sap"], "equipment.weapons.warhammer": ["martial", "melee", "push"], "equipment.weapons.whip": ["martial", "melee", "slow"],
+    "equipment.weapons.blowgun": ["martial", "ranged", "vex"], "equipment.weapons.hand_crossbow": ["martial", "ranged", "vex"], "equipment.weapons.heavy_crossbow": ["martial", "ranged", "push"], "equipment.weapons.longbow": ["martial", "ranged", "slow"], "equipment.weapons.musket": ["martial", "ranged", "slow"], "equipment.weapons.pistol": ["martial", "ranged", "vex"]
+  },
+  "armor": {
+    "note": "[category, base, dexterity_maximum, strength_minimum], each checked against C27; Shield +2 needs Shield training",
+    "equipment.armor.padded_armor": ["light", 11, null, null], "equipment.armor.leather_armor": ["light", 11, null, null], "equipment.armor.studded_leather_armor": ["light", 12, null, null],
+    "equipment.armor.hide_armor": ["medium", 12, 2, null], "equipment.armor.chain_shirt": ["medium", 13, 2, null], "equipment.armor.scale_mail": ["medium", 14, 2, null], "equipment.armor.breastplate": ["medium", 14, 2, null], "equipment.armor.half_plate_armor": ["medium", 15, 2, null],
+    "equipment.armor.ring_mail": ["heavy", 14, null, null], "equipment.armor.chain_mail": ["heavy", 16, null, 13], "equipment.armor.splint_armor": ["heavy", 17, null, 15], "equipment.armor.plate_armor": ["heavy", 18, null, 15]
+  },
+  "armor_rules": {"str_minimum_anchor": "equipment.md:455#reduces the wearer's speed by 10 feet", "status": "guard", "why": "C27 types strength_minimum only; below it the move is held, not slowed by 10 feet (src/afterworlds/pipeline/rpg/spatial_turn.py:2619#return ARMOR_STRENGTH_HELD; tests/pipeline/rpg/test_c22_grant_runtime.py:513#test_worn_armor_below_its_strength_requirement_holds_the_move)"},
+  "unarmored_defense": {
+    "c27": [["classes.barbarian.unarmored_defense", "unarmored_defense", "typed", "exact"], ["classes.monk.unarmored_defense", "unarmored_defense", "typed", "exact"]],
+    "why": "Barbarian: the sheet's base_armor_class choice, read by src/afterworlds/pipeline/rpg/defense.py:388#base_armor_class; Monk: listed in ARMOR_CLASS_CONTRIBUTORS (src/afterworlds/pipeline/rpg/defense.py:119#classes.monk.unarmored_defense) but executed as a typed base (src/afterworlds/pipeline/rpg/defense.py:422#typed_base); on C27 base_armor_class_options offers monk_unarmored_defense (listed_probe.json; the issue doc's 'nothing yet offers' predates the typing). Scope: only with that choice recorded, unarmored and unshielded; from Monk 3 Deflect Attacks refuses the AC read first"
+  },
+  "subclasses_l3": {
+    "classes.barbarian": "classes.barbarian.path_of_the_berserker",
+    "classes.fighter": "classes.fighter.champion",
+    "classes.monk": "classes.monk.warrior_of_the_open_hand",
+    "classes.paladin": "classes.paladin.oath_of_devotion",
+    "classes.ranger": "classes.ranger.hunter",
+    "classes.rogue": "classes.rogue.thief"
+  }
+}

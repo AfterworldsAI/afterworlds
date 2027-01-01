@@ -34,10 +34,11 @@ The milestone-1 playtest, in order (#231 "Delivery milestones"):
    revision is player-invalid). The level-2 sheet's Speed, Armor Class,
    resistances, proficiency legality and Hit Points are read back through
    the readers play uses (``price_character``, ``armor_class``, legality).
-   The level brings Tactical Mind, an AC1 check contributor that does not
-   execute yet: the same Athletics check is now refused by name before any
-   die, with nothing written, while Initiative (which cannot fail) still
-   rolls as the Fighter 2 enters a fight with a Giant Ape, another profile
+   The level brings Tactical Mind, an AC1 check contributor. M1 (C25-C27)
+   refused the same Athletics check by name before any die; since C28 it
+   executes: the failure offers it, the player uses it, the d10 leaves the
+   check short and the Second Wind use is kept. Initiative (which cannot
+   fail) still rolls as the Fighter 2 enters a fight with a Giant Ape, another profile
    the pre-correction roster refused. A second app over the same store (a
    restarted server) reads the same sheet and fight, and play continues.
    After step 6 a restarted app reads the repaired maximum again.
@@ -618,22 +619,67 @@ def test_the_m1_playtest_runs_through_the_product_on_the_selected_c24(
     assert s.visible(story)["character"] == level_2_view
 
     # AC1 applicable case, gained with the level: Tactical Mind (Fighter 2,
-    # classes.md:4741) can turn any failed check, and it does not execute yet
-    # (M2), so the same Athletics check is refused naming it, before any die,
-    # with no Turn, record or sheet change.
+    # classes.md:4741) can turn any failed check. M1 (C25-C27) refused this
+    # check naming it, before any die; since C28 it executes (#231 M2,
+    # ``pipeline/rpg/tactical.py``). The failed d20 offers it to the player,
+    # never showing the total or the DC, with nothing written yet. Used, the
+    # d10 (2) leaves 13 short of DC 15: the check still fails, so the Second
+    # Wind use is kept and the sheet is unchanged.
     turns = len(s.transcript(story))
     sheet_before = _sheet(s, story)
     thrown = _d20(monkeypatch, 12)
-    refused = _refused(s, story, {"rolls": [_athletics()]})
-    assert refused["pipeline_error_summary"] == (
-        "adjudication pass failed: [unsupported_capability] feature or feat "
-        "classes.fighter.tactical_mind can contribute to this check and is not "
-        "executable here"
+    _play(s, story, {"rolls": [_athletics()]})
+    assert thrown == ["1d20"]  # the d10 only on the answer
+    resp = s.client.get(f"/api/stories/{story}/rpg/pending-interaction")
+    assert resp.status_code == 200, resp.text
+    asked = resp.json()["interaction"]["pending_decision"]
+    assert asked["prompt"] == (
+        "The check fails. Expend a use of Second Wind for Tactical Mind: roll "
+        "1d10 and add it to the check (the use is kept if the check still fails)?"
     )
-    assert refused["visible_state"]["character"] == level_2_view
-    assert thrown == []  # no die
-    assert len(_audits(s, story, "difficulty_check")) == 1  # only the Fighter 1's
-    assert len(s.transcript(story)) == turns
+    assert [o["option_id"] for o in asked["options"]] == ["use", "keep"]
+    assert _sheet(s, story) == sheet_before
+    resp = s.client.post(
+        f"/api/stories/{story}/rpg/decisions",
+        json={
+            "decision_request_id": asked["decision_request_id"],
+            "expected_decision_revision": asked["decision_revision"],
+            "option_id": "use",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    ready = resp.json()
+    assert ready["interaction_phase"] == "ready_for_narration", ready
+    resp = s.client.post(
+        f"/api/stories/{story}/rpg/sequences/{ready['sequence_id']}/resume"
+    )
+    assert resp.status_code == 200, resp.text
+    resumed = resp.json()
+    assert resumed["disposition"] == "delivered", resumed["pipeline_error_summary"]
+    assert thrown == ["1d20", "1d10"]
+    assert len(s.transcript(story)) > turns
+    assert _shown(s) == ["Strength (Athletics) check: rolled 13, vs DC 15, — failure"]
+    _, pushed = _audits(s, story, "difficulty_check")
+    record = pushed["tactical_mind"]
+    assert {k: record[k] for k in record if k != "authorities"} == {
+        "total_before": 11,
+        "dc": 15,
+        "chosen_by": "decision",
+        "choice": "use",
+        "faces": [2],
+        "bonus": 2,
+        "total_after": 13,
+        "use_expended": False,
+        "uses_expended_before": 0,
+    }, record
+    assert list(record["authorities"]) == ["source:classes.fighter.tactical_mind"]
+    [second_wind] = [
+        c
+        for c in _stored(s, sheet).state.usage_counters or ()
+        if c.counter_id == "classes.fighter:second_wind"
+    ]
+    assert second_wind.expended == 0  # refunded: the check still failed
+    assert resumed["visible_state"]["character"] == level_2_view
     assert _sheet(s, story) == sheet_before
 
     # AC1 inapplicable case: an Initiative roll cannot fail, so the Fighter 2

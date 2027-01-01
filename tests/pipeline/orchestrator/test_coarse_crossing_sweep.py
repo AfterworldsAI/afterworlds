@@ -116,6 +116,7 @@ def _delivery(
         prepared=SimpleNamespace(sheet=r.sheet),
         records=records,
         delivered=0,
+        landed=False,
     )
 
 

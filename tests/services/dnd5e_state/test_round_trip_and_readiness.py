@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 import pytest
 
-from afterworlds.ingestion.mechanical.representation import DieSize
+from afterworlds.ingestion.mechanical.representation import Currency, DieSize
 from afterworlds.models.dnd5e_state import (
     ActiveEffect,
     ArmorTrainingGrant,
@@ -12,6 +14,8 @@ from afterworlds.models.dnd5e_state import (
     GrantSource,
     HitPointGain,
     HitPoints,
+    ItemGrantRecord,
+    PurchaseRecord,
 )
 from afterworlds.models.dnd5e_vocabulary import ArmorCategory
 from afterworlds.models.enums import OverrideOperationEnum
@@ -71,6 +75,20 @@ def test_a_complete_character_of_every_class_round_trips_every_family(
             ),
             "hit_point_gains": (HitPointGain(method="level_1"),)
             + (HitPointGain(method="fixed"),) * 4,
+            # #231 M2 gear: play-time grant and purchase records.
+            "item_grants": (
+                ItemGrantRecord(
+                    grant_key="g1", reason="reward", coins={Currency.GP: 5}
+                ),
+            ),
+            "purchases": (
+                PurchaseRecord(
+                    purchase_key="p1",
+                    available_from="the smith",
+                    item_ids=(uuid4(),),
+                    paid={Currency.GP: 2},
+                ),
+            ),
         }
     )
     unset = [n for n in type(state).model_fields if getattr(state, n) is None]
@@ -87,6 +105,13 @@ def test_a_complete_character_of_every_class_round_trips_every_family(
         "heroic_inspiration_hidden_reroll",
         "relentless_endurance_hidden_drop",
         "heroic_warrior_hidden_turn",
+        "sneak_attack_hidden_hit",
+        "tactical_mind_hidden_fail",
+        "savage_attacker_hidden_hit",
+        "uncanny_metabolism_hidden_initiative",
+        "alert_hidden_initiative",
+        # Absent on a sheet whose method was never stated (m2-hero).
+        "ability_score_method",
     }
     binding = _binding(table)
     with table.factory() as s, s.begin():

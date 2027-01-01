@@ -1,0 +1,177 @@
+{
+ "accepted_proposals": [
+  {
+   "batch": "actions-pilot",
+   "bound_by": "recorded C27's schema anchor for actions-pilot",
+   "identity": "30f0358b885ab002db2061bff30d4aa3190d360751a8beddf7b7655e3861c988",
+   "path": "review-15d-m1/native-c23/preview/actions-pilot-C23-PROPOSAL.json",
+   "rendered_sha256": "42d69d97108d9db892c021d96307a88e5e172dfce76a209b08b2e481c58e4781",
+   "schema": "5d-representation-schema-35"
+  },
+  {
+   "batch": "character-origins-feats",
+   "bound_by": "recorded C27's schema anchor for character-origins-feats",
+   "identity": "ea68ce34859c4cd3136ba3ec7230b8a5226268e708c9ee3c321cae2aff2e79da",
+   "path": "review-15d-m1/native-c26/preview/character-origins-feats-C26-PROPOSAL.json",
+   "rendered_sha256": "2eb8bf2954d5b7413f52bdfa70ccb840c417c915f2c726a992b297379d6af360",
+   "schema": "5d-representation-schema-38"
+  },
+  {
+   "batch": "checks-actions-rests",
+   "bound_by": "recorded C27's schema anchor for checks-actions-rests",
+   "identity": "404efcc46db6dc641cb9f67058e5a0e69fc46879e750634149cb4a24bfa79cdd",
+   "path": "review-15d-m1/native-c25/preview/checks-actions-rests-C25-PROPOSAL.json",
+   "rendered_sha256": "b8530841447b4ce215a47320dce45bb439f423e2502480876ed7751c0696dfc0",
+   "schema": "5d-representation-schema-37"
+  },
+  {
+   "batch": "classes",
+   "bound_by": "recorded C27's schema anchor for classes",
+   "identity": "141320dcfc174877baf2e2e733904cf641246010b462ead8f34074f8b182359c",
+   "path": "review-15d-m1/native-c26/preview/classes-C26-PROPOSAL.json",
+   "rendered_sha256": "4eb51724573877dc03041f5d777342cd1d5ff9b92236787ce8a39641a269a3bb",
+   "schema": "5d-representation-schema-38"
+  },
+  {
+   "batch": "combat-damage-breaking",
+   "bound_by": "recorded C27's schema anchor for combat-damage-breaking",
+   "identity": "132778a77a6b23d8f3af695bb8fa8fb59606f994602bdf544f39e77300102ae7",
+   "path": "review-15d-m1/native-c20/preview/combat-damage-breaking-C20-PROPOSAL.json",
+   "rendered_sha256": "b03a21245759f961be3bb212d5a26d2ec076a56a54402ce2d39ec60084bafe61",
+   "schema": "5d-representation-schema-32"
+  },
+  {
+   "batch": "conditions-pilot",
+   "bound_by": "recorded C27's schema anchor for conditions-pilot",
+   "identity": "cb758b9991e8a7ad859091d8d418f2204dd3a8f0eb9bc7c15fb28cf09c2b37fb",
+   "path": "review-15d-m2/recovery-c28/out/conditions-pilot-RECOVERED-8781d4e0-a3b-PROPOSAL.json",
+   "rendered_sha256": "c1929b0a3a341ca84f1d5f4c5f7de3b9bcb0afb38e52edf92c4c464d5dc865d7",
+   "schema": "5d-representation-schema-15"
+  },
+  {
+   "batch": "core-play-completion",
+   "bound_by": "recorded C27's schema anchor for core-play-completion",
+   "identity": "a9330308d5905b1ab6c296d34b149c2bf95332b91e5a7c75e94c6c50a33becb6",
+   "path": "review-15d-m2/recovery-c28/out/core-play-completion-RECOVERED-8781d4e0-a3b-PROPOSAL.json",
+   "rendered_sha256": "dc94ebd7f782a1a5532f2cc3868e1ea226467de186ea49f69714f6b7e453f6f8",
+   "schema": "5d-representation-schema-19"
+  },
+  {
+   "batch": "core-play-dependencies",
+   "bound_by": "recorded C27's schema anchor for core-play-dependencies",
+   "identity": "bff0773c8f2bd790265a229eafc31f03f2b920cbef7e792291f3c9750b57b037",
+   "path": "review-15d-m2/recovery-c28/out/core-play-dependencies-RECOVERED-8781d4e0-a3b-PROPOSAL.json",
+   "rendered_sha256": "6fcf0bce229b81a18451bd3093b6c972c118aaa8b50d65056b3b2e22b1cfc4be",
+   "schema": "5d-representation-schema-16"
+  },
+  {
+   "batch": "equipment",
+   "bound_by": "recorded C27's schema anchor for equipment",
+   "identity": "b8c65454cae97f82cdb96c857aad84c70ba8c78e96fa24f1e95e89360e144a76",
+   "path": "review-15d-m2/recovery-c28/out/equipment-RECOVERED-8781d4e0-a3b-PROPOSAL.json",
+   "rendered_sha256": "5eb398b632b8dc226c22136df14e0b140408f27c5754ffbb115b7ccfba52c2ab",
+   "schema": "5d-representation-schema-20"
+  },
+  {
+   "batch": "movement-closure",
+   "bound_by": "recorded C27's schema anchor for movement-closure",
+   "identity": "ba2bae69724d8948e2195ed5a0fca90132c984bcce47445d5276fb25002f238a",
+   "path": "review-15d-m2/native-c28/recovery/out/movement-closure-RECOVERED-8781d4e0-a3b-PROPOSAL.json",
+   "rendered_sha256": "db162c5e84ae542bc376e365b978d058e79bf74e4c1eecf76e67d269a77c7dd3",
+   "schema": "5d-representation-schema-15"
+  },
+  {
+   "batch": "reference-closure",
+   "bound_by": "recorded C27's schema anchor for reference-closure",
+   "identity": "c4a017a7909ae1198844b1117fe45c06b08b5d2ac04ee72f5f1db69be647d000",
+   "path": "review-15d-m2/native-c28/recovery/out/reference-closure-RECOVERED-8781d4e0-a3b-PROPOSAL.json",
+   "rendered_sha256": "14cf46bf3f9abb755c938653965fae5f2c41f06295dd5b7ec319b0d0bf4f3b75",
+   "schema": "5d-representation-schema-15"
+  },
+  {
+   "batch": "rules-glossary-completion",
+   "bound_by": "recorded C27's schema anchor for rules-glossary-completion",
+   "identity": "38dc2df713e64a8da6a7713f19b4ecb4ce58fbd47303de2c68d2b9195b2db34f",
+   "path": "review-15d-m1/recording-c23/recovery/out/rules-glossary-completion-RECOVERED-8781d4e0-a3b-PROPOSAL.json",
+   "rendered_sha256": "d184f15cfbe9e2d30fdc611f5030527d9e8c31261273842babd5f71a9ce9b2ec",
+   "schema": "5d-representation-schema-16"
+  }
+ ],
+ "accepted_proposals_how": "Each path is the write-once preview render of the packet that last changed the batch, found by loading every *PROPOSAL*.json under review-15d-*/ and .claude/review-notes/ and matching proposal_identity to recorded C27's schema anchor. conditions-pilot (cb758b99, rebind) and equipment (b8c65454, 15c native + C7) are the recovered renders in review-15d-m2/recovery-c28/out (README there); each SHA-256 was re-hashed here and equals the README's. Equipment's also equals the C7 preview digest recorded independently in .claude/review-notes/issue-15c-c7-native/README.md:28. rules-glossary-completion (38dc2df7) is the C23 recovery render in review-15d-m1/recording-c23/recovery/out; its proposal_identity was recomputed with the sandbox load_proposal and equals the anchor, and its SHA-256 was hashed here. Recovered renders are review inputs, not recordings",
+ "determinations": {},
+ "left_prose_bound_added": [],
+ "not_in_this_candidate": [
+  {
+   "what": "every C17 to C27 fact",
+   "why": "carried from recorded C27 unchanged; C28 only adds facts and qualifiers (c28.json handling_moves and facts_added_to_mixed list the components)"
+  },
+  {
+   "what": "every obligation clause not typed here",
+   "why": "membership.json holds one status per lane and supplement clause (typed / partial / existing / runtime_only / out / open), each untyped one with its reason and blocker; dispositions.json is the declared half"
+  },
+  {
+   "what": "Action Surge only once on a turn (level 17 two uses)",
+   "why": "M4 scope"
+  },
+  {
+   "what": "Divine Sense cost provenance",
+   "why": "resolved: the cost is Channel Divinity's option_use_cost naming divine_sense, on channel_divinity's own spans; no fact cites another component's span. :5590 has a c28-source lane lead (b5275308); the c28-source inputs have no row for :5588, whose two clauses take an SRD-derived lead in span_leads.py (paragraph length 339 = channel_divinity's bound span 83a80dcc, paragraph_raw; that fallback was added to span_leads.py outside this lane). A lead is not proof: the builder's --dry span search proves each needle"
+  }
+ ],
+ "readings_to_check": {
+  "action_surge_excludes_magic_only": "'take one additional action, except the Magic action': action_allowance cost action, count 1 per turn, excluding glossary.magic",
+  "bonus_unarmed_strike_no_attack_prerequisite": "Codex correction (classes.md:5064): the Bonus Action Unarmed Strike has no Attack action prerequisite, so bonus_action_grant has no instead_of and no attack-action gate; only the Martial Arts weapon/armor gate applies",
+  "deflect_total_reduction_redirect_at_zero": "Codex correction (classes.md:5103): an attack roll that hits whose damage includes Bludgeoning, Piercing or Slashing; the Reaction reduces the attack's total damage by 1d10 + Dexterity modifier + Monk level. Redirect only when reduced to 0, for 1 Focus Point: a seen creature within 5 ft (melee) or 60 ft not behind Total Cover (ranged), Dexterity save against the Focus DC, two Martial Arts dice + Dexterity of the attack's damage type. No sight of the attacker is printed, so none is stated",
+  "divine_sense_costs_one_use": "Codex SRD reading (not an Owner choice): Divine Sense is the initial Channel Divinity effect (:5588-90), so it costs one use. Typed as option_use_cost {option classes.paladin.channel_divinity/divine_sense, uses 1} on classes.paladin.channel_divinity/channel_divinity beside its feature_uses, citing 5588 ('You start with one such effect: Divine Sense' and 'Each time you use this class's Channel Divinity, you choose which effect') and 5590 (the uses). Divine Sense's own paragraph prints no cost and carries none. Sacred Weapon prints its own cost ('expend one use of your Channel Divinity', 5970) and carries a feature_use_cost on its own span",
+  "improved_critical_weapons_and_unarmed": "Codex SRD reading (not an Owner choice), :4793: critical_hit_rule threshold_lowered 19, made_with [weapon, unarmed_strike] (a schema-40 field, omitted when empty so Paralyzed/Unconscious keep their keys). Spell attack rolls are not covered",
+  "species_save_advantage_reuse": "Halfling Brave (Frightened) and Elf Fey Ancestry (Charmed) are typed exactly as the accepted Dwarven Resilience: condition_save_advantage {state advantage, condition}; standing, as the trait is held",
+  "divine_sense_gm_supplies_facts_only": "Bonus Action, Celestials/Fiends/Undead within 60 ft, location and type, 10 minutes or until Incapacitated, consecrated/desecrated places within the same radius are all typed. The GameMaster supplies only which creatures and places are present",
+  "extra_attack_replaces_one_attack_roll": "'attack twice instead of once whenever you take the Attack action on your turn': count 2 instead of glossary.attack/attack_roll, per Attack action on own turn",
+  "grapple_escape_check_choice": "the grappled creature chooses Strength (Athletics) or Dexterity (Acrobatics) against the grapple's escape DC, as an action",
+  "lay_on_hands_amount_and_cure_combine": "Owner choice (27 December 2026): one use may restore any amount up to the pool and also spend 5 points to end Poisoned (cure_combines_with_amount true); the cure itself restores no Hit Points",
+  "open_hand_dc_is_monks_focus_dc": "Confirmed (as relayed in the governing instruction of 30 Dec, 'Confirmed Open Hand uses Focus DC'; not the Owner's verbatim words). Stunning Strike's turn_rider.dc_of names the same Monk's Focus DC. Open Hand Technique's Push and Topple print no DC; save_rider.dc_of names Monk's Focus (classes.md:5082, 'Some features that use Focus Points require your target to make a saving throw. The save DC equals 8 plus your Wisdom modifier and Proficiency Bonus.'), because the effects ride a Flurry of Blows hit, which costs a Focus Point",
+  "martial_arts_die_and_dex_optional": "'you can roll' and 'you can use your Dexterity modifier' are each the Monk's choice (optional true); substitution covers attack rolls, damage rolls and the Grapple/Shove save DC",
+  "second_wind_and_tactical_mind": "Second Wind heals 1d10 + Fighter level as a Bonus Action. Tactical Mind spends a Second Wind use only after a failed ability check, and the use is not expended if the check still fails",
+  "short_rest_hit_point_dice": "each spent die adds Constitution modifier, minimum 1 Hit Point per die, and the decision to spend another is made after each roll",
+  "sneak_attack_once_optional_finesse_or_ranged": "once per turn and optional; finesse or ranged weapon; Advantage, or an ally within 5 ft of the target who isn't Incapacitated while the Rogue lacks Disadvantage; damage type is the weapon's",
+  "steady_aim_is_preattack": "Codex correction: taken as a Bonus Action before the attack and only if the Rogue hasn't moved this turn; it grants Advantage on the next attack roll this turn and sets Speed to 0 until the end of the turn. 'can't increase' is not printed, so can_increase stays true",
+  "uncanny_dodge_seen_attacker_halves": "'an attacker that you can see hits you with an attack roll': requires seeing the attacker; halves the attack's damage, rounded down; no damage-type limit",
+  "paladin_channel_divinity_dc_restated": "Reading for Codex (not printed at :5599): classes.md:5599 says the Channel Divinity DC 'equals the spell save DC from this class's Spellcasting feature'. Typed as feature_save_dc {8, charisma, plus PB} on channel_divinity, the component C27 binds the sentence to (span 1fa2affa, [554,679) of leaf 849d76fd; Codex inc8 --dry), although :5599 prints inside the Breaking Your Oath blockquote (source_corrections.json): the formula is spells.md:244 ('Spell save DC = 8 + your spellcasting ability modifier + your Proficiency Bonus'), and the ability is C27's accepted classes.paladin.spellcasting/spellcasting_ability (charisma), both asserted by derive. Only :5599 is cited. If a later feature modifies the Paladin's spell save DC, the restated formula does not follow it; the alternative is to keep the row open until a by-reference DC exists",
+  "search_study_dc_gamemaster_set": "Reading for Codex: the cited Search (:1242) and Study (:1382) sentences print the ability (Wisdom, Intelligence) and no DC source. Typed with C27's ability_check family as dc_kind gamemaster_set, the general rule for an ability check with no printed DC. The skill tables (search_skills, study_skills) stay prose in C27 and are not typed here",
+  "halfling_size_larger_at_least_one": "Reading for Codex: Halfling Nimbleness 'a size larger than you' is read as at least one size larger (size_allowance larger_by_at_least 1), as Naturally Stealthy prints 'at least one size larger'",
+  "language_tables_standard_and_rare": "Reading for Codex: 'the language tables in Character Creation' (Deft Explorer :6358, Thieves' Cant :6972) is both tables, Standard (character-creation.md:206) and Rare (:261); from_tables names both components. A chosen language is one the subject does not already know. Thieves' Cant's name is checked against the Rare table by derive only (not by the validator)",
+  "help_proficiency_qualifier": "Help (:860-861) is typed as a C28 fact qualifier, option-scoped (option_key assist_ability_check), on C27's accepted ability-check Advantage, whose key is unchanged: applicability kind roll_with_helpers_chosen_proficiency (new ApplicabilityKind member). The runtime holds the helper's chosen proficiency; no choice recorded or one the helper lacks is False. The attack-roll option is not qualified. First non-empty option_key in the candidate",
+  "fast_hands_charged_once": "Fast Hands (:7062): one Bonus Action (action_economy on fast_hands) for one of two sibling options per use (effect_option_choice). use_an_object's bonus_action_grant [glossary.utilize] names what that option does and is not a second charge. The Magic action for a magic item stays partial",
+  "sleight_of_hand_dc_sources": "Fast Hands' Sleight of Hand (:7064): skill_check_use {dexterity, sleight_of_hand, [pick_a_lock, disarm_a_trap, pick_a_pocket], tool thieves_tools}. The lock and trap DCs are the Thieves' Tools activity DC accepted in C27 (15); the pocket DC is the GameMaster's. A reading: Fast Hands prints the skill check, the tool's entry prints its own DC",
+  "carrying_past_gargantuan": "Reading for Codex: Powerful Build (:277) counts one size larger for carrying capacity; a Gargantuan subject stays on the Gargantuan row (no larger row is printed)",
+  "frenzy_gates_as_records": "Frenzy (:357): while_active classes.barbarian.rage (Rage is active) and after_using classes.barbarian.reckless_attack (used this turn) are record references the runtime answers from its own state; count_of holds the accepted Rage Damage column (attack_damage_bonus)",
+  "horde_breaker_geometry_asked": "Horde Breaker (:6748): 'within 5 feet of the original target' and 'within the weapon's range' are the scene's (#211) or the GameMaster's answer, asked and never assumed; 'haven't attacked this turn' is the runtime's turn record",
+  "thrown_items_replace_an_attack": "Holy Water, Oil, Acid and Alchemist's Fire (equipment.md:1496, :1564, :770, :774) are thrown_item_save; the Net (:1556) is thrown_restraint. Each family's definition is the printed 'When you take the Attack action, you can replace one of your attacks with throwing ...'; the cost is the family's, not a separate action_economy",
+  "ends_means_lost": "effect_ends_on (Dodge :756, Hide :877): the effect ends and does not resume when the trigger stops holding ('You lose these benefits')",
+  "darkvision_gray_gm_constraint": "Darkvision (rules-glossary.md:662, 'only as shades of Gray'), recorded as evidence per Codex 30 Dec (item 6): runtime_only, a GameMaster narration constraint. In Darkness within range the subject cannot identify anything by color alone (a red lever from a green one). No numeric mechanic and no roll change is typed; the component stays mixed",
+  "stat_block_senses_format_only": "glossary.stat_block/senses and monsters.parts_of_a_stat_block/senses: out, format only (Codex 30 Dec, item 6). Each stat block's own senses and Passive Perception stay its C27 facts",
+  "fast_hands_magic_item_m4": "Fast Hands (classes.md:7066) 'or take the Magic action to use a magic item': partial, tracked for M4 (Codex 30 Dec, item 6). Only Utilize as a Bonus Action is typed; a generic Bonus Action Magic action (which would allow a spell) is never granted",
+  "breath_weapon_magical_label": "Breath Weapon (character-origins.md:152, 'an exhalation of magical energy') with rules-glossary.md:1062 ('a phenomenon that a rule labels as magical'): magical_effect {of_family: area_save_attack} on the trait only (Codex 14:42). Not inferred for any monster breath; the label needs the area_save_attack beside it, and placement admits species only",
+  "alchemists_fire_starts_burning": "Alchemist's Fire (equipment.md:774) 'start burning (see \"Rules Glossary\")': thrown_item_save.starts_burning names the C27-typed Burning hazard damage glossary.burning/burning_damage (1d4 Fire at the start of each of its turns); its ending rules are that record's C27 self_extinguish and ambient_extinguish, not restated",
+  "net_thrown_restraint": "Net (equipment.md:1556-1558): thrown_restraint replaces an Attack-action attack like thrown_item_save; Restrained until escape, Huge or larger succeed automatically, DC 10 Strength (Athletics) as an action by the target or a creature within 5 feet, destroying the Net (AC 10, 5 HP, immune to Bludgeoning, Poison, Psychic) frees it",
+  "prices_by_table": "Weapon, Armor and Tools prices (equipment.md:44, :449, :606) are gear_catalogue facts in the Adventuring Gear row shape plus a variant: each table row, and each Tools entry. Gaming Set and Musical Instrument print Varies and price each variant (ToolVariant); no other price is invented",
+  "pack_contents_by_name": "Pack contents (equipment.md:1348-1634) name each item by its Adventuring Gear component: 'Hooded Lantern' is Lantern, Hooded; 'flasks of Oil' Oil; 'days of Rations' Rations; 'Map or Scroll Cases' Case, Map or Scroll; quantities as printed",
+  "don_doff_on_category_rule": "Armor don/doff (the Armor table's category rows, equipment.md:474, :501, :544, :579) sits on the Category rule (:451, 'as shown in the table'), a general rule; the table header rows are table provenance. Light 1/1, Medium 5/1, Heavy 10/5 minutes; Shield the Utilize action",
+  "higher_level_extras_gm": "character-creation.md:847-849: runtime_only, GameMaster discretion (Codex 30 Dec, item 7). The Starting Equipment at Higher Levels table is a guide, never a fixed entitlement; availability to buy is the GameMaster's",
+  "channel_divinity_dc_source_correction": "Reading for Codex (inc8 --dry BLOCKER): the :5599 DC sentence is span 1fa2affa [554,679) of leaf 849d76fd, bound by C27 to classes.paladin.channel_divinity/channel_divinity; the lane led it to breaking_your_oath's only span 43805246 [0,551) by a sole-bound-span fit. The fact moved to channel_divinity; candidate/source_corrections.json re-homes the read-only lane obligation (membership origin lane:corrected), each entry checked against the pinned C27 oracle (span bound to the new component, offsets exactly the clause's length, the refused span the lane component's and not holding them). Guard: span_leads.py now refuses any lane lead matched only as a sole bound span, as srd_lead already did; the lane held exactly one such lead (this one). No proposal edit, no rebind, no C27 change; breaking_your_oath keeps its recorded GameMaster-latitude prose",
+  "gear_rule_exact_fields": "Reading for Codex: one gear_rule family (the improvised_weapon pattern) types 21 rule sentences of 16 reachable gear items (the Bullseye Lantern's, the 22nd, is light_emission) open at inc11. Each GearRule states exactly its own fields (_GEAR_RULE_FIELDS) and no other, so a rule cannot carry a stray number. Capacities are amount/per in lowest terms (1½ pints = 3/2; one-fifth cubic foot = 1/5); the Barrel's liquid-or-dry is capacity_alternatives. Where a hook can catch, what a spike is hammered into and whether an object is blunt are the scene's (#211). Costume keeps its C27 contextual_applicability: whether a check impersonates is the GameMaster's",
+  "bullseye_cone": "Reading for Codex: light_emission.cone (default false) marks the Bullseye Lantern's Bright Light as a 60-foot Cone, Dim Light 60 feet beyond; its facing is the scene's (#211). Every other light keeps cone false",
+  "gear_description_leftovers": "Reading for Codex: four gear sentences carry no rule: the Backpack as a saddlebag, the Climber's Kit's parts and the Pole's length are out (descriptions; each item's rule is typed); what a hammered Iron Spike achieves (a jammed door, an anchored Rope or Chain) is runtime_only, scene state the GameMaster adjudicates",
+  "flight_rules_typed": "Reading for Codex: Owner decision B (the mapper is Claude Duet's; 15d implements every flight rule). flight_rule (glossary rules only, each rule once per component) types six sentences: Fly Speed travels through the air, and a flyer stays aloft until it lands, falls or dies (:810); Flying's fall triggers, Incapacitated, Prone or Fly Speed 0 (:806), and hover holding it aloft against them (:806, and Hover :899, naming glossary.flying/falling); hover comes from a stat block or an effect (:899). Where a creature is and when a trigger happens are the map's (afterworlds.flight/1); pipeline/rpg/flight.py resolves a fall when its trigger occurs, on any creature's turn, after checking remaining flight and hover sources (codex-review.md R7). Hover keeps C27 contextual_applicability. Flying's first sentence is out: C27 supporting_authority span 7ed58b4b, bound to no component. Their batches (movement-closure, reference-closure) are recovered at their C27 anchors by recovery/regen_closure.py: the C23 rebind of the chain inputs, with the 15 and 11 chunk ids its map lacks paired through recorded C27's own prose bindings (same span, record, component and offsets)"
+ },
+ "rulings": {
+  "default_for_15d": "Owner direction for 15d, as relayed in the governing instruction: follow the SRD 5.2.1; prefer the player-favorable reading where there is no real tradeoff. Ingestion types only what the SRD states",
+  "codex_d3_preview_only": "Codex approves the D3 direction for preview only, subject to the mandatory SRD corrections listed in readings_to_check (bonus unarmed strike, deflect, divine sense, steady aim, rider timings, Hide/Dodge and P2-06 coverage, Lay on Hands combination)",
+  "owner_choices_c28": {
+   "lay_on_hands_cure_combines_with_amount": "Owner decision of 27 December 2026, as recorded in HealingPoolFact; see readings_to_check.lay_on_hands_amount_and_cure_combine",
+   "multiple_grapplers_option_a": "Owner choice A of 30 December 2026, as relayed in the governing instruction (not the Owner's verbatim words): each Grappled instance applies separately, giving Disadvantage on attack rolls against any target except its own grappler; two distinct grapplers therefore give Disadvantage once, even against either grappler"
+  },
+  "codex_srd_readings_c28": "Codex SRD readings, relayed in the governing instruction, not Owner choices: Divine Sense costs one Channel Divinity use as the initial effect (:5588-90) and is governed by the Channel Divinity component; Improved Critical covers weapons and Unarmed Strikes only (:4793). See readings_to_check"
+ },
+ "supersedes_deferrals": []
+}

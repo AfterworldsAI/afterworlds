@@ -108,6 +108,10 @@ class ProviderCallResult(BaseModel):
     latency_ms: int
     sojourner_id: UUID | None = None
     turn_id: UUID | None = None
+    #: The provider stopped at the output limit (or the context window)
+    #: before finishing: any content, tool input included, may be a prefix.
+    #: Adapters report it; a pass that cannot accept a prefix refuses it.
+    truncated: bool = False
 
 
 __all__ = [

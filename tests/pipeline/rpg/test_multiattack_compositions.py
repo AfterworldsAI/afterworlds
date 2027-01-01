@@ -51,7 +51,7 @@ from tests.pipeline.rpg.test_adjudication_service import (
     _make_session,
 )
 from tests.pipeline.rpg.test_creature_attacks import _bite, _ref
-from tests.pipeline.rpg.test_creature_roster import CAPABILITY
+from tests.pipeline.rpg.test_creature_roster import CAPABILITY, grasp_stated
 from tests.pipeline.rpg.test_weapon_attacks import _attacker, _creature
 from tests.services.dnd5e_state.builders import real_index
 
@@ -378,6 +378,8 @@ def _part(creature: TurnCreature, wizard: TurnCharacter, entry: str) -> Any:
             "range": "within_normal_range",
             "hostiles_within_5_feet": (_ref(wizard),),
         }
+    if fact is not None:
+        facts = grasp_stated(creature, wizard, entry, facts)
     return _bite(creature, wizard, entry=entry, **facts).model_dump(
         mode="json", exclude_none=True
     )

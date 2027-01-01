@@ -50,7 +50,9 @@ from afterworlds.models.rpg import (
 )
 from afterworlds.pipeline.rpg import (
     attacks,
+    burning,
     champion,
+    channel_divinity,
     checks,
     contests,
     created_turns,
@@ -58,17 +60,34 @@ from afterworlds.pipeline.rpg import (
     creature_effects,
     creature_types,
     damage,
+    dodge,
+    don_doff,
     encounters,
+    everyday,
     familiars,
+    gear_use,
+    grapple_ops,
+    hazards,
+    hide,
+    item_grant,
     lifecycle,
+    light,
+    martial,
     mastery,
+    metabolism,
     open_maximum,
     orc,
     prose_holds,
+    purchase,
     rage,
+    recovery,
     rerolls,
     rest,
     rest_marks,
+    riders,
+    species_traits,
+    tactical,
+    thrown,
     troll_limbs,
 )
 from afterworlds.pipeline.rpg.capability import (
@@ -88,6 +107,12 @@ _Outcome = Literal[
 ]
 
 _EDGES = (Operation.BEGIN_TURN.value, Operation.END_TURN.value)
+#: Regaining Hit Points by a feature or an item (#231 M2 D4, :mod:`.recovery`).
+_RECOVERY = (
+    Operation.SECOND_WIND.value,
+    Operation.LAY_ON_HANDS.value,
+    Operation.HEALING_ITEM.value,
+)
 #: Encounter operations (issue #211 M2): the coordination's encounter state.
 _ENCOUNTER = (
     Operation.START_ENCOUNTER.value,
@@ -244,11 +269,14 @@ def _decline_subject(
 
 
 def _move_subject(
-    proposal: RollProposal, subjects: dict[tuple[str, str], TurnSubject]
-) -> TurnCreature:
+    proposal: RollProposal,
+    subjects: dict[tuple[str, str], TurnSubject],
+    character: TurnCharacter | None = None,
+) -> TurnCreature | TurnCharacter:
     """The creature a ``creature_move`` moves, read for this turn, with the
     operation certified under its binding (issue #211 M2b3c1). Its route is
-    the service's to plan on the map."""
+    the service's to plan on the map. #231 M2 (K-08): or the classed
+    companion its ``actor`` names, moving itself (*character*, or read)."""
     sel = proposal.creature_move
     if sel is None:
         raise AdjudicationRefusal(
@@ -268,6 +296,24 @@ def _move_subject(
             RefusalKind.INVALID_SELECTION,
             "creature_move names its mover and route only",
         )
+    actor = proposal.actor
+    if (
+        sel.mover.kind == "character"
+        and actor is not None
+        and (actor.kind, actor.subject_id) == ("character", sel.mover.subject_id)
+    ):
+        found = (
+            character
+            if character is not None and character.subject_id == actor.subject_id
+            else subjects.get(("character", str(actor.subject_id)))
+        )
+        if (
+            isinstance(found, TurnCharacter)
+            and found.zero_hit_point_treatment is not None
+            and found.index is not None
+        ):
+            certify(Operation.CREATURE_MOVE, found.index)
+            return found
     creature = subjects.get((sel.mover.kind, str(sel.mover.subject_id)))
     if sel.mover.kind != "creature" or not isinstance(creature, TurnCreature):
         raise AdjudicationRefusal(
@@ -469,8 +515,21 @@ def _initiative_stops(
     for ref in rollers:
         me = ref.kind == "character" and ref.subject_id == character.subject_id
         subject = character if me else subjects.get((ref.kind, str(ref.subject_id)))
-        waits = rage.regain_waits(character, hidden) if me else None
-        out += rest_marks.stopped(subject, "rolling_initiative", regain_waits=waits)
+        # #231 M2 (A-14): each character roller's regain waits on its own rest.
+        waits = (
+            rage.regain_waits(subject, hidden)
+            if isinstance(subject, TurnCharacter)
+            else None
+        )
+        # #231 M2: Uncanny Metabolism waits on the same settlement.
+        fed = (
+            metabolism.waits(subject, hidden)
+            if isinstance(subject, TurnCharacter)
+            else None
+        )
+        out += rest_marks.stopped(
+            subject, "rolling_initiative", regain_waits=waits, metabolism_waits=fed
+        )
     return tuple(out)
 
 
@@ -507,7 +566,8 @@ def _settle_first(proposal: RollProposal, character: TurnCharacter) -> None:
     rest) or a later one. The refusal is the GameMaster's and names no roll."""
     anchors = getattr(character.stored.state, "rest_anchors", None)
     episode = anchors.episode if anchors is not None else None
-    if episode is None or episode.regain_waits != "ask":
+    # #231 M2: Uncanny Metabolism's question waits the same way.
+    if episode is None or "ask" not in (episode.regain_waits, episode.metabolism_waits):
         return
     operation = proposal.operation or ""
     selection = proposal.encounter
@@ -534,10 +594,17 @@ def _persistent_rage(
     15d), recorded in the roll's provenance when it was due. A hidden roll
     asks nothing: the standing preference decides."""
     effects, record = rage.initiative_regain(character, dice, hidden)
-    if record is None:
+    # #231 M2: Uncanny Metabolism as the same roll is made (recovery lane).
+    used, metabolized = metabolism.on_initiative(character, dice, hidden)
+    found = {
+        k: v
+        for k, v in (("persistent_rage", record), ("uncanny_metabolism", metabolized))
+        if v is not None
+    }
+    if not found:
         return (), provenance
-    return effects, json.dumps(
-        {**json.loads(provenance), "persistent_rage": record}, sort_keys=True
+    return (*effects, *used), json.dumps(
+        {**json.loads(provenance), **found}, sort_keys=True
     )
 
 
@@ -562,6 +629,24 @@ _OPERATION_LABELS = {
     Operation.CREATURE_MOVE.value: "Moves",
     Operation.READY.value: "Readies an action",
     Operation.CLOSE_DOOR.value: "Shuts the door",
+    Operation.SECOND_WIND.value: "Second Wind",
+    Operation.LAY_ON_HANDS.value: "Lay on Hands",
+    Operation.HEALING_ITEM.value: "Healing",
+    Operation.ACTION_SURGE.value: "Action Surge",
+    Operation.ESCAPE_GRAPPLE.value: "Escapes a grapple",
+    Operation.RELEASE_GRAPPLE.value: "Releases a grapple",
+    Operation.HELP.value: "Helps",
+    Operation.DODGE.value: "Dodges",
+    Operation.DON_DOFF.value: "Armor",
+    Operation.ITEM_GRANT.value: "Gear received",
+    Operation.PURCHASE.value: "Purchase",
+    Operation.LIGHT_SOURCE.value: "Light",
+    Operation.THROWN_ITEM.value: "Thrown item",
+    Operation.BURNING.value: "Burning put out",
+    Operation.GEAR_USE.value: "Gear used",
+    Operation.HAZARD.value: "Hazard",
+    Operation.SPECIES_TRAIT.value: "Species trait",
+    Operation.BREATH_WEAPON.value: "Breath Weapon",
     # The GameMaster's award (pipeline/rpg/inspiration.py): no operation.
     "heroic_inspiration_award": "Heroic Inspiration",
 }
@@ -579,6 +664,8 @@ def public_label(record: ResolvedAdjudicationRecord) -> str:
     operation = provenance.get("operation", "")
     if operation in _OPERATION_LABELS:
         return _OPERATION_LABELS[operation]
+    if operation == Operation.CHANNEL_DIVINITY.value:
+        return channel_divinity.label(provenance)
     if operation == Operation.RAGE.value:
         mode = provenance.get("rage")
         if mode == "elapsed":
@@ -588,9 +675,11 @@ def public_label(record: ResolvedAdjudicationRecord) -> str:
         return "Rages" if mode == "enter" else "Keeps raging"
     if operation == Operation.REST.value:
         name = "Short Rest" if provenance.get("rest") == "short_rest" else "Long Rest"
-        if provenance.get("subject") is not None:
+        subject = provenance.get("subject")
+        if subject is not None:
             # Not the character's: the Writer must not narrate it resting.
-            name = f"A creature's {name}"
+            whose = "companion" if subject.get("companion") else "creature"
+            name = f"A {whose}'s {name}"
         suffix = {
             "start": " begins",
             "interrupt": " interrupted",
@@ -711,6 +800,35 @@ def own_damage(record: ResolvedAdjudicationRecord, actor: UUID | None) -> list[s
     return lines
 
 
+def _sees_in_gray(record: ResolvedAdjudicationRecord) -> bool:
+    """Whether a character (the hero or a companion) saw this attack's other
+    subject by Darkvision in Darkness (:mod:`.vision`'s ``sight`` record);
+    a creature's sight is never typed so never gray here."""
+    sight = json.loads(record.modifiers_json).get("sight") or {}
+    return any(
+        side.get("gray") and side.get("observer", {}).get("kind") == "character"
+        for side in sight.values()
+        if isinstance(side, dict)
+    )
+
+
+def _off_map_move(record: ResolvedAdjudicationRecord) -> str:
+    """#231 M2 AC3: a Fighter's half-Speed move taken off the map, told to
+    the Writer (a mapped one is the movement ledger's); else ``""``."""
+    from afterworlds.pipeline.rpg import athlete
+
+    found = athlete.taken(record)
+    if found is None:
+        return ""
+    feature, moved = found
+    if moved.get("result") != "moved" or not moved.get("off_map"):
+        return ""
+    return (
+        f". {feature.name}: they move up to {moved['up_to_ft']} feet without "
+        "provoking Opportunity Attacks"
+    )
+
+
 def _with_damage(
     summary: str, record: ResolvedAdjudicationRecord, actor: UUID | None
 ) -> str:
@@ -718,17 +836,26 @@ def _with_damage(
     return f"{summary.rstrip('.')}. {' '.join(lines)}" if lines else summary
 
 
-def initiative_line(record: ResolvedAdjudicationRecord) -> str | None:
+def initiative_line(
+    record: ResolvedAdjudicationRecord, actor: UUID | None = None
+) -> str | None:
     """A shown start or join's Initiative as the party saw it: each seen roll
     and, for a start, the acting order. Unseen combatants are left out
     entirely, and a creature is named only by the name it entered under. A
     join's order also holds earlier combatants whose seen or unseen standing
-    this record does not carry, so a join shows its own rolls only."""
+    this record does not carry, so a join shows its own rolls only.
+
+    Only the hero is "you"; a companion is told by the public name its start
+    recorded (#231 M2). A record from before that names none: a character
+    other than *actor* (the hero's sheet id) is "a companion"."""
     event = record.encounter_event
     if event is None or event.kind not in ("start", "join"):
         return None
     facts = json.loads(record.modifiers_json)
     names = {f"creature:{a['subject_id']}": a["name"] for a in facts["admitted"]}
+    names |= {
+        f"character:{c['subject_id']}": c["name"] for c in facts.get("companions", ())
+    }
     unseen = {
         f"{m['kind']}:{m['subject_id']}"
         for r in facts["rolls"]
@@ -741,9 +868,13 @@ def initiative_line(record: ResolvedAdjudicationRecord) -> str | None:
     }
 
     def who(ref: dict[str, str]) -> str:
+        key = f"{ref['kind']}:{ref['subject_id']}"
         if ref["kind"] == "character":
-            return "you"
-        return str(names.get(f"creature:{ref['subject_id']}", "another creature"))
+            if key in names:
+                return str(names[key])
+            mine = actor is None or ref["subject_id"] == str(actor)
+            return "you" if mine else "a companion"
+        return str(names.get(key, "another creature"))
 
     rolled = [
         f"{who(m)} {r['total']}"
@@ -828,6 +959,20 @@ class D20RulesSystemAdapter:
                 RefusalKind.INVALID_SELECTION,
                 f"{proposal.operation} is not a Reaction decision",
             )
+        if proposal.aid_item_id is not None and proposal.operation not in {
+            o.value for o in checks.CHECK_OPERATIONS
+        }:
+            # #231 M2 gear: named on a check only, never silently dropped.
+            raise AdjudicationRefusal(
+                RefusalKind.INVALID_SELECTION,
+                f"aid_item_id is named only on a check, not {proposal.operation}",
+            )
+        if (
+            grapple_ops.live(proposal, character.index)
+            or proposal.operation in grapple_ops.OPERATIONS
+        ):
+            grapple_ops.prepare(proposal, character, subjects or {})
+            return
         if proposal.operation == Operation.WEAPON_ATTACK.value:
             attacks.prepare(proposal, character, subjects or {}, coordination)
             return
@@ -860,6 +1005,12 @@ class D20RulesSystemAdapter:
                 troll_limbs.check_end(
                     (subjects or {}).values(), active.instance if active else 0
                 )
+            # #231 M2 martial: a repeated save's attested time, before any die.
+            riders.check_repeat_saves(
+                subject,
+                riders.attested(proposal),
+                "begin" if proposal.operation == Operation.BEGIN_TURN.value else "end",
+            )
             return
         if proposal.operation in _ENCOUNTER:
             self._prepare_encounter(proposal, character, subjects or {})
@@ -868,7 +1019,7 @@ class D20RulesSystemAdapter:
             _decline_subject(proposal, character, subjects or {})
             return
         if proposal.operation == Operation.CREATURE_MOVE.value:
-            _move_subject(proposal, subjects or {})
+            _move_subject(proposal, subjects or {}, character)
             return
         if proposal.operation == Operation.READY.value:
             _ready_selection(proposal, character, subjects or {})
@@ -882,8 +1033,67 @@ class D20RulesSystemAdapter:
         if proposal.operation == Operation.REST.value:
             rest.prepare(proposal, character, subjects or {})
             return
+        if proposal.operation in _RECOVERY:
+            recovery.prepare(proposal, character, subjects or {})
+            return
+        if proposal.operation == Operation.ACTION_SURGE.value:
+            martial.take_surge(proposal, character)  # pure: refuses before effects
+            return
+        if proposal.operation == Operation.SPECIES_TRAIT.value:  # #231 M2
+            species_traits.prepare(proposal, character, subjects or {})
+            return
+        if proposal.operation == Operation.BREATH_WEAPON.value:  # #231 M2
+            species_traits.prepare_breath(proposal, character, subjects or {})
+            return
+        if proposal.operation == Operation.CHANNEL_DIVINITY.value:  # #231 M2
+            channel_divinity.prepare(proposal, character, subjects or {})
+            return
+        if proposal.operation == Operation.HELP.value:  # #231 M2 everyday
+            everyday.take_help(proposal, character, subjects or {}, coordination)
+            return
+        if proposal.operation == Operation.DODGE.value:  # #231 M2 everyday
+            dodge.take(proposal, character, coordination)
+            return
+        if proposal.operation == Operation.HIDE.value:  # #231 M2 everyday
+            hide.prepare(proposal, character, subjects or {})
+            if proposal.hide is not None and proposal.hide.hider is None:
+                checks.prepare(proposal, character)
+            return
+        if proposal.operation == Operation.SEARCH.value and proposal.find:
+            hide.prepare_find(proposal, character, subjects or {})
+            return
+        if proposal.operation == Operation.DON_DOFF.value:  # #231 M2 gear
+            don_doff.take(proposal, character, coordination)
+            return
+        if proposal.operation == Operation.ITEM_GRANT.value:  # #231 M2 gear
+            item_grant.take(proposal, character, subjects or {})
+            return
+        if proposal.operation == Operation.PURCHASE.value:  # #231 M2 gear
+            purchase.take(proposal, character, subjects or {})
+            return
+        if proposal.operation == Operation.LIGHT_SOURCE.value:  # #231 M2 gear
+            light.take(proposal, character)
+            return
+        if proposal.operation == Operation.BURNING.value:  # #231 M2 gear
+            burning.take(proposal, character, subjects or {})
+            return
+        if proposal.operation == Operation.GEAR_USE.value:  # #231 M2 gear
+            gear_use.take(proposal, character, subjects or {})
+            return
+        if proposal.operation == Operation.HAZARD.value:  # #231 M2 gear
+            hazards.prepare(proposal, character, subjects or {}, coordination)
+            return
+        if proposal.operation == Operation.THROWN_ITEM.value:  # #231 M2 gear
+            if proposal.net_escape is not None:
+                thrown.prepare_escape(proposal, character, subjects or {})
+            else:
+                thrown.prepare(proposal, character, subjects or {})
+            return
         if proposal.operation == Operation.CREATURE_ATTACK.value:
-            creature_attacks.prepare(proposal, character, subjects or {}, coordination)
+            with species_traits.hit_route(proposal):  # #231 M2 Stone's Endurance
+                creature_attacks.prepare(
+                    proposal, character, subjects or {}, coordination
+                )
             return
         if proposal.operation == Operation.CREATURE_SAVE_EFFECT.value:
             creature_effects.prepare(proposal, character, subjects or {}, coordination)
@@ -921,10 +1131,25 @@ class D20RulesSystemAdapter:
         ends what it expires, whatever its death save or recharge rolls.
         *coordination* is the turn document as the operation will read it."""
         hidden = proposal.visibility is RollVisibility.HIDDEN
+        move = proposal.creature_move
+        if move is not None and move.focus_step and coordination is not None:
+            # #231 M2 party lane: a companion's paid Step of the Wind writes
+            # its Focus Point with the move (a Disengaged leg never lapses to
+            # an Opportunity Attack), so a later Focus spend sees it.
+            from afterworlds.pipeline.rpg import economy
+
+            stepper = SubjectReference(
+                kind="character", subject_id=character.subject_id
+            )
+            if economy.STEPPED in economy._used(coordination, stepper):
+                return ()
+            return (economy.step_for_focus(character),)
         if proposal.operation in _EDGES:
             expired = _expired(proposal, character, subjects, coordination)
             if proposal.operation != Operation.BEGIN_TURN.value:
-                return expired
+                # An attested timed end is certain; a repeated save is not.
+                ended = _edge_subject(proposal, character, subjects)
+                return (*expired, *riders.expiring(ended, riders.attested(proposal)))
             # Heroic Rally's regain is certain; Heroic Warrior's is a decision,
             # certain only on a hidden edge, where the standing preference
             # decides.
@@ -941,6 +1166,37 @@ class D20RulesSystemAdapter:
         if proposal.operation == Operation.INITIATIVE.value:
             me = SubjectRef(kind="character", subject_id=character.subject_id)
             return _initiative_stops((me,), character, subjects, hidden)
+        if proposal.operation == Operation.SPECIES_TRAIT.value:
+            # A trait started this Turn stands for a check after it.
+            return species_traits.take(
+                species_traits.prepare(proposal, character, subjects), coordination
+            )[0]
+        if proposal.operation == Operation.DODGE.value:
+            # A Dodge taken this Turn stands for an attack checked after it.
+            return dodge.take(proposal, character, coordination)[0]
+        if proposal.operation == Operation.CHANNEL_DIVINITY.value:
+            # A Divine Sense begun this Turn stands for a step after it.
+            return channel_divinity.take(
+                channel_divinity.prepare(proposal, character, subjects)
+            )[0]
+        if proposal.operation == Operation.WEAPON_ATTACK.value and not (
+            grapple_ops.live(proposal, character.index)
+        ):
+            # An attack roll (not a routed Grapple's or Shove's save) ends
+            # hiding whatever its dice: a later attack this Turn is unhidden.
+            # A Sacred Weapon it begins stands for the Turn's later attacks.
+            return (
+                *hide.end(character),
+                *channel_divinity.preview_imbue(proposal, character),
+            )
+        if (
+            proposal.operation == Operation.CREATURE_ATTACK.value
+            and proposal.creature_attack is not None
+        ):
+            # Likewise a hidden creature's attack roll ends its hiding.
+            by = proposal.creature_attack.attacker
+            attacker = subjects.get((by.kind, str(by.subject_id)))
+            return hide.end(attacker) if attacker is not None else ()
         if proposal.operation != Operation.RAGE.value:
             return ()
         effects, _ = rage.resolve(
@@ -957,15 +1213,21 @@ class D20RulesSystemAdapter:
         """Every condition *proposal* could apply, by subject, whatever its
         dice give: the preflight checks the turn's later operations with
         them present. Checks change no state."""
+        if grapple_ops.live(proposal, _character.index):
+            return grapple_ops.possible_conditions(proposal)
         if proposal.operation == Operation.WEAPON_ATTACK.value:
             return attacks.possible_conditions(proposal, subjects)
         if proposal.operation == Operation.CREATURE_ATTACK.value:
             return creature_attacks.possible_conditions(proposal, _character, subjects)
         if proposal.operation == Operation.CREATURE_SAVE_EFFECT.value:
             return creature_effects.possible_conditions(proposal, _character, subjects)
-        if proposal.operation in (Operation.STABILIZE.value, *_ATTESTATIONS):
+        if proposal.operation in (
+            Operation.STABILIZE.value,
+            *_ATTESTATIONS,
+            *_RECOVERY,
+        ):
             # Ending a knockout's or a regained creature's Unconscious leaves
-            # it Prone.
+            # it Prone (a recovery operation's target; its user is never at 0).
             ref = proposal.subject
             if ref is not None:
                 return {
@@ -1054,7 +1316,11 @@ class D20RulesSystemAdapter:
                 (r.kind, str(r.subject_id))
                 for r in proposal.creature_save_effect.targets
             }
-        if proposal.operation in (*_EDGES, *_LIFECYCLE) and proposal.subject:
+        if (
+            proposal.operation in (*_EDGES, *_LIFECYCLE, *_RECOVERY)
+            and proposal.subject
+        ):
+            # A recovery operation's target regains Hit Points (#231 M2 D4).
             ref = proposal.subject
             return {(ref.kind, str(ref.subject_id))}
         return set()
@@ -1191,7 +1457,22 @@ class D20RulesSystemAdapter:
         subjects: dict[tuple[str, str], TurnSubject],
     ) -> list[tuple[str, str]]:
         """The subjects *proposal* could force to save: Topple's target, a
-        creature hit effect's save target, a save effect's targets."""
+        creature hit effect's save target, a save effect's targets, and each
+        creature a Deflect Attacks redirect names (#231 M2)."""
+        forced = self._forced_savers(proposal, character, subjects)
+        stated = proposal.hit_defense
+        named = [
+            (r.kind, str(r.subject_id))
+            for r in (stated.redirect_within if stated is not None else ())
+        ]
+        return forced + [k for k in dict.fromkeys(named) if k not in forced]
+
+    def _forced_savers(
+        self,
+        proposal: RollProposal,
+        character: TurnCharacter,
+        subjects: dict[tuple[str, str], TurnSubject],
+    ) -> list[tuple[str, str]]:
         area = proposal.creature_save_effect
         if area is not None:
             return [(r.kind, str(r.subject_id)) for r in area.targets]
@@ -1417,6 +1698,197 @@ class D20RulesSystemAdapter:
                     )
                 ),
             )
+        if proposal.operation in (
+            Operation.HELP.value,
+            Operation.DODGE.value,
+            Operation.DON_DOFF.value,
+            Operation.ITEM_GRANT.value,
+            Operation.PURCHASE.value,
+            Operation.LIGHT_SOURCE.value,
+        ):
+            # #231 M2 everyday and gear: no die.
+            helped, provenance = (
+                everyday.take_help(proposal, character, subjects or {}, coordination)
+                if proposal.operation == Operation.HELP.value
+                else (
+                    dodge.take(proposal, character, coordination)
+                    if proposal.operation == Operation.DODGE.value
+                    else (
+                        don_doff.take(proposal, character, coordination)
+                        if proposal.operation == Operation.DON_DOFF.value
+                        else (
+                            purchase.take(proposal, character, subjects or {})
+                            if proposal.operation == Operation.PURCHASE.value
+                            else (
+                                light.take(proposal, character)
+                                if proposal.operation == Operation.LIGHT_SOURCE.value
+                                else item_grant.take(
+                                    proposal, character, subjects or {}
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="",
+                raw_rolls=(),
+                modifiers_json=provenance,
+                total=0,
+                outcome="undetermined",
+                sheet_effects=helped,
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+            )
+        if proposal.operation in (
+            Operation.BURNING.value,
+            Operation.GEAR_USE.value,
+        ):  # #231 M2 gear: no die
+            effects, provenance = (
+                burning.take(proposal, character, subjects or {})
+                if proposal.operation == Operation.BURNING.value
+                else gear_use.take(proposal, character, subjects or {})
+            )
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="",
+                raw_rolls=(),
+                modifiers_json=provenance,
+                total=0,
+                outcome="undetermined",
+                sheet_effects=effects,
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+            )
+        if proposal.operation == Operation.HAZARD.value:  # #231 M2 gear
+            effects, provenance = hazards.resolve(
+                hazards.prepare(proposal, character, subjects or {}, coordination),
+                dice_service,
+            )
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="",
+                raw_rolls=(),
+                modifiers_json=provenance,
+                total=0,
+                outcome="undetermined",
+                sheet_effects=effects,
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+            )
+        if (
+            proposal.operation == Operation.THROWN_ITEM.value
+            and proposal.net_escape is not None
+        ):  # #231 M2 gear: freeing a creature from a Net
+            effects, provenance, drawn, total = thrown.escape(
+                thrown.prepare_escape(proposal, character, subjects or {}),
+                dice_service,
+            )
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression=drawn.expression,
+                raw_rolls=tuple(drawn.raw_rolls),
+                modifiers_json=provenance,
+                total=total,
+                outcome=(
+                    "success"
+                    if json.loads(provenance)["net_escape"]["result"] == "freed"
+                    else "failure"
+                ),
+                sheet_effects=effects,
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+            )
+        if proposal.operation == Operation.THROWN_ITEM.value:  # #231 M2 gear
+            effects, provenance = thrown.throw(
+                thrown.prepare(proposal, character, subjects or {}), dice_service
+            )
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="",
+                raw_rolls=(),
+                modifiers_json=provenance,
+                total=0,
+                outcome="undetermined",
+                sheet_effects=effects,
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+            )
+        if proposal.operation in (
+            Operation.SPECIES_TRAIT.value,
+            Operation.BREATH_WEAPON.value,
+            Operation.CHANNEL_DIVINITY.value,
+        ):
+            effects, provenance = (
+                channel_divinity.take(
+                    channel_divinity.prepare(proposal, character, subjects or {})
+                )
+                if proposal.operation == Operation.CHANNEL_DIVINITY.value
+                else (
+                    species_traits.take(
+                        species_traits.prepare(proposal, character, subjects or {}),
+                        coordination,
+                        dice_service,
+                    )
+                    if proposal.operation == Operation.SPECIES_TRAIT.value
+                    else species_traits.breathe(
+                        species_traits.prepare_breath(
+                            proposal, character, subjects or {}
+                        ),
+                        dice_service,
+                    )
+                )
+            )
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="",
+                raw_rolls=(),
+                modifiers_json=provenance,
+                total=0,
+                outcome="undetermined",
+                sheet_effects=effects,
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+            )
+        if proposal.operation == Operation.ACTION_SURGE.value:
+            surged, provenance = martial.take_surge(proposal, character)
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="",
+                raw_rolls=(),
+                modifiers_json=provenance,
+                total=0,
+                outcome="undetermined",
+                sheet_effects=surged,
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+            )
+        if proposal.operation in _RECOVERY:
+            # Each die is its own described roll (its own step and audit row,
+            # as first aid's recovery die); the faces ride in the provenance.
+            effects, provenance, _ = recovery.resolve(
+                proposal, character, subjects or {}, dice_service
+            )
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression="",
+                raw_rolls=(),
+                modifiers_json=provenance,
+                total=0,
+                outcome="undetermined",
+                sheet_effects=effects,
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+            )
         if proposal.operation in (Operation.RAGE.value, Operation.REST.value):
             effects, provenance = (
                 rage.resolve(
@@ -1465,13 +1937,14 @@ class D20RulesSystemAdapter:
                 ),
             )
         if proposal.operation == Operation.CREATURE_ATTACK.value:
-            struck = creature_attacks.roll(
-                creature_attacks.prepare(
-                    proposal, character, subjects or {}, coordination
-                ),
-                dice_service,
-                coordination,
-            )
+            with species_traits.hit_route(proposal):  # #231 M2 Stone's Endurance
+                struck = creature_attacks.roll(
+                    creature_attacks.prepare(
+                        proposal, character, subjects or {}, coordination
+                    ),
+                    dice_service,
+                    coordination,
+                )
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,
                 visibility=proposal.visibility,
@@ -1485,7 +1958,11 @@ class D20RulesSystemAdapter:
                     if struck.critical
                     else "success" if struck.hit else "failure"
                 ),
-                sheet_effects=struck.effects,
+                # #231 M2 everyday: a hidden attacker's hiding ends after it.
+                sheet_effects=(
+                    *struck.effects,
+                    *hide.end(struck.prepared.attacker),
+                ),
                 source=source,
                 gm_cheating_at_roll=gm_cheating,
                 reaction=(
@@ -1497,6 +1974,8 @@ class D20RulesSystemAdapter:
                     if proposal.reaction_to is not None
                     else None
                 ),
+                # #231 M2: the target's defensive Reaction, where taken.
+                reactions_taken=struck.reactions_taken,
             )
         if proposal.operation == Operation.CONTEST.value:
             return contests.roll(
@@ -1545,6 +2024,8 @@ class D20RulesSystemAdapter:
             aid = lifecycle.roll_first_aid(
                 lifecycle.prepare_first_aid(proposal, character, subjects or {}),
                 dice_service,
+                character,
+                hidden=proposal.visibility is RollVisibility.HIDDEN,
             )
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,
@@ -1573,6 +2054,31 @@ class D20RulesSystemAdapter:
                 source=source,
                 gm_cheating_at_roll=gm_cheating,
             )
+        if (
+            grapple_ops.live(proposal, character.index)
+            or proposal.operation in grapple_ops.OPERATIONS
+        ):
+            routed = grapple_ops.resolve(
+                proposal, character, subjects or {}, dice_service
+            )
+            grapple_outcomes: dict[str, _Outcome] = {
+                "success": "success",
+                "failure": "failure",
+                "undetermined": "undetermined",
+            }
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression=routed.expression,
+                raw_rolls=routed.raw_rolls,
+                modifiers_json=routed.provenance_json,
+                total=routed.total,
+                dc=routed.dc,
+                outcome=grapple_outcomes[routed.outcome],
+                sheet_effects=routed.effects,
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+            )
         if proposal.operation == Operation.WEAPON_ATTACK.value:
             attack = attacks.roll(
                 attacks.prepare(proposal, character, subjects or {}, coordination),
@@ -1594,7 +2100,70 @@ class D20RulesSystemAdapter:
                 total=attack.total,
                 dc=attack.prepared.target_ac,
                 outcome=attack_outcomes[attack.outcome],
-                sheet_effects=attack.effects,
+                # #231 M2 everyday: hiding ends immediately after the roll.
+                sheet_effects=(*attack.effects, *hide.end(character)),
+                source=source,
+                gm_cheating_at_roll=gm_cheating,
+                # Uses the roll took after its die (Sneak Attack, #231 M2);
+                # the service adds the ones it priced before any die.
+                turn_uses=attack.turn_uses,
+                # #231 M2: a character target's defensive Reaction, where taken.
+                reactions_taken=attack.reactions_taken,
+            )
+        if proposal.operation == Operation.HIDE.value:  # #231 M2 everyday
+            hide.prepare(proposal, character, subjects or {})
+            if proposal.stop_hiding is not None:
+                # The GameMaster's attested ending: no die.
+                return ResolvedAdjudicationRecord(
+                    check_label=proposal.check_label,
+                    visibility=proposal.visibility,
+                    expression="",
+                    raw_rolls=(),
+                    modifiers_json=json.dumps(
+                        {"operation": "hide", "stop_hiding": proposal.stop_hiding},
+                        sort_keys=True,
+                    ),
+                    # No die: the established no-die record (as an edge's).
+                    total=0,
+                    outcome="undetermined",
+                    sheet_effects=hide.end(character),
+                    source=source,
+                    gm_cheating_at_roll=gm_cheating,
+                )
+            if proposal.hide is not None and proposal.hide.hider is not None:
+                # A creature's hide: its printed check, always hidden.
+                drawn, hid_total, hid_dc, hid_outcome, hid_effects, hid_by = (
+                    hide.creature_hide(
+                        proposal, character, subjects or {}, dice_service
+                    )
+                )
+                return ResolvedAdjudicationRecord(
+                    check_label=proposal.check_label,
+                    visibility=proposal.visibility,
+                    expression=drawn.expression,
+                    raw_rolls=tuple(drawn.raw_rolls),
+                    modifiers_json=json.dumps(hid_by, sort_keys=True),
+                    total=hid_total,
+                    dc=hid_dc,
+                    outcome=hid_outcome,
+                    sheet_effects=hid_effects,
+                    source="hidden",
+                    gm_cheating_at_roll=gm_cheating,
+                )
+        if proposal.operation == Operation.SEARCH.value and proposal.find:
+            drawn, found_total, found_outcome, found_effects, found_by = hide.find(
+                proposal, character, subjects or {}, dice_service
+            )
+            return ResolvedAdjudicationRecord(
+                check_label=proposal.check_label,
+                visibility=proposal.visibility,
+                expression=drawn.expression,
+                raw_rolls=tuple(drawn.raw_rolls),
+                modifiers_json=json.dumps(found_by, sort_keys=True),
+                total=found_total,
+                dc=None,
+                outcome=found_outcome,
+                sheet_effects=found_effects,
                 source=source,
                 gm_cheating_at_roll=gm_cheating,
             )
@@ -1605,6 +2174,13 @@ class D20RulesSystemAdapter:
             # A hidden check could not offer its ability choice unrevealed: the
             # player's standing preference decides it (#231 Owner ruling).
             offer=proposal.visibility is not RollVisibility.HIDDEN,
+        )
+        # #231 M2 Tactical Mind: a failed check may spend Second Wind.
+        rolled, tactical_spent = tactical.after(
+            rolled,
+            character,
+            dice_service,
+            hidden=proposal.visibility is RollVisibility.HIDDEN,
         )
         outcomes: dict[str, _Outcome] = {
             "success": "success",
@@ -1639,7 +2215,23 @@ class D20RulesSystemAdapter:
             total=rolled.total,
             dc=rolled.prepared.dc,
             outcome=outcome,
-            sheet_effects=rolled_initiative,
+            sheet_effects=(
+                *rolled_initiative,
+                *tactical_spent,
+                *everyday.spend_check_help(
+                    character.subject_id, rolled.prepared.help_used
+                ),
+                *(
+                    hide.resolved(
+                        character,
+                        outcome,
+                        rolled.total,
+                        proposal.visibility is RollVisibility.HIDDEN,
+                    )
+                    if proposal.operation == Operation.HIDE.value
+                    else ()
+                ),
+            ),
             source=("hidden" if proposal.visibility is RollVisibility.HIDDEN else "ai"),
             gm_cheating_at_roll=gm_cheating,
         )
@@ -1692,17 +2284,51 @@ class D20RulesSystemAdapter:
         )
         prepared = self._prepare_encounter(proposal, character, subjects)
         if prepared is not None:
-            rolled = encounters.roll_start(prepared, dice_service, coordination)
-            rollers = tuple(r for g in prepared.groups for r in g.members)
-            # The one character an encounter admits is the acting character.
             hidden = source == "hidden"
+            rolled = encounters.roll_start(
+                prepared, dice_service, coordination, hidden=hidden
+            )
+            rollers = tuple(r for g in prepared.groups for r in g.members)
             regained, provenance = (
                 _persistent_rage(
                     character, dice_service, rolled.provenance_json(), hidden
                 )
-                if any(r.kind == "character" for r in rollers)
+                if any(
+                    r.kind == "character" and r.subject_id == character.subject_id
+                    for r in rollers
+                )
                 else ((), rolled.provenance_json())
             )
+            # #231 M2 (A-14): each companion roller's Persistent Rage is its
+            # own, asked of the GameMaster (A-41), recorded under its id.
+            theirs: dict[str, object] = {}
+            fed: dict[str, object] = {}
+            for ref in rollers:
+                other = (subjects or {}).get((ref.kind, str(ref.subject_id)))
+                if ref.kind != "character" or ref.subject_id == character.subject_id:
+                    continue
+                assert isinstance(other, TurnCharacter)
+                effects, record = rage.initiative_regain(other, dice_service, hidden)
+                regained = (*regained, *effects)
+                if record is not None:
+                    theirs[str(ref.subject_id)] = record
+                # #231 M2: its Uncanny Metabolism, the GameMaster's (A-41).
+                used, metabolized = metabolism.on_initiative(
+                    other, dice_service, hidden
+                )
+                regained = (*regained, *used)
+                if metabolized is not None:
+                    fed[str(ref.subject_id)] = metabolized
+            if theirs:
+                provenance = json.dumps(
+                    {**json.loads(provenance), "companion_persistent_rage": theirs},
+                    sort_keys=True,
+                )
+            if fed:
+                provenance = json.dumps(
+                    {**json.loads(provenance), "companion_uncanny_metabolism": fed},
+                    sort_keys=True,
+                )
             return ResolvedAdjudicationRecord(
                 check_label=proposal.check_label,
                 visibility=proposal.visibility,
@@ -1786,6 +2412,16 @@ class D20RulesSystemAdapter:
                 proposal.riding,
             )
         expired = _expired(proposal, character, subjects, coordination)
+        if kind == "end" and coordination is not None and coordination.active:
+            # #231 M2 gear: lit Oil with rounds left burns on past this edge.
+            expired = (
+                *expired,
+                *hazards.burn_on(
+                    expired,
+                    (character, *subjects.values()),
+                    coordination.active.instance,
+                ),
+            )
         recharges: list[dict[str, object]] = []
         regeneration: dict[str, object] | None = None
         if kind == "begin" and isinstance(subject, TurnCreature):
@@ -1795,7 +2431,18 @@ class D20RulesSystemAdapter:
             subject = with_effects(subject, list(regenerated))
             recharged, recharges = creature_effects.recharge(subject, dice_service)
             expired = (*expired, *regenerated, *recharged)
+        burned: dict[str, object] | None = None
+        # A death save is for a turn *started* at 0 Hit Points: Burning that
+        # drops the subject now doesn't add one this turn.
+        started_dying = kind == "begin" and lifecycle.dying(subject)
+        if kind == "begin":
+            # #231 M2 gear: Burning's typed damage recurs at the start of the
+            # burning subject's turn, before any death save sees the result.
+            scorched, burned = burning.at_turn_start(subject, dice_service)
+            subject = with_effects(subject, scorched)
+            expired = (*expired, *scorched)
         severed: list[troll_limbs.Severed] = []
+        repeated: list[dict[str, object]] = []
         if kind == "end":
             # Loathsome Limbs, on every holder read: any turn's end can sever.
             active = coordination.active if coordination is not None else None
@@ -1803,11 +2450,19 @@ class D20RulesSystemAdapter:
                 subjects.values(), active.instance if active is not None else 0
             )
             expired = (*expired, *(e for s in severed for e in s.effects))
+            # #231 M2 martial: a save its condition repeats at the end of each
+            # of its turns (Cunning Strike's Poison), rolled here by code.
+            timed = riders.attested(proposal)
+            riders.check_repeat_saves(subject, timed, "end")
+            cleared, repeated = riders.repeat_saves(subject, dice_service, timed)
+            expired = (*expired, *cleared)
         limbs: dict[str, object] = (
             {"loathsome_limbs": [s.record for s in severed]} if severed else {}
         )
+        if kind == "end" and repeated:
+            limbs["repeat_saves"] = repeated
         created = tuple(s.created for s in severed)
-        dying = kind == "begin" and lifecycle.dying(subject)
+        dying = started_dying and lifecycle.dying(subject)
         # The death save is checked before the player is asked anything.
         death = lifecycle.prepare(subject) if dying else None
         # Heroic Rally, then Heroic Warrior's offer (CRD Issue 15d C24).
@@ -1849,6 +2504,7 @@ class D20RulesSystemAdapter:
             before: dict[str, object] = {
                 **({"recharge": recharges} if recharges else {}),
                 **({"regeneration": regeneration} if regeneration else {}),
+                **({"burning": burned} if burned else {}),
                 **({"steed": steed} if steed else {}),
                 **champion_record,
             }
@@ -1881,6 +2537,7 @@ class D20RulesSystemAdapter:
                     "subject": proposal.subject.model_dump(mode="json"),
                     "recharge": recharges,
                     **({"regeneration": regeneration} if regeneration else {}),
+                    **({"burning": burned} if burned else {}),
                     **({"steed": steed} if steed else {}),
                     **champion_record,
                     **limbs,
@@ -1927,8 +2584,9 @@ class D20RulesSystemAdapter:
                 check_label=label,
                 visibility=record.visibility,
                 player_facing_summary=_with_damage(
-                    initiative_line(record) or label, record, actor
-                ),
+                    initiative_line(record, actor) or label, record, actor
+                )
+                + _off_map_move(record),
                 total=None,
                 dc=None,
                 outcome=None,
@@ -1946,11 +2604,19 @@ class D20RulesSystemAdapter:
             summary_parts.append(f"vs DC {dc}")
         if record.outcome not in (None, "undetermined"):
             summary_parts.append(f"— {record.outcome.replace('_', ' ')}")
+        summary = _with_damage(", ".join(summary_parts), record, actor)
+        if _sees_in_gray(record):
+            # #231 M2 everyday: Darkvision in Darkness (rules-glossary.md:662).
+            summary += (
+                ". In the Darkness whoever sees by Darkvision sees only shades "
+                "of gray: describe no color they could tell apart"
+            )
+        summary += _off_map_move(record)
 
         return WriterAdjudicationView(
             check_label=label,
             visibility=record.visibility,
-            player_facing_summary=_with_damage(", ".join(summary_parts), record, actor),
+            player_facing_summary=summary,
             total=record.total,
             dc=dc,
             outcome=record.outcome,

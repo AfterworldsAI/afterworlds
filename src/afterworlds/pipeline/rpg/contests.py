@@ -36,6 +36,7 @@ Grapple, Shove) keep their own operations.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
 from uuid import UUID, uuid5
@@ -53,6 +54,7 @@ from afterworlds.ingestion.mechanical.representation import (
 )
 from afterworlds.models.enums import RollPurpose, RollVisibility
 from afterworlds.models.rpg import (
+    ConditionSourceSight,
     ContestLinkage,
     ContestParticipant,
     ContestParticipantResult,
@@ -60,6 +62,7 @@ from afterworlds.models.rpg import (
     ContestSelection,
     ResolvedAdjudicationRecord,
     RollProposal,
+    SheetEffect,
     SubjectRef,
     WriterAdjudicationView,
 )
@@ -120,6 +123,8 @@ class PreparedParticipant:
     certificate: Certificate
     roll_hidden: bool
     templates: dict[str, str] = field(default_factory=dict)
+    #: #231 M2: a character's Help (ability-check option) this check uses.
+    help_used: str | None = None
 
     @property
     def expression(self) -> str:
@@ -162,7 +167,7 @@ def _member[E: (AbilityScore, Skill)](vocabulary: type[E], value: str) -> E:
 def _subject(
     ref: SubjectRef,
     actor: TurnCharacter,
-    subjects: dict[tuple[str, str], TurnSubject],
+    subjects: Mapping[tuple[str, str], TurnSubject],
 ) -> TurnSubject:
     if ref.kind == "character" and ref.subject_id == actor.subject_id:
         return actor
@@ -180,6 +185,7 @@ def _creature(
     skill: Skill | None,
     certificate: Certificate,
     participant: ContestParticipant,
+    source_sight: Sequence[ConditionSourceSight] = (),
 ) -> PreparedParticipant:
     """A creature's check from its printed abilities and C9 Skills entry."""
     index = creature.index
@@ -265,6 +271,7 @@ def _creature(
         index,
         ability,
         skill,
+        source_sight=source_sight,
     )
     if exhausted:
         modifier += exhausted
@@ -287,22 +294,30 @@ def _creature(
 def _participant(
     participant: ContestParticipant,
     actor: TurnCharacter,
-    subjects: dict[tuple[str, str], TurnSubject],
+    subjects: Mapping[tuple[str, str], TurnSubject],
+    operation: Operation = Operation.CONTEST,
+    source_sight: Sequence[ConditionSourceSight] = (),
 ) -> PreparedParticipant:
+    """One subject's check (a contest's, or #231 M2 a grapple escape's,
+    certified under *operation*); *source_sight*: the proposal's."""
     subject = _subject(participant.subject, actor, subjects)
     assert subject.index is not None
-    certificate = certify(Operation.CONTEST, subject.index)
+    certificate = certify(operation, subject.index)
     ability = _member(AbilityScore, participant.ability)
     skill = _member(Skill, participant.skill) if participant.skill else None
     if isinstance(subject, TurnCreature):
-        return _creature(subject, ability, skill, certificate, participant)
+        return _creature(
+            subject, ability, skill, certificate, participant, source_sight
+        )
     if skill is not None and SKILL_ABILITY[skill] is not ability:
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
             f"{skill.value} is governed by {SKILL_ABILITY[skill].value}, not "
             f"{ability.value}",
         )
-    check = checks.contest_check(subject, ability, skill, certificate)
+    check = checks.contest_check(
+        subject, ability, skill, certificate, operation, source_sight
+    )
     return PreparedParticipant(
         ref=participant.subject,
         subject=subject,
@@ -315,7 +330,15 @@ def _participant(
         certificate=certificate,
         roll_hidden=participant.roll_hidden,
         templates=check.authorities,
+        help_used=check.help_used,
     )
+
+
+def spend_help(part: PreparedParticipant) -> tuple[SheetEffect, ...]:
+    """#231 M2: the Help a character participant's check used, spent by it."""
+    from afterworlds.pipeline.rpg.everyday import spend_check_help
+
+    return spend_check_help(part.ref.subject_id, part.help_used)
 
 
 def prepare(
@@ -363,10 +386,43 @@ def prepare(
             "the acting character's own check in a contest is not hidden from "
             "them; hide the counterpart's roll instead",
         )
+    from dataclasses import replace
+
+    from afterworlds.pipeline.rpg import vision
+
+    sight = proposal.perception_sight
+    if (
+        sel.initiator.skill == sel.resister.skill == Skill.PERCEPTION.value
+        and sight is not None
+        and sight.light is not None
+    ):
+        # One perception_sight is one observer's view; two seekers' differ.
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "both participants make Wisdom (Perception) checks by sight, and "
+            "one perception_sight describes one observer's view; narrate it "
+            "or state a null light (neither by sight)",
+        )
+
+    def looked(part: PreparedParticipant) -> PreparedParticipant:
+        # #231 M2 everyday: a Perception participant's sight (Lightly Obscured).
+        if part.skill is not Skill.PERCEPTION:
+            return part
+        unlit = vision.perception_sources(part.subject, proposal.perception_sight)
+        return replace(part, disadvantage_sources=(*part.disadvantage_sources, *unlit))
+
     return PreparedContest(
         selection=sel,
-        initiator=_participant(sel.initiator, actor, subjects),
-        resister=_participant(sel.resister, actor, subjects),
+        initiator=looked(
+            _participant(
+                sel.initiator, actor, subjects, source_sight=proposal.source_sight
+            )
+        ),
+        resister=looked(
+            _participant(
+                sel.resister, actor, subjects, source_sight=proposal.source_sight
+            )
+        ),
         actor=side,
         certificate=certificate,
     )
@@ -535,7 +591,7 @@ def roll(
         total=total,
         dc=None,
         outcome="undetermined",
-        sheet_effects=(),
+        sheet_effects=(*spend_help(contest.initiator), *spend_help(contest.resister)),
         source="hidden" if proposal.visibility is RollVisibility.HIDDEN else "ai",
         gm_cheating_at_roll=gm_cheating,
         contest_resolution=resolution,

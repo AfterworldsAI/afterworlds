@@ -75,6 +75,21 @@ Drift and boundaries are stated explicitly below.
 - CRD Issue 15d adds one optional state family, `hit_point_gains` (how each recorded level's Hit Points were gained), and one failure code, `missing_authority`. No migration: the state is a JSON document and an absent value loads as before.
 - `validate_character`, readiness and the character families are unchanged, so no existing sheet stops playing. Hit Point legality is judged above the 2b service (`services/rpg_sheet.py`, `rpg_setup`); see `issue-15d-srd-playability.md`, "Sheet legality: Hit Point maximum".
 
+### Standing feature options (CRD Issue 15d, #231 M2)
+
+- **Deviation (F7, Architecture Notes).** An `OptionChoice` was admitted only from its source component's own `options`. A component that states none may now type one schema 40 `feature_option_selection` whose `options` name sibling components of the same record (Hunter's Prey: `colossus_slayer`, `horde_breaker`). Readiness then admits exactly those keys (`validation.feature_option_keys`), exactly one selected, in one `ChoiceRecord` at that component. A component with its own `options` is judged as before; the fact is not consulted.
+- Fails closed: no such fact (C27), two facts, a repeated key, the component's own key or a key that is not a sibling admits nothing; a source without a component, or on a sibling, admits nothing; two records at the component, or two selections, are `inconsistent`. Nothing is hardcoded.
+- Recorded at gain and by repair (`pipeline/rpg/feature_options.py`; offered with the subclass pick and as the sheet's `option_choices`), replaced only by a qualifying rest (`rest._prey_swap`).
+- Held only for a gained feature (`validation._unearned_options`). The gain is judged by the same predicate the offer uses (`martial.class_level`). A record for a feature the sheet has not gained, or one on a creature, is `inconsistent`.
+- **Repeat saves and attested time on a condition (deviation, F7).**
+  - `ConditionInstance.repeat_save` is an optional `RepeatSave(ability, dc)`. It is written by a rider whose typed `save_rider` sets `repeat_save_at_end_of_target_turns`; today that is Cunning Strike's Poison.
+  - `ConditionInstance.elapsed_seconds` is the optional game time since the condition was applied, as last attested. Poison writes `0` with its timed `ends`.
+  - M2 round-6 task instruction, 30 Dec 2026 (not an Owner receipt): "Owner GM time means GM states elapsed and code enforces duration, like Rage."
+  - The GameMaster attests the total on the poisoned subject's `end_turn` (`attestation`). Code checks it before any die (`riders.check_repeat_saves`): one timed instance, the subject's own, never moving back.
+  - At the recorded timed end the instance ends and no save is rolled. Below it, the total is recorded on the instance and the save is rolled by code; a success clears that instance (`riders.repeat_saves`, from `adapter._resolve_edge`).
+  - Clears go by `instance_id` only, so another Poisoned instance stays.
+  - A timed instance is never saved for without its attested time. A Poison and its target's `end_turn` in the same Turn refuse (`riders.poison_then_edge`).
+
 ### Authority and bindings
 
 - **Same-release oracle succession.**
@@ -184,6 +199,7 @@ Drift and boundaries are stated explicitly below.
   - Mounts are creature instances of the accepted Animals templates.
   - Poisons are the members of the accepted Poison catalogue. No other gameplay tool is an item.
 - **No production creation or request route.** The typed services are the only entry points for creating characters and creatures, requesting shared changes and adoption. There is no HTTP route or UI for any of them, which is out of scope. CRD Issue 15d adds one production caller: combat entry creates a creature instance through `create_creature` in the delivered Turn's transaction, under an id the Turn fixed (`issue-15d-srd-playability.md`, Combat entry).
+  - *Proposed, pending Owner merge (CRD Issue 15d M2, amendment M-3):* CRD Issue 15d M2 (`bind_companion`, OD-M2-1) calls `create_character` and `create_item` for a classed companion, in the GameMaster's delivered Turn. The registration (`rpg_companion_events`, append-only) and the companion's zero-Hit-Point treatment are product state beside the document, not fields of it. Many character documents per story were already allowed; a companion is one more, read through the subject loader like any other.
   - `request_change` only holds a change. It activates when a caller invokes `activate`, or during a later turn's post-event processing in an affected story.
 - **Test seam.** The 2b service suite runs on a bounded published projection that has no item records.
   - Tests that need SRD items seed the binding-keyed authority cache with the committed SRD's records. Production code still resolves, requires and looks up the exact binding.

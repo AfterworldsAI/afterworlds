@@ -423,13 +423,19 @@ class RpgSheetAdvancementORM(Base):
         sa.UniqueConstraint(
             "story_id", "sequence", name="uq_rpg_sheet_advancements_sequence"
         ),
-        sa.UniqueConstraint("turn_id", name="uq_rpg_sheet_advancements_turn"),
+        # #231 M2 (migration 0063): one of each kind per sheet per Turn, so a
+        # Turn credits the hero and each classed companion once.
+        sa.UniqueConstraint(
+            "turn_id", "sheet_id", "kind", name="uq_rpg_sheet_advancements_turn"
+        ),
         sa.CheckConstraint(
             "kind IN ('awarded', 'pending', 'advanced')",
             name="ck_rpg_sheet_advancements_kind",
         ),
         sa.CheckConstraint(
-            "(kind = 'awarded') = (turn_id IS NOT NULL)",
+            "(kind = 'awarded' AND turn_id IS NOT NULL)"
+            " OR (kind = 'pending' AND turn_id IS NULL)"
+            " OR kind = 'advanced'",
             name="ck_rpg_sheet_advancements_turn",
         ),
     )
@@ -446,6 +452,44 @@ class RpgSheetAdvancementORM(Base):
     kind: Mapped[str] = mapped_column(sa.String(8), nullable=False)
     sheet_revision: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     turn_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
+    payload: Mapped[dict[str, Any]] = mapped_column(sa.JSON, nullable=False)
+    recorded_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+
+
+class RpgCompanionEventORM(Base):
+    """Append-only: a classed companion's registration (CRD Issue 15d, #231
+    M2, OD-M2-1; migration ``0062``). ``bound`` is written by the delivered
+    Turn in which the GameMaster bound the companion; its ``payload`` holds
+    its party label and the GameMaster's recorded zero-Hit-Point treatment
+    (``character`` or ``monster``, no default). ``released`` is written by
+    the Turn that ended the registration; the sheet and its history stay.
+    The open set is the sheets whose latest event is ``bound``. Product
+    state beside the 2b document, never a field of it."""
+
+    __tablename__ = "rpg_companion_events"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "story_id", "sequence", name="uq_rpg_companion_events_sequence"
+        ),
+        sa.UniqueConstraint(
+            "turn_id", "sheet_id", name="uq_rpg_companion_events_turn_sheet"
+        ),
+        sa.CheckConstraint(
+            "kind IN ('bound', 'released')", name="ck_rpg_companion_events_kind"
+        ),
+    )
+
+    event_id: Mapped[str] = mapped_column(sa.String(36), primary_key=True)
+    story_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("stories.story_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    sheet_id: Mapped[str] = mapped_column(sa.String(36), nullable=False)
+    sequence: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(sa.String(8), nullable=False)
+    turn_id: Mapped[str] = mapped_column(sa.String(36), nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(sa.JSON, nullable=False)
     recorded_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
 

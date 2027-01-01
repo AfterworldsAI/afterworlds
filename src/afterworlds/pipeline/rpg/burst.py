@@ -159,7 +159,14 @@ def rollers(
     contest, and each combatant rolling Initiative as an encounter starts or
     is joined (not one its creating effect places)."""
     out = set(savers)
-    if proposal.operation in _SHEET_CHECKS:
+    # #231 M2 everyday: a find's check is its seeker's, a creature hide's the
+    # creature's; a passive find rolls nothing.
+    if proposal.find is not None:
+        if not proposal.find.passive:
+            out.add((proposal.find.seeker.kind, str(proposal.find.seeker.subject_id)))
+    elif proposal.hide is not None and proposal.hide.hider is not None:
+        out.add((proposal.hide.hider.kind, str(proposal.hide.hider.subject_id)))
+    elif proposal.operation in _SHEET_CHECKS:
         out.add(("character", str(sheet.subject_id)))
     contest = proposal.contest
     if contest is not None:

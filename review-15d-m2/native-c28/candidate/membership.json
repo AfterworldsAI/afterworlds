@@ -1,0 +1,4386 @@
+{
+ "inputs": {
+  "c28-source.json": "663e5d0ea7044c5556687be4438f0d18ab11e25333338fe76e345d65a098f4b0",
+  "supplement.json": "e28efb5b86b9e47622a674af8fe656a0910c324497a651c90faf874a4836565b",
+  "added_obligations.json": "5ff0c975ac0e78d412f2a859f1bcf17fde565abf47f09bc951099d7702c77b34",
+  "source_corrections.json": "c40392bb7924fe5c1a91bee085c6948341b82a0ef7b87215f28a694c2cc10fd6",
+  "srd-5-2-1-corpus-8781d4e0-a3b-c27.json": "919da727a285b704fd216b4f9b7795d7364a26fb6f370e1c7ab3ca89628f392b",
+  "c28.json": "8f67d58055e9d4119354b9978670e032549647ca0159316f2eb0b1fff91872f7",
+  "dispositions.json": "493fa32a219d41619d686290d3532237a16ab1ceafcfe3be1305111eca064d14"
+ },
+ "clauses": 418,
+ "components": 262,
+ "counts": {
+  "typed": 316,
+  "partial": 1,
+  "existing": 23,
+  "runtime_only": 16,
+  "out": 62,
+  "open": 0
+ },
+ "rows": [
+  {
+   "component": "character_creation.starting_at_higher_levels/starting_equipment",
+   "file": "character-creation.md",
+   "line": 847,
+   "clause": "The GM decides whether your character starts with more than the standard equipment for a level 1 character, possibly even one or more magic items.",
+   "origins": [
+    "added"
+   ],
+   "status": "runtime_only",
+   "why": "GameMaster discretion (character-creation.md:847-849; Codex 30 Dec, codex-source-check item 7): extra equipment or magic items at a higher start, and what is available to buy, are the GameMaster's call. The Starting Equipment at Higher Levels table is a guide, never a fixed entitlement; the standard package is judged and GM grants are recorded separately with source and recipient (gear lane)"
+  },
+  {
+   "component": "character_creation.starting_at_higher_levels/starting_equipment",
+   "file": "character-creation.md",
+   "line": 847,
+   "clause": "The Starting Equipment at Higher Levels table is a guide for the GM.",
+   "origins": [
+    "added"
+   ],
+   "status": "runtime_only",
+   "why": "GameMaster discretion (character-creation.md:847-849; Codex 30 Dec, codex-source-check item 7): extra equipment or magic items at a higher start, and what is available to buy, are the GameMaster's call. The Starting Equipment at Higher Levels table is a guide, never a fixed entitlement; the standard package is judged and GM grants are recorded separately with source and recipient (gear lane)"
+  },
+  {
+   "component": "character_creation.starting_at_higher_levels/starting_equipment",
+   "file": "character-creation.md",
+   "line": 849,
+   "clause": "Also, check with your GM about what equipment is available for you to buy with your starting money.",
+   "origins": [
+    "added"
+   ],
+   "status": "runtime_only",
+   "why": "GameMaster discretion (character-creation.md:847-849; Codex 30 Dec, codex-source-check item 7): extra equipment or magic items at a higher start, and what is available to buy, are the GameMaster's call. The Starting Equipment at Higher Levels table is a guide, never a fixed entitlement; the standard package is judged and GM grants are recorded separately with source and recipient (gear lane)"
+  },
+  {
+   "component": "character_creation.starting_at_higher_levels/starting_equipment",
+   "file": "character-creation.md",
+   "line": 849,
+   "clause": "For example, the firearms described in \"Equipment\" are too expensive for level 1 characters, but they might be available for purchase if your GM allows them.",
+   "origins": [
+    "added"
+   ],
+   "status": "runtime_only",
+   "why": "GameMaster discretion (character-creation.md:847-849; Codex 30 Dec, codex-source-check item 7): extra equipment or magic items at a higher start, and what is available to buy, are the GameMaster's call. The Starting Equipment at Higher Levels table is a guide, never a fixed entitlement; the standard package is judged and GM grants are recorded separately with source and recipient (gear lane)"
+  },
+  {
+   "component": "character_origins.acolyte/equipment",
+   "file": "character-origins.md",
+   "line": 39,
+   "clause": "(A) Calligrapher's Supplies, Book (prayers), Holy Symbol, Parchment (10 sheets), Robe, 8 GP; or (B) 50 GP",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.criminal/equipment",
+   "file": "character-origins.md",
+   "line": 47,
+   "clause": "(A) 2 Daggers, Thieves' Tools, Crowbar, 2 Pouches, Traveler's Clothes, 16 GP; or (B) 50 GP",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.dragonborn/breath_weapon",
+   "file": "character-origins.md",
+   "line": 152,
+   "clause": "Each creature in that area must make a Dexterity saving throw (DC 8 plus your Constitution modifier and Proficiency Bonus).",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.dragonborn/breath_weapon",
+   "file": "character-origins.md",
+   "line": 152,
+   "clause": "On a failed save, a creature takes 1d10 damage of the type determined by your Draconic Ancestry trait. On a successful save, a creature takes half as much damage.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.dragonborn/breath_weapon",
+   "file": "character-origins.md",
+   "line": 152,
+   "clause": "This damage increases by 1d10 when you reach character levels 5 (2d10), 11 (3d10), and 17 (4d10).",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.dragonborn/breath_weapon",
+   "file": "character-origins.md",
+   "line": 152,
+   "clause": "When you take the Attack action on your turn, you can replace one of your attacks with an exhalation of magical energy in either a 15-foot Cone or a 30-foot Line that is 5 feet wide (choose the shape each time).",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.dragonborn/breath_weapon",
+   "file": "character-origins.md",
+   "line": 154,
+   "clause": "You can use this Breath Weapon a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.dragonborn/darkvision",
+   "file": "character-origins.md",
+   "line": 158,
+   "clause": "You have Darkvision with a range of 60 feet.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.dragonborn/draconic_ancestry",
+   "file": "character-origins.md",
+   "line": 105,
+   "clause": "Choose the kind of dragon from the Draconic Ancestors table.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed",
+   "table": [
+    "**Draconic Ancestors**"
+   ]
+  },
+  {
+   "component": "character_origins.dragonborn/draconic_ancestry",
+   "file": "character-origins.md",
+   "line": 105,
+   "clause": "Your choice affects your Breath Weapon and Damage Resistance traits as well as your appearance.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed",
+   "table": [
+    "**Draconic Ancestors**"
+   ],
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "character_origins.dragonborn/draconic_flight",
+   "file": "character-origins.md",
+   "line": 160,
+   "clause": "Once you use this trait, you can't use it again until you finish a Long Rest.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.dragonborn/draconic_flight",
+   "file": "character-origins.md",
+   "line": 160,
+   "clause": "When you reach character level 5, you can channel draconic magic to give yourself temporary flight.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.dragonborn/size",
+   "file": "character-origins.md",
+   "line": 100,
+   "clause": "Medium (about 5–7 feet tall)",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "character_origins.dwarf/darkvision",
+   "file": "character-origins.md",
+   "line": 170,
+   "clause": "You have Darkvision with a range of 120 feet.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.dwarf/size",
+   "file": "character-origins.md",
+   "line": 165,
+   "clause": "Medium (about 4–5 feet tall)",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "character_origins.dwarf/stonecunning",
+   "file": "character-origins.md",
+   "line": 176,
+   "clause": "As a Bonus Action, you gain Tremorsense with a range of 60 feet for 10 minutes.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.dwarf/stonecunning",
+   "file": "character-origins.md",
+   "line": 176,
+   "clause": "You must be on a stone surface or touching a stone surface to use this Tremorsense.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.dwarf/stonecunning",
+   "file": "character-origins.md",
+   "line": 178,
+   "clause": "You can use this Bonus Action a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.elf/darkvision",
+   "file": "character-origins.md",
+   "line": 188,
+   "clause": "You have Darkvision with a range of 60 feet.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.elf/fey_ancestry",
+   "file": "character-origins.md",
+   "line": 229,
+   "clause": "You have Advantage on saving throws you make to avoid or end the Charmed condition.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.elf/size",
+   "file": "character-origins.md",
+   "line": 183,
+   "clause": "Medium (about 5–6 feet tall)",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "character_origins.gnome/darkvision",
+   "file": "character-origins.md",
+   "line": 243,
+   "clause": "You have Darkvision with a range of 60 feet.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.gnome/gnomish_cunning",
+   "file": "character-origins.md",
+   "line": 245,
+   "clause": "You have Advantage on Intelligence, Wisdom, and Charisma saving throws.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.gnome/size",
+   "file": "character-origins.md",
+   "line": 238,
+   "clause": "Small (about 3–4 feet tall)",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "character_origins.goliath/giant_ancestry",
+   "file": "character-origins.md",
+   "line": 261,
+   "clause": "you can use the chosen benefit a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest:",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "character_origins.goliath/giant_ancestry",
+   "file": "character-origins.md",
+   "line": 263,
+   "clause": "As a Bonus Action, you magically teleport up to 30 feet to an unoccupied space you can see.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.goliath/giant_ancestry",
+   "file": "character-origins.md",
+   "line": 265,
+   "clause": "When you hit a target with an attack roll and deal damage to it, you can also deal 1d10 Fire damage to that target.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.goliath/giant_ancestry",
+   "file": "character-origins.md",
+   "line": 267,
+   "clause": "When you hit a target with an attack roll and deal damage to it, you can also deal 1d6 Cold damage to that target and reduce its Speed by 10 feet until the start of your next turn.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.goliath/giant_ancestry",
+   "file": "character-origins.md",
+   "line": 269,
+   "clause": "When you hit a Large or smaller creature with an attack roll and deal damage to it, you can give that target the Prone condition.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.goliath/giant_ancestry",
+   "file": "character-origins.md",
+   "line": 271,
+   "clause": "When you take damage, you can take a Reaction to roll 1d12. Add your Constitution modifier to the number rolled and reduce the damage by that total.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.goliath/giant_ancestry",
+   "file": "character-origins.md",
+   "line": 273,
+   "clause": "When you take damage from a creature within 60 feet of you, you can take a Reaction to deal 1d8 Thunder damage to that creature.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.goliath/large_form",
+   "file": "character-origins.md",
+   "line": 275,
+   "clause": "Once you use this trait, you can't use it again until you finish a Long Rest.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.goliath/large_form",
+   "file": "character-origins.md",
+   "line": 275,
+   "clause": "Starting at character level 5, you can change your size to Large as a Bonus Action if you're in a big enough space.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.goliath/powerful_build",
+   "file": "character-origins.md",
+   "line": 277,
+   "clause": "You also count as one size larger when determining your carrying capacity.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.goliath/powerful_build",
+   "file": "character-origins.md",
+   "line": 277,
+   "clause": "You have Advantage on any ability check you make to end the Grappled condition.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.goliath/size",
+   "file": "character-origins.md",
+   "line": 256,
+   "clause": "Medium (about 7–8 feet tall)",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "character_origins.halfling/brave",
+   "file": "character-origins.md",
+   "line": 287,
+   "clause": "You have Advantage on saving throws you make to avoid or end the Frightened condition.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.halfling/halfling_nimbleness",
+   "file": "character-origins.md",
+   "line": 289,
+   "clause": "You can move through the space of any creature that is a size larger than you, but you can't stop in the same space.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.halfling/naturally_stealthy",
+   "file": "character-origins.md",
+   "line": 293,
+   "clause": "You can take the Hide action even when you are obscured only by a creature that is at least one size larger than you.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.halfling/size",
+   "file": "character-origins.md",
+   "line": 282,
+   "clause": "Small (about 2–3 feet tall)",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "character_origins.human/size",
+   "file": "character-origins.md",
+   "line": 298,
+   "clause": "Medium (about 4–7 feet tall) or Small (about 2–4 feet tall), chosen when you select this species",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "character_origins.orc/adrenaline_rush",
+   "file": "character-origins.md",
+   "line": 317,
+   "clause": "When you do so, you gain a number of Temporary Hit Points equal to your Proficiency Bonus.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.orc/adrenaline_rush",
+   "file": "character-origins.md",
+   "line": 317,
+   "clause": "You can take the Dash action as a Bonus Action.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.orc/adrenaline_rush",
+   "file": "character-origins.md",
+   "line": 319,
+   "clause": "You can use this trait a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Short or Long Rest.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.orc/darkvision",
+   "file": "character-origins.md",
+   "line": 321,
+   "clause": "You have Darkvision with a range of 120 feet.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.orc/size",
+   "file": "character-origins.md",
+   "line": 312,
+   "clause": "Medium (about 6–7 feet tall)",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "character_origins.sage/equipment",
+   "file": "character-origins.md",
+   "line": 55,
+   "clause": "(A) Quarterstaff, Calligrapher's Supplies, Book (history), Parchment (8 sheets), Robe, 8 GP; or (B) 50 GP",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.soldier/equipment",
+   "file": "character-origins.md",
+   "line": 63,
+   "clause": "(A) Spear, Shortbow, 20 Arrows, Gaming Set (same as above), Healer's Kit, Quiver, Traveler's Clothes, 14 GP; or (B) 50 GP",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.tiefling/darkvision",
+   "file": "character-origins.md",
+   "line": 333,
+   "clause": "You have Darkvision with a range of 60 feet.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "character_origins.tiefling/size",
+   "file": "character-origins.md",
+   "line": 328,
+   "clause": "Medium (about 4–7 feet tall) or Small (about 3–4 feet tall), chosen when you select this species",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "classes.barbarian/core_traits",
+   "file": "classes.md",
+   "line": 35,
+   "clause": "(A) Greataxe, 4 Handaxes, Explorer's Pack, and 15 GP; or (B) 75 GP",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.barbarian.extra_attack/extra_attack",
+   "file": "classes.md",
+   "line": 292,
+   "clause": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.barbarian.path_of_the_berserker.frenzy/frenzy",
+   "file": "classes.md",
+   "line": 357,
+   "clause": "If you use Reckless Attack while your Rage is active, you deal extra damage to the first target you hit on your turn with a Strength-based attack.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.barbarian.path_of_the_berserker.frenzy/frenzy",
+   "file": "classes.md",
+   "line": 357,
+   "clause": "The damage has the same type as the weapon or Unarmed Strike used for the attack.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.barbarian.path_of_the_berserker.frenzy/frenzy",
+   "file": "classes.md",
+   "line": 357,
+   "clause": "To determine the extra damage, roll a number of d6s equal to your Rage Damage bonus, and add them together.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.barbarian.reckless_attack/reckless_attack",
+   "file": "classes.md",
+   "line": 274,
+   "clause": "Doing so gives you Advantage on attack rolls using Strength until the start of your next turn, but attack rolls against you have Advantage during that time.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.barbarian.reckless_attack/reckless_attack",
+   "file": "classes.md",
+   "line": 274,
+   "clause": "When you make your first attack roll on your turn, you can decide to attack recklessly.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.fighter/core_traits",
+   "file": "classes.md",
+   "line": 4536,
+   "clause": "(A) Chain Mail, Greatsword, Flail, 8 Javelins, Dungeoneer's Pack, and 4 GP; (B) Studded Leather Armor, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, Dungeoneer's Pack, and 11 GP; or (C) 155 GP",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.fighter.action_surge/action_surge",
+   "file": "classes.md",
+   "line": 4735,
+   "clause": "On your turn, you can take one additional action, except the Magic action.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.fighter.action_surge/action_surge",
+   "file": "classes.md",
+   "line": 4737,
+   "clause": "Once you use this feature, you can't do so again until you finish a Short or Long Rest.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.fighter.champion.improved_critical/improved_critical",
+   "file": "classes.md",
+   "line": 4793,
+   "clause": "Your attack rolls with weapons and Unarmed Strikes can score a Critical Hit on a roll of 19 or 20 on the d20.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.fighter.champion.remarkable_athlete/remarkable_athlete",
+   "file": "classes.md",
+   "line": 4799,
+   "clause": "In addition, immediately after you score a Critical Hit, you can move up to half your Speed without provoking Opportunity Attacks.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.fighter.extra_attack/extra_attack",
+   "file": "classes.md",
+   "line": 4753,
+   "clause": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.fighter.second_wind/second_wind",
+   "file": "classes.md",
+   "line": 4721,
+   "clause": "As a Bonus Action, you can use it to regain Hit Points equal to 1d10 plus your Fighter level.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.fighter.second_wind/second_wind",
+   "file": "classes.md",
+   "line": 4723,
+   "clause": "You regain one expended use when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.fighter.tactical_mind/tactical_mind",
+   "file": "classes.md",
+   "line": 4741,
+   "clause": "If the check still fails, this use of Second Wind isn't expended.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.fighter.tactical_mind/tactical_mind",
+   "file": "classes.md",
+   "line": 4741,
+   "clause": "Rather than regaining Hit Points, you roll 1d10 and add the number rolled to the ability check, potentially turning it into a success.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.fighter.tactical_mind/tactical_mind",
+   "file": "classes.md",
+   "line": 4741,
+   "clause": "When you fail an ability check, you can expend a use of your Second Wind to push yourself toward success.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.fighter.tactical_shift/tactical_shift",
+   "file": "classes.md",
+   "line": 4757,
+   "clause": "Whenever you activate your Second Wind with a Bonus Action, you can move up to half your Speed without provoking Opportunity Attacks.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk/core_traits",
+   "file": "classes.md",
+   "line": 4857,
+   "clause": "(A) Spear, 5 Daggers, Artisan's Tools or Musical Instrument chosen for the tool proficiency above, Explorer's Pack, and 11 GP; or (B) 50 GP",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.deflect_attacks/deflect_attacks",
+   "file": "classes.md",
+   "line": 5103,
+   "clause": "The reduction equals 1d10 plus your Dexterity modifier and Monk level.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.deflect_attacks/deflect_attacks",
+   "file": "classes.md",
+   "line": 5103,
+   "clause": "When an attack roll hits you and its damage includes Bludgeoning, Piercing, or Slashing damage, you can take a Reaction to reduce the attack's total damage against you.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.deflect_attacks/deflect_attacks",
+   "file": "classes.md",
+   "line": 5105,
+   "clause": "If you do so, choose a creature you can see within 5 feet of yourself if the attack was a melee attack or a creature you can see within 60 feet of yourself that isn't behind Total Cover if the attack was a ranged attack.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.deflect_attacks/deflect_attacks",
+   "file": "classes.md",
+   "line": 5105,
+   "clause": "If you reduce the damage to 0, you can expend 1 Focus Point to redirect some of the attack's force.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.deflect_attacks/deflect_attacks",
+   "file": "classes.md",
+   "line": 5105,
+   "clause": "That creature must succeed on a Dexterity saving throw or take damage equal to two rolls of your Martial Arts die plus your Dexterity modifier.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.deflect_attacks/deflect_attacks",
+   "file": "classes.md",
+   "line": 5105,
+   "clause": "The damage is the same type dealt by the attack.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.extra_attack/extra_attack",
+   "file": "classes.md",
+   "line": 5121,
+   "clause": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.martial_arts/bonus_unarmed_strike",
+   "file": "classes.md",
+   "line": 5064,
+   "clause": "You can make an Unarmed Strike as a Bonus Action.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.martial_arts/dexterous_attacks",
+   "file": "classes.md",
+   "line": 5068,
+   "clause": "In addition, when you use the Grapple or Shove option of your Unarmed Strike, you can use your Dexterity modifier instead of your Strength modifier to determine the save DC.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.martial_arts/dexterous_attacks",
+   "file": "classes.md",
+   "line": 5068,
+   "clause": "You can use your Dexterity modifier instead of your Strength modifier for the attack and damage rolls of your Unarmed Strikes and Monk weapons.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.martial_arts/martial_arts",
+   "file": "classes.md",
+   "line": 5059,
+   "clause": "Simple Melee weapons",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.martial_arts/martial_arts",
+   "file": "classes.md",
+   "line": 5060,
+   "clause": "Martial Melee weapons that have the Light property",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.martial_arts/martial_arts",
+   "file": "classes.md",
+   "line": 5062,
+   "clause": "You gain the following benefits while you are unarmed or wielding only Monk weapons and you aren't wearing armor or wielding a Shield.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.martial_arts/martial_arts_die",
+   "file": "classes.md",
+   "line": 5066,
+   "clause": "This die changes as you gain Monk levels, as shown in the Martial Arts column of the Monk Features table.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.martial_arts/martial_arts_die",
+   "file": "classes.md",
+   "line": 5066,
+   "clause": "You can roll 1d6 in place of the normal damage of your Unarmed Strike or Monk weapons.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.monks_focus/flurry_of_blows",
+   "file": "classes.md",
+   "line": 5084,
+   "clause": "You can expend 1 Focus Point to make two Unarmed Strikes as a Bonus Action.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "classes.monk.monks_focus/monks_focus",
+   "file": "classes.md",
+   "line": 5080,
+   "clause": "When you expend a Focus Point, it is unavailable until you finish a Short or Long Rest, at the end of which you regain all your expended points.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.monks_focus/monks_focus",
+   "file": "classes.md",
+   "line": 5082,
+   "clause": "The save DC equals 8 plus your Wisdom modifier and Proficiency Bonus.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.monks_focus/patient_defense",
+   "file": "classes.md",
+   "line": 5086,
+   "clause": "You can take the Disengage action as a Bonus Action.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.monks_focus/patient_defense",
+   "file": "classes.md",
+   "line": 5087,
+   "clause": "expend 1 Focus Point to take both the Disengage and the Dodge actions as a Bonus Action.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.monks_focus/step_of_the_wind",
+   "file": "classes.md",
+   "line": 5089,
+   "clause": "Alternatively, you can expend 1 Focus Point to take both the Disengage and Dash actions as a Bonus Action, and your jump distance is doubled for the turn.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.monks_focus/step_of_the_wind",
+   "file": "classes.md",
+   "line": 5089,
+   "clause": "You can take the Dash action as a Bonus Action.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.stunning_strike/stunning_strike",
+   "file": "classes.md",
+   "line": 5125,
+   "clause": "On a failed save, the target has the Stunned condition until the start of your next turn.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.stunning_strike/stunning_strike",
+   "file": "classes.md",
+   "line": 5125,
+   "clause": "On a successful save, the target's Speed is halved until the start of your next turn, and the next attack roll made against the target before then has Advantage.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.stunning_strike/stunning_strike",
+   "file": "classes.md",
+   "line": 5125,
+   "clause": "Once per turn when you hit a creature with a Monk weapon or an Unarmed Strike, you can expend 1 Focus Point to attempt a stunning strike.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.stunning_strike/stunning_strike",
+   "file": "classes.md",
+   "line": 5125,
+   "clause": "The target must make a Constitution saving throw.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.uncanny_metabolism/uncanny_metabolism",
+   "file": "classes.md",
+   "line": 5097,
+   "clause": "When you do so, roll your Martial Arts die, and regain a number of Hit Points equal to your Monk level plus the number rolled.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.uncanny_metabolism/uncanny_metabolism",
+   "file": "classes.md",
+   "line": 5097,
+   "clause": "When you roll Initiative, you can regain all expended Focus Points.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.uncanny_metabolism/uncanny_metabolism",
+   "file": "classes.md",
+   "line": 5099,
+   "clause": "Once you use this feature, you can't use it again until you finish a Long Rest.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.warrior_of_the_open_hand.open_hand_technique/addle",
+   "file": "classes.md",
+   "line": 5193,
+   "clause": "The target can't make Opportunity Attacks until the start of its next turn.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.warrior_of_the_open_hand.open_hand_technique/open_hand_technique",
+   "file": "classes.md",
+   "line": 5191,
+   "clause": "Whenever you hit a creature with an attack granted by your Flurry of Blows, you can impose one of the following effects on that target.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.warrior_of_the_open_hand.open_hand_technique/push",
+   "file": "classes.md",
+   "line": 5195,
+   "clause": "The target must succeed on a Strength saving throw or be pushed up to 15 feet away from you.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.monk.warrior_of_the_open_hand.open_hand_technique/topple",
+   "file": "classes.md",
+   "line": 5197,
+   "clause": "The target must succeed on a Dexterity saving throw or have the Prone condition.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.paladin/core_traits",
+   "file": "classes.md",
+   "line": 5247,
+   "clause": "(A) Chain Mail, Shield, Longsword, 6 Javelins, Holy Symbol, Priest's Pack, and 9 GP; or (B) 150 GP",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.paladin.channel_divinity/channel_divinity",
+   "file": "classes.md",
+   "line": 5590,
+   "clause": "You regain one of its expended uses when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.paladin.channel_divinity/channel_divinity",
+   "file": "classes.md",
+   "line": 5599,
+   "clause": "If a Channel Divinity effect requires a saving throw, the DC equals the spell save DC from this class's Spellcasting feature.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.paladin.channel_divinity/divine_sense",
+   "file": "classes.md",
+   "line": 5601,
+   "clause": "As a Bonus Action, you can open your awareness to detect Celestials, Fiends, and Undead. For the next 10 minutes or until you have the Incapacitated condition, you know the location of any creature of those types within 60 feet of yourself, and you know its creature type.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "classes.paladin.extra_attack/extra_attack",
+   "file": "classes.md",
+   "line": 5613,
+   "clause": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.paladin.lay_on_hands/lay_on_hands",
+   "file": "classes.md",
+   "line": 5546,
+   "clause": "With that pool, you can restore a total number of Hit Points equal to five times your Paladin level.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.paladin.lay_on_hands/lay_on_hands",
+   "file": "classes.md",
+   "line": 5546,
+   "clause": "You have a pool of healing power that replenishes when you finish a Long Rest.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.paladin.lay_on_hands/lay_on_hands",
+   "file": "classes.md",
+   "line": 5548,
+   "clause": "As a Bonus Action, you can touch a creature (which could be yourself) and draw power from the pool of healing to restore a number of Hit Points to that creature, up to the maximum amount remaining in the pool.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.paladin.lay_on_hands/lay_on_hands",
+   "file": "classes.md",
+   "line": 5550,
+   "clause": "You can also expend 5 Hit Points from the pool of healing power to remove the Poisoned condition from the creature; those points don't also restore Hit Points to the creature.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.paladin.oath_of_devotion.sacred_weapon/sacred_weapon",
+   "file": "classes.md",
+   "line": 5970,
+   "clause": "For 10 minutes or until you use this feature again, you add your Charisma modifier to attack rolls you make with that weapon (minimum bonus of +1), and each time you hit with it, you cause it to deal its normal damage type or Radiant damage.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.paladin.oath_of_devotion.sacred_weapon/sacred_weapon",
+   "file": "classes.md",
+   "line": 5970,
+   "clause": "When you take the Attack action, you can expend one use of your Channel Divinity to imbue one Melee weapon that you are holding with positive energy.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.paladin.oath_of_devotion.sacred_weapon/sacred_weapon",
+   "file": "classes.md",
+   "line": 5972,
+   "clause": "The weapon also emits Bright Light in a 20-foot radius and Dim Light 20 feet beyond that.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.paladin.oath_of_devotion.sacred_weapon/sacred_weapon",
+   "file": "classes.md",
+   "line": 5974,
+   "clause": "You can end this effect early (no action required). This effect also ends if you aren't carrying the weapon.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "classes.paladin.spellcasting/prepared_spells_of_level_1",
+   "file": "classes.md",
+   "line": 5558,
+   "clause": "To start, choose two level 1 Paladin spells.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "out",
+   "why": "Paladin prepared spells: preparation entitlement is separated to M3 (governing instruction, 30 Dec). Prepared-spell counts, replacement and always-prepared exclusions belong to a spellcasting shape outside the martial-party core."
+  },
+  {
+   "component": "classes.paladin.spellcasting/prepared_spells_of_level_1",
+   "file": "classes.md",
+   "line": 5560,
+   "clause": "The chosen spells must be of a level for which you have spell slots.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "out",
+   "why": "Paladin prepared spells: preparation entitlement is separated to M3 (governing instruction, 30 Dec). Prepared-spell counts, replacement and always-prepared exclusions belong to a spellcasting shape outside the martial-party core."
+  },
+  {
+   "component": "classes.paladin.spellcasting/prepared_spells_of_level_1",
+   "file": "classes.md",
+   "line": 5560,
+   "clause": "Whenever that number increases, choose additional Paladin spells until the number of spells on your list matches the number in the Paladin Features table.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "out",
+   "why": "Paladin prepared spells: preparation entitlement is separated to M3 (governing instruction, 30 Dec). Prepared-spell counts, replacement and always-prepared exclusions belong to a spellcasting shape outside the martial-party core."
+  },
+  {
+   "component": "classes.paladin.spellcasting/prepared_spells_of_level_1",
+   "file": "classes.md",
+   "line": 5562,
+   "clause": "If another Paladin feature gives you spells that you always have prepared, those spells don't count against the number of spells you can prepare with this feature, but those spells otherwise count as Paladin spells for you.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "out",
+   "why": "Paladin prepared spells: preparation entitlement is separated to M3 (governing instruction, 30 Dec). Prepared-spell counts, replacement and always-prepared exclusions belong to a spellcasting shape outside the martial-party core."
+  },
+  {
+   "component": "classes.ranger/core_traits",
+   "file": "classes.md",
+   "line": 6026,
+   "clause": "(A) Studded Leather Armor, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, Druidic Focus (sprig of mistletoe), Explorer's Pack, and 7 GP; or (B) 150 GP",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.ranger.deft_explorer/languages",
+   "file": "classes.md",
+   "line": 6358,
+   "clause": "You know two languages of your choice from the language tables in \"Character Creation.\"",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.ranger.extra_attack/extra_attack",
+   "file": "classes.md",
+   "line": 6376,
+   "clause": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.ranger.hunter.hunters_prey/colossus_slayer",
+   "file": "classes.md",
+   "line": 6746,
+   "clause": "When you hit a creature with a weapon, the weapon deals an extra 1d8 damage to the target if it's missing any of its Hit Points.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.ranger.hunter.hunters_prey/colossus_slayer",
+   "file": "classes.md",
+   "line": 6746,
+   "clause": "You can deal this extra damage only once per turn.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.ranger.hunter.hunters_prey/horde_breaker",
+   "file": "classes.md",
+   "line": 6748,
+   "clause": "Once on each of your turns when you make an attack with a weapon, you can make another attack with the same weapon against a different creature that is within 5 feet of the original target, that is within the weapon's range, and that you haven't attacked this turn.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.ranger.hunter.hunters_prey/hunters_prey",
+   "file": "classes.md",
+   "line": 6744,
+   "clause": "Whenever you finish a Short or Long Rest, you can replace the chosen option with the other one.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.ranger.hunter.hunters_prey/hunters_prey",
+   "file": "classes.md",
+   "line": 6744,
+   "clause": "You gain one of the following feature options of your choice.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.ranger.spellcasting/prepared_spells_of_level_1",
+   "file": "classes.md",
+   "line": 6327,
+   "clause": "To start, choose two level 1 Ranger spells.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "out",
+   "why": "Ranger prepared spells: preparation entitlement is separated to M3 (governing instruction, 30 Dec). Prepared-spell counts, replacement and always-prepared exclusions belong to a spellcasting shape outside the martial-party core."
+  },
+  {
+   "component": "classes.ranger.spellcasting/prepared_spells_of_level_1",
+   "file": "classes.md",
+   "line": 6329,
+   "clause": "The chosen spells must be of a level for which you have spell slots.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "out",
+   "why": "Ranger prepared spells: preparation entitlement is separated to M3 (governing instruction, 30 Dec). Prepared-spell counts, replacement and always-prepared exclusions belong to a spellcasting shape outside the martial-party core."
+  },
+  {
+   "component": "classes.ranger.spellcasting/prepared_spells_of_level_1",
+   "file": "classes.md",
+   "line": 6329,
+   "clause": "Whenever that number increases, choose additional Ranger spells until the number of spells on your list matches the number in the Ranger Features table.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "out",
+   "why": "Ranger prepared spells: preparation entitlement is separated to M3 (governing instruction, 30 Dec). Prepared-spell counts, replacement and always-prepared exclusions belong to a spellcasting shape outside the martial-party core."
+  },
+  {
+   "component": "classes.ranger.spellcasting/prepared_spells_of_level_1",
+   "file": "classes.md",
+   "line": 6331,
+   "clause": "If another Ranger feature gives you spells that you always have prepared, those spells don't count against the number of spells you can prepare with this feature, but those spells otherwise count as Ranger spells for you.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "out",
+   "why": "Ranger prepared spells: preparation entitlement is separated to M3 (governing instruction, 30 Dec). Prepared-spell counts, replacement and always-prepared exclusions belong to a spellcasting shape outside the martial-party core."
+  },
+  {
+   "component": "classes.rogue/core_traits",
+   "file": "classes.md",
+   "line": 6802,
+   "clause": "(A) Leather Armor, 2 Daggers, Shortsword, Shortbow, 20 Arrows, Quiver, Thieves' Tools, Burglar's Pack, and 8 GP; or (B) 100 GP",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.cunning_action/cunning_action",
+   "file": "classes.md",
+   "line": 6982,
+   "clause": "On your turn, you can take one of the following actions as a Bonus Action: Dash, Disengage, or Hide.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.cunning_strike/cunning_strike",
+   "file": "classes.md",
+   "line": 6998,
+   "clause": "Each effect has a die cost, which is the number of Sneak Attack damage dice you must forgo to add the effect.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.cunning_strike/cunning_strike",
+   "file": "classes.md",
+   "line": 6998,
+   "clause": "When you deal Sneak Attack damage, you can add one of the following Cunning Strike effects.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.cunning_strike/cunning_strike",
+   "file": "classes.md",
+   "line": 6998,
+   "clause": "You remove the die before rolling, and the effect occurs immediately after the attack's damage is dealt.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.cunning_strike/cunning_strike",
+   "file": "classes.md",
+   "line": 7000,
+   "clause": "If a Cunning Strike effect requires a saving throw, the DC equals 8 plus your Dexterity modifier and Proficiency Bonus.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.cunning_strike/poison_cost_1d6",
+   "file": "classes.md",
+   "line": 7002,
+   "clause": "At the end of each of its turns, the Poisoned target repeats the save, ending the effect on itself on a success.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.cunning_strike/poison_cost_1d6",
+   "file": "classes.md",
+   "line": 7002,
+   "clause": "On a failed save, the target has the Poisoned condition for 1 minute.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.cunning_strike/poison_cost_1d6",
+   "file": "classes.md",
+   "line": 7002,
+   "clause": "You add a toxin to your strike, forcing the target to make a Constitution saving throw.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.cunning_strike/poison_cost_1d6",
+   "file": "classes.md",
+   "line": 7004,
+   "clause": "To use this effect, you must have a Poisoner's Kit on your person.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.cunning_strike/trip_cost_1d6",
+   "file": "classes.md",
+   "line": 7006,
+   "clause": "If the target is Large or smaller, it must succeed on a Dexterity saving throw or have the Prone condition.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.cunning_strike/withdraw_cost_1d6",
+   "file": "classes.md",
+   "line": 7008,
+   "clause": "Immediately after the attack, you move up to half your Speed without provoking Opportunity Attacks.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.sneak_attack/sneak_attack",
+   "file": "classes.md",
+   "line": 6966,
+   "clause": "Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack roll if you have Advantage on the roll and the attack uses a Finesse or a Ranged weapon.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.sneak_attack/sneak_attack",
+   "file": "classes.md",
+   "line": 6966,
+   "clause": "The extra damage's type is the same as the weapon's type.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.sneak_attack/sneak_attack",
+   "file": "classes.md",
+   "line": 6968,
+   "clause": "The extra damage increases as you gain Rogue levels, as shown in the Sneak Attack column of the Rogue Features table.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.sneak_attack/sneak_attack",
+   "file": "classes.md",
+   "line": 6968,
+   "clause": "You don't need Advantage on the attack roll if at least one of your allies is within 5 feet of the target, the ally doesn't have the Incapacitated condition, and you don't have Disadvantage on the attack roll.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.steady_aim/steady_aim",
+   "file": "classes.md",
+   "line": 6990,
+   "clause": "As a Bonus Action, you give yourself Advantage on your next attack roll on the current turn.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.steady_aim/steady_aim",
+   "file": "classes.md",
+   "line": 6990,
+   "clause": "You can use this feature only if you haven't moved during this turn, and after you use it, your Speed is 0 until the end of the current turn.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.thief.fast_hands/fast_hands",
+   "file": "classes.md",
+   "line": 7062,
+   "clause": "As a Bonus Action, you can do one of the following.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.thief.fast_hands/sleight_of_hand",
+   "file": "classes.md",
+   "line": 7064,
+   "clause": "Make a Dexterity (Sleight of Hand) check to pick a lock or disarm a trap with Thieves' Tools or to pick a pocket.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.thief.fast_hands/use_an_object",
+   "file": "classes.md",
+   "line": 7066,
+   "clause": "Take the Utilize action, or take the Magic action to use a magic item that requires that action.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "partial",
+   "why": "typed: Utilize as a Bonus Action (bonus_action_grant). Untyped, tracked for M4 (magic items; Codex 30 Dec, codex-source-check item 6): the Magic action only to use a magic item that requires it. It must not become a generic Bonus Action Magic action: granting glossary.magic would also grant casting a spell. Until M4 a consumer refuses it by name",
+   "blocker": "typed: Utilize as a Bonus Action (bonus_action_grant). Untyped, tracked for M4 (magic items; Codex 30 Dec, codex-source-check item 6): the Magic action only to use a magic item that requires it. It must not become a generic Bonus Action Magic action: granting glossary.magic would also grant casting a spell. Until M4 a consumer refuses it by name"
+  },
+  {
+   "component": "classes.rogue.thief.second_story_work/jumper",
+   "file": "classes.md",
+   "line": 7074,
+   "clause": "You can determine your jump distance using your Dexterity rather than your Strength.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.thieves_cant/thieves_cant",
+   "file": "classes.md",
+   "line": 6972,
+   "clause": "You know Thieves' Cant and one other language of your choice, which you choose from the language tables in \"Character Creation.\"",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.rogue.uncanny_dodge/uncanny_dodge",
+   "file": "classes.md",
+   "line": 7012,
+   "clause": "When an attacker that you can see hits you with an attack roll, you can take a Reaction to halve the attack's damage against you (round down).",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/adventuring_gear_table",
+   "file": "equipment.md",
+   "line": 766,
+   "clause": "The Adventuring Gear table in this section includes gear that adventurers often find useful.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/ammunition",
+   "file": "equipment.md",
+   "line": 778,
+   "clause": "A weapon's description specifies the type of ammunition used by the weapon.",
+   "origins": [
+    "added"
+   ],
+   "status": "runtime_only",
+   "why": "The Ammunition property is typed on equipment.weapons.ammunition (C27) and each kind's ammunition_supply; a purchase grants only the bundle's amount (gear_catalogue.amount), and storage is its own catalogue row bought separately"
+  },
+  {
+   "component": "equipment.adventuring_gear/ammunition",
+   "file": "equipment.md",
+   "line": 778,
+   "clause": "Ammunition is required by a weapon that has the Ammunition property.",
+   "origins": [
+    "added"
+   ],
+   "status": "runtime_only",
+   "why": "The Ammunition property is typed on equipment.weapons.ammunition (C27) and each kind's ammunition_supply; a purchase grants only the bundle's amount (gear_catalogue.amount), and storage is its own catalogue row bought separately"
+  },
+  {
+   "component": "equipment.adventuring_gear/ammunition",
+   "file": "equipment.md",
+   "line": 778,
+   "clause": "The Ammunition table lists the different types and the amount you get when you buy them.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/ammunition",
+   "file": "equipment.md",
+   "line": 778,
+   "clause": "The table also lists the item that is typically used to store each type; storage must be bought separately.",
+   "origins": [
+    "added"
+   ],
+   "status": "runtime_only",
+   "why": "The Ammunition property is typed on equipment.weapons.ammunition (C27) and each kind's ammunition_supply; a purchase grants only the bundle's amount (gear_catalogue.amount), and storage is its own catalogue row bought separately"
+  },
+  {
+   "component": "equipment.adventuring_gear/candle",
+   "file": "equipment.md",
+   "line": 1356,
+   "clause": "For 1 hour, a lit Candle sheds Bright Light in a 5-foot radius and Dim Light for an additional 5 feet.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/diplomats_pack",
+   "file": "equipment.md",
+   "line": 1400,
+   "clause": "A Diplomat's Pack contains the following items: Chest, Fine Clothes, Ink, 5 Ink Pens, Lamp, 2 Map or Scroll Cases, 4 flasks of Oil, 5 sheets of Paper, 5 sheets of Parchment, Perfume, and Tinderbox.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/lamp",
+   "file": "equipment.md",
+   "line": 1522,
+   "clause": "A Lamp burns Oil as fuel to cast Bright Light in a 15-foot radius and Dim Light for an additional 30 feet.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/lantern_hooded",
+   "file": "equipment.md",
+   "line": 1530,
+   "clause": "A Hooded Lantern burns Oil as fuel to cast Bright Light in a 30-foot radius and Dim Light for an additional 30 feet.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/lantern_hooded",
+   "file": "equipment.md",
+   "line": 1530,
+   "clause": "As a Bonus Action, you can lower the hood, reducing the light to Dim Light in a 5-foot radius, or raise it again.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/oil",
+   "file": "equipment.md",
+   "line": 1564,
+   "clause": "If the target takes Fire damage before the oil dries (after 1 minute), the target takes an extra 5 Fire damage from burning oil.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/oil",
+   "file": "equipment.md",
+   "line": 1564,
+   "clause": "Target one creature or object within 20 feet of yourself.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/oil",
+   "file": "equipment.md",
+   "line": 1564,
+   "clause": "The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or be covered in oil.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/oil",
+   "file": "equipment.md",
+   "line": 1564,
+   "clause": "When you take the Attack action, you can replace one of your attacks with throwing an Oil flask.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/oil",
+   "file": "equipment.md",
+   "line": 1566,
+   "clause": "A creature can take this damage only once per turn.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/oil",
+   "file": "equipment.md",
+   "line": 1566,
+   "clause": "If lit, the oil burns until the end of the turn 2 rounds from when the oil was lit (or 12 seconds) and deals 5 Fire damage to any creature that enters the area or ends its turn there.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/oil",
+   "file": "equipment.md",
+   "line": 1566,
+   "clause": "You can take the Utilize action to pour an Oil flask on level ground to cover a 5-foot-square area within 5 feet of yourself.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/oil",
+   "file": "equipment.md",
+   "line": 1568,
+   "clause": "Once lit, a flask of Oil burns for 6 hours in a Lamp or Lantern.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/oil",
+   "file": "equipment.md",
+   "line": 1568,
+   "clause": "That duration doesn't need to be consecutive; you can extinguish the burning Oil (as a Utilize action) and rekindle it again until it has burned for a total of 6 hours.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/tinderbox",
+   "file": "equipment.md",
+   "line": 1668,
+   "clause": "Lighting any other fire takes 1 minute.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear/tinderbox",
+   "file": "equipment.md",
+   "line": 1668,
+   "clause": "Using it to light a Candle, Lamp, Lantern, or Torch—or anything else with exposed fuel—takes a Bonus Action.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.acid/acid",
+   "file": "equipment.md",
+   "line": 770,
+   "clause": "Target one creature or object you can see within 20 feet of yourself.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.acid/acid",
+   "file": "equipment.md",
+   "line": 770,
+   "clause": "The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 2d6 Acid damage.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.acid/acid",
+   "file": "equipment.md",
+   "line": 770,
+   "clause": "When you take the Attack action, you can replace one of your attacks with throwing a vial of Acid.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.alchemists_fire/alchemists_fire",
+   "file": "equipment.md",
+   "line": 774,
+   "clause": "Target one creature or object you can see within 20 feet of yourself.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.alchemists_fire/alchemists_fire",
+   "file": "equipment.md",
+   "line": 774,
+   "clause": "The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 1d4 Fire damage and start burning (see \"Rules Glossary\").",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.alchemists_fire/alchemists_fire",
+   "file": "equipment.md",
+   "line": 774,
+   "clause": "When you take the Attack action, you can replace one of your attacks with throwing a flask of Alchemist's Fire.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.antitoxin/antitoxin",
+   "file": "equipment.md",
+   "line": 1257,
+   "clause": "As a Bonus Action, you can drink a vial of Antitoxin to gain Advantage on saving throws to avoid or end the Poisoned condition for 1 hour.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.arcane_focus/arcane_focus",
+   "file": "equipment.md",
+   "line": 1261,
+   "clause": "A Sorcerer, Warlock, or Wizard can use such an item as a Spellcasting Focus.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "Arcane Focus: Spellcasting Focus use belongs to spellcasting, separated to M3 (governing instruction, 30 Dec). Its price is typed in the Adventuring Gear catalogue"
+  },
+  {
+   "component": "equipment.adventuring_gear.arcane_focus/arcane_focus",
+   "file": "equipment.md",
+   "line": 1261,
+   "clause": "An Arcane Focus takes one of the forms in the Arcane Focuses table and is bejeweled or carved to channel arcane magic.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "Arcane Focus: Spellcasting Focus use belongs to spellcasting, separated to M3 (governing instruction, 30 Dec). Its price is typed in the Adventuring Gear catalogue"
+  },
+  {
+   "component": "equipment.adventuring_gear.backpack/backpack",
+   "file": "equipment.md",
+   "line": 1304,
+   "clause": "A Backpack holds up to 30 pounds within 1 cubic foot.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.backpack/backpack",
+   "file": "equipment.md",
+   "line": 1304,
+   "clause": "It can also serve as a saddlebag.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "An alternative use on a mount: no capacity or rule of its own (its capacity is typed, gear_rule container_capacity)"
+  },
+  {
+   "component": "equipment.adventuring_gear.ball_bearings/ball_bearings",
+   "file": "equipment.md",
+   "line": 1308,
+   "clause": "A creature that enters this area for the first time on a turn must succeed on a DC 10 Dexterity saving throw or have the Prone condition.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.ball_bearings/ball_bearings",
+   "file": "equipment.md",
+   "line": 1308,
+   "clause": "As a Utilize action, you can spill Ball Bearings from their pouch.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.ball_bearings/ball_bearings",
+   "file": "equipment.md",
+   "line": 1308,
+   "clause": "It takes 10 minutes to recover the Ball Bearings.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.ball_bearings/ball_bearings",
+   "file": "equipment.md",
+   "line": 1308,
+   "clause": "They spread to cover a level, 10-foot-square area within 10 feet of yourself.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.barrel/barrel",
+   "file": "equipment.md",
+   "line": 1312,
+   "clause": "A Barrel holds up to 40 gallons of liquid or up to 4 cubic feet of dry goods.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.basket/basket",
+   "file": "equipment.md",
+   "line": 1316,
+   "clause": "A Basket holds up to 40 pounds within 2 cubic feet.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.bell/bell",
+   "file": "equipment.md",
+   "line": 1324,
+   "clause": "When rung as a Utilize action, a Bell produces a sound that can be heard up to 60 feet away.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.block_and_tackle/block_and_tackle",
+   "file": "equipment.md",
+   "line": 1332,
+   "clause": "A Block and Tackle allows you to hoist up to four times the weight you can normally lift.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.book/book",
+   "file": "equipment.md",
+   "line": 1336,
+   "clause": "If you consult an accurate nonfiction Book about its topic, you gain a +5 bonus to Intelligence (Arcana, History, Nature, or Religion) checks you make about that topic.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.bottle_glass/bottle_glass",
+   "file": "equipment.md",
+   "line": 1340,
+   "clause": "A Glass Bottle holds up to 1½ pints.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.burglars_pack/burglars_pack",
+   "file": "equipment.md",
+   "line": 1348,
+   "clause": "A Burglar's Pack contains the following items: Backpack, Ball Bearings, Bell, 10 Candles, Crowbar, Hooded Lantern, 7 flasks of Oil, 5 days of Rations, Rope, Tinderbox, and Waterskin.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.caltrops/caltrops",
+   "file": "equipment.md",
+   "line": 1352,
+   "clause": "A creature that enters this area for the first time on a turn must succeed on a DC 15 Dexterity saving throw or take 1 Piercing damage and have its Speed reduced to 0 until the start of its next turn.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.caltrops/caltrops",
+   "file": "equipment.md",
+   "line": 1352,
+   "clause": "As a Utilize action, you can spread Caltrops from their bag to cover a 5-foot-square area within 5 feet of yourself.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.caltrops/caltrops",
+   "file": "equipment.md",
+   "line": 1352,
+   "clause": "It takes 10 minutes to recover the Caltrops.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.climbers_kit/climbers_kit",
+   "file": "equipment.md",
+   "line": 1376,
+   "clause": "A Climber's Kit includes boot tips, gloves, pitons, and a harness.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "A description of the kit's parts; its rule is the anchor (gear_rule anchor)"
+  },
+  {
+   "component": "equipment.adventuring_gear.climbers_kit/climbers_kit",
+   "file": "equipment.md",
+   "line": 1376,
+   "clause": "As a Utilize action, you can use the Climber's Kit to anchor yourself; when you do, you can't fall more than 25 feet from the anchor point, and you can't move more than 25 feet from there without undoing the anchor as a Bonus Action.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.component_pouch/component_pouch",
+   "file": "equipment.md",
+   "line": 1388,
+   "clause": "A Component Pouch is watertight and filled with compartments that hold all the free Material components of your spells.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "Component Pouch: Spellcasting Focus use belongs to spellcasting, separated to M3 (governing instruction, 30 Dec). Its price is typed in the Adventuring Gear catalogue"
+  },
+  {
+   "component": "equipment.adventuring_gear.costume/costume",
+   "file": "equipment.md",
+   "line": 1392,
+   "clause": "While wearing a Costume, you have Advantage on any ability check you make to impersonate the person or type of person it represents.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.crowbar/crowbar",
+   "file": "equipment.md",
+   "line": 1396,
+   "clause": "Using a Crowbar gives you Advantage on Strength checks where the Crowbar's leverage can be applied.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.druidic_focus/druidic_focus",
+   "file": "equipment.md",
+   "line": 1404,
+   "clause": "A Druid or Ranger can use such an object as a Spellcasting Focus.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "Druidic Focus: Spellcasting Focus use belongs to spellcasting, separated to M3 (governing instruction, 30 Dec). Its price is typed in the Adventuring Gear catalogue"
+  },
+  {
+   "component": "equipment.adventuring_gear.druidic_focus/druidic_focus",
+   "file": "equipment.md",
+   "line": 1404,
+   "clause": "A Druidic Focus takes one of the forms in the Druidic Focuses table and is carved, tied with ribbon, or painted to channel primal magic.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "Druidic Focus: Spellcasting Focus use belongs to spellcasting, separated to M3 (governing instruction, 30 Dec). Its price is typed in the Adventuring Gear catalogue"
+  },
+  {
+   "component": "equipment.adventuring_gear.dungeoneers_pack/dungeoneers_pack",
+   "file": "equipment.md",
+   "line": 1437,
+   "clause": "A Dungeoneer's Pack contains the following items: Backpack, Caltrops, Crowbar, 2 flasks of Oil, 10 days of Rations, Rope, Tinderbox, 10 Torches, and Waterskin.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.entertainers_pack/entertainers_pack",
+   "file": "equipment.md",
+   "line": 1441,
+   "clause": "An Entertainer's Pack contains the following items: Backpack, Bedroll, Bell, Bullseye Lantern, 3 Costumes, Mirror, 8 flasks of Oil, 9 days of Rations, Tinderbox, and Waterskin.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.explorers_pack/explorers_pack",
+   "file": "equipment.md",
+   "line": 1445,
+   "clause": "An Explorer's Pack contains the following items: Backpack, Bedroll, 2 flasks of Oil, 10 days of Rations, Rope, Tinderbox, 10 Torches, and Waterskin.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.grappling_hook/grappling_hook",
+   "file": "equipment.md",
+   "line": 1453,
+   "clause": "As a Utilize action, you can throw the Grappling Hook at a railing, a ledge, or another catch within 50 feet of yourself, and the hook catches on if you succeed on a DC 13 Dexterity (Acrobatics) check.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.grappling_hook/grappling_hook",
+   "file": "equipment.md",
+   "line": 1453,
+   "clause": "If you tied a Rope to the hook, you can then climb it.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.healers_kit/healers_kit",
+   "file": "equipment.md",
+   "line": 1457,
+   "clause": "A Healer's Kit has ten uses. As a Utilize action, you can expend one of its uses to stabilize an Unconscious creature that has 0 Hit Points without needing to make a Wisdom (Medicine) check.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "equipment.adventuring_gear.holy_symbol/holy_symbol",
+   "file": "equipment.md",
+   "line": 1461,
+   "clause": "A Cleric or Paladin can use a Holy Symbol as a Spellcasting Focus.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "Holy Symbol: Spellcasting Focus use belongs to spellcasting, separated to M3 (governing instruction, 30 Dec). Its price is typed in the Adventuring Gear catalogue"
+  },
+  {
+   "component": "equipment.adventuring_gear.holy_symbol/holy_symbol",
+   "file": "equipment.md",
+   "line": 1461,
+   "clause": "A Holy Symbol takes one of the forms in the Holy Symbol table and is bejeweled or painted to channel divine magic.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "Holy Symbol: Spellcasting Focus use belongs to spellcasting, separated to M3 (governing instruction, 30 Dec). Its price is typed in the Adventuring Gear catalogue"
+  },
+  {
+   "component": "equipment.adventuring_gear.holy_symbol/holy_symbol",
+   "file": "equipment.md",
+   "line": 1463,
+   "clause": "The table indicates whether a Holy Symbol needs to be held, worn, or borne on fabric (such as a tabard or banner) or a Shield.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "Holy Symbol: Spellcasting Focus use belongs to spellcasting, separated to M3 (governing instruction, 30 Dec). Its price is typed in the Adventuring Gear catalogue"
+  },
+  {
+   "component": "equipment.adventuring_gear.holy_water/holy_water",
+   "file": "equipment.md",
+   "line": 1496,
+   "clause": "Target one creature you can see within 20 feet of yourself.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.holy_water/holy_water",
+   "file": "equipment.md",
+   "line": 1496,
+   "clause": "The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or take 2d8 Radiant damage if it is a Fiend or an Undead.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.holy_water/holy_water",
+   "file": "equipment.md",
+   "line": 1496,
+   "clause": "When you take the Attack action, you can replace one of your attacks with throwing a flask of Holy Water.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.ink/ink",
+   "file": "equipment.md",
+   "line": 1506,
+   "clause": "Ink comes in a 1-ounce bottle, which provides enough ink to write about 500 pages.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "A description (a 1-ounce bottle, about 500 pages); no rule a consumer branches on"
+  },
+  {
+   "component": "equipment.adventuring_gear.jug/jug",
+   "file": "equipment.md",
+   "line": 1514,
+   "clause": "A Jug holds up to 1 gallon.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.lantern_bullseye/lantern_bullseye",
+   "file": "equipment.md",
+   "line": 1526,
+   "clause": "A Bullseye Lantern burns Oil as fuel to cast Bright Light in a 60-foot Cone and Dim Light for an additional 60 feet.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.map/map",
+   "file": "equipment.md",
+   "line": 1548,
+   "clause": "If you consult an accurate Map, you gain a +5 bonus to Wisdom (Survival) checks you make to find your way in the place represented on it.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.mirror/mirror",
+   "file": "equipment.md",
+   "line": 1552,
+   "clause": "A handheld steel Mirror is useful for personal cosmetics but also for peeking around corners and reflecting light as a signal.",
+   "origins": [
+    "added"
+   ],
+   "status": "runtime_only",
+   "why": "What a Mirror is useful for (peeking around corners, signalling) is the GameMaster's adjudication; no roll or number is printed"
+  },
+  {
+   "component": "equipment.adventuring_gear.net/net",
+   "file": "equipment.md",
+   "line": 1556,
+   "clause": "Target a creature you can see within 15 feet of yourself.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.net/net",
+   "file": "equipment.md",
+   "line": 1556,
+   "clause": "The target must succeed on a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus) or have the Restrained condition until it escapes.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.net/net",
+   "file": "equipment.md",
+   "line": 1556,
+   "clause": "The target succeeds automatically if it is Huge or larger.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.net/net",
+   "file": "equipment.md",
+   "line": 1556,
+   "clause": "When you take the Attack action, you can replace one of your attacks with throwing a Net.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.net/net",
+   "file": "equipment.md",
+   "line": 1558,
+   "clause": "Destroying the Net (AC 10; 5 HP; Immunity to Bludgeoning, Poison, and Psychic damage) also frees the target, ending the effect.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.net/net",
+   "file": "equipment.md",
+   "line": 1558,
+   "clause": "To escape, the target or a creature within 5 feet of it must take an action to make a DC 10 Strength (Athletics) check, freeing the Restrained creature on a success.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.poison_basic/poison_basic",
+   "file": "equipment.md",
+   "line": 1584,
+   "clause": "A creature that takes Piercing or Slashing damage from the poisoned weapon or ammunition takes an extra 1d4 Poison damage.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.poison_basic/poison_basic",
+   "file": "equipment.md",
+   "line": 1584,
+   "clause": "As a Bonus Action, you can use a vial of Basic Poison to coat one weapon or up to three pieces of ammunition.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.poison_basic/poison_basic",
+   "file": "equipment.md",
+   "line": 1584,
+   "clause": "Once applied, the poison retains potency for 1 minute or until its damage is dealt, whichever comes first.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.pole/pole",
+   "file": "equipment.md",
+   "line": 1588,
+   "clause": "A Pole is 10 feet long.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "A description; the reach it gives is typed (gear_rule touch_at_reach, 10 ft)"
+  },
+  {
+   "component": "equipment.adventuring_gear.pole/pole",
+   "file": "equipment.md",
+   "line": 1588,
+   "clause": "If you must make a Strength (Athletics) check as part of a High or Long Jump, you can use the Pole to vault, giving yourself Advantage on the check.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.pole/pole",
+   "file": "equipment.md",
+   "line": 1588,
+   "clause": "You can use it to touch something up to 10 feet away.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.potion_of_healing/potion_of_healing",
+   "file": "equipment.md",
+   "line": 1596,
+   "clause": "As a Bonus Action, you can drink it or administer it to another creature within 5 feet of yourself.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.potion_of_healing/potion_of_healing",
+   "file": "equipment.md",
+   "line": 1596,
+   "clause": "The creature that drinks the magical red fluid in this vial regains 2d4 + 2 Hit Points.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.pouch/pouch",
+   "file": "equipment.md",
+   "line": 1600,
+   "clause": "A Pouch holds up to 6 pounds within one-fifth of a cubic foot.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.priests_pack/priests_pack",
+   "file": "equipment.md",
+   "line": 1604,
+   "clause": "A Priest's Pack contains the following items: Backpack, Blanket, Holy Water, Lamp, 7 days of Rations, Robe, and Tinderbox.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.quiver/quiver",
+   "file": "equipment.md",
+   "line": 1608,
+   "clause": "A Quiver holds up to 20 Arrows.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.rations/rations",
+   "file": "equipment.md",
+   "line": 1616,
+   "clause": "Rations consist of travel-ready food, including jerky, dried fruit, hardtack, and nuts.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "A description; its pointer to Malnutrition names the glossary hazard's own record, which is not restated here"
+  },
+  {
+   "component": "equipment.adventuring_gear.rations/rations",
+   "file": "equipment.md",
+   "line": 1616,
+   "clause": "See \"Malnutrition\" in \"Rules Glossary\" for the risks of not eating.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "A description; its pointer to Malnutrition names the glossary hazard's own record, which is not restated here"
+  },
+  {
+   "component": "equipment.adventuring_gear.rope/rope",
+   "file": "equipment.md",
+   "line": 1624,
+   "clause": "As a Utilize action, you can tie a knot with Rope if you succeed on a DC 10 Dexterity (Sleight of Hand) check.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.rope/rope",
+   "file": "equipment.md",
+   "line": 1624,
+   "clause": "The Rope can be burst with a successful DC 20 Strength (Athletics) check.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.rope/rope",
+   "file": "equipment.md",
+   "line": 1626,
+   "clause": "Escaping the Rope requires the creature to make a successful DC 15 Dexterity (Acrobatics) check as an action.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.rope/rope",
+   "file": "equipment.md",
+   "line": 1626,
+   "clause": "If the creature's legs are bound, the creature has the Restrained condition until it escapes.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.rope/rope",
+   "file": "equipment.md",
+   "line": 1626,
+   "clause": "You can bind an unwilling creature with the Rope only if the creature has the Grappled, Incapacitated, or Restrained condition.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.sack/sack",
+   "file": "equipment.md",
+   "line": 1630,
+   "clause": "A Sack holds up to 30 pounds within 1 cubic foot.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.scholars_pack/scholars_pack",
+   "file": "equipment.md",
+   "line": 1634,
+   "clause": "A Scholar's Pack contains the following items: Backpack, Book, Ink, Ink Pen, Lamp, 10 flasks of Oil, 10 sheets of Parchment, and Tinderbox.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.spikes_iron/spikes_iron",
+   "file": "equipment.md",
+   "line": 1652,
+   "clause": "As a Utilize action, you can use a blunt object, such as a Light Hammer, to hammer a spike into wood, earth, or a similar material.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.spikes_iron/spikes_iron",
+   "file": "equipment.md",
+   "line": 1652,
+   "clause": "Iron Spikes come in bundles of ten.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.spikes_iron/spikes_iron",
+   "file": "equipment.md",
+   "line": 1652,
+   "clause": "You can do so to jam a door shut or to then tie a Rope or Chain to the Spike.",
+   "origins": [
+    "added"
+   ],
+   "status": "runtime_only",
+   "why": "What a hammered spike does (a door jammed shut, a Rope or Chain anchored) is scene state the GameMaster adjudicates (#211); hammering it in is typed (gear_rule hammer_spike)"
+  },
+  {
+   "component": "equipment.adventuring_gear.torch/torch",
+   "file": "equipment.md",
+   "line": 1672,
+   "clause": "A Torch burns for 1 hour, casting Bright Light in a 20-foot radius and Dim Light for an additional 20 feet.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.torch/torch",
+   "file": "equipment.md",
+   "line": 1672,
+   "clause": "On a hit, the target takes 1 Fire damage.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.adventuring_gear.torch/torch",
+   "file": "equipment.md",
+   "line": 1672,
+   "clause": "When you take the Attack action, you can attack with the Torch, using it as a Simple Melee weapon.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.armor/armor_table",
+   "file": "equipment.md",
+   "line": 449,
+   "clause": "The table includes the cost and weight of armor, as well as the following details:",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.armor.category/category",
+   "file": "equipment.md",
+   "line": 451,
+   "clause": "The category determines how long it takes to don or doff the armor (as shown in the table).",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.coins/coin_values",
+   "file": "equipment.md",
+   "line": 5,
+   "clause": "For example, 100 Copper Pieces are worth 1 Gold Piece.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed",
+   "table": [
+    "**Coin Values**"
+   ]
+  },
+  {
+   "component": "equipment.coins/coin_values",
+   "file": "equipment.md",
+   "line": 5,
+   "clause": "The Coin Values table lists coins and how much they're worth relative to the Gold Piece, which is the game's main coin.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed",
+   "table": [
+    "**Coin Values**"
+   ]
+  },
+  {
+   "component": "equipment.coins/coin_weight",
+   "file": "equipment.md",
+   "line": 7,
+   "clause": "A coin weighs about a third of an ounce, so fifty coins weigh a pound.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.tools/tools",
+   "file": "equipment.md",
+   "line": 606,
+   "clause": "A tool's description includes the tool's cost and weight, as well as the following entries:",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "equipment.weapons/weapons_table",
+   "file": "equipment.md",
+   "line": 44,
+   "clause": "The table lists the cost and weight of each weapon, as well as the following details:",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "feats.alert/initiative_proficiency",
+   "file": "feats.md",
+   "line": 27,
+   "clause": "When you roll Initiative, you can add your Proficiency Bonus to the roll.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "feats.alert/initiative_swap",
+   "file": "feats.md",
+   "line": 29,
+   "clause": "Immediately after you roll Initiative, you can swap your Initiative with the Initiative of one willing ally in the same combat.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "feats.alert/initiative_swap",
+   "file": "feats.md",
+   "line": 29,
+   "clause": "You can't make this swap if you or the ally has the Incapacitated condition.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "feats.grappler/attack_advantage",
+   "file": "feats.md",
+   "line": 79,
+   "clause": "You have Advantage on attack rolls against a creature Grappled by you.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "feats.grappler/fast_wrestler",
+   "file": "feats.md",
+   "line": 81,
+   "clause": "You don't have to spend extra movement to move a creature Grappled by you if the creature is your size or smaller.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "feats.grappler/punch_and_grab",
+   "file": "feats.md",
+   "line": 77,
+   "clause": "When you hit a creature with an Unarmed Strike as part of the Attack action on your turn, you can use both the Damage and the Grapple option.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "feats.savage_attacker/savage_attacker",
+   "file": "feats.md",
+   "line": 49,
+   "clause": "Once per turn when you hit a target with a weapon, you can roll the weapon's damage dice twice and use either roll against the target.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.blinded/cant_see",
+   "file": "rules-glossary.md",
+   "line": 259,
+   "clause": "You can't see and automatically fail any ability check that requires sight.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "glossary.blindsight/blindsight",
+   "file": "rules-glossary.md",
+   "line": 265,
+   "clause": "Moreover, in that range, you can see something that has the Invisible condition.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.blindsight/blindsight",
+   "file": "rules-glossary.md",
+   "line": 265,
+   "clause": "Within that range, you can see anything that isn't behind Total Cover even if you have the Blinded condition or are in Darkness.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.bright_light/bright_light",
+   "file": "rules-glossary.md",
+   "line": 363,
+   "clause": "Bright Light is normal illumination.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.burning/ambient_extinguish",
+   "file": "rules-glossary.md",
+   "line": 367,
+   "clause": "The fire also goes out if it is doused, submerged, or suffocated.",
+   "origins": [
+    "added"
+   ],
+   "status": "existing",
+   "why": "C27 types the ending; whether the fire is doused, submerged or suffocated is the scene's or the GameMaster's answer",
+   "c27_families": [
+    "effect_termination"
+   ]
+  },
+  {
+   "component": "glossary.burning/burning_damage",
+   "file": "rules-glossary.md",
+   "line": 367,
+   "clause": "A burning creature or object takes 1d4 Fire damage at the start of each of its turns.",
+   "origins": [
+    "added"
+   ],
+   "status": "existing",
+   "why": "C27 types 1d4 Fire damage recurring at the start of each of the burning creature's turns (recurs start_of_turn, subject); C28's Alchemist's Fire names this component in starts_burning",
+   "c27_families": [
+    "damage"
+   ]
+  },
+  {
+   "component": "glossary.burning/self_extinguish",
+   "file": "rules-glossary.md",
+   "line": 367,
+   "clause": "As an action, you can extinguish fire on yourself by giving yourself the Prone condition and rolling on the ground.",
+   "origins": [
+    "added"
+   ],
+   "status": "existing",
+   "why": "C27 types the action, the Prone condition and the ending of the burning",
+   "c27_families": [
+    "action_economy",
+    "condition_effect",
+    "effect_termination"
+   ]
+  },
+  {
+   "component": "glossary.carrying_capacity/carrying_capacity",
+   "file": "rules-glossary.md",
+   "line": 383,
+   "clause": "The table also shows the maximum weight you can drag, lift, or push.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.carrying_capacity/carrying_capacity",
+   "file": "rules-glossary.md",
+   "line": 383,
+   "clause": "Your size and Strength score determine the maximum weight in pounds that you can carry, as shown in the Carrying Capacity table.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.carrying_capacity/dragging_lifting_pushing",
+   "file": "rules-glossary.md",
+   "line": 385,
+   "clause": "While dragging, lifting, or pushing weight in excess of the maximum weight you can carry, your Speed can be no more than 5 feet.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.darkness/darkness",
+   "file": "rules-glossary.md",
+   "line": 658,
+   "clause": "An area of Darkness is Heavily Obscured.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.darkvision/darkvision",
+   "file": "rules-glossary.md",
+   "line": 662,
+   "clause": "If you have Darkvision, you can see in Dim Light within a specified range as if it were Bright Light and in Darkness within that range as if it were Dim Light.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.darkvision/darkvision",
+   "file": "rules-glossary.md",
+   "line": 662,
+   "clause": "You discern colors in that Darkness only as shades of gray.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "runtime_only",
+   "why": "GameMaster narration constraint (Codex 30 Dec, codex-source-check item 6): within Darkvision range in Darkness the subject sees colors only as shades of gray, so it cannot identify anything by color alone there (e.g. tell a red lever from a green one). No numeric mechanic is invented and no roll changes; Dim-as-Bright and Darkness-as-Dim are typed (perception_rule). The component stays mixed"
+  },
+  {
+   "component": "glossary.dead/dead",
+   "file": "rules-glossary.md",
+   "line": 672,
+   "clause": "A dead creature has no Hit Points and can't regain them unless it is first revived by magic",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.deafened/cant_hear",
+   "file": "rules-glossary.md",
+   "line": 680,
+   "clause": "You can't hear and automatically fail any ability check that requires hearing.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "glossary.dim_light/dim_light",
+   "file": "rules-glossary.md",
+   "line": 742,
+   "clause": "An area with Dim Light is Lightly Obscured.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.dodge/benefits_lost",
+   "file": "rules-glossary.md",
+   "line": 756,
+   "clause": "You lose these benefits if you have the Incapacitated condition or if your Speed is 0.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.dodge/dodge_benefits",
+   "file": "rules-glossary.md",
+   "line": 754,
+   "clause": "any attack roll made against you has Disadvantage if you can see the attacker",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.fly_speed/fly_speed_use",
+   "file": "rules-glossary.md",
+   "line": 810,
+   "clause": "A Fly Speed can be used to travel through the air.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.fly_speed/fly_speed_use",
+   "file": "rules-glossary.md",
+   "line": 810,
+   "clause": "While you have a Fly Speed, you can stay aloft until you land, fall, or die.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.flying/falling",
+   "file": "rules-glossary.md",
+   "line": 806,
+   "clause": "A variety of effects allow a creature to fly.",
+   "origins": [
+    "added"
+   ],
+   "status": "out",
+   "why": "C27 supporting_authority (span 7ed58b4b, [0,45) of Flying's leaf), bound to no component: no rule of its own. Each source of flight is that effect's own Fly Speed"
+  },
+  {
+   "component": "glossary.flying/falling",
+   "file": "rules-glossary.md",
+   "line": 806,
+   "clause": "While flying, you fall if you have the Incapacitated or Prone condition or your Fly Speed is reduced to 0.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.flying/falling",
+   "file": "rules-glossary.md",
+   "line": 806,
+   "clause": "You can stay aloft in those circumstances if you can hover.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.frightened/ability_checks_and_attacks_affected",
+   "file": "rules-glossary.md",
+   "line": 820,
+   "clause": "You have Disadvantage on ability checks and attack rolls while the source of fear is within line of sight.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "glossary.grappled/attacks_affected",
+   "file": "rules-glossary.md",
+   "line": 830,
+   "clause": "You have Disadvantage on attack rolls against any target other than the grappler.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "glossary.grappling/ending_a_grapple",
+   "file": "rules-glossary.md",
+   "line": 842,
+   "clause": "A Grappled creature can use its action to make a Strength (Athletics) or Dexterity (Acrobatics) check against the grapple's escape DC, ending the condition on itself on a success.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.grappling/ending_a_grapple",
+   "file": "rules-glossary.md",
+   "line": 842,
+   "clause": "In addition, the grappler can release the target at any time (no action required).",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.grappling/ending_a_grapple",
+   "file": "rules-glossary.md",
+   "line": 842,
+   "clause": "The condition also ends if the grappler has the Incapacitated condition or if the distance between the Grappled target and the grappler exceeds the grapple's range.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.grappling/one_grapple_per_hand",
+   "file": "rules-glossary.md",
+   "line": 840,
+   "clause": "A creature must have a hand free to grapple another creature.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "glossary.grappling/one_grapple_per_hand",
+   "file": "rules-glossary.md",
+   "line": 840,
+   "clause": "Whatever part a grappler uses, it can grapple only one creature at a time with that part, and the grappler can't use that part to target another creature unless it ends the grapple.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "glossary.heavily_obscured/heavily_obscured",
+   "file": "rules-glossary.md",
+   "line": 854,
+   "clause": "You have the Blinded condition while trying to see something in a Heavily Obscured space.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.help/assistance",
+   "file": "rules-glossary.md",
+   "line": 860,
+   "clause": "Choose one of your skill or tool proficiencies and one ally who is near",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.help/assistance",
+   "file": "rules-glossary.md",
+   "line": 861,
+   "clause": "That ally has Advantage on the next ability check they make with the chosen skill or tool.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.help/assistance",
+   "file": "rules-glossary.md",
+   "line": 863,
+   "clause": "You momentarily distract an enemy within 5 feet of you, giving Advantage to the next attack roll by one of your allies against that enemy.",
+   "origins": [
+    "lane"
+   ],
+   "status": "existing",
+   "why": "C27 types Help's two options (assist_ability_check, assist_attack_roll): Advantage on the ally's next roll until the start of your next turn. Who is 'near' and 'within 5 feet' is the scene's (#211)",
+   "c27_families": [
+    "advantage",
+    "effect_duration"
+   ]
+  },
+  {
+   "component": "glossary.hide/discern_sight",
+   "file": "rules-glossary.md",
+   "line": 873,
+   "clause": "if you can see a creature, you can discern whether it can see you.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.hide/hidden",
+   "file": "rules-glossary.md",
+   "line": 875,
+   "clause": "Make note of your check's total, which is the DC for a creature to find you with a Wisdom (Perception) check.",
+   "origins": [
+    "added"
+   ],
+   "status": "existing",
+   "why": "C27 types Invisible while hidden on a successful check and the finder's Wisdom (Perception) check against the recorded check total (dc_kind recorded_check_total, against_subject) (crosscheck requested 30 Dec, codex-source-check item 4)",
+   "c27_families": [
+    "ability_check",
+    "condition_effect"
+   ]
+  },
+  {
+   "component": "glossary.hide/hidden",
+   "file": "rules-glossary.md",
+   "line": 875,
+   "clause": "On a successful check, you have the Invisible condition while hidden.",
+   "origins": [
+    "added"
+   ],
+   "status": "existing",
+   "why": "C27 types Invisible while hidden on a successful check and the finder's Wisdom (Perception) check against the recorded check total (dc_kind recorded_check_total, against_subject) (crosscheck requested 30 Dec, codex-source-check item 4)",
+   "c27_families": [
+    "ability_check",
+    "condition_effect"
+   ]
+  },
+  {
+   "component": "glossary.hide/hide_check",
+   "file": "rules-glossary.md",
+   "line": 873,
+   "clause": "To do so, you must succeed on a DC 15 Dexterity (Stealth) check while you're Heavily Obscured or behind Three-Quarters Cover or Total Cover",
+   "origins": [
+    "added"
+   ],
+   "status": "existing",
+   "why": "C27 types the DC 15 Dexterity (Stealth) check and its precondition as the component's applies_when (any of three-quarters cover, total cover, heavily obscured); C28 adds only the line-of-sight half (crosscheck requested 30 Dec, codex-source-check item 4)",
+   "c27_families": [
+    "ability_check"
+   ]
+  },
+  {
+   "component": "glossary.hide/hide_check",
+   "file": "rules-glossary.md",
+   "line": 873,
+   "clause": "and you must be out of any enemy's line of sight",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "glossary.hide/stop_hiding",
+   "file": "rules-glossary.md",
+   "line": 877,
+   "clause": "You stop being hidden immediately after any of the following occurs: you make a sound louder than a whisper, an enemy finds you, you make an attack roll, or you cast a spell with a Verbal component.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.hover/hovering",
+   "file": "rules-glossary.md",
+   "line": 899,
+   "clause": "Hovering while flying prevents you from falling in certain circumstances.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.hover/hovering",
+   "file": "rules-glossary.md",
+   "line": 899,
+   "clause": "Some creatures can hover, as noted in their stat blocks, and some spells and other effects grant the ability to hover.",
+   "origins": [
+    "added"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.improvised_weapons/damage",
+   "file": "rules-glossary.md",
+   "line": 917,
+   "clause": "On a hit, the weapon deals 1d4 damage of a type the GM thinks is appropriate for the object.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.improvised_weapons/improvised_weapons",
+   "file": "rules-glossary.md",
+   "line": 913,
+   "clause": "if you use a Ranged weapon to make a melee attack or throw a Melee weapon that lacks the Thrown property, the weapon counts as an improvised weapon.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.improvised_weapons/proficiency",
+   "file": "rules-glossary.md",
+   "line": 915,
+   "clause": "Don't add your Proficiency Bonus to attack rolls with an improvised weapon.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.improvised_weapons/range",
+   "file": "rules-glossary.md",
+   "line": 919,
+   "clause": "If you throw the weapon, it has a normal range of 20 feet and a long range of 60 feet.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.invisible/attacks_affected",
+   "file": "rules-glossary.md",
+   "line": 996,
+   "clause": "If a creature can somehow see you, you don't gain this benefit against that creature.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.invisible/concealed",
+   "file": "rules-glossary.md",
+   "line": 994,
+   "clause": "Any equipment you are wearing or carrying is also concealed.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.invisible/concealed",
+   "file": "rules-glossary.md",
+   "line": 994,
+   "clause": "You aren't affected by any effect that requires its target to be seen unless the effect's creator can somehow see you.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.lightly_obscured/lightly_obscured",
+   "file": "rules-glossary.md",
+   "line": 1010,
+   "clause": "You have Disadvantage on Wisdom (Perception) checks to see something in a Lightly Obscured space.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.long_rest/benefits",
+   "file": "rules-glossary.md",
+   "line": 1035,
+   "clause": "If your Hit Point maximum was reduced, it returns to normal.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.long_rest/benefits",
+   "file": "rules-glossary.md",
+   "line": 1035,
+   "clause": "You regain all lost Hit Points and all spent Hit Point Dice.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.long_rest/benefits",
+   "file": "rules-glossary.md",
+   "line": 1037,
+   "clause": "If any of your ability scores were reduced, they return to normal.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.prone/attacks_against_affected",
+   "file": "rules-glossary.md",
+   "line": 1189,
+   "clause": "An attack roll against you has Advantage if the attacker is within 5 feet of you.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "glossary.prone/attacks_against_affected",
+   "file": "rules-glossary.md",
+   "line": 1189,
+   "clause": "Otherwise, that attack roll has Disadvantage.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "glossary.search/search_check",
+   "file": "rules-glossary.md",
+   "line": 1242,
+   "clause": "When you take the Search action, you make a Wisdom check to discern something that isn't obvious.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.short_rest/benefits",
+   "file": "rules-glossary.md",
+   "line": 1283,
+   "clause": "For each Hit Point Die you spend in this way, roll the die and add your Constitution modifier to it.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.short_rest/benefits",
+   "file": "rules-glossary.md",
+   "line": 1283,
+   "clause": "You can decide to spend an additional Hit Point Die after each roll.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.short_rest/benefits",
+   "file": "rules-glossary.md",
+   "line": 1283,
+   "clause": "You can spend one or more of your Hit Point Dice to regain Hit Points.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.short_rest/benefits",
+   "file": "rules-glossary.md",
+   "line": 1283,
+   "clause": "You regain Hit Points equal to the total (minimum of 1 Hit Point).",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.stat_block/senses",
+   "file": "rules-glossary.md",
+   "line": 1361,
+   "clause": "This entry lists the monster's special senses, such as Darkvision, and its Passive Perception.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "out",
+   "why": "Format only (Codex 30 Dec, codex-source-check item 6). it says what a stat block's Senses entry lists; each creature's senses and Passive Perception are its own C27 stat block facts, and a format sentence has no rule of its own to type"
+  },
+  {
+   "component": "glossary.study/study_check",
+   "file": "rules-glossary.md",
+   "line": 1382,
+   "clause": "When you take the Study action, you make an Intelligence check to study your memory, a book, a clue, or another source of knowledge and call to mind an important piece of information about it.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.tremorsense/tremorsense",
+   "file": "rules-glossary.md",
+   "line": 1473,
+   "clause": "A creature with Tremorsense can pinpoint the location of creatures and moving objects within a specific range, provided that the creature with Tremorsense and anything it is detecting are both in contact with the same surface (such as the ground, a wall, or a ceiling) or the same liquid.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.tremorsense/tremorsense",
+   "file": "rules-glossary.md",
+   "line": 1475,
+   "clause": "Tremorsense can't detect creatures or objects in the air, and it doesn't count as a form of sight.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.truesight/truesight",
+   "file": "rules-glossary.md",
+   "line": 1481,
+   "clause": "You can see in normal and magical Darkness.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.truesight/truesight",
+   "file": "rules-glossary.md",
+   "line": 1483,
+   "clause": "You see creatures and objects that have the Invisible condition.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.unarmed_strike/grapple_option",
+   "file": "rules-glossary.md",
+   "line": 1499,
+   "clause": "The DC for the saving throw and any escape attempts equals 8 plus your Strength modifier and Proficiency Bonus.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.unarmed_strike/grapple_option",
+   "file": "rules-glossary.md",
+   "line": 1499,
+   "clause": "The target must succeed on a Strength or Dexterity saving throw (it chooses which), or it has the Grappled condition.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.unarmed_strike/grapple_option",
+   "file": "rules-glossary.md",
+   "line": 1499,
+   "clause": "This grapple is possible only if the target is no more than one size larger than you and if you have a hand free to grab it.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.unarmed_strike/shove_option",
+   "file": "rules-glossary.md",
+   "line": 1501,
+   "clause": "The DC for the saving throw equals 8 plus your Strength modifier and Proficiency Bonus.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.unarmed_strike/shove_option",
+   "file": "rules-glossary.md",
+   "line": 1501,
+   "clause": "The target must succeed on a Strength or Dexterity saving throw (it chooses which), or you either push it 5 feet away or cause it to have the Prone condition.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "glossary.unarmed_strike/shove_option",
+   "file": "rules-glossary.md",
+   "line": 1501,
+   "clause": "This shove is possible only if the target is no more than one size larger than you.",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "monsters.parts_of_a_stat_block/senses",
+   "file": "monsters.md",
+   "line": 189,
+   "clause": "The Senses entry specifies a monster's Passive Perception score, as well as any special senses the monster possesses.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "out",
+   "why": "Format only (Codex 30 Dec, codex-source-check item 6). it says what a stat block's Senses entry lists; each creature's senses and Passive Perception are its own C27 stat block facts, and a format sentence has no rule of its own to type"
+  },
+  {
+   "component": "play.damage_and_healing/duration",
+   "file": "playing-the-game.md",
+   "line": 1257,
+   "clause": "Temporary Hit Points last until they're depleted or you finish a Long Rest (see \"Rules Glossary\").",
+   "origins": [
+    "lane"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "play.damage_and_healing/no_stacking_temporary",
+   "file": "playing-the-game.md",
+   "line": 1261,
+   "clause": "If you have Temporary Hit Points and receive more of them, you decide whether to keep the ones you have or to gain the new ones.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "play.damage_and_healing/no_stacking_temporary",
+   "file": "playing-the-game.md",
+   "line": 1261,
+   "clause": "Temporary Hit Points can't be added together.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "play.damage_and_healing/not_hit_points_or_healing",
+   "file": "playing-the-game.md",
+   "line": 1265,
+   "clause": "Temporary Hit Points can't be added to your Hit Points, healing can't restore them, and receiving Temporary Hit Points doesn't count as healing.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed",
+   "cited_as_sub_span": true
+  },
+  {
+   "component": "play.damage_and_healing/not_hit_points_or_healing",
+   "file": "playing-the-game.md",
+   "line": 1267,
+   "clause": "If you have 0 Hit Points, receiving Temporary Hit Points doesn't restore you to consciousness.",
+   "origins": [
+    "lane:corrected"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "play.exploration/heavily_obscured",
+   "file": "playing-the-game.md",
+   "line": 744,
+   "clause": "You have the Blinded condition (see \"Rules Glossary\") when trying to see something there.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "play.exploration/light",
+   "file": "playing-the-game.md",
+   "line": 750,
+   "clause": "Bright Light lets most creatures see normally.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "play.exploration/light",
+   "file": "playing-the-game.md",
+   "line": 752,
+   "clause": "Dim Light, also called shadows, creates a Lightly Obscured area.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "play.exploration/light",
+   "file": "playing-the-game.md",
+   "line": 754,
+   "clause": "Darkness creates a Heavily Obscured area.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "play.exploration/lightly_obscured",
+   "file": "playing-the-game.md",
+   "line": 742,
+   "clause": "you have Disadvantage on Wisdom (Perception) checks that rely on sight.",
+   "origins": [
+    "supplement"
+   ],
+   "status": "typed"
+  },
+  {
+   "component": "classes.barbarian.weapon_mastery/weapon_mastery",
+   "file": "classes.md",
+   "line": 264,
+   "clause": "Whenever you finish a Long Rest, you can practice weapon drills and change one of those weapon choices.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 2
+  },
+  {
+   "component": "classes.fighter.weapon_mastery/weapon_mastery",
+   "file": "classes.md",
+   "line": 4729,
+   "clause": "Whenever you finish a Long Rest, you can practice weapon drills and change one of those weapon choices.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 2
+  },
+  {
+   "component": "classes.paladin.weapon_mastery/weapon_mastery",
+   "file": "classes.md",
+   "line": 5574,
+   "clause": "Whenever you finish a Long Rest, you can change the kinds of weapons you chose.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 1
+  },
+  {
+   "component": "classes.rogue.weapon_mastery/weapon_mastery",
+   "file": "classes.md",
+   "line": 6978,
+   "clause": "Whenever you finish a Long Rest, you can change the kinds of weapons you chose.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 1
+  },
+  {
+   "component": "classes.ranger.weapon_mastery/weapon_mastery",
+   "file": "classes.md",
+   "line": 6350,
+   "clause": "Whenever you finish a Long Rest, you can change the kinds of weapons you chose.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 1
+  },
+  {
+   "component": "feats.skilled/repeatable",
+   "file": "feats.md",
+   "line": 57,
+   "clause": "You can take this feat more than once.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 1
+  },
+  {
+   "component": "feats.ability_score_improvement/repeatable",
+   "file": "feats.md",
+   "line": 67,
+   "clause": "You can take this feat more than once.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 1
+  },
+  {
+   "component": "classes.paladin/spell_list",
+   "file": "classes.md",
+   "line": 5655,
+   "clause": "This section presents the Paladin spell list.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 1
+  },
+  {
+   "component": "classes.ranger/spell_list",
+   "file": "classes.md",
+   "line": 6420,
+   "clause": "This section presents the Ranger spell list.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 1
+  },
+  {
+   "component": "equipment.adventuring_gear/bedroll",
+   "file": "equipment.md",
+   "line": 1320,
+   "clause": "While in a Bedroll, you automatically succeed on saving throws against extreme cold (see \"Gameplay Toolbox\").",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share is loadout only (carry; cost and weight from the gear table)."
+  },
+  {
+   "component": "equipment.adventuring_gear/blanket",
+   "file": "equipment.md",
+   "line": 1328,
+   "clause": "While wrapped in a blanket, you have Advantage on saving throws against extreme cold (see \"Gameplay Toolbox\").",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share is loadout only (carry; cost and weight from the gear table)."
+  },
+  {
+   "component": "equipment.adventuring_gear/waterskin",
+   "file": "equipment.md",
+   "line": 1680,
+   "clause": "If you don't drink sufficient water, you risk dehydration (see \"Rules Glossary\").",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share is loadout only (carry; cost and weight from the gear table)."
+  },
+  {
+   "component": "equipment.adventuring_gear.robe/robe",
+   "file": "equipment.md",
+   "line": 1620,
+   "clause": "A Robe has vocational or ceremonial significance.",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "Correction: the original cites gear-goods ('no M2 package holds it'), but triage rule gear-loadout puts it in an M2 package (Acolyte/Sage A or Criminal/Soldier A). Loadout only; no mechanical clause."
+  },
+  {
+   "component": "equipment.adventuring_gear.parchment/parchment",
+   "file": "equipment.md",
+   "line": 1576,
+   "clause": "One sheet of Parchment can hold about 250 handwritten words.",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "Correction: the original cites gear-goods ('no M2 package holds it'), but triage rule gear-loadout puts it in an M2 package (Acolyte/Sage A or Criminal/Soldier A). Loadout only; no mechanical clause."
+  },
+  {
+   "component": "equipment.adventuring_gear.clothes_travelers/clothes_travelers",
+   "file": "equipment.md",
+   "line": 1384,
+   "clause": "Traveler's Clothes are resilient garments designed for travel in various environments.",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "Correction: the original cites gear-goods ('no M2 package holds it'), but triage rule gear-loadout puts it in an M2 package (Acolyte/Sage A or Criminal/Soldier A). Loadout only; no mechanical clause."
+  },
+  {
+   "component": "glossary.opportunity_attacks/opportunity_attack",
+   "file": "rules-glossary.md",
+   "line": 1121,
+   "clause": "You can make an Opportunity Attack when a creature that you can see leaves your reach using its action, its Bonus Action, its Reaction, or one of its speeds.",
+   "origins": [
+    "supplement:runtime_only"
+   ],
+   "status": "runtime_only",
+   "why": "M2"
+  },
+  {
+   "component": "character_origins.elf/trance",
+   "file": "character-origins.md",
+   "line": 233,
+   "clause": "You don't need to sleep, and magic can't put you to sleep.",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "The rest alternative is typed; the magical-sleep immunity is unexpressed and matters only against spells (M3)."
+  },
+  {
+   "component": "play.exploration/special_senses",
+   "file": "playing-the-game.md",
+   "line": 758,
+   "clause": "\"Rules Glossary\" defines the following special senses:",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "A list of the four glossary senses, each a row above."
+  },
+  {
+   "component": "glossary.improvised_weapons/weapon_equivalents",
+   "file": "rules-glossary.md",
+   "line": 921,
+   "clause": "If an improvised weapon resembles a Simple or Martial weapon, the GM may say it functions as that weapon and uses that weapon's rules.",
+   "origins": [
+    "supplement:runtime_only"
+   ],
+   "status": "runtime_only",
+   "why": "M2"
+  },
+  {
+   "component": "glossary.search/search_skills",
+   "file": "rules-glossary.md",
+   "line": 1242,
+   "clause": "The Search table suggests which skills are applicable when you take this action, depending on what you're trying to detect.",
+   "origins": [
+    "supplement:runtime_only"
+   ],
+   "status": "runtime_only",
+   "why": "The table only suggests skills; difficulty_check takes the ability and optional skill the GameMaster picks."
+  },
+  {
+   "component": "glossary.study/study_skills",
+   "file": "rules-glossary.md",
+   "line": 1384,
+   "clause": "The Areas of Knowledge table suggests which skills are applicable to various areas of knowledge.",
+   "origins": [
+    "supplement:runtime_only"
+   ],
+   "status": "runtime_only",
+   "why": "The table only suggests skills; difficulty_check takes the ability and optional skill the GameMaster picks."
+  },
+  {
+   "component": "character_creation.starting_at_higher_levels/creating_your_character",
+   "file": "character-creation.md",
+   "line": 839,
+   "clause": "You begin with the minimum amount of XP required to reach your starting level.",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2"
+  },
+  {
+   "component": "equipment.tools/tool_proficiency",
+   "file": "equipment.md",
+   "line": 618,
+   "clause": "If you have proficiency with a tool, add your Proficiency Bonus to any ability check you make that uses the tool.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 2
+  },
+  {
+   "component": "equipment.tools/ability",
+   "file": "equipment.md",
+   "line": 608,
+   "clause": "This entry lists the ability to use when making an ability check with the tool.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "Every tool option carries tool_entry.ability (thieves' tools shown).",
+   "c27_proofs_verified": 1
+  },
+  {
+   "component": "equipment.tools/variants",
+   "file": "equipment.md",
+   "line": 614,
+   "clause": "Each requires a separate proficiency.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 1
+  },
+  {
+   "component": "equipment.tools/utilize",
+   "file": "equipment.md",
+   "line": 610,
+   "clause": "You can do one of those things each time you take the action.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "Each tool's Utilize entries are typed options (one is chosen per action).",
+   "c27_proofs_verified": 1
+  },
+  {
+   "component": "equipment.tools/craft",
+   "file": "equipment.md",
+   "line": 612,
+   "clause": "This entry lists what, if anything, you can craft with the tool.",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2"
+  },
+  {
+   "component": "equipment.tools/tools",
+   "file": "equipment.md",
+   "line": 606,
+   "clause": "A tool helps you make specialized ability checks, craft certain items, or both.",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2"
+  },
+  {
+   "component": "equipment.tools.artisans_tools/artisans_tools",
+   "file": "equipment.md",
+   "line": 624,
+   "clause": "Each of these tools requires a separate proficiency.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "The category is a choice source (Monk, character-origins Tool Proficiency); each member tool is its own typed entry.",
+   "c27_proofs_verified": 1
+  },
+  {
+   "component": "feats.feat_descriptions/repeatable",
+   "file": "feats.md",
+   "line": 17,
+   "clause": "A feat can be taken only once unless its description states otherwise in a \"Repeatable\" subsection.",
+   "origins": [
+    "supplement:runtime_only"
+   ],
+   "status": "runtime_only",
+   "why": "M2"
+  },
+  {
+   "component": "feats.feat_descriptions/prerequisite",
+   "file": "feats.md",
+   "line": 13,
+   "clause": "To take a feat, you must meet any prerequisite in its description unless a feature allows you to take the feat without the prerequisite.",
+   "origins": [
+    "supplement:runtime_only"
+   ],
+   "status": "runtime_only",
+   "why": "The prerequisites themselves are typed (feat_prerequisite); grants.py enforces them per selection."
+  },
+  {
+   "component": "feats.feat_descriptions/category",
+   "file": "feats.md",
+   "line": 11,
+   "clause": "If you're instructed to choose a feat from a specific category, such as the Origin category, that category must appear under the feat's name.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 2
+  },
+  {
+   "component": "feats.feat_descriptions/categories",
+   "file": "feats.md",
+   "line": 5,
+   "clause": "The feats that follow are organized by category—Origin, General, Fighting Style, or Epic Boon—and alphabetized in each category.",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2"
+  },
+  {
+   "component": "feats.feat_descriptions/benefit",
+   "file": "feats.md",
+   "line": 15,
+   "clause": "If you have a feat, you gain its benefits.",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2"
+  },
+  {
+   "component": "equipment.adventuring_gear/ammunition",
+   "file": "equipment.md",
+   "line": 778,
+   "clause": "Ammunition is required by a weapon that has the Ammunition property.",
+   "origins": [
+    "supplement:existing"
+   ],
+   "status": "existing",
+   "why": "M2",
+   "c27_proofs_verified": 1
+  },
+  {
+   "component": "equipment.adventuring_gear/case_crossbow_bolt",
+   "file": "equipment.md",
+   "line": 1360,
+   "clause": "A Crossbow Bolt Case holds up to 20 Bolts.",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "Capacity: loadout only."
+  },
+  {
+   "component": "equipment.adventuring_gear/bucket",
+   "file": "equipment.md",
+   "line": 1342,
+   "clause": "Bucket (5 CP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/case_map_or_scroll",
+   "file": "equipment.md",
+   "line": 1362,
+   "clause": "Case, Map or Scroll (1 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/chain",
+   "file": "equipment.md",
+   "line": 1366,
+   "clause": "Chain (5 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/chest",
+   "file": "equipment.md",
+   "line": 1370,
+   "clause": "Chest (5 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/clothes_fine",
+   "file": "equipment.md",
+   "line": 1378,
+   "clause": "Clothes, Fine (15 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/diplomats_pack",
+   "file": "equipment.md",
+   "line": 1398,
+   "clause": "Diplomat's Pack (39 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/flask",
+   "file": "equipment.md",
+   "line": 1447,
+   "clause": "Flask (2 CP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/hunting_trap",
+   "file": "equipment.md",
+   "line": 1498,
+   "clause": "Hunting Trap (5 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/ink_pen",
+   "file": "equipment.md",
+   "line": 1508,
+   "clause": "Ink Pen (2 CP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/ladder",
+   "file": "equipment.md",
+   "line": 1516,
+   "clause": "Ladder (1 SP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/lock",
+   "file": "equipment.md",
+   "line": 1532,
+   "clause": "Lock (10 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/magnifying_glass",
+   "file": "equipment.md",
+   "line": 1536,
+   "clause": "Magnifying Glass (100 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/manacles",
+   "file": "equipment.md",
+   "line": 1540,
+   "clause": "Manacles (2 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/paper",
+   "file": "equipment.md",
+   "line": 1570,
+   "clause": "Paper (2 SP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/perfume",
+   "file": "equipment.md",
+   "line": 1578,
+   "clause": "Perfume (5 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/pot_iron",
+   "file": "equipment.md",
+   "line": 1590,
+   "clause": "Pot, Iron (2 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/ram_portable",
+   "file": "equipment.md",
+   "line": 1610,
+   "clause": "Ram, Portable (4 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/shovel",
+   "file": "equipment.md",
+   "line": 1636,
+   "clause": "Shovel (2 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/signal_whistle",
+   "file": "equipment.md",
+   "line": 1640,
+   "clause": "Signal Whistle (5 CP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/spyglass",
+   "file": "equipment.md",
+   "line": 1654,
+   "clause": "Spyglass (1,000 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/string",
+   "file": "equipment.md",
+   "line": 1658,
+   "clause": "String (1 SP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/tent",
+   "file": "equipment.md",
+   "line": 1662,
+   "clause": "Tent (2 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  },
+  {
+   "component": "equipment.adventuring_gear/vial",
+   "file": "equipment.md",
+   "line": 1674,
+   "clause": "Vial (1 GP)",
+   "origins": [
+    "supplement:out"
+   ],
+   "status": "out",
+   "why": "M2 share: buying at creation and carrying (S-creation-purchase), which read the gear table."
+  }
+ ]
+}

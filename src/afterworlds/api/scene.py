@@ -24,6 +24,7 @@ def drawn_route(move_path: MovePathDTO | None) -> DrawnRoute | None:
         dash=move_path.dash,
         disengage=move_path.disengage,
         view_hash=move_path.view_hash,
+        drag=move_path.drag,
     )
 
 

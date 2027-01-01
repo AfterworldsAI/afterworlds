@@ -1,0 +1,125 @@
+{
+  "about": "CRD Issue 15d (#231) M2 test-selection areas. Read by m2_prep.py; planning data only, not inventory, not acceptance. Area ids follow ../inventory/triage.json where one exists (class.{cls}, actions, rests-healing, sheet); origins spans its origins.species/origins.backgrounds/feats, equipment its weapons-armor/gear/tools; party follows ../turns/ (OD-M2-1). Scope decisions belong to those lanes; prefixes here only route tests. Each area maps M2 inventory rows (by id prefix), the source modules it is expected to touch and explicit extra tests. Test selection adds the linked proofs of the area's rows and every test module importing an area module.",
+  "pins": {
+    "about_pins": "Short references, compared by prefix. base_tree is the tree of base_commit and of the primary run's stamp commit (verified equal, 27 Dec 2026).",
+    "base_commit": "98469ace",
+    "base_tree": "c5caee66",
+    "inventory": "docs/architecture/issue-15d-srd-inventory/inventory.json",
+    "inventory_header": {
+      "adapter_version": "15b-d20-33",
+      "manifest_version": "15b-manifest-24",
+      "oracle_sha256": "sha256:919da727",
+      "projection_uuid": "25e1654b",
+      "representation_schema": "5d-representation-schema-39"
+    },
+    "evidence": {
+      "primary": {"run": "52085932698", "pr": "#266", "stamp_commit": "62bba595", "dir": ".claude-pr/m1-styles-scratch/evidence-52085932698"},
+      "prior": {"run": "52050526584", "pr": "#265", "stamp_commit": "d03314a6", "dir": ".claude-pr/m1-styles-scratch/evidence-52050526584"}
+    },
+    "shards": 12,
+    "m2_max_level": 5
+  },
+  "shared": {
+    "about": "Shared callers every gameplay area reaches; a change here selects very widely, so prefer CI.",
+    "src": [
+      "src/afterworlds/pipeline/rpg/service.py",
+      "src/afterworlds/pipeline/rpg/adapter.py",
+      "src/afterworlds/pipeline/rpg/caller.py",
+      "src/afterworlds/pipeline/rpg/capability.py",
+      "src/afterworlds/pipeline/rpg/models.py",
+      "src/afterworlds/services/dnd5e_state/turn.py"
+    ]
+  },
+  "areas": [
+    {
+      "id": "class.barbarian",
+      "title": "Barbarian 1-5 (Rage, Unarmored Defense, Danger Sense, Reckless Attack, Berserker, Primal Knowledge, Extra Attack, Fast Movement)",
+      "rows": ["classes.barbarian"],
+      "src": ["src/afterworlds/pipeline/rpg/rage.py", "src/afterworlds/pipeline/rpg/saves.py", "src/afterworlds/pipeline/rpg/specialty.py", "src/afterworlds/pipeline/rpg/advancement.py"],
+      "tests": ["tests/pipeline/rpg/test_rage.py", "tests/pipeline/rpg/test_rage_combat.py", "tests/pipeline/rpg/test_danger_sense.py", "tests/pipeline/orchestrator/test_rage_turn.py"]
+    },
+    {
+      "id": "class.fighter",
+      "title": "Fighter 1-5 (Fighting Style, Second Wind, Action Surge, Tactical Mind, Champion, Extra Attack, Tactical Shift)",
+      "rows": ["classes.fighter"],
+      "src": ["src/afterworlds/pipeline/rpg/fighting_style.py", "src/afterworlds/pipeline/rpg/champion.py", "src/afterworlds/pipeline/rpg/economy.py", "src/afterworlds/pipeline/rpg/advancement.py"],
+      "tests": []
+    },
+    {
+      "id": "class.monk",
+      "title": "Monk 1-5 (Martial Arts, Monk's Focus, Unarmored Movement, Uncanny Metabolism, Deflect Attacks, Open Hand, Slow Fall, Stunning Strike)",
+      "rows": ["classes.monk"],
+      "src": ["src/afterworlds/pipeline/rpg/attacks.py", "src/afterworlds/pipeline/rpg/defense.py", "src/afterworlds/pipeline/rpg/falls.py", "src/afterworlds/pipeline/rpg/economy.py"],
+      "tests": []
+    },
+    {
+      "id": "class.rogue",
+      "title": "Rogue 1-5 (Expertise, Sneak Attack, Thieves' Cant, Cunning Action, Thief, Steady Aim, Cunning Strike, Uncanny Dodge)",
+      "rows": ["classes.rogue"],
+      "src": ["src/afterworlds/pipeline/rpg/attacks.py", "src/afterworlds/pipeline/rpg/checks.py", "src/afterworlds/pipeline/rpg/defense.py", "src/afterworlds/pipeline/rpg/economy.py"],
+      "tests": []
+    },
+    {
+      "id": "class.paladin",
+      "title": "Paladin 1-5 non-spell features (Lay on Hands, Weapon Mastery, Fighting Style, Channel Divinity, Devotion, Extra Attack); spells per decision D2",
+      "rows": ["classes.paladin"],
+      "src": ["src/afterworlds/pipeline/rpg/grants.py", "src/afterworlds/pipeline/rpg/charges.py", "src/afterworlds/pipeline/rpg/advancement.py"],
+      "tests": []
+    },
+    {
+      "id": "class.ranger",
+      "title": "Ranger 1-5 non-spell features (Weapon Mastery, Deft Explorer, Fighting Style, Hunter, Extra Attack); spells per decision D2",
+      "rows": ["classes.ranger"],
+      "src": ["src/afterworlds/pipeline/rpg/grants.py", "src/afterworlds/pipeline/rpg/proficiency_legality.py", "src/afterworlds/pipeline/rpg/advancement.py"],
+      "tests": []
+    },
+    {
+      "id": "origins",
+      "title": "Species, backgrounds and origin feats",
+      "rows": ["character_origins.", "feats.", "character_creation."],
+      "src": ["src/afterworlds/pipeline/rpg/grants.py", "src/afterworlds/pipeline/rpg/trait_legality.py", "src/afterworlds/pipeline/rpg/feat_legality.py", "src/afterworlds/pipeline/rpg/open_increases.py", "src/afterworlds/pipeline/rpg/sheet_legality.py"],
+      "tests": []
+    },
+    {
+      "id": "equipment",
+      "title": "Weapons, armor, adventuring gear, tools, mounts",
+      "rows": ["equipment."],
+      "src": ["src/afterworlds/pipeline/rpg/hands.py", "src/afterworlds/pipeline/rpg/mastery.py", "src/afterworlds/pipeline/rpg/armor_class_legality.py", "src/afterworlds/services/dnd5e_state/holdings.py"],
+      "tests": []
+    },
+    {
+      "id": "actions",
+      "title": "Everyday actions: Grapple, Shove, Hide, Help, Dash, Disengage, Dodge, Search, Study, Influence, Utilize, jumping, climbing, swimming",
+      "rows": ["glossary.grappling", "glossary.grappled", "glossary.hide", "glossary.help", "glossary.dash", "glossary.disengage", "glossary.dodge", "glossary.search", "glossary.study", "glossary.influence", "glossary.utilize", "glossary.unarmed_strike", "glossary.improvised_weapons", "glossary.jumping", "glossary.high_jump", "glossary.long_jump", "glossary.climbing", "glossary.swimming", "glossary.invisible", "play.actions", "play.combat", "play.social_interaction", "play.exploration"],
+      "src": ["src/afterworlds/pipeline/rpg/contests.py", "src/afterworlds/pipeline/rpg/checks.py", "src/afterworlds/pipeline/rpg/conditions.py", "src/afterworlds/pipeline/rpg/movement.py", "src/afterworlds/pipeline/rpg/spatial_turn.py"],
+      "tests": []
+    },
+    {
+      "id": "rests-healing",
+      "title": "Rests, Hit Point Dice, healing, temporary Hit Points, Exhaustion, feature-use recovery",
+      "rows": ["glossary.long_rest", "glossary.short_rest", "glossary.hit_point_dice", "glossary.healing", "glossary.temporary_hit_points", "glossary.exhaustion", "glossary.hit_points", "play.damage_and_healing"],
+      "src": ["src/afterworlds/pipeline/rpg/rest.py", "src/afterworlds/pipeline/rpg/rest_marks.py", "src/afterworlds/pipeline/rpg/charges.py", "src/afterworlds/pipeline/rpg/lifecycle.py", "src/afterworlds/pipeline/rpg/damage.py"],
+      "tests": ["tests/pipeline/rpg/test_rest.py"]
+    },
+    {
+      "id": "sheet",
+      "title": "Creation and advancement 1-5 (REVIEWED_LEVELS, Ability Score Improvement at 4, subclass at 3, sheet legality)",
+      "rows": [],
+      "src": ["src/afterworlds/pipeline/rpg/advancement.py", "src/afterworlds/pipeline/rpg/sheet_legality.py", "src/afterworlds/pipeline/rpg/feat_legality.py", "src/afterworlds/pipeline/rpg/open_maximum.py", "src/afterworlds/services/dnd5e_state/validation.py"],
+      "tests": ["tests/pipeline/rpg/test_sheet_legality.py"]
+    },
+    {
+      "id": "party",
+      "title": "Party play: more than one character in a story (decision D1)",
+      "rows": [],
+      "src": ["src/afterworlds/models/session.py", "src/afterworlds/api/pipeline_wiring.py"],
+      "tests": []
+    }
+  ],
+  "frontend": {
+    "about": "CI runs vitest (all) and the Playwright projects in frontend/playwright.config.ts. e2e/m1-owner-play.spec.ts has its own config and is not in a CI project.",
+    "vitest": ["frontend/src/RpgSetupPanel.test.tsx", "frontend/src/RpgSetupPanel.origin.test.tsx", "frontend/src/RpgSheetPanel.test.tsx", "frontend/src/RpgSheetPanel.levelOrder.test.tsx", "frontend/src/RpgSheetPanel.weaponMastery.test.tsx", "frontend/src/RpgSheetPanel.fightingStyle.test.tsx", "frontend/src/RpgPendingInteraction.test.tsx", "frontend/src/VisibleStatePanel.test.tsx", "frontend/src/StoryView.test.tsx"],
+    "e2e_ci": ["frontend/e2e/rpg-dice.spec.ts"],
+    "e2e_local": ["frontend/e2e/m1-owner-play.spec.ts"]
+  }
+}

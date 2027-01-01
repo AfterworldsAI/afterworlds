@@ -22,17 +22,19 @@ Numbers and their sources:
 Natural 1 and 20 have no special effect on an ability check. Anything that
 could contribute to the roll but is not executed here — an active effect, a
 contributing class feature, species trait or feat, an equipped or attuned
-magic item, worn armor (its rules are held on candidate C1-C), a magical
-contagion, or a condition fact whose applicability needs judgement — refuses
-the check rather than being ignored. Exhaustion's typed D20 Test reduction is
-added to the total (:func:`.conditions.d20_reduction`).
+magic item, a magical contagion, or a condition fact whose applicability
+needs judgement — refuses the check rather than being ignored. Worn armor
+is executed from its typed row and training (:func:`_armor`). Exhaustion's
+typed D20 Test reduction is added to the total (:func:`.conditions.d20_reduction`).
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from uuid import UUID
 
 from afterworlds.ingestion.mechanical.models import ComponentHandling
 from afterworlds.ingestion.mechanical.representation import (
@@ -63,8 +65,14 @@ from afterworlds.ingestion.mechanical.representation import (
 )
 from afterworlds.models.dnd5e_state import Dnd5eCharacterState
 from afterworlds.models.enums import RollPurpose, RollVisibility
-from afterworlds.models.rpg import RollProposal
-from afterworlds.pipeline.rpg import rage, rerolls
+from afterworlds.models.rpg import ConditionSourceSight, RollProposal
+from afterworlds.pipeline.rpg import (
+    condition_qualifiers,
+    rage,
+    rerolls,
+    species_traits,
+    tactical,
+)
 from afterworlds.pipeline.rpg.capability import (
     FIXED_DC_CHECKS,
     TOOL_COMPONENTS,
@@ -213,8 +221,8 @@ def _feral_instinct(
 #: Remarkable Athlete (``classes.md``:4797, Champion 3): Advantage on
 #: Initiative rolls and Strength (Athletics) checks, executed where its C24
 #: facts are typed (:func:`_remarkable_athlete`). Its Critical Hit move is
-#: prose; every Champion 3+ attack refuses on Improved Critical before a
-#: Critical Hit can be scored (:data:`.attacks.ATTACK_CONTRIBUTORS`).
+#: the attack's (#231 M2 AC3, :mod:`.athlete`): typed since C28, offered on
+#: a Critical Hit; untyped, every Champion 3+ attack refuses before any die.
 REMARKABLE_ATHLETE = "classes.fighter.champion.remarkable_athlete"
 #: The two rolls its typed Advantage must name, exactly.
 _ATHLETE_ROLLS = frozenset(
@@ -349,6 +357,9 @@ class PreparedCheck:
     #: Typed flat bonuses beyond ability and proficiency (Thaumaturge,
     #: Magician), each also in ``breakdown``.
     bonus: int = 0
+    #: #231 M2: the Help (ability-check option) this check uses, spent with it
+    #: (:func:`.everyday.spend_check_help`).
+    help_used: str | None = None
 
     @property
     def expression(self) -> str:
@@ -376,10 +387,18 @@ class RolledCheck:
     ability_chosen_by: str | None = None
     #: Added by a post-roll Reaction (#231 M1, :mod:`.reaction_choices`).
     reaction_bonus: int = 0
+    #: Tactical Mind's die and its record (#231 M2, :mod:`.tactical`).
+    tactical_bonus: int = 0
+    tactical: dict[str, object] | None = None
 
     @property
     def total(self) -> int:
-        return self.chosen + self.prepared.modifier + self.reaction_bonus
+        return (
+            self.chosen
+            + self.prepared.modifier
+            + self.reaction_bonus
+            + self.tactical_bonus
+        )
 
     @property
     def outcome(self) -> str:
@@ -399,10 +418,12 @@ class RolledCheck:
             if self.ability_options
             else {}
         )
+        tactical = {"tactical_mind": self.tactical} if self.tactical else {}
         return json.dumps(
             {
                 **authorities,
                 **options,
+                **tactical,
                 "visible_total": p.modifier,
                 "breakdown": p.breakdown,
                 "operation": p.operation.value,
@@ -435,6 +456,9 @@ class _Spec:
     tool_variant: ToolVariant | None = None
     #: The other ability the player may choose for it (Primal Knowledge).
     alternative: AbilityScore | None = None
+    #: #231 M2 everyday: Disadvantage from what a Perception check looks at
+    #: (:func:`.vision.perception_sources`).
+    unseen: tuple[str, ...] = ()
 
 
 _CHECK_CONTEXTS = frozenset({RollContext.ABILITY_CHECK, RollContext.D20_TEST})
@@ -780,8 +804,13 @@ def _refuse_contributors(
     # Rage and Primal Knowledge, when their facts are typed, are executed by
     # this check (CRD Issue 15d), so they are no longer held.
     done = executed or rage.CheckRage()
+    from afterworlds.pipeline.rpg import dodge
+
+    dodging = dodge.ids(character)  # #231 M2: Dodge changes no check
     unexecuted = [
-        e for e in other_effects(character) if e.instance_id not in done.effects
+        e
+        for e in other_effects(character)
+        if e.instance_id not in done.effects and e.instance_id not in dodging
     ]
     if unexecuted:
         raise unsupported(f"active effect {unexecuted[0].source.record_key}")
@@ -806,8 +835,12 @@ def _refuse_contributors(
             continue
         if luck and f"{record}/{trait}" == rerolls.LUCK_REF:
             continue
-        if f"{record}/{trait}" == _LARGE_FORM and level < 5:
-            continue  # "Starting at character level 5" (character-origins.md:275)
+        if f"{record}/{trait}" == _LARGE_FORM and (
+            level < 5 or species_traits.activation(index, species_traits.LARGE_FORM)
+        ):
+            # "Starting at character level 5" (character-origins.md:275); typed
+            # (#231 M2), a standing Large Form's Advantage is this check's own.
+            continue
         if record == state.species.record_key:
             raise unsupported(f"species trait {record}/{trait}")
     if any(h.kind == "contagion" for h in state.hazards or ()):
@@ -816,17 +849,81 @@ def _refuse_contributors(
         kind = index.kind(item.record_key)
         if kind is RecordKind.MAGIC_ITEM and (item.equipped or item.attuned_subject_id):
             raise unsupported(f"magic item {item.record_key}")
-        worn_armor = (
-            item.equipped
-            and item.record_key.startswith("equipment.armor.")
-            and item.record_key != "equipment.armor.shield"
+    # Worn mundane armor is executed by :func:`_armor` (typed since C5-C).
+
+
+_PENALTY = ("equipment.armor", "light_medium_or_heavy_armor")
+
+
+def _armor(
+    character: TurnCharacter,
+    index: AuthorityIndex,
+    ability: AbilityScore,
+    skill: Skill | None,
+) -> tuple[tuple[str, ...], dict[str, str]]:
+    """Worn armor's Disadvantage on this check, with the records it rests on.
+
+    * untrained: the typed ``armor_training_penalty`` on its abilities (SRD:
+      Disadvantage on D20 Tests involving Strength or Dexterity);
+    * a row typed ``stealth_disadvantage``: Disadvantage on Dexterity
+      (Stealth) checks only, trained or not;
+    * a Shield changes no check (untrained, it loses only its AC benefit);
+      unworn armor changes nothing. Other sources cancel as usual.
+    An equipped armor record with no typed formula refuses by name."""
+    from afterworlds.ingestion.mechanical.representation import (
+        ArmorTrainingPenaltyFact,
+    )
+    from afterworlds.pipeline.rpg.defense import (
+        _worn_armor,
+        facts_of,
+        untrained_armor,
+        worn_training,
+    )
+
+    equipped = sorted(
+        i.record_key
+        for i in character.items
+        if i.equipped
+        and i.record_key.startswith("equipment.armor.")
+        and i.record_key != "equipment.armor.shield"
+    )
+    # Both armor rules reach only Strength and Dexterity (Stealth) checks: no
+    # other check reads armor authority, so nothing there can refuse it.
+    if not equipped or ability not in (AbilityScore.STRENGTH, AbilityScore.DEXTERITY):
+        return (), {}
+    worn = _worn_armor(character, index)
+    untyped = sorted(set(equipped) - {r for r, _ in worn})
+    if untyped:
+        raise _refuse(
+            RefusalKind.MISSING_AUTHORITY,
+            f"worn armor {untyped[0]} has no typed armor formula; its effect on "
+            "this check is unknown",
         )
-        if worn_armor and ability in (AbilityScore.STRENGTH, AbilityScore.DEXTERITY):
+    relied = {f"source:{r}": certify_template(index, r) for r, _ in worn}
+    disadvantage: list[str] = []
+    if untrained_armor(character, index):
+        penalty = [
+            f
+            for f in facts_of(index, *_PENALTY)
+            if isinstance(f, ArmorTrainingPenaltyFact)
+        ]
+        if len(penalty) != 1 or penalty[0].d20_tests is not AdvantageState.DISADVANTAGE:
             raise _refuse(
                 RefusalKind.MISSING_AUTHORITY,
-                f"worn armor {item.record_key} can impose Disadvantage on this "
-                "check; armor rules await candidate C1-C",
+                "the armor training penalty is not typed as one Disadvantage",
             )
+        # Certified per read: the checks' fingerprints do not govern it.
+        relied[f"source:{_PENALTY[0]}"] = certify_template(index, _PENALTY[0])
+        if ability in penalty[0].abilities:
+            disadvantage.append("/".join(_PENALTY))
+    else:
+        # The worn armor's training is what spares this check the penalty.
+        relied |= worn_training(character, index)
+    if skill is Skill.STEALTH and ability is AbilityScore.DEXTERITY:
+        disadvantage += [
+            f"{r}/{r.rsplit('.', 1)[1]}" for r, f in worn if f.stealth_disadvantage
+        ]
+    return tuple(disadvantage), relied
 
 
 def _value(v: object) -> object:
@@ -1012,9 +1109,12 @@ def _advantage(
     ability: AbilityScore,
     skill: Skill | None,
     contexts: frozenset[RollContext] = _CHECK_CONTEXTS,
+    source_sight: Sequence[ConditionSourceSight] = (),
 ) -> tuple[tuple[str, ...], tuple[str, ...], int]:
     """Advantage and Disadvantage sources from the conditions, and
-    Exhaustion's reduction of the roll (:func:`.conditions.d20_reduction`)."""
+    Exhaustion's reduction of the roll (:func:`.conditions.d20_reduction`).
+    *source_sight*: the proposal's statements for a typed source-sight
+    qualifier (Frightened in C28, :mod:`.condition_qualifiers`)."""
     advantage: list[str] = []
     disadvantage: list[str] = []
     # Recorded and implied conditions (Unconscious gives Incapacitated).
@@ -1043,6 +1143,22 @@ def _advantage(
                 ):
                     continue
                 where = f"{record.semantic_key}/{component.semantic_key}"
+                if (
+                    component.applies_when is None
+                    and isinstance(fact, AdvantageFact)
+                    and condition_qualifiers.executable(ef)
+                ):
+                    if condition_qualifiers.holds(
+                        ef, instance.instance, character, None, source_sight, where
+                    ):
+                        side = (
+                            advantage
+                            if fact.state is AdvantageState.ADVANTAGE
+                            else disadvantage
+                        )
+                        if where not in side:
+                            side.append(where)
+                    continue
                 contextual = (
                     component.handling is not ComponentHandling.STRUCTURED
                     or component.applies_when is not None
@@ -1087,6 +1203,10 @@ def _spec(
         return _initiative_spec(index)
     if operation is Operation.STABILIZE:
         return _first_aid_spec(proposal, index)
+    if operation is Operation.HIDE:
+        return _hide_spec(index, character)
+    if operation is Operation.SEARCH:
+        return _search_spec(proposal, index, character)
     raise _refuse(
         RefusalKind.UNSUPPORTED_CAPABILITY,
         f"{operation.value} is not a check operation",
@@ -1100,8 +1220,73 @@ CHECK_OPERATIONS: frozenset[Operation] = frozenset(
         Operation.DIFFICULTY_CHECK,
         Operation.TOOL_CHECK,
         Operation.INITIATIVE,
+        Operation.HIDE,
+        Operation.SEARCH,
     }
 )
+
+
+def search_typed(index: AuthorityIndex) -> bool:
+    """#231 M2 everyday: whether *index* types the Search action's Wisdom
+    check with a GameMaster-set DC (C28 ``search_check``)."""
+    found = index.component("glossary.search", "search_check")
+    facts = [ef.fact for ef in (found.facts if found else ())]
+    return (
+        len(facts) == 1
+        and isinstance(facts[0], AbilityCheckFact)
+        and facts[0].ability is AbilityScore.WISDOM
+        and facts[0].dc_kind is DcKind.GAMEMASTER_SET
+    )
+
+
+def _search_spec(
+    proposal: RollProposal, index: AuthorityIndex, character: TurnCharacter
+) -> _Spec:
+    """The Search action's Wisdom check: the skill the GameMaster judges the
+    thing to detect calls for (a Wisdom one, or none), its DC the Typical DCs
+    band the GameMaster sets."""
+    if not search_typed(index):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            "glossary.search/search_check is not typed under this binding",
+        )
+    if proposal.ability != AbilityScore.WISDOM.value:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION, "the Search action makes a Wisdom check"
+        )
+    spec = _difficulty_spec(proposal, index, character)
+    if spec.skill is not None and SKILL_ABILITY[spec.skill] is not AbilityScore.WISDOM:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "the Search action's skill is a Wisdom one",
+        )
+    # Primal Knowledge's Strength option for Perception or Survival stays.
+    return spec
+
+
+def _hide_spec(index: AuthorityIndex, character: TurnCharacter) -> _Spec:
+    """#231 M2 everyday: Hide's DC 15 Dexterity (Stealth) check, typed with
+    its line-of-sight qualifier (:func:`.hide.check_fact`); a raging
+    Barbarian's Primal Knowledge may make it with Strength."""
+    from afterworlds.pipeline.rpg import hide
+
+    where = f"{hide.HIDE}/hide_check"
+    fact = hide.check_fact(index)
+    if fact is None or fact.dc_value is None:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{where} is not typed with its line-of-sight qualifier",
+        )
+    return _Spec(
+        identity=where,
+        ability=AbilityScore.DEXTERITY,
+        skill=Skill.STEALTH,
+        dc=fact.dc_value,
+        dc_source=where,
+        proficiency="skill",
+        contexts=_CHECK_CONTEXTS,
+        alternative=rage.strength_option(character, Skill.STEALTH),
+    )
 
 
 def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedCheck:
@@ -1115,9 +1300,19 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedCheck:
         )
     certificate = certify(operation, index)
     spec = _spec(operation, proposal, index, character)
+    if spec.skill is Skill.PERCEPTION:
+        from afterworlds.pipeline.rpg import vision  # #231 M2 everyday
+
+        spec = replace(
+            spec,
+            unseen=vision.perception_sources(character, proposal.perception_sight),
+        )
     if operation is Operation.INITIATIVE:
         # Persistent Rage's regain is offered when the roll is made.
         rage.initiative_preflight(character)
+        from afterworlds.pipeline.rpg import metabolism  # #231 M2
+
+        metabolism.preflight(character)
     if spec.alternative is not None and proposal.visibility is RollVisibility.HIDDEN:
         # Hidden: the standing preference picks the ability first, and only
         # that check is prepared; the unchosen path is never validated.
@@ -1126,23 +1321,52 @@ def prepare(proposal: RollProposal, character: TurnCharacter) -> PreparedCheck:
         strength = spec.alternative if spec.ability is usual else spec.ability
         opted = spec.skill in (_state(character).primal_strength_skills or ())
         chosen = replace(spec, ability=strength if opted else usual, alternative=None)
-        prepared = _prepared(operation, chosen, character, index, certificate)
+        prepared = _prepared(
+            operation,
+            chosen,
+            character,
+            index,
+            certificate,
+            proposal.source_sight,
+            proposal.aid_item_id,
+        )
         return replace(prepared, preferred=chosen.ability)
-    prepared = _prepared(operation, spec, character, index, certificate)
+    prepared = _prepared(
+        operation,
+        spec,
+        character,
+        index,
+        certificate,
+        proposal.source_sight,
+        proposal.aid_item_id,
+    )
     if spec.alternative is None:
         return prepared
     other = replace(spec, ability=spec.alternative, alternative=None)
+    # shortcut: the named item must type something for each offered ability,
+    # else the whole check refuses; offer only the aided path when play needs it.
     return replace(
-        prepared, option=_prepared(operation, other, character, index, certificate)
+        prepared,
+        option=_prepared(
+            operation,
+            other,
+            character,
+            index,
+            certificate,
+            proposal.source_sight,
+            proposal.aid_item_id,
+        ),
     )
 
 
 def initiative_check(
-    character: TurnCharacter, certificate: Certificate
+    character: TurnCharacter,
+    certificate: Certificate,
+    source_sight: Sequence[ConditionSourceSight] = (),
 ) -> PreparedCheck:
     """A character's Initiative roll when an encounter starts (issue #211
     M2): the unchanged Initiative procedure, certified under the encounter's
-    *certificate*."""
+    *certificate*. *source_sight*: the start proposal's statements."""
     index = character.index
     if index is None:
         raise _refuse(
@@ -1150,7 +1374,12 @@ def initiative_check(
             "the character's exact binding authority was not resolved",
         )
     return _prepared(
-        Operation.INITIATIVE, _initiative_spec(index), character, index, certificate
+        Operation.INITIATIVE,
+        _initiative_spec(index),
+        character,
+        index,
+        certificate,
+        source_sight,
     )
 
 
@@ -1164,12 +1393,15 @@ def contest_check(
     ability: AbilityScore,
     skill: Skill | None,
     certificate: Certificate,
+    operation: Operation = Operation.CONTEST,
+    source_sight: Sequence[ConditionSourceSight] = (),
 ) -> PreparedCheck:
     """A character's check in a generic contest (ADR-015b Group 17): the
     unchanged check procedure (ability modifier, skill proficiency and
     Expertise, the Proficiency Bonus band, Advantage/Disadvantage from
     recorded conditions, every contributor hold), with no target: the
-    contest compares the totals."""
+    contest compares the totals. #231 M2: a grapple escape's check too
+    (*operation*); *source_sight*: the proposal's statements."""
     index = character.index
     if index is None:
         raise _refuse(
@@ -1199,13 +1431,16 @@ def contest_check(
         proficiency="skill",
         contexts=_CHECK_CONTEXTS,
     )
-    return _prepared(Operation.CONTEST, spec, character, index, certificate)
+    # #231 M2: a Help it uses is spent by the contest or escape that rolls it.
+    return _prepared(operation, spec, character, index, certificate, source_sight)
 
 
-def _beyond(spec: _Spec, initiative: bool, character: TurnCharacter) -> frozenset[str]:
+def _beyond(
+    spec: _Spec, initiative: bool, character: TurnCharacter, escaping: bool = False
+) -> frozenset[str]:
     """Held check contributors whose own source text cannot reach this check
     (CRD Issue 15d, #231 M1 over-refusals): refusing them blocked unrelated
-    play, Initiative above all."""
+    play, Initiative above all. *escaping*: the check is a grapple escape's."""
     out = set()
     if spec.skill is None and spec.tool is None:
         # "an ability check that uses one of your skill or tool proficiencies"
@@ -1218,9 +1453,8 @@ def _beyond(spec: _Spec, initiative: bool, character: TurnCharacter) -> frozense
         # "Advantage on Strength checks" (character-origins.md:275)
         out |= {"classes.barbarian.indomitable_might", _LARGE_FORM}
     # "an ability check you make to end the Grappled condition"
-    # (character-origins.md:277): only a Grappled character's check can be one.
-    conditions = character.stored.state.conditions or ()
-    if not any(c.condition is ConditionKind.GRAPPLED for c in conditions):
+    # (character-origins.md:277): only the escape's check ends it (#231 M2).
+    if not escaping:
         out.add("character_origins.goliath/powerful_build")
     if not initiative and spec.skill is not Skill.ATHLETICS:
         # "Initiative rolls and Strength (Athletics) checks" (classes.md:4797)
@@ -1264,6 +1498,8 @@ def _prepared(
     character: TurnCharacter,
     index: AuthorityIndex,
     certificate: Certificate,
+    source_sight: Sequence[ConditionSourceSight] = (),
+    aid: UUID | None = None,
 ) -> PreparedCheck:
     ability, skill = spec.ability, spec.skill
     state = _state(character)
@@ -1272,9 +1508,26 @@ def _prepared(
     extra = INITIATIVE_CONTRIBUTORS if initiative else frozenset()
     if feral is not None:
         extra -= {FERAL_INSTINCT}
+    from afterworlds.pipeline.rpg import alert  # #231 M2
+
+    alerted = alert.executed(state, index) if initiative else None
+    if alerted is not None:
+        extra -= {alert.ALERT}
     athlete = _remarkable_athlete(state, index, initiative, ability, skill)
     executed = frozenset({REMARKABLE_ATHLETE}) if athlete else frozenset()
+    if tactical.executed(operation, character):
+        executed |= {tactical.TACTICAL_MIND}
     raging = rage.for_check(character, index, ability, spec.contexts)
+    escaping = operation is Operation.ESCAPE_GRAPPLE
+    built: tuple[frozenset[str], tuple[str, ...], dict[str, str]] = (
+        frozenset(),
+        (),
+        {},
+    )
+    if escaping:
+        from afterworlds.pipeline.rpg import grapple  # it imports this module
+
+        built = grapple.escape_advantage(character)  # #231 M2: Powerful Build
     _refuse_contributors(
         character,
         state,
@@ -1282,14 +1535,17 @@ def _prepared(
         ability,
         extra,
         raging,
-        _beyond(spec, initiative, character) | executed,
+        _beyond(spec, initiative, character, escaping) | executed | built[0],
     )
     bonuses, authorities = _order_bonus(state, index, ability, skill)
     advantage, disadvantage, exhausted = _advantage(
-        character, index, ability, skill, spec.contexts
+        character, index, ability, skill, spec.contexts, source_sight
     )
     if exhausted:
         bonuses = {**bonuses, "exhaustion": exhausted}
+    armored, armor_relied = _armor(character, index, ability, skill)
+    authorities = {**authorities, **armor_relied}
+    disadvantage = (*disadvantage, *armored, *spec.unseen)
     for typed in (feral, athlete):
         if typed is not None:
             # Surprise's Disadvantage, if any, cancels it as usual.
@@ -1298,6 +1554,27 @@ def _prepared(
     if raging is not None:
         advantage = (*advantage, *raging.advantage)
         authorities = {**authorities, **raging.authorities}
+    large = species_traits.check_advantage(character, ability.value)
+    if large is not None:
+        advantage = (*advantage, large[0])
+        authorities = {**authorities, **large[1]}
+    advantage = (*advantage, *built[1])
+    authorities = {**authorities, **built[2]}
+    from afterworlds.pipeline.rpg import everyday
+
+    helped = everyday.check_help(character, skill, spec.tool)
+    if helped is not None:
+        advantage = (*advantage, helped[0])
+    if aid is not None:
+        from afterworlds.pipeline.rpg import gear_aid  # #231 M2 gear
+
+        edge, gear_bonus, gear_authority = gear_aid.check_aid(
+            character, aid, ability, skill
+        )
+        if edge is not None:
+            advantage = (*advantage, edge)
+        bonuses = {**bonuses, **gear_bonus}
+        authorities = {**authorities, **gear_authority}
 
     score, _ = ability_score(index, state, ability)
     ability_modifier = (score - 10) // 2
@@ -1345,6 +1622,11 @@ def _prepared(
                 for s in sources
             },
         }
+    if alerted is not None:
+        # Alert's Initiative Proficiency (feats.md:27): "can add", and it only
+        # helps, so it is always added.
+        proficiency = proficiency_bonus(index, level)
+        authorities = {**authorities, **alerted}
     breakdown = {f"{ability.value}_modifier": ability_modifier}
     if proficiency:
         key = "expertise" if expertise else "proficiency_bonus"
@@ -1365,6 +1647,7 @@ def _prepared(
         breakdown=breakdown,
         authorities=authorities,
         bonus=sum(bonuses.values()),
+        help_used=helped[1] if helped is not None else None,
     )
 
 

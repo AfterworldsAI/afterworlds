@@ -42,8 +42,10 @@ duration. Each resumption re-anchors it at its current total.
 Benefits (a finished rest's, and a Short Rest's on a qualifying interruption)
 run through one function: typed ``feature_uses`` regains come back (bound to
 the feature record that types them), and a Long Rest restores all lost Hit
-Points (typed ``healing``). Every untyped benefit that would change the
-character is refused by name before anything is written; a rest's optional
+Points (typed ``healing``) and removes one Exhaustion level (typed
+``condition_level``, CRD Issue 15d M2 P0-01). Every untyped benefit that
+would change the character is refused by name before anything is written; a
+rest's optional
 changes (:data:`REST_OPTIONS`, the High Elf cantrip) are asked of the player,
 declining keeps everything, taking one is refused by name. A species' typed
 Heroic Inspiration gain on a Long Rest (Human Resourceful) is written in the
@@ -55,19 +57,22 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, replace
-from typing import Literal
+from typing import Any, Literal
 
 from afterworlds.ingestion.mechanical.representation import (
     _CALENDAR_SECONDS,
     ConditionKind,
+    ConditionLevelFact,
     CreatureEntryUsageFact,
     FeatureUsesFact,
     HealingFact,
     HeroicInspirationGainFact,
     HeroicInspirationLimitFact,
+    LevelDirection,
     RestActivityFact,
     RestActivityLevel,
     RestAlternativeFact,
+    RestBenefitFact,
     RestDurationFact,
     RestInterruptionFact,
     RestKind,
@@ -75,14 +80,18 @@ from afterworlds.ingestion.mechanical.representation import (
     RestResumptionFact,
     RestStartRequirementFact,
     RetryRestrictionFact,
+    SwapScope,
     UsageKind,
     UsageLimitRuleFact,
     UsageRuleKind,
+    WeaponMasteryChoiceFact,
 )
 from afterworlds.models.dnd5e_state import (
     ActiveEffect,
+    ConditionInstance,
     CreatureState,
     Dnd5eCharacterState,
+    OptionChoice,
     RecordChoice,
     RestAnchors,
     RestEpisode,
@@ -95,7 +104,17 @@ from afterworlds.models.rpg import (
     RollProposal,
     SheetEffect,
 )
-from afterworlds.pipeline.rpg import open_maximum, orc, rage, sheet_legality
+from afterworlds.pipeline.rpg import (
+    mastery_legality,
+    metabolism,
+    open_maximum,
+    orc,
+    rage,
+    recovery,
+    riders,
+    sheet_legality,
+    species_traits,
+)
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
     Certificate,
@@ -106,11 +125,13 @@ from afterworlds.pipeline.rpg.capability import (
 )
 from afterworlds.pipeline.rpg.checks import _features
 from afterworlds.pipeline.rpg.defense import facts_of
+from afterworlds.pipeline.rpg.dice import DecisionOption, DecisionRequest, decide
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
 from afterworlds.services.dnd5e_state.turn import (
     TurnCharacter,
     TurnCreature,
     TurnSubject,
+    with_effects,
 )
 
 __all__ = ["REST_OPTIONS", "PreparedRest", "prepare", "resolve"]
@@ -167,8 +188,9 @@ _SHORT, _LONG = frozenset({RestKind.SHORT_REST}), frozenset({RestKind.LONG_REST}
 _BOTH = _SHORT | _LONG
 #: Optional changes finishing a rest offers the holder of a class feature
 #: (SRD 5.2.1 ``classes.md``, each "Whenever/When you finish a ... Rest, you
-#: can ..."), by rest. None is executed: the player is asked; declining keeps
-#: everything, taking one is refused by name. The High Elf's cantrip
+#: can ..."), by rest. The player is asked; declining keeps everything;
+#: taking runs each typed Weapon Mastery swap as its own decisions (#231 M2)
+#: and names every untyped change as held, not executed. The High Elf's cantrip
 #: (``character-origins.md``:216) is checked with the species.
 REST_OPTIONS: tuple[tuple[str, frozenset[RestKind], str], ...] = (
     ("classes.barbarian.weapon_mastery", _LONG, "change a Weapon Mastery choice"),
@@ -227,6 +249,14 @@ _LONG_REST_SLOTS = frozenset(
 )
 _ELF, _HUMAN = "character_origins.elf", "character_origins.human"
 _TIRELESS = "classes.ranger.tireless"
+#: "Finishing a Long Rest removes 1 of your Exhaustion levels" (typed C27
+#: ``condition_level``; CRD Issue 15d M2, P0-01).
+_REMOVING_EXHAUSTION = ("glossary.exhaustion", "removing_exhaustion_levels")
+#: Exhaustion a Long Rest cannot remove: it "can't be removed until the
+#: creature drinks [eats] the full amount ... required for a day"
+#: (``rules-glossary.md``:688, :1068). Water and food taken are not judged
+#: yet, so a rest with only these levels to remove refuses by name.
+_INTAKE_HELD = frozenset({"glossary.dehydration", "glossary.malnutrition"})
 
 
 def _refuse(kind: RefusalKind, detail: str) -> AdjudicationRefusal:
@@ -241,7 +271,9 @@ def _untyped(detail: str) -> AdjudicationRefusal:
     )
 
 
-_Inspiration = Literal["gained", "lost", "unknown"]
+#: ``offer``: a companion's duplicate, which the GameMaster may give to a
+#: hero lacking Heroic Inspiration (A-21).
+_Inspiration = Literal["gained", "lost", "unknown", "offer"]
 
 
 @dataclass(frozen=True)
@@ -262,6 +294,23 @@ class _Benefits:
     #: back every use its stat block counts, so its counters are recorded
     #: (none spent); ``False`` when they stay unknown; ``None`` otherwise.
     uses_recorded: bool | None = None
+    #: The Exhaustion instance a Long Rest takes one level from
+    #: (:func:`_exhaustion`), as it stood.
+    exhaustion: ConditionInstance | None = None
+    #: A Long Rest's typed fixed restorations (:func:`_restores`), by effect
+    #: target, in the order written.
+    restored: tuple[tuple[str, object], ...] = ()
+    #: A Short Rest's Hit Point Dice are spent (:func:`.recovery.hit_point_dice`).
+    spends_dice: bool = False
+    #: The Weapon Mastery features whose typed swap the player takes.
+    swaps: tuple[str, ...] = ()
+    #: Untyped optional changes the player takes: held, named, not executed.
+    held_changes: tuple[str, ...] = ()
+    #: A Lay on Hands pool never recorded, recorded full by the Long Rest
+    #: that replenishes it (:func:`.recovery.unrecorded_pool`).
+    recorded_pool: UsageCounter | None = None
+    #: Timed effects whose remaining span the rest's time covers: ended.
+    outlasted: tuple[ActiveEffect, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -289,10 +338,12 @@ class PreparedRest:
     #: The creature the GameMaster names resting (``subject``); ``None``:
     #: the acting character.
     creature: TurnCreature | None = None
+    #: The open classed companion the GameMaster names resting (A-20).
+    companion: TurnCharacter | None = None
 
     @property
     def resting(self) -> TurnSubject:
-        return self.character if self.creature is None else self.creature
+        return self.creature or self.companion or self.character
 
 
 def _rage_time(
@@ -349,10 +400,13 @@ def _uses_of(
     it is on: a feature its class grants, counted from that class's column of
     the counter's key."""
     owner = counter.source.record_key
+    # A feature the progression grants at several levels (Action Surge at 2
+    # and 17) is one record: read its facts once; distinct facts still refuse.
+    features = dict.fromkeys(e.entitlement_key for e in index.progression(owner))
     found = [
-        (f, entry.entitlement_key)
-        for entry in index.progression(owner)
-        for f in facts_of(index, entry.entitlement_key)
+        (f, feature)
+        for feature in features
+        for f in facts_of(index, feature)
         if isinstance(f, FeatureUsesFact)
         and f.count_from.record_key == owner
         and f.entitlement_key == counter.entitlement_key
@@ -378,14 +432,31 @@ def _regained(
         # Relentless Rage's DC and Persistent Rage's regain (C20): their own
         # typed rests, read where Rage's uses are (a credited Short Rest too);
         # Relentless Endurance's use (C24) on its typed rest.
-        reset = rage.rest_reset(index, counter, kind) or orc.rest_reset(
-            index, counter, kind
+        reset = (
+            rage.rest_reset(index, counter, kind)
+            or orc.rest_reset(index, counter, kind)
+            # #231 M2: the active species traits' uses (C28) on their rests.
+            or species_traits.rest_reset(index, counter, kind)
+            # #231 M2: Uncanny Metabolism's use (C28 healing) on its rest.
+            or metabolism.rest_reset(index, counter, kind)
         )
         if reset is not None:
             after, by = reset
             authorities |= by
             if after is not None:
                 out.append((counter, after))
+            continue
+        if counter.counter_id == recovery.LAY_ON_HANDS_COUNTER:
+            # The pool refills on its typed rest (C28 ``healing_pool``, M2 D4).
+            record, component = recovery.LAY_ON_HANDS
+            pools = recovery.typed_facts(
+                index, record, component, recovery.HEALING_POOL
+            )
+            if len(pools) != 1:
+                raise _untyped(f"the character has drawn on {record}")
+            authorities[f"source:{record}"] = certify_template(index, record)
+            if pools[0].replenished_on is kind:
+                out.append((counter, counter.model_copy(update={"expended": 0})))
             continue
         found = None if counter.item_id is not None else _uses_of(index, counter)
         if found is None:
@@ -411,6 +482,118 @@ def _one[F](index: AuthorityIndex, record: str, component: str, family: type[F])
             f"{record}/{component} types no single {family.__name__}",
         )
     return found[0]
+
+
+def _exhaustion(
+    index: AuthorityIndex, state: Dnd5eCharacterState | CreatureState, who: str
+) -> tuple[ConditionInstance | None, dict[str, str]]:
+    """The Exhaustion instance a finished Long Rest takes one level from, by
+    the typed rule (one level, removed), with the record it rests on; or
+    ``None`` with nothing read when the subject has no Exhaustion. Levels add
+    across instances (:func:`.conditions.d20_reduction`), so which one loses
+    the level changes no total: the latest a Long Rest may remove. Only
+    levels that cannot be removed yet (:data:`_INTAKE_HELD`) refuse."""
+    found = [
+        c for c in state.conditions or () if c.condition is ConditionKind.EXHAUSTION
+    ]
+    if not found:
+        return None, {}
+    rule = _one(index, *_REMOVING_EXHAUSTION, ConditionLevelFact)
+    if (rule.condition, rule.direction, rule.amount, rule.all_levels) != (
+        ConditionKind.EXHAUSTION,
+        LevelDirection.REMOVE,
+        1,
+        False,
+    ):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{'/'.join(_REMOVING_EXHAUSTION)} is not the removal of one Exhaustion "
+            "level under this binding",
+        )
+    removable = [
+        c for c in found if c.source is None or c.source.record_key not in _INTAKE_HELD
+    ]
+    if not removable:
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            f"{who}'s Exhaustion came from dehydration or malnutrition, which "
+            "can't be removed until the full day's water or food is taken, and "
+            "that is not judged yet; nothing was written",
+        )
+    record = _REMOVING_EXHAUSTION[0]
+    return removable[-1], {f"source:{record}": certify_template(index, record)}
+
+
+#: Where the release types a Long Rest's fixed benefits (since C28).
+_RESTORING = (
+    ("glossary.long_rest", "benefits"),
+    ("play.damage_and_healing", "duration"),
+)
+
+
+def _restores(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> tuple[tuple[tuple[str, object], ...], dict[str, str]]:
+    """What a finished Long Rest restores beside Hit Points (C28
+    ``rest_benefit``, M2 D4): the maximum's reduction ended, temporary Hit
+    Points ended, all spent Hit Point Dice regained, reduced ability scores
+    returned to normal; each as an absolute effect value. One that would
+    change the character and is not typed refuses by name, before anything
+    is written."""
+    typed: dict[str, str] = {}
+    for record, component in _RESTORING:
+        for fact in recovery.typed_facts(index, record, component, RestBenefitFact):
+            if fact.on is RestKind.LONG_REST:
+                typed[fact.kind.value] = record
+    hp = state.hit_points
+    assert hp is not None  # noqa: S101 — prepare checked
+    wanted = (
+        (
+            bool(hp.maximum_reduction),
+            "restore_hit_point_maximum",
+            "the character's Hit Point maximum is reduced",
+            "hit_point_maximum_reduction",
+            None,
+        ),
+        (
+            bool(hp.temporary),
+            "end_temporary_hit_points",
+            "the character has temporary Hit Points",
+            "temporary_hp",
+            0,
+        ),
+        (
+            any(p.expended for p in state.hit_point_dice or ()),
+            "regain_all_spent_hit_point_dice",
+            "the character has spent Hit Point Dice",
+            "hit_point_dice",
+            [
+                p.model_copy(update={"expended": 0}).model_dump(mode="json")
+                for p in state.hit_point_dice or ()
+            ],
+        ),
+        (
+            any(a.amount < 0 for a in state.ability_adjustments or ()),
+            "restore_reduced_ability_scores",
+            "an ability score of the character is reduced",
+            "ability_adjustments",
+            [
+                a.model_dump(mode="json")
+                for a in state.ability_adjustments or ()
+                if a.amount >= 0
+            ],
+        ),
+    )
+    out: list[tuple[str, object]] = []
+    authorities: dict[str, str] = {}
+    for due, kind, what, target, value in wanted:
+        if not due:
+            continue
+        if kind not in typed:
+            raise _untyped(what)
+        authorities[f"source:{typed[kind]}"] = certify_template(index, typed[kind])
+        out.append((target, value))
+    return tuple(out), authorities
 
 
 def _rule[F](
@@ -571,38 +754,64 @@ def _resourceful(
     return ("lost" if held else "unknown"), authorities
 
 
+def _swap_of(index: AuthorityIndex, key: str, kind: RestKind) -> SwapScope | None:
+    """The typed Weapon Mastery swap *kind* allows under *key* (C27
+    ``rest_swap``: change one, or any), or ``None``."""
+    found = [
+        f.rest_swap
+        for f in facts_of(index, key)
+        if isinstance(f, WeaponMasteryChoiceFact) and f.rest_swap is not None
+    ]
+    return found[0].change if len(found) == 1 and found[0].after is kind else None
+
+
 def _options(
     state: Dnd5eCharacterState,
     index: AuthorityIndex,
     kind: RestKind,
     answer: str | None,
-) -> tuple[str, ...]:
+) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
     """The rest's optional changes for this character, once the player has
-    declined them; a refusal asks, or names the one taken."""
+    answered: (declined; the typed Weapon Mastery swaps taken, run as
+    decisions in :func:`resolve`, M2 D4; the untyped changes taken, held:
+    named in the record, not executed); a refusal asks."""
     held = _held(state, index)
     offered = [
-        f"{key} ({what})"
+        (key, f"{key} ({what})")
         for key, rests, what in REST_OPTIONS
         if key in held and kind in rests
     ]
     if kind is RestKind.LONG_REST and _high_elf(state):
-        offered.append(f"{_ELF}/elven_lineage (replace the High Elf cantrip)")
+        offered.append(("", f"{_ELF}/elven_lineage (replace the High Elf cantrip)"))
     if not offered:
         if answer is not None:
             raise _refuse(
                 RefusalKind.INVALID_SELECTION,
                 "this rest offers the character no optional change to answer",
             )
-        return ()
+        return (), (), ()
+    named = [n for _, n in offered]
     if answer is None:
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
             f"ask the player about this {_NAMES[kind]}'s optional changes, "
-            f"{'; '.join(offered)} (rest_options: decline or take)",
+            f"{'; '.join(named)} (rest_options: decline or take)",
         )
     if answer == "take":
-        raise _untyped(f"the player takes an optional change ({'; '.join(offered)})")
-    return tuple(offered)
+        # Each change on its own (#231 M2): a typed swap is asked kind by
+        # kind (keep is always an option); an untyped one is named as held,
+        # never refusing the others.
+        swaps = tuple(
+            k
+            for k, _ in offered
+            if _swap_of(index, k, kind) is not None
+            # #231 M2: Hunter's Prey's typed option swap (:mod:`.riders`).
+            or (
+                k == riders.HUNTERS_PREY and kind.value in riders.prey_options(index)[1]
+            )
+        )
+        return (), swaps, tuple(n for k, n in offered if k not in swaps)
+    return tuple(named), (), ()
 
 
 def _slots(state: Dnd5eCharacterState, kind: RestKind) -> None:
@@ -755,6 +964,12 @@ def _benefits(
     others = [
         e for e in state.active_effects or () if standing is None or e != standing
     ]
+    # #231 M2: a timed effect (Divine Sense, Sacred Weapon, Draconic Flight)
+    # whose remaining span the attested rest time covers ends with the rest.
+    attested = proposal.attestation
+    rested = attested.elapsed_seconds if attested is not None else None
+    outlasted = tuple(e for e in others if _outlasted(e, rested))
+    others = [e for e in others if e not in outlasted]
     if others:
         raise _refuse(
             RefusalKind.UNSUPPORTED_CAPABILITY,
@@ -778,6 +993,9 @@ def _benefits(
         raise _untyped(f"{_TIRELESS} reduces the character's Exhaustion")
     hit_points_before = None
     inspired: _Inspiration | None = None
+    exhausted: ConditionInstance | None = None
+    restored: tuple[tuple[str, object], ...] = ()
+    spends = False
     if kind is RestKind.SHORT_REST:
         if proposal.hit_point_dice is None:
             raise _refuse(
@@ -791,23 +1009,24 @@ def _benefits(
             hold = sheet_legality.hit_point_dice_hold(index, state)
             if hold is not None:
                 raise _refuse(RefusalKind.MISSING_STATE, hold)
-            raise _untyped("the player spends Hit Point Dice")
+            # M2 D4: spent one at a time in resolve, under the typed spend
+            # (C28 ``hit_point_dice_spend``); untyped, refused here, before
+            # any die.
+            if not recovery.typed_facts(
+                index, *recovery.SHORT_REST_BENEFITS, recovery.HIT_POINT_DICE_SPEND
+            ):
+                raise _untyped("the player spends Hit Point Dice")
+            spends = True
     else:
         if proposal.hit_point_dice is not None:
             raise _refuse(
                 RefusalKind.INVALID_SELECTION,
                 "Hit Point Dice are spent on a Short Rest, not a Long Rest",
             )
-        if ConditionKind.EXHAUSTION in held:
-            raise _untyped("the character has Exhaustion")
-        if hp.maximum_reduction:
-            raise _untyped("the character's Hit Point maximum is reduced")
-        if hp.temporary:
-            raise _untyped("the character has temporary Hit Points")
-        if any(p.expended for p in state.hit_point_dice or ()):
-            raise _untyped("the character has spent Hit Point Dice")
-        if any(a.amount < 0 for a in state.ability_adjustments or ()):
-            raise _untyped("an ability score of the character is reduced")
+        exhausted, removal = _exhaustion(index, state, "the character")
+        authorities |= removal
+        restored, restoring = _restores(index, state)
+        authorities |= restoring
         inspired, inspiration = _resourceful(index, state)
         authorities |= inspiration
         healing = _one(index, "glossary.long_rest", "benefits", HealingFact)
@@ -821,11 +1040,34 @@ def _benefits(
                 index, state, "a Long Rest restores Hit Points to the Hit Point maximum"
             )
         hit_points_before = hp.current
-    declined = _options(state, index, kind, proposal.rest_options)
+    declined, swaps, untyped = _options(state, index, kind, proposal.rest_options)
     regained, uses = _regained(index, state, kind)
     return _Benefits(
-        kind, regained, authorities | uses, hit_points_before, declined, inspired
+        kind,
+        regained,
+        authorities | uses,
+        hit_points_before,
+        declined,
+        inspired,
+        exhaustion=exhausted,
+        restored=restored,
+        spends_dice=spends,
+        swaps=swaps,
+        held_changes=untyped,
+        recorded_pool=recovery.unrecorded_pool(index, state, kind),
+        outlasted=outlasted,
     )
+
+
+def _outlasted(effect: ActiveEffect, rested: int | None) -> bool:
+    """Whether *rested* seconds cover *effect*'s remaining timed span."""
+    ends = effect.ends
+    if rested is None or ends is None or ends.unit is None or effect.curse:
+        return False
+    if ends.kind.value != "timed" or ends.unit not in _CALENDAR_SECONDS:
+        return False
+    span = (ends.amount or 0) * _CALENDAR_SECONDS[ends.unit]
+    return span > 0 and span - (effect.elapsed_seconds or 0) <= rested
 
 
 def _creature_uses(
@@ -914,6 +1156,8 @@ def _creature_benefits(
             "a creature's rest offers no optional change to answer",
         )
     hit_points_before = None
+    exhausted: ConditionInstance | None = None
+    removal: dict[str, str] = {}
     if kind is RestKind.SHORT_REST:
         if proposal.hit_point_dice is None:
             raise _refuse(
@@ -929,8 +1173,7 @@ def _creature_benefits(
                 RefusalKind.INVALID_SELECTION,
                 "Hit Point Dice are spent on a Short Rest, not a Long Rest",
             )
-        if ConditionKind.EXHAUSTION in held:
-            raise _untyped("the creature has Exhaustion")
+        exhausted, removal = _exhaustion(index, state, "the creature")
         if hp.maximum_reduction:
             raise _untyped("the creature's Hit Point maximum is reduced")
         if hp.temporary:
@@ -946,7 +1189,14 @@ def _creature_benefits(
         hit_points_before = hp.current
     regained, authorities, every = _creature_uses(index, creature, kind)
     return _Benefits(
-        kind, regained, authorities, hit_points_before, (), None, uses_recorded=every
+        kind,
+        regained,
+        authorities | removal,
+        hit_points_before,
+        (),
+        None,
+        uses_recorded=every,
+        exhaustion=exhausted,
     )
 
 
@@ -956,10 +1206,21 @@ def _benefits_of(
     kind: RestKind,
     proposal: RollProposal,
     rage_time: _RageTime | None,
+    hero: TurnCharacter | None = None,
 ) -> _Benefits:
+    """*resting*'s benefits; *hero* is the hero when a companion rests:
+    the companion's duplicate Heroic Inspiration may go to a hero who lacks
+    it, by the GameMaster's choice (A-21, ``rules-glossary.md``:869)."""
     if isinstance(resting, TurnCreature):
         return _creature_benefits(index, resting, kind, proposal)
-    return _benefits(index, resting, kind, proposal, rage_time)
+    found = _benefits(index, resting, kind, proposal, rage_time)
+    if (
+        hero is not None
+        and found.inspired == "lost"
+        and hero.stored.state.heroic_inspiration is False
+    ):
+        return replace(found, inspired="offer")
+    return found
 
 
 def _selections(proposal: RollProposal, step: str) -> None:
@@ -1027,17 +1288,25 @@ def _resting(
     proposal: RollProposal,
     character: TurnCharacter,
     subjects: dict[tuple[str, str], TurnSubject],
-) -> TurnCreature | None:
-    """The creature the GameMaster names resting (``subject``), read under
-    its own binding; ``None`` names the acting character."""
+) -> TurnSubject | None:
+    """The creature, or the open classed companion (#231 M2, party contract
+    K-11, A-20), the GameMaster names resting (``subject``), read under its
+    own binding; ``None`` names the acting character."""
     ref = proposal.subject
     if ref is None:
         return None
+    if ref.kind == "character" and ref.subject_id != character.subject_id:
+        companion = subjects.get(("character", str(ref.subject_id)))
+        if (
+            isinstance(companion, TurnCharacter)
+            and companion.zero_hit_point_treatment is not None
+        ):
+            return companion  # its own episode, on its own sheet
     if ref.kind != "creature":
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
-            "a rest's subject names a creature; leave it out for the acting "
-            "character",
+            "a rest's subject names a creature or an open classed companion; "
+            "leave it out for the acting character",
         )
     creature = subjects.get(("creature", str(ref.subject_id)))
     if not isinstance(creature, TurnCreature) or creature.stored.revision == 0:
@@ -1062,8 +1331,10 @@ def prepare(
             "rest names its rest_step: start, interrupt, resume, finish or abandon",
         )
     _selections(proposal, step)
-    creature = _resting(proposal, character, subjects or {})
-    resting: TurnSubject = character if creature is None else creature
+    other = _resting(proposal, character, subjects or {})
+    creature = other if isinstance(other, TurnCreature) else None
+    companion = other if isinstance(other, TurnCharacter) else None
+    resting: TurnSubject = character if other is None else other
     index = resting.index
     if index is None:
         raise _refuse(
@@ -1073,7 +1344,11 @@ def prepare(
     certificate = certify(Operation.REST, index)
     state = resting.stored.state
     hp, death = state.hit_points, state.death_state
-    who = "the character" if creature is None else "the creature"
+    who = (
+        "the creature"
+        if creature is not None
+        else "the companion" if companion is not None else "the character"
+    )
     if hp is None or death is None or state.conditions is None:
         raise _refuse(
             RefusalKind.MISSING_STATE,
@@ -1101,6 +1376,7 @@ def prepare(
             detail,
             rage_time,
             creature,
+            companion,
         )
 
     if step == "start":
@@ -1243,7 +1519,12 @@ def prepare(
         if credited:
             assert rule.benefits_of is not None  # noqa: S101
             benefits = _benefits_of(
-                index, resting, rule.benefits_of, proposal, rage_time
+                index,
+                resting,
+                rule.benefits_of,
+                proposal,
+                rage_time,
+                character if companion is not None else None,
             )
         elif proposal.hit_point_dice is not None or proposal.rest_options is not None:
             raise _refuse(
@@ -1256,6 +1537,7 @@ def prepare(
                     "status": "interrupted",
                     "stopped_by": None,
                     "regain_waits": None,
+                    "metabolism_waits": None,
                     "rested_seconds": episode.rested_seconds + elapsed,
                     "interruptions": episode.interruptions + 1,
                 }
@@ -1309,7 +1591,14 @@ def prepare(
             f"the attested activity is longer than the {rested} seconds rested",
         )
     rage_time = _rage_time(index, resting, episode, rested)
-    benefits = _benefits_of(index, resting, kind, proposal, rage_time)
+    benefits = _benefits_of(
+        index,
+        resting,
+        kind,
+        proposal,
+        rage_time,
+        character if companion is not None else None,
+    )
     benefits = replace(benefits, authorities=benefits.authorities | authorities)
     field = (
         "last_short_rest_marker"
@@ -1333,7 +1622,9 @@ def _effect(
     subject: TurnSubject,
     target: str,
     value_json: str,
-    operation: Literal["set", "apply_effect", "end_effect"] = "set",
+    operation: Literal[
+        "set", "apply_effect", "end_effect", "apply_condition", "clear_condition"
+    ] = "set",
 ) -> SheetEffect:
     return SheetEffect(
         target=target,
@@ -1342,6 +1633,180 @@ def _effect(
         subject_kind="creature" if isinstance(subject, TurnCreature) else "character",
         subject_id=subject.subject_id,
     )
+
+
+KEEP = "keep"
+
+
+def _mastery_swaps(
+    character: TurnCharacter, keys: tuple[str, ...], dice: object
+) -> tuple[list[SheetEffect], list[dict[str, object]]]:
+    """The typed Weapon Mastery swap of a finished Long Rest (C27
+    ``rest_swap``; M2 D4), per recorded kind: keep it, or one of the kinds
+    the class's mastery admits now (:func:`.mastery_legality.choices` with
+    that kind removed). ``one`` stops after the first change (Barbarian,
+    Fighter: "change one of those weapon choices"); ``any`` asks of every
+    kind (Paladin, Ranger, Rogue: "change the kinds of weapons you chose").
+    Without a decision source nothing changes."""
+    state, index = character.stored.state, character.index
+    assert index is not None  # noqa: S101 — prepare checked
+    effects: list[SheetEffect] = []
+    record: list[dict[str, object]] = []
+    for key in keys:
+        class_key = key.rsplit(".", 1)[0]
+        title = f"{mastery_legality._title(class_key)} Weapon Mastery"
+        recorded = [
+            c
+            for c in state.choices or ()
+            if c.choice_id == f"{class_key}:weapon_mastery"
+        ]
+        if len(recorded) != 1:
+            continue  # nothing chosen yet: the sheet asks, not the rest
+        choice, scope = recorded[0], _swap_of(index, key, RestKind.LONG_REST)
+        selected = list(choice.selected)
+        changes: list[dict[str, str]] = []
+        for i, old in enumerate(choice.selected):
+            if not isinstance(old, RecordChoice) or (
+                scope is SwapScope.ONE and changes
+            ):
+                continue
+            fewer = state.model_copy(
+                update={
+                    "choices": tuple(
+                        (
+                            c.model_copy(
+                                update={
+                                    "selected": tuple(selected[:i] + selected[i + 1 :])
+                                }
+                            )
+                            if c is choice
+                            else c
+                        )
+                        for c in state.choices or ()
+                    )
+                }
+            )
+            at = f"{mastery_legality.PREFIX}{choice.source.record_key}:"
+            at += f"{choice.source.component_key or ''}:"
+            options = [
+                o
+                for c in mastery_legality.choices(index, fewer)
+                for o in c.options
+                if o.key.startswith(at) and o.key.removeprefix(at) != old.record_key
+            ]
+            chosen = decide(
+                dice,
+                DecisionRequest(
+                    # OD-M2-1: a classed companion's is the GameMaster's, the
+                    # sequence routing it (steps.SequenceDice.decide, A-41).
+                    decider=("character", str(character.subject_id)),
+                    prompt=(
+                        f"You finished a Long Rest: practise weapon drills and "
+                        f"change {old.record_key.rsplit('.', 1)[-1].replace('_', ' ')} "
+                        f"({title})?"
+                    ),
+                    options=(
+                        DecisionOption(KEEP, "Keep it", ()),
+                        *(DecisionOption(o.key, o.label, ()) for o in options),
+                    ),
+                    source_refs=(f"{key}/weapon_mastery",),
+                ),
+            )
+            if chosen is not None and chosen != KEEP:
+                kind = chosen.removeprefix(at)
+                selected[i] = RecordChoice(record_key=kind)
+                changes.append({"from": old.record_key, "to": kind})
+        if changes:
+            after = choice.model_copy(update={"selected": tuple(selected)})
+            effects.append(_effect(character, "choice_record", after.model_dump_json()))
+        record.append(
+            {
+                "feature": key,
+                "scope": scope.value if scope else None,
+                "changes": changes,
+            }
+        )
+    return effects, record
+
+
+def _prey_swap(
+    character: TurnCharacter, dice: object
+) -> tuple[list[SheetEffect], dict[str, object]]:
+    """Hunter's Prey's option, replaced on a finished rest (#231 M2, C28
+    ``feature_option_selection``): keep it, or the other typed option. The
+    character's choice (a companion's, the GameMaster's). Without a recorded
+    option the sheet asks, not the rest; without a decision source nothing
+    changes."""
+    index, state = character.index, character.stored.state
+    assert index is not None  # noqa: S101 — prepare checked
+    choice, old = riders.prey_choice(state), riders.prey_option(state)
+    record: dict[str, object] = {"feature": riders.HUNTERS_PREY, "from": old}
+    if choice is None or old is None:
+        return [], record | {"result": "nothing_recorded"}
+    others = [o for o in riders.prey_options(index)[0] if o != old]
+    chosen = decide(
+        dice,
+        DecisionRequest(
+            decider=("character", str(character.subject_id)),
+            prompt=(
+                f"You finished a rest: keep Hunter's Prey's "
+                f"{old.replace('_', ' ')}, or replace it?"
+            ),
+            options=(
+                DecisionOption(KEEP, "Keep it", ()),
+                *(DecisionOption(o, o.replace("_", " ").title(), ()) for o in others),
+            ),
+            source_refs=(f"{riders.HUNTERS_PREY}/hunters_prey",),
+        ),
+    )
+    if chosen is None or chosen == KEEP or chosen not in others:
+        return [], record | {"result": "kept"}
+    after = choice.model_copy(update={"selected": (OptionChoice(option_key=chosen),)})
+    effect = _effect(character, "choice_record", after.model_dump_json())
+    return [effect], record | {"result": "replaced", "to": chosen}
+
+
+GIVE_TO_HERO, LOSE_DUPLICATE = "give_to_hero", "lose_duplicate"
+
+
+def _offer_duplicate(prepared: PreparedRest, dice: object) -> dict[str, Any]:
+    """A companion's Resourceful duplicate: the GameMaster gives it to the
+    hero, who lacks Heroic Inspiration, or lets it go (A-21, P-HI-02; the
+    Sojourner is never asked). Without a decision source it is lost."""
+    assert prepared.companion is not None  # noqa: S101 — only offered then
+    chosen = decide(
+        dice,
+        DecisionRequest(
+            # The companion's choice: the sequence asks the GameMaster (A-41).
+            decider=("character", str(prepared.companion.subject_id)),
+            prompt=(
+                "The companion already has Heroic Inspiration, so Resourceful's "
+                "new one is a duplicate. Give it to the hero, who has none, or "
+                "let it be lost?"
+            ),
+            options=(
+                DecisionOption(GIVE_TO_HERO, "Give it to the hero", ()),
+                DecisionOption(LOSE_DUPLICATE, "Let it be lost", ()),
+            ),
+            source_refs=(f"{_HUMAN}/resourceful", "/".join(_LIMIT)),
+            question={
+                "holder": {
+                    "kind": "character",
+                    "id": str(prepared.companion.subject_id),
+                },
+                "duplicate": "heroic_inspiration",
+                "hero": str(prepared.character.subject_id),
+            },
+        ),
+    )
+    return {
+        "by": f"{_HUMAN}/resourceful",
+        "before": True,
+        "after": True,
+        "duplicate_lost": chosen != GIVE_TO_HERO,
+        "given_to_hero": chosen == GIVE_TO_HERO,
+        "chosen_by": "gamemaster" if chosen is not None else "not_asked",
+    }
 
 
 def resolve(
@@ -1367,6 +1832,12 @@ def resolve(
         provenance["subject"] = {
             "kind": "creature",
             "subject_id": str(prepared.creature.subject_id),
+        }
+    elif prepared.companion is not None:
+        provenance["subject"] = {
+            "kind": "character",
+            "subject_id": str(prepared.companion.subject_id),
+            "companion": True,
         }
     timed = prepared.rage_time
     if timed is not None:
@@ -1399,6 +1870,27 @@ def resolve(
         provenance["benefits_of"] = benefits.kind.value
         provenance["authorities"] = benefits.authorities
         provenance["options_declined"] = list(benefits.declined)
+        for gone in benefits.outlasted:
+            effects.append(
+                _effect(
+                    character,
+                    "rest",
+                    json.dumps({"instance_id": gone.instance_id}),
+                    "end_effect",
+                )
+            )
+        if benefits.outlasted:
+            provenance["effects_ended"] = [e.instance_id for e in benefits.outlasted]
+        if benefits.held_changes:
+            # Taken but not executable under this binding: told, not done.
+            provenance["options_held"] = list(benefits.held_changes)
+        if benefits.recorded_pool is not None:
+            pool = benefits.recorded_pool
+            effects.append(_effect(character, "usage_counter", pool.model_dump_json()))
+            provenance["recorded_pool"] = {
+                "counter": pool.counter_id,
+                "full": pool.maximum,
+            }
         for _, after in benefits.regained:
             effects.append(_effect(character, "usage_counter", after.model_dump_json()))
         provenance["uses"] = [
@@ -1414,6 +1906,31 @@ def resolve(
             provenance["uses_recorded"] = benefits.uses_recorded
             if benefits.uses_recorded:
                 effects.append(_effect(character, "usage_counters", "[]"))
+        for target, value in benefits.restored:
+            # The maximum's reduction ends before Hit Points fill to it.
+            effects.append(_effect(character, target, json.dumps(value)))
+        if benefits.restored:
+            provenance["restored"] = [t for t, _ in benefits.restored]
+        mastery_keys = tuple(k for k in benefits.swaps if k != riders.HUNTERS_PREY)
+        if mastery_keys:
+            assert isinstance(character, TurnCharacter)  # noqa: S101
+            swapped, swaps = _mastery_swaps(character, mastery_keys, dice)
+            effects += swapped
+            provenance["weapon_mastery_swaps"] = swaps
+        if riders.HUNTERS_PREY in benefits.swaps:
+            assert isinstance(character, TurnCharacter)  # noqa: S101
+            swapped, swap = _prey_swap(character, dice)
+            effects += swapped
+            provenance["hunters_prey_swap"] = swap
+        if benefits.spends_dice:
+            assert isinstance(character, TurnCharacter)  # noqa: S101
+            assert character.index is not None  # noqa: S101 — prepare checked
+            spent, record, by = recovery.hit_point_dice(
+                character.index, character, dice
+            )
+            effects += spent
+            provenance["hit_point_dice"] = record
+            provenance["authorities"] = benefits.authorities | by
         if benefits.hit_points_before is not None:
             assert state.hit_points is not None  # noqa: S101 — prepare checked
             effects.append(
@@ -1423,7 +1940,41 @@ def resolve(
                 "before": benefits.hit_points_before,
                 "after": state.hit_points.maximum,
             }
-        if benefits.inspired is not None:
+        tired = benefits.exhaustion
+        if tired is not None:
+            # One level off one instance; at 0 the condition ends (the typed
+            # rule's own threshold). The instance keeps its identity.
+            level = tired.level or 0
+            effects.append(
+                _effect(
+                    character,
+                    "conditions",
+                    json.dumps({"instance_id": tired.instance_id}),
+                    "clear_condition",
+                )
+            )
+            if level > 1:
+                effects.append(
+                    _effect(
+                        character,
+                        "conditions",
+                        tired.model_copy(update={"level": level - 1}).model_dump_json(),
+                        "apply_condition",
+                    )
+                )
+            provenance["exhaustion"] = {
+                "instance": tired.instance_id,
+                "level_before": level,
+                "level_after": level - 1,
+            }
+        if benefits.inspired == "offer":
+            offered = _offer_duplicate(prepared, dice)
+            provenance["heroic_inspiration"] = offered
+            if offered["given_to_hero"]:
+                effects.append(
+                    _effect(prepared.character, "heroic_inspiration", "true")
+                )
+        elif benefits.inspired is not None:
             # Resourceful: gained, a duplicate lost, or (not recorded before)
             # held after either way; the unknown is never audited as either.
             if benefits.inspired != "lost":
@@ -1454,6 +2005,18 @@ def resolve(
         )
         effects += regained
         provenance["persistent_rage"] = record
+    waits = stopped.metabolism_waits if stopped is not None else None
+    if prepared.step == "interrupt" and waits is not None:
+        # #231 M2: Uncanny Metabolism after what the interruption earned (its
+        # Focus and Hit Points applied first), offered only if a benefit remains.
+        assert isinstance(character, TurnCharacter)  # noqa: S101
+        earned = with_effects(
+            character,
+            [e for e in effects if e.subject_id in (None, character.subject_id)],
+        )
+        fed, record = metabolism.settlement(earned, dice, waits)
+        effects += fed
+        provenance["uncanny_metabolism"] = record
     effects.append(
         _effect(character, "rest_anchors", prepared.anchors.model_dump_json())
     )

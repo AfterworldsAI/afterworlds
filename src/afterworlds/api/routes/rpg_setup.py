@@ -115,6 +115,13 @@ async def accept_character(
             heroic_inspiration_hidden_reroll=body.heroic_inspiration_hidden_reroll,
             relentless_endurance_hidden_drop=body.relentless_endurance_hidden_drop,
             heroic_warrior_hidden_turn=body.heroic_warrior_hidden_turn,
+            sneak_attack_hidden_hit=body.sneak_attack_hidden_hit,
+            uncanny_metabolism_hidden_initiative=(
+                body.uncanny_metabolism_hidden_initiative
+            ),
+            alert_hidden_initiative=body.alert_hidden_initiative,
+            savage_attacker_hidden_hit=body.savage_attacker_hidden_hit,
+            tactical_mind_hidden_fail=body.tactical_mind_hidden_fail,
         ),
     )
 

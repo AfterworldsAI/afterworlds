@@ -124,6 +124,57 @@ def persistent_rage_preference_offered(
     )
 
 
+def uncanny_metabolism_preference_offered(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> bool:
+    """Whether *state* may set Uncanny Metabolism's hidden-Initiative
+    preference: a Monk level has gained it and its regain and healing are
+    typed (#231 M2; the selected C27 release types no healing: nothing
+    offered)."""
+    from afterworlds.pipeline.rpg import metabolism
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+
+    gained = any(
+        e.entitlement_key == metabolism.UNCANNY_METABOLISM and e.level <= c.level
+        for c in state.classes or ()
+        for e in index.progression(c.class_record_key)
+    )
+    try:
+        return gained and metabolism.typed(index)
+    except AdjudicationRefusal:
+        return False
+
+
+def alert_preference_offered(index: AuthorityIndex, state: Dnd5eCharacterState) -> bool:
+    """Whether *state* may set Alert's hidden-Initiative preference: it holds
+    the feat and both its Initiative rules are typed (#231 M2; the selected
+    C27 release types neither: nothing offered)."""
+    from afterworlds.pipeline.rpg import alert
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+
+    try:
+        return alert.holds(state) and alert.typed(index)
+    except AdjudicationRefusal:
+        return False
+
+
+def feat_preference_offers(index: AuthorityIndex) -> tuple[str, ...]:
+    """The feats whose pick at gain opens a hidden-roll preference, so the
+    pick can carry it (#231 M2): each one typed in the release."""
+    from afterworlds.pipeline.rpg import alert, riders
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+
+    try:
+        alerted = alert.typed(index)
+    except AdjudicationRefusal:
+        alerted = False
+    offers = [
+        (alert.ALERT, alerted),
+        (riders.SAVAGE_ATTACKER, riders.savage_typed(index)),
+    ]
+    return tuple(feat for feat, typed in offers if typed)
+
+
 def heroic_inspiration_preference_offered(
     index: AuthorityIndex, state: Dnd5eCharacterState
 ) -> bool:
@@ -187,6 +238,37 @@ def relentless_endurance_preference_offered(
         return orc.terms(index) is not None
     except AdjudicationRefusal:
         return False
+
+
+def sneak_attack_preference_offered(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> bool:
+    """Whether *state* may set Sneak Attack's hidden-hit preference: the
+    feature gained, and typed in the shape play executes (#231 M2 R-SA-1:
+    set at gain)."""
+    from afterworlds.pipeline.rpg import martial
+
+    return martial.sneak_attack(index, state) is not None
+
+
+def savage_attacker_preference_offered(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> bool:
+    """Whether *state* may set Savage Attacker's hidden-hit preference: the
+    feat held, and typed in the shape play executes (#231 M2: set at gain)."""
+    from afterworlds.pipeline.rpg import riders
+
+    return riders.savage_attacker(index, state) is not None
+
+
+def tactical_mind_preference_offered(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> bool:
+    """Whether *state* may set Tactical Mind's hidden-fail preference: the
+    feature gained and typed (#231 M2 R-TM-2: set at gain)."""
+    from afterworlds.pipeline.rpg import tactical
+
+    return tactical.preference_offered(index, state)
 
 
 def heroic_warrior_preference_offered(
@@ -359,6 +441,44 @@ def tool_variants(
     )
 
 
+#: Schema 40's standing choice among a record's sibling components (Hunter's
+#: Prey), read by family name (the landed ``FeatureOptionSelectionFact``'s).
+FEATURE_OPTION_SELECTION = "feature_option_selection"
+
+
+def feature_option_keys(
+    index: AuthorityIndex, record_key: str, component_key: str | None
+) -> tuple[str, ...]:
+    """The option keys *component_key*'s one typed ``feature_option_selection``
+    fact states, in printed order: each a sibling component of the same
+    record, of which the holder keeps exactly one (schema 40, CRD Issue 15d
+    #231). ``()`` (nothing admitted) when the component types none or two, or
+    a key is repeated, is the component itself, or names no sibling."""
+    c = None if component_key is None else index.component(record_key, component_key)
+    record = index.record(record_key)
+    if c is None or record is None:
+        return ()
+    found: list[object] = [
+        f.fact
+        for f in c.facts
+        if str(getattr(type(f.fact), "FAMILY", "")) == FEATURE_OPTION_SELECTION
+    ]
+    if len(found) != 1:
+        return ()
+    # Read by name (the family is not in the landed union): only a sequence
+    # of strings is an option list; anything else admits nothing.
+    options = getattr(found[0], "options", None)
+    if not isinstance(options, (tuple, list)) or not all(
+        isinstance(getattr(o, "value", o), str) for o in options
+    ):
+        return ()
+    keys = tuple(str(getattr(o, "value", o)) for o in options)
+    siblings = {s.semantic_key for s in record.components} - {component_key}
+    if not keys or len(set(keys)) != len(keys) or not set(keys) <= siblings:
+        return ()
+    return keys
+
+
 def tool_variant_failure(
     index: AuthorityIndex, record_key: str, component_key: str | None, variant: object
 ) -> str | None:
@@ -426,7 +546,29 @@ def _selections(
 
     Checked from the values themselves, so state built without model
     validation (``model_copy``) still fails closed.
+
+    An option is one of the component's own ``options``; only a component
+    stating none admits instead the sibling keys of its one typed
+    ``feature_option_selection`` (:func:`feature_option_keys`), and then
+    exactly one is held.
     """
+    component = (
+        None
+        if source.component_key is None
+        else index.component(source.record_key, source.component_key)
+    )
+    structured = (
+        feature_option_keys(index, source.record_key, source.component_key)
+        if component is not None and not component.options
+        else ()
+    )
+    if structured and len(selected) != 1:
+        yield _fail(
+            FailureCode.INCONSISTENT,
+            f"{path}.selected",
+            f"{source.record_key}/{source.component_key} holds exactly one of "
+            f"{', '.join(structured)}, not {len(selected)}",
+        )
     for i, sel in enumerate(selected):
         at = f"{path}.selected[{i}]"
         if isinstance(sel, RecordChoice):
@@ -437,14 +579,9 @@ def _selections(
                     f"{sel.record_key!r} is not an accepted record",
                 )
         elif isinstance(sel, OptionChoice):
-            component = (
-                None
-                if source.component_key is None
-                else index.component(source.record_key, source.component_key)
-            )
             options = (
                 {o.semantic_key for o in component.options} if component else set()
-            )
+            ) | set(structured)
             if sel.option_key not in options:
                 yield _fail(
                     FailureCode.INVALID_IDENTITY,
@@ -501,6 +638,44 @@ def _choices(
                 "longer states the schema this choice was made under",
             )
         yield from _selections(index, choice.selected, choice.source, path)
+    # A standing feature option is held once: two records are ambiguous.
+    held = [
+        (c.source.record_key, c.source.component_key)
+        for c in choices
+        if feature_option_keys(index, c.source.record_key, c.source.component_key)
+    ]
+    for record_key, component_key in sorted({h for h in held if held.count(h) > 1}):
+        yield _fail(
+            FailureCode.INCONSISTENT,
+            "choices",
+            f"{record_key}/{component_key} is recorded more than once; its "
+            "option is held once",
+        )
+
+
+def _unearned_options(
+    index: AuthorityIndex,
+    choices: tuple[ChoiceRecord, ...],
+    state: Dnd5eCharacterState | None,
+) -> Iterator[StateFailure]:
+    """A standing feature option (:func:`feature_option_keys`) is held only
+    for a feature the sheet has gained, by the predicate its offer uses
+    (:func:`.martial.class_level`); *state* ``None``: a creature, which gains
+    no class feature. Other choices are not judged here."""
+    # Imported here: the pipeline's grants read this module.
+    from afterworlds.pipeline.rpg.martial import class_level
+
+    for c in choices:
+        record, component = c.source.record_key, c.source.component_key
+        if not feature_option_keys(index, record, component):
+            continue
+        if state is None or class_level(index, state, record) is None:
+            yield _fail(
+                FailureCode.INCONSISTENT,
+                f"choices[{c.choice_id}]",
+                f"{record}/{component} is recorded, but the sheet has not gained "
+                f"{record}",
+            )
 
 
 def _counter_maximum(
@@ -614,6 +789,7 @@ def validate_character(
 ) -> tuple[StateFailure, ...]:
     """Every identity, choice schema and structured bound of *state*."""
     out: list[StateFailure] = list(_shared(index, state))
+    out += _unearned_options(index, state.choices or (), state)
     one = frozenset
     if state.species is not None:
         out += _identity(
@@ -689,6 +865,26 @@ def validate_character(
                 "the character has not gained Persistent Rage",
             )
         )
+    if state.uncanny_metabolism_hidden_initiative is not None and not (
+        uncanny_metabolism_preference_offered(index, state)
+    ):
+        out.append(
+            _fail(
+                FailureCode.INCONSISTENT,
+                "uncanny_metabolism_hidden_initiative",
+                "the character has not gained Uncanny Metabolism, typed",
+            )
+        )
+    if state.alert_hidden_initiative is not None and not (
+        alert_preference_offered(index, state)
+    ):
+        out.append(
+            _fail(
+                FailureCode.INCONSISTENT,
+                "alert_hidden_initiative",
+                "the character does not hold Alert, typed",
+            )
+        )
     if state.heroic_inspiration_hidden_reroll is not None and not (
         heroic_inspiration_preference_offered(index, state)
         or heroic_inspiration_award_allows_preference(index)
@@ -721,6 +917,36 @@ def validate_character(
                 "heroic_warrior_hidden_turn",
                 "the character has not gained Heroic Warrior with its turn-start "
                 "gain typed",
+            )
+        )
+    if state.sneak_attack_hidden_hit is not None and not (
+        sneak_attack_preference_offered(index, state)
+    ):
+        out.append(
+            _fail(
+                FailureCode.INCONSISTENT,
+                "sneak_attack_hidden_hit",
+                "the character has not gained Sneak Attack with it typed",
+            )
+        )
+    if state.tactical_mind_hidden_fail is not None and not (
+        tactical_mind_preference_offered(index, state)
+    ):
+        out.append(
+            _fail(
+                FailureCode.INCONSISTENT,
+                "tactical_mind_hidden_fail",
+                "the character has not gained Tactical Mind with it typed",
+            )
+        )
+    if state.savage_attacker_hidden_hit is not None and not (
+        savage_attacker_preference_offered(index, state)
+    ):
+        out.append(
+            _fail(
+                FailureCode.INCONSISTENT,
+                "savage_attacker_hidden_hit",
+                "the character has not gained Savage Attacker with it typed",
             )
         )
     for i, w in enumerate(state.weapon_proficiencies or ()):
@@ -871,6 +1097,7 @@ def validate_creature(
         )
     )
     out += _shared(index, state)
+    out += _unearned_options(index, state.choices or (), None)
     if state.summon is not None:
         out += _source(index, state.summon.source, "summon")
     for i, speed in enumerate(state.speeds or ()):

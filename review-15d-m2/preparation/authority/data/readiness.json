@@ -1,0 +1,310 @@
+{
+ "about": "Proposed contract readiness for the highest-priority M2 items and the two recovery mechanics. Planning only: nothing is accepted, drafted or recorded. tools/m2_probe.py checks every quote against the checkout, every c27_now family set against C27, and that every named test function exists. 'required_data' are proposals for one C28 successor, not schemas. 'flips' are published tests that assert today's refusal and must change deliberately; 'keeps' are published tests that must still pass unchanged (regression falsifiers). 'readings' are implementation readings derived from the source, #231, OD-M2-1 and recorded Owner precedent; they are not new decisions. 'decisions' holds only questions pending with the Owner: none today (the Lay on Hands amount entry was decided on 27 December 2026; see R-LOH).",
+ "items": [
+  {
+   "id": "R-TM",
+   "title": "Tactical Mind (Fighter 2), with the Second Wind uses it spends",
+   "source_quotes": [
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "When you fail an ability check, you can expend a use of your Second Wind to push yourself toward success. Rather than regaining Hit Points, you roll 1d10 and add the number rolled to the ability check, potentially turning it into a success. If the check still fails, this use of Second Wind isn't expended."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "You can use this feature twice. You regain one expended use when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest."}
+   ],
+   "code_quotes": [
+    {"file": "src/afterworlds/pipeline/rpg/checks.py", "quote": "        \"classes.fighter.tactical_mind\",\n        \"classes.fighter.champion.remarkable_athlete\","},
+    {"file": "src/afterworlds/pipeline/rpg/checks.py", "quote": "Each triggers on a failed check or D20 Test"},
+    {"file": "tests/pipeline/rpg/ac1_contributors.json", "quote": "Tactical Mind (M2) refuses every Fighter 2+ check first"},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md", "quote": "If the total of the d20 and its modifiers equals or exceeds the target number, the D20 Test succeeds. Otherwise, it fails."},
+    {"file": "src/afterworlds/models/rpg.py", "quote": "Higher total wins; equal totals\n    are a tie that preserves the prior situation (no winner, no effect)."},
+    {"file": "src/afterworlds/models/rpg.py", "quote": "    result: Literal[\"win\", \"tie\"]"},
+    {"file": "src/afterworlds/models/dnd5e_state.py", "quote": "On a hidden Initiative the player is never asked"},
+    {"file": "src/afterworlds/models/dnd5e_state.py", "quote": "#231 Owner ruling on hidden checks"},
+    {"file": "src/afterworlds/models/rpg.py", "quote": "or the GameMaster's (asked in the same\n    #: adjudication, 15b-44; never offered)."}
+   ],
+   "now": "guard: every non-Initiative ability check of a Fighter 2+ refuses before any die, naming Tactical Mind. Initiative is excluded because it cannot fail.",
+   "c27_now": {
+    "classes.fighter.tactical_mind/tactical_mind": [],
+    "classes.fighter.second_wind/second_wind": [],
+    "play.d20_tests/compare_to_target": []
+   },
+   "reusable": [
+    "classes.fighter/progression: progression_entry second_wind 2,2,2,3,3 at levels 1-5 (cell-checked by the probe)",
+    "feature_uses family (schema 29; Rage precedent on classes.barbarian.rage/rage)"
+   ],
+   "required_data": [
+    "classes.fighter.second_wind/second_wind: feature_uses {count_from: classes.fighter/progression, entitlement_key: second_wind, expended_per_use: 1, regain: [short_rest uses 1, long_rest all_uses]}. Existing family, no schema change.",
+    "classes.fighter.tactical_mind/tactical_mind: one new family (schema 40). It must state: trigger = a failed ability check of the holder; addend = 1d10 rolled after the failure; cost = one use of the second_wind feature_uses (a component reference, not a string); the use is expended only when the new total succeeds. No C27 family types a failure-triggered added die: die_reroll rerolls, ability_check_bonus is flat."
+   ],
+   "runtime": "Roll the check as today. On a failed total with at least one unexpended use, ask the Sojourner a parameterless choice (use / keep the failure), the reroll keep/take precedent. It needs no typed parameter whichever ADR-015b contract carries it. On use, roll 1d10 through the code-owned dice path (a pending roll in a player-rolled story), add it, and expend the use only if the new total meets the DC. Sheet effects settle at delivery. Remove tactical_mind from CHECK_CONTRIBUTING_FEATURES only together with this.",
+   "falsifiers": [
+    "Fighter 2, Strength (Athletics) DC 15, d20 total 12, 2 uses: offered; 1d10 = 4 gives 16, success, 1 use left.",
+    "Same with 1d10 = 2: total 14 fails and both uses remain.",
+    "A total that already meets the DC: no offer, no use spent.",
+    "0 uses: the check rolls and no offer is made (today it refuses).",
+    "Initiative, saving throws and attack rolls: never offered.",
+    "A lost or tied contest: never offered (no failure is defined).",
+    "Escaping a grapple, check total below the escape DC: offered.",
+    "A hidden failed check: no prompt and no player-visible trace; spent only with the recorded preference, otherwise kept.",
+    "A GM-run companion Fighter 2: the GameMaster answers in the adjudication; no pending interaction reaches the Sojourner.",
+    "Resume after the decision replays the stored d20 and 1d10; no die is rolled twice.",
+    "Short Rest gives back 1 use, Long Rest all (the rest certificate moves)."
+   ],
+   "flips": [
+    "tests/pipeline/rpg/test_champion_c24.py::test_a_champion_3_ordinary_check_is_still_masked_by_tactical_mind",
+    "tests/pipeline/rpg/test_ac1_contributor_comparison.py::test_the_code_matches_the_reviewed_outcome",
+    "tests/ingestion/mechanical/test_m1_playtest_on_published_release.py::test_the_m1_playtest_runs_through_the_product_on_the_selected_c24",
+    "tests/ingestion/mechanical/test_m1_owner_play.py::test_the_owner_playtest_plays_through_with_default_choices"
+   ],
+   "keeps": [
+    "tests/pipeline/orchestrator/test_m1_contributor_turns.py::test_a_fighter_2_enters_an_encounter_on_a_delivered_turn"
+   ],
+   "certificates": "difficulty_check, fixed_dc_check and tool_check gain the two components as certified inputs, and rest gains second_wind's regain. contest does not (R-TM-1). None of them lists these components today.",
+   "readings": [
+    "R-TM-1 (derived from the source): the trigger is an actual failed ability check, a total below its DC ('If the total of the d20 and its modifiers equals or exceeds the target number, the D20 Test succeeds. Otherwise, it fails.'). A generic contest (the 5.1 supplement) compares totals and defines only 'win' or 'tie', never a failure, so Tactical Mind is not offered on a contest loss. A check against a stated DC inside another rule, such as escaping a grapple against its escape DC, is a failed check and is eligible.",
+    "R-TM-2 (derived from the source and the Owner's hidden-check precedent): on a visible failed check the Sojourner gets the source's choice ('you can expend'). On a hidden check nobody is asked, because asking would reveal the hidden failure. A standing preference is set when Tactical Mind is gained (Fighter 2), as for Persistent Rage and Primal Knowledge. When no preference is recorded, no use is spent: the use is kept, never forced.",
+    "R-TM-3 (OD-M2-1): for a GM-run classed companion the GameMaster makes the same choice inside its adjudication (chooser 'gamemaster', ADR-015b 15b-44). It is never offered to the Sojourner."
+   ],
+   "decisions": []
+  },
+  {
+   "id": "R-SA",
+   "title": "Sneak Attack (Rogue 1) and its table column",
+   "source_quotes": [
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack roll if you have Advantage on the roll and the attack uses a Finesse or a Ranged weapon. The extra damage's type is the same as the weapon's type."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "You don't need Advantage on the attack roll if at least one of your allies is within 5 feet of the target, the ally doesn't have the Incapacitated condition, and you don't have Disadvantage on the attack roll."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md", "quote": "If the attack involves other damage dice, such as from the Rogue's Sneak Attack feature, you also roll those dice twice."}
+   ],
+   "code_quotes": [
+    {"file": "src/afterworlds/pipeline/rpg/attacks.py", "quote": "    # \"The attack must use a Finesse or a Ranged weapon\" (classes.md:6966): a\n    # thrown melee weapon is no Ranged weapon, an Unarmed Strike no weapon."}
+   ],
+   "now": "guard: a Rogue's Finesse or Ranged weapon attack refuses before any die; a Club or thrown Handaxe rolls without Sneak Attack. Inventory row classes.rogue.sneak_attack/sneak_attack is guarded_refusal, milestone M1, 14 linked proof tests.",
+   "c27_now": {
+    "classes.rogue.sneak_attack/sneak_attack": [],
+    "play.damage_and_healing/critical_hits": ["critical_damage"]
+   },
+   "reusable": [
+    "play.damage_and_healing/critical_hits: critical_damage applies_to every_damage_die_of_the_attack, so Sneak Attack dice double on a Critical Hit with no new fact",
+    "Finesse and Ranged weapon facts already read by the guard"
+   ],
+   "required_data": [
+    "classes.rogue/progression: progression_entry sneak_attack with the dice count 1,1,2,2,3 at levels 1-5 (source column 1d6 ... 10d6 at 20; die d6 stated once on the feature fact).",
+    "classes.rogue.sneak_attack/sneak_attack: one new family (schema 40) or a widened ConditionalDamage. It must state: die d6 with count from the column; once per turn (any turn, not per round); one creature hit with an attack roll; weapon Finesse or Ranged; damage type = the weapon's; eligible when (Advantage) or (an ally of the attacker within 5 feet of the target, the ally not Incapacitated, and no Disadvantage); optional ('can'). ConditionalDamage today is a stat-block clause with an attack_roll_had_advantage flag only and no disjunction, ally or once-per-turn term."
+   ],
+   "runtime": "After a hit, before damage dice: if eligible and not yet used this turn, a parameterless choice, apply / decline (R-SA-1; Cunning Strike at 5 later adds die-cost options). Add the dice to the attack's damage terms so critical_damage doubles them. Record the once-per-turn use in the turn's uses. The ally branch reads #211 geometry and the ally's conditions (R-SA-2).",
+   "falsifiers": [
+    "Rogue 3, Dagger, Advantage, hit: 1d4 + Dex + 2d6 Piercing; on a Critical Hit 2d4 + 4d6 + Dex.",
+    "Rogue 1, Shortbow, no Advantage, a non-Incapacitated ally 5 ft from the target, no Disadvantage: 1d6 + 1d6.",
+    "Same with the ally Incapacitated, or with Disadvantage: no Sneak Attack.",
+    "Club (no Finesse) or thrown Handaxe (a melee weapon): never Sneak Attack.",
+    "A second hit on the same turn: no second Sneak Attack; an Opportunity Attack on another creature's turn may use it.",
+    "Unarmed Strike: never.",
+    "The same scene with the map open and closed: identical eligibility and identical player view.",
+    "The ally's position unknown, without Advantage: clarification, or a named refusal before any die; never a guess."
+   ],
+   "flips": [
+    "tests/pipeline/rpg/test_prose_holds.py::test_sneak_attack_holds_a_finesse_weapon_attack",
+    "tests/pipeline/rpg/test_prose_holds.py::test_dropping_the_sneak_attack_hold_lets_a_dagger_roll",
+    "tests/pipeline/orchestrator/test_m1_contributor_turns.py::test_a_held_contributor_fails_the_turn_closed_before_any_die",
+    "tests/pipeline/rpg/test_ac1_contributor_comparison.py::test_the_code_matches_the_reviewed_outcome"
+   ],
+   "keeps": [
+    "tests/pipeline/rpg/test_prose_holds.py::test_sneak_attack_lets_a_weapon_it_cannot_use_roll",
+    "tests/pipeline/rpg/test_prose_holds.py::test_a_delivered_turn_rolls_a_rogues_club_attack",
+    "tests/pipeline/orchestrator/test_m1_contributor_turns.py::test_an_unrelated_holder_plays_the_same_turns"
+   ],
+   "certificates": "weapon_attack gains classes.rogue.sneak_attack/sneak_attack and classes.rogue/progression as certified inputs (neither is one today); critical_hits is already an input of weapon_attack, creature_attack and creature_save_effect.",
+   "readings": [
+    "R-SA-1 (derived from the source and the Owner's hidden-check precedent): on a visible eligible hit the Sojourner gets the source's choice ('you can deal'): apply or decline, which also keeps the once-per-turn use for a later hit. On a hidden result nobody is asked. A standing preference is set when Sneak Attack is gained (Rogue 1); when none is recorded, Sneak Attack is not applied, never forced. A GM-run classed companion's choice is the GameMaster's, inside its adjudication (OD-M2-1).",
+    "R-SA-2 (derived from #231 and #211): 'within 5 feet' is read from #211's authoritative scene geometry, the same whether the map is open or closed (#231 issue text:99: identical adjudication and player visibility either way). When a material fact is missing (the ally's position, or whether it is Incapacitated), the step uses #231's established clarification path, or refuses by name before any die. No separate GameMaster attestation is invented. The Advantage branch needs no position."
+   ],
+   "decisions": []
+  },
+  {
+   "id": "R-EA",
+   "title": "Extra Attack (Barbarian, Fighter, Monk, Paladin, Ranger 5)",
+   "source_quotes": [
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "You can attack twice instead of once whenever you take the Attack action on your turn."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "You can attack three times instead of once whenever you take the Attack action on your turn."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md", "quote": "When you take the Attack action, you can make one attack roll with a weapon or an Unarmed Strike."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md", "quote": "If you move on your turn and have a feature, such as Extra Attack, that gives you more than one attack as part of the Attack action, you can use some or all of that movement to move between those attacks."}
+   ],
+   "code_quotes": [
+    {"file": "src/afterworlds/pipeline/rpg/economy.py", "quote": "        if len(rolls) >= allowance.count:"},
+    {"file": "src/afterworlds/pipeline/rpg/economy.py", "quote": "one needs Extra Attack, which the accepted authority states only in "}
+   ],
+   "now": "guard: a second attack roll in one Attack action refuses before any die. The count is read from glossary.attack/attack_roll and the rolls are counted per turn, not per Attack action.",
+   "c27_now": {
+    "classes.barbarian.extra_attack/extra_attack": [],
+    "classes.fighter.extra_attack/extra_attack": [],
+    "classes.monk.extra_attack/extra_attack": [],
+    "classes.paladin.extra_attack/extra_attack": [],
+    "classes.ranger.extra_attack/extra_attack": [],
+    "glossary.attack/attack_roll": ["action_allowance"],
+    "glossary.attack/moving_between_attacks": ["movement_interleave"]
+   },
+   "reusable": [
+    "glossary.attack/attack_roll: action_allowance {activity attack_roll, count 1, per owning_effect}",
+    "glossary.attack/moving_between_attacks: movement_interleave between repeated_attacks"
+   ],
+   "required_data": [
+    "Each of the five extra_attack components: action_allowance {activity attack_roll, count 2}, scoped to the Attack action taken on the holder's own turn, and replacing (not adding to) glossary.attack's count 1. AllowanceScope has owning_effect, turn and attack; none names 'the Attack action on your turn', and the family has no 'instead of' reference. So the fact needs a schema widening: a new scope member and a reference to the allowance it replaces. The same shape must hold the Fighter's 3 and 4 at 11 and 20 (out of M2) without another change."
+   ],
+   "runtime": "economy._attack_costs reads the holder's allowance when the Attack action is taken on the holder's own turn; a Readied attack stays one roll. Count rolls per Attack-action instance, not per turn, before Action Surge (P1-06) lands, or a surged second Attack action would inherit the first one's count.",
+   "falsifiers": [
+    "Fighter 5: two attack rolls in one Attack action roll; a third refuses before any die.",
+    "Fighter 4 and Fighter 1: the second roll still refuses.",
+    "Fighter 5 with a Readied Attack: one roll.",
+    "Fighter 5 moves between the two attacks within its Speed.",
+    "Fighter 5 with a Light weapon: two Attack-action rolls plus the Light extra attack as a Bonus Action.",
+    "Fighter 5 using Action Surge: two Attack actions give four rolls (needs P1-06)."
+   ],
+   "flips": [],
+   "keeps": [
+    "tests/pipeline/rpg/test_masteries.py::test_attacks_beyond_the_turns_actions_refuse_before_any_die",
+    "tests/pipeline/rpg/test_weapon_attacks.py::test_a_shot_beyond_the_action_budget_refuses_before_any_die",
+    "tests/pipeline/rpg/test_masteries.py::test_the_light_extra_attack_spends_a_bonus_action_or_nick"
+   ],
+   "certificates": "weapon_attack gains the five components. glossary.attack/attack_roll is already an input of weapon_attack, contest, creature_attack, creature_move, creature_save_effect, ready and stabilize. Those certificates move only if the shared reader of the allowance changes, so check that reader before claiming them unchanged.",
+   "decisions": []
+  },
+  {
+   "id": "R-HPD",
+   "title": "Spending Hit Point Dice on a Short Rest",
+   "source_quotes": [
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md", "quote": "**Spend Hit Point Dice.** You can spend one or more of your Hit Point Dice to regain Hit Points. For each Hit Point Die you spend in this way, roll the die and add your Constitution modifier to it. You regain Hit Points equal to the total (minimum of 1 Hit Point). You can decide to spend an additional Hit Point Die after each roll."}
+   ],
+   "code_quotes": [
+    {"file": "src/afterworlds/pipeline/rpg/rest.py", "quote": "raise _untyped(\"the player spends Hit Point Dice\")"},
+    {"file": "src/afterworlds/models/rpg.py", "quote": "    decision_request_id: UUID\n    expected_decision_revision: StrictInt\n    option_id: str"},
+    {"file": "src/afterworlds/pipeline/rpg/sequence.py", "quote": "pending request and every subject read. An invalid, stale, duplicate or\n   concurrent submission commits neither (15b-34)."}
+   ],
+   "now": "guard: the rest episode runs; 'spend' refuses by name, 'decline' runs.",
+   "c27_now": {
+    "glossary.short_rest/benefits": [],
+    "glossary.hit_point_dice/hit_point_dice": []
+   },
+   "reusable": [
+    "the hit-point-die size recorded per class level on the sheet (ClassLevel.hit_die) and typed per class (hit_point_die on core_traits)",
+    "the 15b sequence: stored decision snapshots, append-only events under compare-and-swap, effects settled at delivery"
+   ],
+   "required_data": [
+    "glossary.short_rest/benefits: a rest-benefit fact for 'spend Hit Point Dice': each spent die rolls die + Constitution modifier, minimum 1, one die at a time, at the rest's finish.",
+    "glossary.hit_point_dice/hit_point_dice: the pool is the character's level count of dice (Long Rest recovery is P1-07)."
+   ],
+   "runtime": "After the finish is attested and 'spend' is chosen, code rolls the first die (a pending roll in a player-rolled story). After each roll it asks the Sojourner 'spend another (N left)' or 'stop'; the option is absent when none are left. Each option spends exactly one die, so no amount is chosen.",
+   "atomicity": "Each roll and each answer is one append-only sequence event, under compare-and-swap on the sequence, the pending request and the character. Hit Points gained and dice expended are effects settled once at delivery. A sequence that fails or is abandoned before delivery changes the sheet in no way. Resume re-serves the stored snapshot and replays recorded rolls; nothing is rolled twice. A stale or duplicate answer, checked by expected_decision_revision, commits nothing.",
+   "falsifiers": [
+    "Fighter 3 (d10, Con +2), 5 of 28 HP, 3 dice: rolls 7 -> 14 HP (7 + 2 = 9); spends another: rolls 1 -> 17 HP (1 + 2 = 3); stop: 1 die left.",
+    "Con -3 and a roll of 1: regains 1 (the minimum).",
+    "At maximum Hit Points the offer remains (the source does not forbid it); gains above the maximum are lost.",
+    "An interrupted Short Rest: no spending at all."
+   ],
+   "flips": [
+    "tests/pipeline/rpg/test_rest.py::test_hit_point_dice_and_options_are_the_players"
+   ],
+   "keeps": [],
+   "certificates": "rest (glossary.short_rest/benefits is already its input).",
+   "decisions": [
+    "None. Settled by the source ('after each roll'): a parameterless mechanical decision (ADR-015b 15b-35) whose options are fixed one-die spends. The amount is rolled, not entered, so neither a roll adjustment nor the Known Unknown's typed parameter is involved."
+   ]
+  },
+  {
+   "id": "R-LOH",
+   "title": "Lay on Hands (Paladin 1)",
+   "source_quotes": [
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "With that pool, you can restore a total number of Hit Points equal to five times your Paladin level."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "As a Bonus Action, you can touch a creature (which could be yourself) and draw power from the pool of healing to restore a number of Hit Points to that creature, up to the maximum amount remaining in the pool."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "You can also expend 5 Hit Points from the pool of healing power to remove the Poisoned condition from the creature; those points don't also restore Hit Points to the creature."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "You have a pool of healing power that replenishes when you finish a Long Rest."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md", "quote": "Your Hit Points can't exceed your Hit Point maximum, so any Hit Points regained in excess of the maximum are lost."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/rules-glossary.md", "quote": "A dead creature has no Hit Points and can't regain them unless it is first revived by magic"}
+   ],
+   "code_quotes": [
+    {"file": "src/afterworlds/models/rpg.py", "quote": "    chooser: Literal[\"sojourner\", \"gamemaster\"] = \"sojourner\""},
+    {"file": "docs/decisions/adr-015b-structured-rpg-roll-lifecycle.md", "quote": "V1 adjustment options are parameterless selections by stable `option_id`"},
+    {"file": "docs/decisions/adr-015b-structured-rpg-roll-lifecycle.md", "quote": "supported decision kinds — no arbitrary option execution"},
+    {"file": "docs/architecture/known_unknowns.md", "quote": "Some mechanics require validated typed parameters rather than selection through a fixed `option_id`."},
+    {"file": "docs/architecture/known_unknowns.md", "quote": "remain unresolved and require an explicit owner decision before implementation."},
+    {"file": "docs/architecture/issue-15d-srd-playability.md", "quote": "The typed parameter contract is still an ADR-015b amendment, needed before"},
+    {"file": "src/afterworlds/ingestion/mechanical/representation.py", "quote": "How a variable\n    recovery amount is chosen at play time remains the ADR-015b Known Unknown."}
+   ],
+   "now": "gap: no operation; no Paladin level gain is admitted. In M2 scope. Owner decision of 27 December 2026 (final): \"Use the existing choices in M2. Let the player select any legal amount, with a separate 5-point cost to cure Poisoned.\"",
+   "c27_now": {
+    "classes.paladin.lay_on_hands/lay_on_hands": []
+   },
+   "reusable": [
+    "MechanicalDecisionSnapshot / submission (option_id, decision_revision), the reroll and reaction precedents",
+    "usage_counters on the sheet; feature_uses for the Long Rest refill (regain all_uses)"
+   ],
+   "required_data": [
+    "classes.paladin.lay_on_hands/lay_on_hands: a pool of 5 x Paladin level points (no table column exists, so a multiplier of class level, not a count_from column); Bonus Action; touch, self or another creature; any whole amount from 1 to the points remaining; in the same use, 5 points may end Poisoned, and those points restore no Hit Points (classes.md:5550); refill on a Long Rest."
+   ],
+   "contract": {
+    "decided": "Existing choices: parameterless mechanical decisions (ADR-015b 15b-35), stored option_ids validated by membership in the snapshot, the decision kind approved by the adapter. No typed parameter and no ADR-015b amendment for M2.",
+    "one_use": "One Bonus Action use on one touched creature (the user or another), with R points remaining before it. Both steps below belong to that single use, and everything settles once, at delivery.",
+    "step_1_cure": "Offered only when the creature has the Poisoned condition and R >= 5. Options: 'cure Poisoned (5 points)', 'no cure', 'do not use Lay on Hands'. A cure costs exactly 5 points, removes Poisoned and restores no Hit Points (classes.md:5550).",
+    "step_2_amount": "Options 'restore:N' for every N from 1 to R' (R' = R - 5 after a cure, else R), plus 'restore none' after a cure, plus 'do not use Lay on Hands' when no cure was chosen. Each label states the Hit Points the creature would actually gain. At Paladin 5 that is at most 25 amount options; at level 20, 100.",
+    "legal_amount": "The source bounds the amount only by the points remaining ('up to the maximum amount remaining in the pool'). Points drawn: 5 for a cure plus N. Hit Points gained: min(N, maximum - current); the rest is lost (playing-the-game.md:1205), never above the maximum and never added to a later use.",
+    "no_forced_spend": "Nothing is spent unless the chooser selects it. 'do not use' and an abandoned or failed sequence spend no points and no Bonus Action. A use must do something: at least a cure or N >= 1.",
+    "not_offered": "No points remaining: refused by name before any choice. A dead creature: no restore options, since it can't regain Hit Points (rules-glossary.md:672). (Derived readings: 'a use must do something' and the dead-target rule; the source says nothing more.)",
+    "chooser": "The Sojourner for the hero. For a GM-run classed companion (OD-M2-1) the GameMaster names the cure choice and N explicitly in its adjudication (chooser 'gamemaster', 15b-44); code validates both against the same option set and refuses anything outside it. A companion's choice is never offered to the Sojourner.",
+    "atomicity": "The pool counter's revision is read when the snapshot is made and compare-and-swapped at commit. Points spent, Hit Points gained, Poisoned removed and the Bonus Action settle together at delivery. Resume re-serves the stored snapshot and replays accepted choices; a stale or duplicate submission commits nothing."
+   },
+   "m3_amount_entry": "A generalized amount-entry contract (a typed parameter through an ADR-015b amendment, for example the slot level for upcasting) remains the open Known Unknown 'Parameterized adjustments' for M3. It is separate from this decision and must not change the M2 behavior above. Recording the Owner's Lay on Hands ruling in known_unknowns.md belongs to that document's owner.",
+   "test_vectors": [
+    {"id": "LOH-1 exactly 5, poison only", "given": "Paladin 1 (pool 5, R 5); ally 12/12 HP, Poisoned", "choose": "cure; restore none", "expect": "Poisoned removed; HP 12/12; R 0; one Bonus Action"},
+    {"id": "LOH-2 below 5", "given": "R 4; ally 6/20, Poisoned", "choose": "-", "expect": "no cure option; amount options restore:1..4 and 'do not use'; restore:4 -> HP 10/20, still Poisoned, R 0"},
+    {"id": "LOH-3 max 25 mixed", "given": "Paladin 5 (pool 25, R 25); ally 2/40, Poisoned", "choose": "cure; restore:20", "expect": "amount options 1..20 offered after the cure; HP 22/40; not Poisoned; R 0; 25 points drawn, 20 HP gained"},
+    {"id": "LOH-4 healing only", "given": "R 25; self 10/30, not Poisoned", "choose": "restore:12", "expect": "no cure step; HP 22/30; R 13"},
+    {"id": "LOH-5 declined", "given": "R 25; ally 5/30, Poisoned", "choose": "do not use Lay on Hands", "expect": "R 25; HP 5/30; still Poisoned; no Bonus Action spent"},
+    {"id": "LOH-6 stale", "given": "a pending step at decision_revision 2", "choose": "a submission with expected_decision_revision 1", "expect": "rejected; nothing committed; the current snapshot is re-served"},
+    {"id": "LOH-7 insufficient", "given": "R 0", "choose": "-", "expect": "refused by name before any choice. Also: a submitted 'restore:26' at R 25 is not in the snapshot and is rejected, nothing spent"},
+    {"id": "LOH-8 GM companion with resume", "given": "GM-run companion Paladin 5 (R 25) touches the hero 7/30, Poisoned", "choose": "the GameMaster names cure and restore:10 in its adjudication; the process restarts after the cure step is accepted", "expect": "no pending interaction reaches the Sojourner; on resume the accepted cure is replayed, not asked again; HP 17/30; not Poisoned; R 10; one Bonus Action; an out-of-set amount (restore:21) fails the adjudication without mutation"},
+    {"id": "LOH-9 HP cap", "given": "R 10; ally 28/30, not Poisoned", "choose": "restore:5 (labelled +2 HP)", "expect": "HP 30/30, never 33; R 5; the 3 excess points are lost, not refunded"}
+   ],
+   "falsifiers": [
+    "A second Lay on Hands on the same turn refuses for the Bonus Action, not for the pool.",
+    "A Long Rest refills the pool to 5 x Paladin level (25 at 5)."
+   ],
+   "flips": [],
+   "keeps": [],
+   "certificates": "A new operation's own certificate (classes.paladin.lay_on_hands and the Poisoned condition record as inputs); rest gains the refill.",
+   "decisions": []
+  },
+  {
+   "id": "R-CD",
+   "title": "Paladin Channel Divinity save DC (a nonspell save DC by reference)",
+   "source_quotes": [
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "> If a Channel Divinity effect requires a saving throw, the DC equals the spell save DC from this class's Spellcasting feature."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "**Spellcasting Ability.** Charisma is your spellcasting ability for your Paladin spells."},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/spells.md", "quote": "**Spell save DC** = 8 + your spellcasting ability modifier + your Proficiency Bonus"},
+    {"file": "docs/sources/community/dnd-5e-srd-markdown/classes.md", "quote": "you add your Charisma modifier to attack rolls you make with that weapon (minimum bonus of +1)"}
+   ],
+   "code_quotes": [],
+   "now": "No Paladin Channel Divinity effect at levels 1-5 forces a save: Divine Sense (3) and Sacred Weapon (Devotion 3) have none. The rule matters first for later options (outside M2), but its reading belongs with the Channel Divinity contract.",
+   "c27_now": {
+    "classes.paladin.channel_divinity/channel_divinity": [],
+    "classes.paladin.channel_divinity/breaking_your_oath": [],
+    "classes.paladin.spellcasting/spellcasting_ability": ["spellcasting_ability"]
+   },
+   "reusable": [
+    "classes.paladin.spellcasting/spellcasting_ability: spellcasting_ability charisma (typed)",
+    "the Proficiency Bonus bands (play.proficiency.proficiency_bonus)"
+   ],
+   "required_data": [
+    "A typed save-DC reference on classes.paladin.channel_divinity/channel_divinity: the DC is the spell save DC of the Paladin Spellcasting feature, that is 8 + Charisma modifier + Proficiency Bonus. The spell save DC formula itself (spells.md, character-creation.md:641) needs a typed fact if none carries it.",
+    "Anchor check: in the Markdown the sentence sits inside the 'Breaking Your Oath' sidebar blockquote (classes.md:5599), and C27 has a breaking_your_oath component marked gamemaster_latitude. Confirm which component holds the sentence before a fact cites it."
+   ],
+   "runtime": "Compute the DC from the referenced formula whenever an effect needs it. It needs no casting prerequisite: no spell slot, no prepared spell and no casting operation (casting is M3).",
+   "readings": [
+    "R-CD-1 (derived from the source): a nonspell save DC is computed through the DC it references. The Paladin needs the Spellcasting feature's ability (typed) and its Proficiency Bonus, not the ability to cast. So the Channel Divinity DC is never held for M3."
+   ],
+   "falsifiers": [
+    "Paladin 3, Charisma 16, PB +2: a save-requiring Channel Divinity effect would use DC 13 (8 + 3 + 2) with no slot or prepared spell on the sheet.",
+    "Divine Sense and Sacred Weapon: no save is asked."
+   ],
+   "flips": [],
+   "keeps": [],
+   "certificates": "The operation that executes the first save-requiring Channel Divinity effect gains the channel_divinity and spellcasting_ability components as inputs.",
+   "decisions": []
+  }
+ ]
+}

@@ -52,12 +52,13 @@ from tests.pipeline.rpg.test_rest import (
 from tests.rpg_characters import srd_character
 from tests.services.dnd5e_state.builders import legal_character
 
-#: The selected release: C27 now, which carries these C25 rules unchanged.
-SELECTED_PROJECTION = UUID("25e1654b-2db5-5d8a-b340-f0a060407f29")
+#: The selected release: C30 now (#231 M2, schema 42), which carries these C25
+#: rules unchanged.
+SELECTED_PROJECTION = UUID("47a65e5a-ddde-50d2-9429-46f00ee1d200")
 SEQUENCE = UUID("5f2d1c3b-8a4e-4b6f-9c0d-2e1f3a4b5c6d")
 
 
-def test_the_selected_release_is_c27() -> None:
+def test_the_selected_release_is_c30() -> None:
     assert selected_index().binding.mechanical_projection_uuid == SELECTED_PROJECTION
 
 

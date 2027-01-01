@@ -1181,6 +1181,19 @@ A decision is offered to the Sojourner only when its subject is a character they
 subject's choice is the GameMaster's (15b-44) and is never offered as a pending interaction. 15b-19
 stands: at most one pending interaction per sequence.
 
+**Amendment (CRD Issue 15d M2): an operation actor other than the hero.** *Status: proposed, pending
+Owner merge (#231 M2 candidate, amendment M-2, implementing OD-M2-1).* A `RollProposal` may name an
+`actor`, a character subject that must be an open classed companion of the story; null means the
+hero. It is admitted only for the operations the manifest lists as companion operations; any other
+refuses the whole Turn before any die. The sequence's `character_id` stays the hero. A die is the
+Sojourner's only when its roller is the hero, so every roll a companion makes is a backend roll
+whatever the story's `dice_handling`, and a hidden one stays off player surfaces. The decision
+subject decides who chooses: the Sojourner for the hero, the GameMaster for a companion. A
+companion's choice is never a pending interaction, and no Sojourner standing preference is read from
+or written to a companion's sheet. A Turn carrying companion operations may still pause for the
+hero's own eligible Reaction or a shown die the hero rolls; the companion operations before the pause
+commit with its checkpoint and are not re-run on resume.
+
 **Decision (15b-40): the interruption point.** When adjudication finds a trigger on a route, the
 move is resolved up to the trigger point and no further. For an Opportunity Attack that is the last
 square inside the reactor's reach, since the attack occurs right before the mover leaves it. For a
@@ -1269,6 +1282,12 @@ readied response by a creature or cast member is resolved in the same adjudicati
 to the Sojourner. Its decision is recorded as a decision event with the GameMaster as chooser, and its
 attack roll goes through the dice rails as a backend roll in the same sequence. If nothing material
 changes for the mover (15b-45), an ordinary move continues to the end of its route in the same Turn.
+
+*Amendment (CRD Issue 15d M2, M-2; status: proposed, pending Owner merge).* The proposed first
+sentence of 15b-44 reads: "An Opportunity Attack or readied response by a creature, a cast member or
+a **classed companion** (a character the GameMaster controls, ADR-015c amendment) is resolved in the
+same adjudication, with no question to the Sojourner." The accepted sentence above governs until the
+Owner merges this amendment.
 
 **Decision (15b-45): "keep going?", and the movement kinds.** For an ordinary move by the Sojourner's
 character, after a material change at an interruption, if continuing is still possible, the move stops
@@ -1471,6 +1490,27 @@ that may be several Turns away. So, for a sequence that carries a move continuat
 
 A sequence with no continuation and no Reaction has no checkpoint before its final delivery, so every
 sequence Groups 1 to 17 describe behaves exactly as today.
+
+*Implementation note (#231 M2, flight loss at a checkpoint; engineering under 15b-50, not a new
+decision).* A flier that a hit at a move's pause knocks down (Prone, Incapacitated, death, or a lost Fly
+Speed) falls on that same checkpoint Turn, never the next. The fall is one more operation in the same
+sequence's ledger: the operation after the move's resolved proposals (`SequenceStart.landed`, stored as
+the plan's `landed` flag). Its die, if any, is drawn once, under that operation, when the pause is
+recorded. The checkpoint applies and audits it with the move's events, before the Writer narrates the
+hit, the fall and "Keep going?". No second sequence is opened and no Turn is charged. The rest of the
+move lapses: the resume it asks for delivers nothing further (no move while grounded), and a retry,
+reload or second resume finds the fall applied and draws no die again. A fall at the pause that would
+itself ask the Sojourner a question (their own die in player-rolls mode, or a reroll offer) refuses
+by name, because the pause already asks one.
+
+The same applies at every later delivery of the sequence. A later hit, on a resumed move's later
+pause or on its final delivery, that brings the flier down lands it on that Turn, as the same
+operation. Its die is put on the ledger in one intermediate transaction before narration
+(`ActionResolutionService.land`, compare-and-set on the sequence revision). A blocked or failed
+narration rolls back the Turn's effects but keeps the die, as an event outside any applied mark, and
+the retry serves it and draws nothing. The Turn's checkpoint (marking the plan `landed`) or the
+final delivery applies and audits it once. A fall with no die leaves no event; its Turn applies it,
+and the checkpoint's mark records that the flier is down.
 
 **Decision (15b-51): what a GameMaster-controlled creature knows when it moves (Owner, 2026-12-01).**
 A GameMaster-controlled creature moving on the map knows the terrain of its own domain: it plans its
@@ -1739,6 +1779,36 @@ governs; it otherwise stands.
 `15b-d20-33` for sheet-legality and Hit Point maximum guards, each of which refuses before any die. The manifest stays `15b-manifest-24`, and the release stays C27. No 15b decision is amended.
 The versions named in 15b-55 are that amendment's record. See `issue-15d-srd-playability.md`, "M1
 readiness (owner play and legality)".
+
+**Version note (#231 M2 martial party; proposed, pending merge; no decision change).** Codex
+approved this note as technically consistent with the verified recording. It is not an
+Owner-approved version change. The certified release moves to the locally recorded and selected C30
+(schema 42, projection `47a65e5a-ddde-50d2-9429-46f00ee1d200`). C30 is C29 (schema 41,
+`a79a4d5d-4490-53f1-8bd1-ae890ea198fa`, the release this note first named) carried across the
+schema-only lift `5d-lift-schema-41-to-42`: no fact or acceptance changes, and no component schema id,
+template digest, operation, fall, award, grapple, flight or S1 pin moved, so it is the same bump with
+no further version change. A store bound to C29 is refused on its projection. Nothing is published
+or activated. The single M2 bump moves both versions:
+`15b-manifest-25` and `15b-d20-34`. The manifest moves because M2 adds 21 executable operations, the
+grapple rule set, and the vision, hiding and Tremorsense rows on `contest`, `creature_attack`,
+`difficulty_check` and `weapon_attack`. The adapter moves for M2's runtime: classed companions and
+the martial features they execute. C29 itself moved no governing set: it types only creature Senses,
+which are certified per read. The same `-25` / `-34` cover the hero's flight certificate, with no
+further bump. A hero's map move is no manifest operation, and `creature_move`'s pin names no flight
+record. So a pinned `flight` set outside the manifest, like the grapple and fall sets, governs it:
+`capability.certify_flight`, pinned on C29 (`5c9e7804…`) and unmoved on C30. It covers 24 components: the walking
+procedure (`movement.CITATIONS`) plus every component of `glossary.flying`, `glossary.fly_speed` and
+`glossary.hover`. It is checked when a hero's Fly Speed is priced and before a flier's stays-up or
+falls decision. Its fingerprint is recorded on a fall from flight. The checkpoint change, where a
+flier knocked down at a move's pause falls on that same checkpoint Turn as one more operation of the
+sequence, is engineering under 15b-50; see the implementation note under 15b-50. It moves no version
+and amends no decision. The prompt is v58: the Fighter's
+half-Speed moves, Remarkable Athlete after a Critical Hit and Tactical Shift after Second Wind. On a
+map, the squares or an advance decline are given before any die; the move is asked at that moment. Its
+history keeps v57 (v56, plus the engine-added Unarmed Strike ways of a Retaliation offer). This branch
+changes the prompt from `main`. No 15b decision is amended by this note. The
+amendments M-2 above remain proposed pending Owner merge. See `issue-15d-srd-playability.md`, "M2
+(issue #231, milestone 2): martial party".
 
 **Parity.** Given the same inputs and dice seeds, play with the map view open and closed produces
 identical revisions, ledger events and outcomes. Opening the view reads the player view only.

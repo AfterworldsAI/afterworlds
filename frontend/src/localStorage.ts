@@ -69,17 +69,24 @@ export const localStorageState = {
       return null;
     }
   },
-  // False when the face could not be kept: the caller must not draw on it.
+  // False when the face could not be kept: the caller must not draw on it,
+  // and no copy is left that a later read could offer to send.
   setDieFace: (storyId: string, request: DieRequest, face: number): boolean => {
     try {
       sessionStorage.setItem(
         DIE_FACE_PREFIX + storyId,
         JSON.stringify({ id: requestId(request), face }),
       );
-      return localStorageState.getDieFace(storyId, request) === face;
+      if (localStorageState.getDieFace(storyId, request) === face) return true;
     } catch {
-      return false;
+      // Not kept; removed below.
     }
+    try {
+      sessionStorage.removeItem(DIE_FACE_PREFIX + storyId);
+    } catch {
+      // Unwritable storage holds no copy of it either.
+    }
+    return false;
   },
   // Release this story's face unless it belongs to `keep` (the open request).
   releaseDieFace: (storyId: string, keep: DieRequest | null = null): void => {

@@ -53,7 +53,9 @@ from afterworlds.pipeline.rpg import (
     mastery_legality,
     order_roles,
     proficiency_legality,
+    recovery,
     sheet_legality,
+    starting_equipment,
     trait_legality,
 )
 from afterworlds.pipeline.rpg.advancement import (
@@ -83,6 +85,7 @@ from afterworlds.services.dnd5e_state.errors import (
 )
 from afterworlds.services.dnd5e_state.validation import (
     BaseArmorClassChoice,
+    alert_preference_offered,
     base_armor_class_of,
     character_readiness,
     heroic_inspiration_preference_offered,
@@ -90,6 +93,10 @@ from afterworlds.services.dnd5e_state.validation import (
     persistent_rage_preference_offered,
     primal_strength_options,
     relentless_endurance_preference_offered,
+    savage_attacker_preference_offered,
+    sneak_attack_preference_offered,
+    tactical_mind_preference_offered,
+    uncanny_metabolism_preference_offered,
     validate_character,
 )
 
@@ -104,6 +111,11 @@ PLAYER_PREFERENCES = (
     "heroic_inspiration_hidden_reroll",
     "relentless_endurance_hidden_drop",
     "heroic_warrior_hidden_turn",
+    "sneak_attack_hidden_hit",
+    "tactical_mind_hidden_fail",
+    "uncanny_metabolism_hidden_initiative",
+    "alert_hidden_initiative",
+    "savage_attacker_hidden_hit",
 )
 
 
@@ -190,6 +202,12 @@ def _save_setup(session: Session, node_id: UUID, setup: RpgSetupMetadata) -> Non
         raise SetupConflictError(f"anchor node {node_id} could not be updated")
 
 
+def hero(state: RpgSessionState) -> str:
+    """The recipient code stamps on a GameMaster's setup grant: this story's
+    own character sheet (#231 M2)."""
+    return f"character:{state.character_sheet_id}"
+
+
 def _state(session: Session, story_id: UUID) -> RpgSessionState:
     state = get_rpg_session_state_by_story(session, story_id)
     if state is None:
@@ -209,6 +227,10 @@ def validate_candidate(
     unresolved: list[str],
     *,
     now: str,
+    gm_led: bool = False,
+    equipment: dict[str, Any] | None = None,
+    grants: list[dict[str, Any]] | None = None,
+    recipient: str = "",
 ) -> tuple[dict[str, Any] | None, list[str]]:
     """``(binding, problems)`` for an untrusted character proposal.
 
@@ -217,7 +239,17 @@ def validate_candidate(
     recorded inputs are complete and well formed for the binding -- not that
     every build choice is legal or every mechanic executable.
     """
-    binding, problems, _ = _judge(session, package_uuid, proposal, unresolved, now=now)
+    binding, problems, _ = _judge(
+        session,
+        package_uuid,
+        proposal,
+        unresolved,
+        now=now,
+        gm_led=gm_led,
+        equipment=equipment,
+        grants=grants,
+        recipient=recipient,
+    )
     return binding, problems
 
 
@@ -228,10 +260,20 @@ def _judge(
     unresolved: list[str],
     *,
     now: str,
+    gm_led: bool = False,
+    equipment: dict[str, Any] | None = None,
+    grants: list[dict[str, Any]] | None = None,
+    recipient: str = "",
 ) -> tuple[dict[str, Any] | None, list[str], list[str]]:
     """:func:`validate_candidate` and the candidate's notes: what the
     Sojourner should see before accepting that does not block it (a choice
-    repeating a proficiency another source gives, Owner Decision A)."""
+    repeating a proficiency another source gives, Owner Decision A).
+
+    *gm_led*: a build made with the GM (``rpg_setup_writer.md`` v5-v6), whose
+    ability-generation method is asked for, never inferred. A completed
+    sheet, a companion's bind and a stored sheet may state none (#231 M2).
+    Likewise its *equipment* (:mod:`.starting_equipment`), where typed; any
+    stated is judged, as are the GameMaster's *grants* to *recipient*."""
     problems = [f"unresolved: {note}" for note in unresolved]
     if package_uuid is None:
         return None, [*problems, "select a supported Rules Package first"], []
@@ -251,7 +293,22 @@ def _judge(
         for field in PLAYER_PREFERENCES
         if getattr(state, field) is not None
     ]
+    if gm_led and state.ability_scores is not None and not state.ability_score_method:
+        problems.append(
+            "ability_score_method: ask the Sojourner which method generated "
+            "these ability scores (the Standard Array, Point Cost, or scores "
+            "they rolled) and record their answer; it is never inferred"
+        )
     index = authority_index(session, binding, now=now)
+    extra, _ = starting_equipment.grants(index, grants, recipient)
+    standard = starting_equipment.judge(
+        index, state, equipment, ask=gm_led, extra_gp=int(extra.funds_gp or 0)
+    )
+    problems += [
+        *extra.problems,
+        *standard.problems,
+        *starting_equipment.worn_together(standard, extra),
+    ]
     failures = validate_character(index, state) + character_readiness(index, state)
     if sheet_legality.hit_point_rules(index) is not None:
         # CRD Issue 15d AC2. A binding that states no Hit Point rule cannot
@@ -422,6 +479,109 @@ def preference_offers(
     )
 
 
+def sneak_attack_offered(
+    session: Session,
+    package_uuid: UUID | None,
+    proposal: dict[str, Any],
+    *,
+    now: str,
+) -> bool:
+    """Whether *proposal* gains Sneak Attack typed, so its hidden-hit
+    preference is offered at setup (#231 M2 R-SA-1; Rogue 1 is creation)."""
+    if package_uuid is None:
+        return False
+    try:
+        binding = current_binding(session, package_uuid, now=now)
+        state = Dnd5eCharacterState.model_validate(proposal)
+    except (BindingRefusedError, ValidationError):
+        return False
+    index = authority_index(session, binding, now=now)
+    return sneak_attack_preference_offered(index, state)
+
+
+def metabolism_offered(
+    session: Session,
+    package_uuid: UUID | None,
+    proposal: dict[str, Any],
+    *,
+    now: str,
+) -> bool:
+    """Whether *proposal* gains Uncanny Metabolism typed, so its
+    hidden-Initiative preference is offered at setup (#231 M2; a Monk 2+
+    start)."""
+    if package_uuid is None:
+        return False
+    try:
+        binding = current_binding(session, package_uuid, now=now)
+        state = Dnd5eCharacterState.model_validate(proposal)
+    except (BindingRefusedError, ValidationError):
+        return False
+    index = authority_index(session, binding, now=now)
+    return uncanny_metabolism_preference_offered(index, state)
+
+
+def tactical_offered(
+    session: Session,
+    package_uuid: UUID | None,
+    proposal: dict[str, Any],
+    *,
+    now: str,
+) -> bool:
+    """Whether *proposal* gains Tactical Mind typed, so its hidden
+    failed-check preference is offered at setup (#231 M2; a Fighter 2+
+    start)."""
+    if package_uuid is None:
+        return False
+    try:
+        binding = current_binding(session, package_uuid, now=now)
+        state = Dnd5eCharacterState.model_validate(proposal)
+    except (BindingRefusedError, ValidationError):
+        return False
+    index = authority_index(session, binding, now=now)
+    return tactical_mind_preference_offered(index, state)
+
+
+def alert_offered(
+    session: Session,
+    package_uuid: UUID | None,
+    proposal: dict[str, Any],
+    *,
+    now: str,
+) -> bool:
+    """Whether *proposal* holds Alert with its Initiative rules typed, so its
+    hidden-Initiative swap preference is offered at setup (#231 M2)."""
+    if package_uuid is None:
+        return False
+    try:
+        binding = current_binding(session, package_uuid, now=now)
+        state = Dnd5eCharacterState.model_validate(proposal)
+    except (BindingRefusedError, ValidationError):
+        return False
+    index = authority_index(session, binding, now=now)
+    return alert_preference_offered(index, state)
+
+
+def savage_offered(
+    session: Session,
+    package_uuid: UUID | None,
+    proposal: dict[str, Any],
+    *,
+    now: str,
+) -> bool:
+    """Whether *proposal* holds Savage Attacker typed (a Soldier's or a
+    Human's Origin feat), so its hidden-hit preference is offered at setup
+    (#231 M2)."""
+    if package_uuid is None:
+        return False
+    try:
+        binding = current_binding(session, package_uuid, now=now)
+        state = Dnd5eCharacterState.model_validate(proposal)
+    except (BindingRefusedError, ValidationError):
+        return False
+    index = authority_index(session, binding, now=now)
+    return savage_attacker_preference_offered(index, state)
+
+
 def base_armor_class_offers(
     session: Session,
     package_uuid: UUID | None,
@@ -486,12 +646,28 @@ def apply_envelope(
     elif phase is RpgSetupPhase.CHARACTER_CREATION and isinstance(
         result, CharacterProposalResult
     ):
+        recipient = hero(state or _state(session, story_id))
+        # The grants as stated, each stamped with its recipient by code: the
+        # evidence the Sojourner sees before Accept and that Accept creates.
+        grants = [
+            (
+                {**g, "recipient": g.get("recipient", recipient)}
+                if isinstance(g, dict)
+                # A malformed entry is kept as stated, so it is refused by name.
+                else g
+            )
+            for g in result.gamemaster_grants or ()
+        ] or None
         binding, problems, notes = _judge(
             session,
             setup.selected_package_uuid,
             result.character,
             result.unresolved,
             now=now,
+            gm_led=result.path == "gm_led",
+            equipment=result.starting_equipment,
+            grants=grants,
+            recipient=recipient,
         )
         revision = setup.candidate_revision + 1
         setup = setup.model_copy(
@@ -506,6 +682,8 @@ def apply_envelope(
                     problems=problems,
                     notes=notes,
                     binding=binding,
+                    starting_equipment=result.starting_equipment,
+                    gamemaster_grants=grants,
                 ),
             }
         )
@@ -637,6 +815,24 @@ def render_setup_block(
                         f"candidate_{field}: "
                         + json.dumps(recorded, separators=(",", ":"), sort_keys=True)
                     )
+            for field in ("starting_equipment", "gamemaster_grants"):
+                if (recorded := getattr(setup.candidate, field)) is not None:
+                    lines.append(
+                        f"candidate_{field}: "
+                        + json.dumps(recorded, separators=(",", ":"), sort_keys=True)
+                    )
+            # The typed options of the candidate's initial class and
+            # background, for the GM to ask about (#231 M2); never inferred.
+            if chosen is not None:
+                try:
+                    parsed = Dnd5eCharacterState.model_validate(proposal)
+                except ValidationError:
+                    parsed = None
+                if parsed is not None:
+                    lines += [
+                        f"starting_equipment_options: {line}"
+                        for line in starting_equipment.describe(index, parsed)
+                    ]
     if state.setup_phase is RpgSetupPhase.PLAY_CONFIGURATION:
         lines += [
             f"session_type: {state.session_type.value}",
@@ -712,6 +908,10 @@ def select_package(
             setup.candidate.proposal,
             setup.candidate.unresolved,
             now=now,
+            gm_led=setup.candidate.path == "gm_led",
+            equipment=setup.candidate.starting_equipment,
+            grants=setup.candidate.gamemaster_grants,
+            recipient=hero(state),
         )
         revision = setup.candidate_revision + 1
         update["candidate_revision"] = revision
@@ -858,7 +1058,15 @@ def choose_origin(
     changes += tuple(f"{trait_legality.describe(g)} added" for g in added)
     proposal = result.model_dump(mode="json")
     judged, problems, notes = _judge(
-        session, setup.selected_package_uuid, proposal, candidate.unresolved, now=now
+        session,
+        setup.selected_package_uuid,
+        proposal,
+        candidate.unresolved,
+        now=now,
+        gm_led=candidate.path == "gm_led",
+        equipment=candidate.starting_equipment,
+        grants=candidate.gamemaster_grants,
+        recipient=hero(state),
     )
     revision = setup.candidate_revision + 1
     _save_setup(
@@ -894,6 +1102,11 @@ def accept_character(
     heroic_inspiration_hidden_reroll: Literal["reroll_natural_1"] | None = None,
     relentless_endurance_hidden_drop: Literal["use"] | None = None,
     heroic_warrior_hidden_turn: Literal["decline"] | None = None,
+    sneak_attack_hidden_hit: Literal["apply"] | None = None,
+    uncanny_metabolism_hidden_initiative: Literal["use"] | None = None,
+    alert_hidden_initiative: Literal["take_higher"] | None = None,
+    savage_attacker_hidden_hit: Literal["use"] | None = None,
+    tactical_mind_hidden_fail: Literal["spend"] | None = None,
 ) -> None:
     """Record the displayed candidate as the story's character, with the
     Sojourner's standing preferences for the features it gains (#231):
@@ -949,6 +1162,10 @@ def accept_character(
         candidate.proposal,
         candidate.unresolved,
         now=now,
+        gm_led=candidate.path == "gm_led",
+        equipment=candidate.starting_equipment,
+        grants=candidate.gamemaster_grants,
+        recipient=hero(state),
     )
     if binding != candidate.binding:
         raise SetupConflictError(
@@ -983,6 +1200,41 @@ def accept_character(
             "This character has not gained Heroic Warrior, so it has no "
             "preference to set for it."
         )
+    if sneak_attack_hidden_hit is not None and not sneak_attack_offered(
+        session, setup.selected_package_uuid, candidate.proposal, now=now
+    ):
+        raise SetupInvalidError(
+            "This character has not gained Sneak Attack, so it has no "
+            "preference to set for it."
+        )
+    if uncanny_metabolism_hidden_initiative is not None and not metabolism_offered(
+        session, setup.selected_package_uuid, candidate.proposal, now=now
+    ):
+        raise SetupInvalidError(
+            "This character has not gained Uncanny Metabolism, so it has no "
+            "hidden-Initiative preference to set."
+        )
+    if tactical_mind_hidden_fail is not None and not tactical_offered(
+        session, setup.selected_package_uuid, candidate.proposal, now=now
+    ):
+        raise SetupInvalidError(
+            "This character has not gained Tactical Mind, so it has no hidden "
+            "failed-check preference to set."
+        )
+    if alert_hidden_initiative is not None and not alert_offered(
+        session, setup.selected_package_uuid, candidate.proposal, now=now
+    ):
+        raise SetupInvalidError(
+            "This character does not hold Alert, so it has no hidden-Initiative "
+            "swap preference to set."
+        )
+    if savage_attacker_hidden_hit is not None and not savage_offered(
+        session, setup.selected_package_uuid, candidate.proposal, now=now
+    ):
+        raise SetupInvalidError(
+            "This character does not hold Savage Attacker, so it has no "
+            "hidden-hit preference to set."
+        )
     bases = base_armor_class_offers(
         session, setup.selected_package_uuid, candidate.proposal, now=now
     )
@@ -1005,6 +1257,13 @@ def accept_character(
             "heroic_inspiration_hidden_reroll": heroic_inspiration_hidden_reroll,
             "relentless_endurance_hidden_drop": relentless_endurance_hidden_drop,
             "heroic_warrior_hidden_turn": heroic_warrior_hidden_turn,
+            "sneak_attack_hidden_hit": sneak_attack_hidden_hit,
+            "uncanny_metabolism_hidden_initiative": (
+                uncanny_metabolism_hidden_initiative
+            ),
+            "alert_hidden_initiative": alert_hidden_initiative,
+            "savage_attacker_hidden_hit": savage_attacker_hidden_hit,
+            "tactical_mind_hidden_fail": tactical_mind_hidden_fail,
             **(
                 {"base_armor_class": base_armor_class_of(base_armor_class)}
                 if base_armor_class is not None
@@ -1013,6 +1272,12 @@ def accept_character(
         }
     )
     try:
+        # #231 M2 D4: a new character has drawn on no Lay on Hands pool;
+        # where its rules are typed it is recorded full, never assumed later.
+        package = current_binding(session, setup.selected_package_uuid, now=now)
+        accepted = recovery.created_pool(
+            authority_index(session, package, now=now), accepted
+        )
         stored = character_service.create_character(
             session,
             state.character_sheet_id,
@@ -1025,6 +1290,18 @@ def accept_character(
             raise SetupInvalidError(
                 "the accepted character is not ready", [str(f) for f in failures]
             )
+        # #231 M2: the starting equipment judged above, as holdings, in the
+        # same transaction (a repeat Accept returned before reaching here).
+        create_starting_holdings(
+            session,
+            authority_index(session, stored.binding, now=now),
+            state.character_sheet_id,
+            accepted,
+            candidate.starting_equipment,
+            now=now,
+            grants=candidate.gamemaster_grants,
+            recipient=hero(state),
+        )
         character = load_turn_character(session, state.character_sheet_id, now=now)
     except StateServiceError as exc:
         raise SetupInvalidError(f"the character could not be recorded: {exc}") from exc
@@ -1034,6 +1311,52 @@ def accept_character(
         session,
         state.model_copy(update={"setup_phase": RpgSetupPhase.PLAY_CONFIGURATION}),
     )
+
+
+def create_starting_holdings(
+    session: Session,
+    index: AuthorityIndex,
+    sheet_id: UUID,
+    state: Dnd5eCharacterState,
+    recorded: dict[str, Any] | None,
+    *,
+    now: str,
+    grants: list[dict[str, Any]] | None = None,
+    recipient: str = "",
+) -> None:
+    """Create the holdings *recorded* starting equipment and the GameMaster's
+    *grants* to *recipient* give *sheet_id* (none when nothing is recorded).
+    Judged again first: a problem raises before any item is written. Called
+    only at a new character's Accept: a stored sheet never gains these."""
+    from afterworlds.services.dnd5e_state.holdings import (
+        Holder,
+        HolderKind,
+        create_item,
+    )
+
+    extra, _ = starting_equipment.grants(index, grants, recipient)
+    judged = starting_equipment.judge(
+        index, state, recorded, ask=False, extra_gp=int(extra.funds_gp or 0)
+    )
+    problems = [
+        *judged.problems,
+        *extra.problems,
+        *starting_equipment.worn_together(judged, extra),
+    ]
+    if problems:
+        raise SetupInvalidError("the starting equipment is not legal", problems)
+    for grant in (*judged.grants, *extra.grants):
+        create_item(
+            session,
+            index,
+            Holder(HolderKind.CHARACTER, sheet_id),
+            grant.record_key,
+            component_key=grant.component_key,
+            quantity=grant.quantity,
+            equipped=grant.equipped,
+            tool_variant=grant.tool_variant,
+            now=now,
+        )
 
 
 def complete_setup(

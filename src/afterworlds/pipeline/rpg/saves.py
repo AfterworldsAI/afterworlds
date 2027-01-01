@@ -226,8 +226,11 @@ def _condition_saves(
     condition"*, #231 M1): the traits executed, the Advantage and
     Disadvantage sources, and the certified digests of the traits this save
     rests on (each that applies, or whose contributor hold, for *ability*
-    and *imposes*, its execution lifts). A trait typed with a qualifier or
-    condition stays held (it refuses as before)."""
+    and *imposes*, its execution lifts). A plain save ``advantage`` fact of
+    the holder's (Gnomish Cunning's Intelligence, Wisdom and Charisma saves,
+    #231 M2) applies to its ability. A trait typed with a qualifier or
+    condition, or a save Advantage of another shape, stays held (it refuses
+    as before)."""
     species = character.stored.state.species
     record = index.record(species.record_key) if species is not None else None
     executed: set[tuple[str, str]] = set()
@@ -239,18 +242,31 @@ def _condition_saves(
             for ef in component.facts
             if isinstance(ef.fact, ConditionSaveAdvantageFact)
         ]
-        if not typed or component.applies_when is not None:
+        # #231 M2: a plain save Advantage (Gnomish Cunning, :245).
+        saving = [
+            ef
+            for ef in component.facts
+            if isinstance(ef.fact, AdvantageFact)
+            and ef.fact.roll.context in _SAVE_CONTEXTS
+        ]
+        if not (typed or saving) or component.applies_when is not None:
             continue
-        if any(ef.qualifier is not None for ef in typed):
+        if any(ef.qualifier is not None for ef in typed + saving) or not all(
+            _plain_save(ef.fact) for ef in saving
+        ):
             continue
         assert species is not None
         executed.add((species.record_key, component.semantic_key))
         where = f"{species.record_key}/{component.semantic_key}"
-        for ef in typed:
+        for ef in typed + saving:
             fact = ef.fact
-            assert isinstance(fact, ConditionSaveAdvantageFact)
-            if fact.condition not in imposes:
-                continue
+            if isinstance(fact, ConditionSaveAdvantageFact):
+                if fact.condition not in imposes:
+                    continue
+            else:
+                assert isinstance(fact, AdvantageFact)
+                if fact.roll.ability not in (None, ability):
+                    continue
             if fact.state is AdvantageState.ADVANTAGE:
                 advantage.append(where)
             else:
@@ -267,6 +283,21 @@ def _condition_saves(
     }
     authorities = {f"source:{k}": certify_template(index, k) for k in sorted(rests_on)}
     return frozenset(executed), advantage, disadvantage, authorities
+
+
+def _plain_save(fact: object) -> bool:
+    """The holder's own saving-throw Advantage or Disadvantage, unlimited and
+    unconditioned: anything else on the trait keeps it held."""
+    return (
+        isinstance(fact, AdvantageFact)
+        and fact.roll.actor is RollActor.SUBJECT
+        and fact.roll.context is RollContext.SAVING_THROW
+        and fact.roll.skill is None
+        and fact.use_limit is None
+        and not fact.requires_proficiencies
+        and fact.attack_ability is None
+        and fact.to_end_condition is None
+    )
 
 
 def _relevant(
@@ -586,6 +617,17 @@ def _character(
         raise _refuse(
             RefusalKind.MISSING_STATE, f"the saver records no {', '.join(missing)}"
         )
+    # #231 M2: a failure bringing a standing species trait's typed early end
+    # (Draconic Flight's Incapacitated) records that end with the operation
+    # that applies it (``species_traits.ended_in``, in ``resolve_turn``).
+    from afterworlds.pipeline.rpg import channel_divinity
+
+    if not channel_divinity.kept_through(character, imposes):
+        raise _refuse(
+            RefusalKind.UNSUPPORTED_CAPABILITY,
+            "this save's failure ends the saver's Divine Sense, and that end is "
+            "not recorded by applying a condition",
+        )
 
     # Rage, when C17 types it, is executed by this save (CRD Issue 15d): its
     # Strength Advantage applies, and its standing effect is no longer held.
@@ -607,12 +649,17 @@ def _character(
     traits, trait_adv, trait_dis, trait_sources = _condition_saves(
         character, index, imposes, ability
     )
+    from afterworlds.pipeline.rpg import dodge
+
+    # #231 M2 everyday: a Dodging saver's Dexterity save has Advantage.
+    dodged, dodge_adv = dodge.on_save(character, ability)
     refuse_contributors(
         character,
         index,
         ability,
         imposes,
-        executed=raging.effects if raging is not None and kept else frozenset(),
+        executed=(raging.effects if raging is not None and kept else frozenset())
+        | dodged,
         executed_features=(
             frozenset({DANGER_SENSE}) if sensed is not None else frozenset()
         ),
@@ -626,6 +673,7 @@ def _character(
     authorities |= trait_sources
     advantage = list(raging.advantage) if raging else []
     advantage += trait_adv
+    advantage += dodge_adv
     if sensed is not None:
         advantage += sensed[0]
         authorities |= sensed[1]
@@ -856,6 +904,10 @@ def prepare(
         modifier += aura[0]
         breakdown = {**breakdown, "aura_of_protection": aura[0]}
         authorities = {**authorities, **aura[2]}
+    from afterworlds.pipeline.rpg import gear_use
+
+    # #231 M2 gear: Antitoxin drunk, against the condition it names.
+    trait_advantage = [*trait_advantage, *gear_use.advantage(subject, imposes)]
     if isinstance(subject, TurnCreature) and (failure or 1 + modifier < dc):
         # Legendary Resistance changes only a failed save (monsters-A-Z.md:75
         # "If the aboleth fails a saving throw, it can choose to succeed"):

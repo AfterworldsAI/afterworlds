@@ -358,7 +358,8 @@ def test_the_prompt_never_leaves_a_giant_fly_out_and_its_figurine_fly_never_roll
     rolls its printed +1, whatever riding says (placed with no die, or
     refused before any die)."""
     prompt = " ".join(load_adjudication_prompt().split())
-    assert "*Version: v54 (CRD Issue 15d, #231 M1 item creatures" in prompt
+    # v54 stays in the version history under v56 (#231 M2 integration).
+    assert "v54 (CRD Issue 15d, #231 M1 item creatures" in prompt
     for text in (
         f"You never roll for a Giant Fly (`{FLY}`) yourself",
         "never leave it out of the combatants to get past that",

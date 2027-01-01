@@ -1,0 +1,52 @@
+{
+ "mode": "record",
+ "recorded_at": "2027-01-01T00:37:51Z",
+ "approver": "Codex, under the Owner's standing delegation (not the Owner)",
+ "receipt": "review-15d-m2/recording-c30/codex-approval-2026-12-31.md",
+ "receipt_sha256": "a7da26dbecdb8a2a289ea84eeada75930087c63afeaa7d428277d6d87693e273",
+ "base_commit": "85a4f2f646bc1234a9e1d999aa4bfead6411555d",
+ "schema_patch_sha256": "14020c5eb037d8d4b1463242b819ab05b93bf29cf79afd7afb2f985fd03991b7",
+ "prior": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c29.json",
+ "prior_sha256_after": "c9e8568306df99c6dc792ccdcaf6a16b99a5102a03bd1b172da01b8d345033f1",
+ "successor": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c30.json",
+ "successor_sha256": "b3f831e140b9fbfb6324bf2d0507313490f7135f147e7a8b89bc12e07817a848",
+ "successor_bytes": 46760823,
+ "equal_to_reviewed_preview": true,
+ "differs_from_prior_only_in": [
+  "representation_schema",
+  "acceptance.lifts (one appended)"
+ ],
+ "schema": [
+  "5d-representation-schema-42",
+  "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177"
+ ],
+ "lifts_last": [
+  "5d-lift-schema-39-to-40",
+  "5d-lift-schema-40-to-41",
+  "5d-lift-schema-41-to-42"
+ ],
+ "verify_lift": {
+  "lift_id": "5d-lift-schema-41-to-42",
+  "verified_collections": [
+   "components",
+   "prose_bindings",
+   "provenance",
+   "records",
+   "references",
+   "relationships"
+  ]
+ },
+ "oracle_identity": "a4c018701674b18a748b12d7d93cc8fe9df72a0194b0428f13fbce3a775a01ba",
+ "projection": "47a65e5a-ddde-50d2-9429-46f00ee1d200",
+ "native": {
+  "validate_candidate_finding_count": 0,
+  "validate_candidate_findings": [],
+  "verify_reconstruction": [],
+  "reconstructed_payload_identical": true,
+  "reidentified_projection": "47a65e5a-ddde-50d2-9429-46f00ee1d200",
+  "projection": "47a65e5a-ddde-50d2-9429-46f00ee1d200",
+  "payload_hash": "8bd04d9c192643f5c4f0dcc50c8208a9296ea6427af518a6c4b7e5026ab3da78",
+  "gate_passed": true,
+  "gate_failures": []
+ }
+}

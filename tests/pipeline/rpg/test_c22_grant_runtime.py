@@ -383,7 +383,8 @@ def test_a_weapon_attack_reads_a_night_spirit_targets_light(
             "increase": "charisma",
         }
     )
-    proposal = _proposal(target, target_light=light)
+    # Melee, 5 ft: the attacker's Darkvision range decides what Dim Light hides.
+    proposal = _proposal(target, target_light=light, distance_ft=5)
     record = _run(_attacker(CLUB), target, proposal, _dice((15,), (4,)))
     provenance = json.loads(record.modifiers_json)
     assert provenance["damage"]["taken"] == taken, provenance["damage"]
