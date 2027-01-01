@@ -831,7 +831,7 @@ At recording no delivered code read the new facts; the creature reward (see "The
 * revives (every *Restoration* trait, the Balor's Death Throes): 22;
 * Hit Points the engine never applies, so a recorded death can be premature (Regeneration at 1+ Hit Points on the Shield Guardian and the Oni, the four Absorptions, Split on the Black Pudding and the Ochre Jelly): 8;
 * a death that triggers an effect the kill does not execute (Death Burst on four mephits and the Magmin): 5. This class is held by engineering choice: the death itself is final.
-* an always-on defense the attack path does not read (the Invisible Stalker's "has the Invisible condition"; `conditions.effective` reads recorded conditions only): 1.
+* an always-on defense the attack path does not read (the Invisible Stalker's "has the Invisible condition"; `conditions.effective` reads recorded conditions only): 1. *(As screened on C16. The attack path now reads it, but the hold stands until the held templates are reviewed; see "Invisible Stalker now" in the M2 section.)*
 
 The source review is `review-15d-m1/creature-xp-family/FAMILY.md`. The damage path itself has no lifecycle gate: it kills each held lifecycle creature by the generic monster death (the open Zombie and Troll priority findings; Death Burst is not executed either). Those are the damage family's open rows; the reward does not pay on them. All held templates stay open.
 
@@ -3446,6 +3446,10 @@ These statements in earlier sections are no longer true:
 * **Stalker in attacks (`:833`):** "the attack path does not read it". It
   now does, and refuses. The creature-XP `unapplied_defense` hold stays, but
   its docstring reason (`test_creature_reward_family.py`:25) is stale.
+  *Later (M2, C29 senses): the attack no longer refuses; an attacker who
+  can't see it has computed Disadvantage. The XP hold still stands pending a
+  review of the held templates; see "Invisible Stalker now" in the M2
+  section.*
 * **Legendary Resistance (22 December, #259):** "the six holders still
   refuse every route". C26 types 32 holders, and they refuse only as above.
 * **Archmage conditional immunity (22 December):** "a possible sibling
@@ -5542,9 +5546,12 @@ grants no new approval.*
     - No new preference is needed: these choices are made knowingly on shown rolls.
     - *Limit.* "Beyond their notice" for a ranged attack is not checked by code. The map is not read to judge it, so no hidden fact is inferred. A GameMaster could still hide an ordinary ranged shot against the prompt; that move is then withheld, and the record names it.
   - **Playtests.** The M1 and M2 scripted routes have no Champion or Fighter 5, so no holder is reached, and their evidence stands.
-* **Binding and versions (local, 31 December 2026).** The selected and certified release is C29 (schema 41, `a79a4d5d-…`), and the single M2 bump is `15b-manifest-25` / `15b-d20-34` (ADR-015b version note).
-  - C29 moved no governing set.
-  - The inventory is regenerated for C29 locally and is still under review (not committed).
+* **Binding and versions (local, 31 December 2026, Pacific).** The locally recorded, selected and certified release is C30 (schema 42, `47a65e5a-…`; `review-15d-m2/recording-c30/`, `review-15d-m2/native-c30/`). The single M2 bump is still `15b-manifest-25` / `15b-d20-34` (ADR-015b version note). Nothing is published or activated.
+  - C30 is C29 (schema 41, `a79a4d5d-…`) under the schema-only lift `5d-lift-schema-41-to-42`: 113 manifest rows now render their enumeration. No fact or acceptance changes, and no component schema id, template digest, operation, fall, award, grapple, flight or S1 pin moved. Only the projection changed, so a store bound to C29 is refused on its projection.
+  - C29 moved no governing set either; it typed creature Senses.
+  - The inventory is regenerated locally and still under review (not committed); its header now names C30 (the inventory lane's work).
+* **Sight for one attack (PR #268 Codex P2, local).** Every reader of "the target can see the attacker" now reads the attack's own resolved sight (`vision.attack_sight`, from light, senses and conditions, or the GameMaster's `target_sees_attacker` where the engine has no answer): Uncanny Dodge, Dodge, Redirect Attack and the hit-defense record shortcut. A `hit_defense.sees_attacker` statement that contradicts the computed sight is refused before any die (`INVALID_SELECTION`), without saying which way. Where vision is untyped or a subject carries projected conditions, each reader keeps its earlier reading. Sight-independent defenses (Deflect Attacks, Stone's Endurance) are never held to it. Focused tests: `tests/pipeline/rpg/test_m2_attack_sight_readers.py`.
+* **Invisible Stalker now (supersedes the M1 dated claims on its attacks).** Since C29 types creature senses, its standing Invisible is read as sight, not refused as untyped. An attack on it by an attacker who can't see it rolls with computed Disadvantage; a Blindsight or Truesight that reaches it sees it, and the attack rolls plainly (a sense's range needs the stated distance, else the attack refuses before any die). As the attacker it has Advantage exactly where its target can't see it, but its delivered Wind Swipe still refuses earlier on its own unexecuted mechanics (`tests/pipeline/rpg/test_m1_standing_attacks.py`, M1 test IDs kept). Its creature-XP hold (`unapplied_defense`) is unchanged: that screening is C16's and historical, and a hold is lifted only by a separate review of the 77 held templates, never by an engine change alone (`creature_rewards.py`). A kill of it still pays nothing. Reviewing that hold is future work.
 * **The Net.** Escaping a Net is typed and tested (`thrown.py`, `net_escape`; `test_m2_gear_turns.py`). Destroying a Net (damage to an object) is still refused by name.
 * **M2 stays open.** Closing it needs all of these; nothing here claims acceptance:
   - the integrated merge candidate;

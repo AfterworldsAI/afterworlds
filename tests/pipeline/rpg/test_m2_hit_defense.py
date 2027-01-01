@@ -255,9 +255,13 @@ def test_a_decline_spends_nothing_and_the_hit_lands_whole() -> None:
 
 
 def test_unseen_attacker_rules_uncanny_dodge_out_unasked() -> None:
+    """PR #268: the attacker is really unseen (magical Darkness, which the
+    Rogue's Darkvision can't pierce); the attack's own sight governs, so a
+    contrary sees_attacker is refused (test_m2_attack_sight_readers.py)."""
     hero, wolf = _rogue(), _creature()
     table = _Table((), (19,), damage=5)
-    [record] = _play(hero, [_attack(wolf, hero, sees=False)], table, wolf)
+    dark = {"attacker_light": "magical_darkness", "distance_ft": 5}
+    [record] = _play(hero, [_attack(wolf, hero, sees=False, **dark)], table, wolf)
     assert table.asked == [] and _hp(record, hero) == 60 - 7
 
 

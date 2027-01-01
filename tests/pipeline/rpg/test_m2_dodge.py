@@ -216,7 +216,13 @@ def test_an_incapacitated_or_speed_0_character_cannot_dodge(
 def test_an_attack_against_a_dodger_that_sees_the_attacker_has_disadvantage() -> None:
     hero, _ = _dodging()
     assert dodge.SOURCE in _bitten(hero, sees=True).disadvantage_sources
-    assert dodge.SOURCE not in _bitten(hero, sees=False).disadvantage_sources
+    # PR #268: in Bright Light the dodger sees the wolf (computed), so a
+    # statement that it doesn't is refused; a really unseen attacker gives no
+    # Disadvantage (test_m2_attack_sight_readers.py, Darkness).
+    with pytest.raises(AdjudicationRefusal) as caught:
+        _bitten(hero, sees=False)
+    assert caught.value.kind is RefusalKind.INVALID_SELECTION
+    assert "sees_attacker" in caught.value.detail
     # Not Dodging: nothing, and no sight is needed.
     assert dodge.SOURCE not in _bitten(_hero(), sees=None).disadvantage_sources
 

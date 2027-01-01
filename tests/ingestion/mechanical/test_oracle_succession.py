@@ -81,6 +81,9 @@ C27_SHA256 = "919da727a285b704fd216b4f9b7795d7364a26fb6f370e1c7ab3ca89628f392b" 
 C28_SHA256 = "344bb8a83546b4188e4e5997194f46b738f96b30251927c3125a8213ae15aca6"  # noqa: E501  # pragma: allowlist secret
 #: The recorded CRD Issue 15d C29 successor (2026-12-31 UTC).
 C29_SHA256 = "c9e8568306df99c6dc792ccdcaf6a16b99a5102a03bd1b172da01b8d345033f1"  # noqa: E501  # pragma: allowlist secret
+#: The recorded CRD Issue 15d C30 successor (2027-01-01 UTC): C29 carried
+#: across ``5d-lift-schema-41-to-42`` and nothing else.
+C30_SHA256 = "b3f831e140b9fbfb6324bf2d0507313490f7135f147e7a8b89bc12e07817a848"  # noqa: E501  # pragma: allowlist secret
 
 
 def _accepted(tmp_path: Path, name: str, reviewer: str) -> Path:
@@ -130,12 +133,12 @@ def test_superseding_the_only_claimant_resolves_nothing(
     assert _resolve_committed_inputs(PACKAGE_UUID, RELEASE_VERSION, tmp_path) is None
 
 
-def test_only_the_predecessor_g1_c5_and_c7_to_c28_are_superseded_by_digest() -> None:
+def test_only_the_predecessor_g1_c5_and_c7_to_c29_are_superseded_by_digest() -> None:
     """The original artifact, its CRD Issue 2b G1 successor, the CRD Issue 15c
     native C5, C7 and C8 successors, the CRD Issue 15b C9 successor, the #211
     C10 successor and the CRD Issue 15d M1 C11, C12, C13, C14, C15, C16, C17,
-    C18, C19, C20, C21, C22, C23, C24, C25, C26, C27 and C28 successors,
-    each kept byte for byte; the CRD Issue 15d C29 successor is the one
+    C18, C19, C20, C21, C22, C23, C24, C25, C26, C27, C28 and C29 successors,
+    each kept byte for byte; the CRD Issue 15d C30 successor is the one
     claimant."""
     directory = oracle.COMMITTED_ORACLE_DIR
     prior = directory / "srd-5-2-1-corpus-8781d4e0-a3b.json"
@@ -163,6 +166,7 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c28_are_superseded_by_digest() -> 
     c26 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c26.json"
     c27 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c27.json"
     c28 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c28.json"
+    c29 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c29.json"
     assert {
         _digest(prior),
         _digest(g1),
@@ -189,6 +193,7 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c28_are_superseded_by_digest() -> 
         _digest(c26),
         _digest(c27),
         _digest(c28),
+        _digest(c29),
     } == oracle.SUPERSEDED_ORACLE_SHA256
     assert _digest(g1) == (
         "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258"  # noqa: E501  # pragma: allowlist secret
@@ -226,7 +231,8 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c28_are_superseded_by_digest() -> 
     assert _digest(c26) == C26_SHA256
     assert _digest(c27) == C27_SHA256
     assert _digest(c28) == C28_SHA256
-    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c29.json") == C29_SHA256
+    assert _digest(c29) == C29_SHA256
+    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c30.json") == C30_SHA256
 
 
 #: The eleven proposals the Owner accepted with the exact native C5 packet
@@ -593,8 +599,9 @@ def _candidate_facts_recorded(
     return recorded, {k: sorted(v) for k, v in by_component.items()}
 
 
-def test_the_committed_release_resolves_to_the_recorded_c29_successor() -> None:
-    """The C29 successor: C5's eleven accepted proposals, two replaced by C7's,
+def test_the_committed_release_resolves_to_the_recorded_c30_successor() -> None:
+    """The C30 successor, which is recorded C29 carried across the 41 -> 42
+    lift and nothing else. C29: C5's eleven accepted proposals, two replaced by C7's,
     five (one of them C7's) by C8's, four of C8's by C9's, those four by
     C10's, those four and the 15c classes proposal by C11's, C11's
     ``monsters`` by C12's, Foundations, C8's ``character-origins-feats``
@@ -615,8 +622,8 @@ def test_the_committed_release_resolves_to_the_recorded_c29_successor() -> None:
     ``monsters``, C24's ``character-origins-feats`` and C25's ``classes``
     by C26's, and C26's ``monsters`` by C27's, and twelve batches by
     C28's, and ``spell-descriptions``, ``animals``, ``magic-items`` and
-    ``monsters`` by C29's, at the approved oracle identity and schema 41
-    (C29 records the 40 -> 41 lift)."""
+    ``monsters`` by C29's; C30 at the approved oracle identity and schema 42
+    (C30 records the 41 -> 42 lift)."""
     inputs = oracle.committed_inputs_for(
         "1299484e-c72d-509b-bd8d-d0169ee1f8d2", "5.2.1-corpus.8781d4e0-a3b"
     )
@@ -650,14 +657,33 @@ def test_the_committed_release_resolves_to_the_recorded_c29_successor() -> None:
     }
     assert {k: identities[k] for k in expected} == expected
     assert oracle.oracle_identity(inputs.oracle) == (
-        "45dd60b7435451ac28a0b497bc5f7e581b6631937f55f1905aead1a454e82e3e"  # noqa: E501  # pragma: allowlist secret
+        "a4c018701674b18a748b12d7d93cc8fe9df72a0194b0428f13fbce3a775a01ba"  # noqa: E501  # pragma: allowlist secret
     )
-    assert inputs.oracle.schema_version == "5d-representation-schema-41"
+    assert inputs.oracle.schema_version == "5d-representation-schema-42"
     assert [lf.lift_id for lf in inputs.lifts][-3:] == [
-        "5d-lift-schema-38-to-39",
         "5d-lift-schema-39-to-40",
         "5d-lift-schema-40-to-41",
+        "5d-lift-schema-41-to-42",
     ]
+    # C30 is identity-only: beside C29 it moves the schema pair and adds the
+    # one lift; every other field, every fact and every acceptance is C29's.
+    directory = oracle.COMMITTED_ORACLE_DIR
+    c29_raw = json.loads(
+        (directory / "srd-5-2-1-corpus-8781d4e0-a3b-c29.json").read_bytes()
+    )
+    c30_raw = json.loads(
+        (directory / "srd-5-2-1-corpus-8781d4e0-a3b-c30.json").read_bytes()
+    )
+    assert sorted(
+        k for k in c29_raw.keys() | c30_raw.keys() if c29_raw.get(k) != c30_raw.get(k)
+    ) == ["acceptance", "representation_schema"]
+    was, now = c29_raw["acceptance"], c30_raw["acceptance"]
+    assert sorted(k for k in was.keys() | now.keys() if was.get(k) != now.get(k)) == [
+        "lifts"
+    ]
+    assert now["lifts"][:-1] == was["lifts"]
+    assert now["lifts"][-1]["lift_id"] == "5d-lift-schema-41-to-42"
+    del c29_raw, c30_raw, was, now
     # C29: no applicability, no handling moves; its 309 senses land on 257
     # stat-block components that were already ``mixed``.
     c29 = json.loads(_C29_CANDIDATE.read_text("utf-8"))

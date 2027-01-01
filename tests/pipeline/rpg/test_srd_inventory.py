@@ -158,11 +158,13 @@ def test_check_and_report_require_a_baseline() -> None:
 
 def test_the_inventory_covers_every_accepted_record_and_component() -> None:
     header, rows = _membership().header, _membership().rows
+    # The identity-only C30 successor of C29 (schema 42): same records,
+    # components and row digests, new projection.
     assert header["oracle_sha256"] == (
-        "sha256:c9e8568306df99c6dc792ccdcaf6a16b99a5102a03bd1b172da01b8d345033f1"
+        "sha256:b3f831e140b9fbfb6324bf2d0507313490f7135f147e7a8b89bc12e07817a848"
     )
-    assert header["projection_uuid"] == "a79a4d5d-4490-53f1-8bd1-ae890ea198fa"
-    assert header["representation_schema"] == "5d-representation-schema-41"
+    assert header["projection_uuid"] == "47a65e5a-ddde-50d2-9429-46f00ee1d200"
+    assert header["representation_schema"] == "5d-representation-schema-42"
     assert (header["records"], header["components"]) == (1847, 3956)
     records = [r for r in rows.values() if r["component"] is None]
     assert (len(records), len(rows) - len(records)) == (1847, 3956)

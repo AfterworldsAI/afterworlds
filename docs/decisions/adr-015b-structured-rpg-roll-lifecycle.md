@@ -1782,8 +1782,13 @@ readiness (owner play and legality)".
 
 **Version note (#231 M2 martial party; proposed, pending merge; no decision change).** Codex
 approved this note as technically consistent with the verified recording. It is not an
-Owner-approved version change. The certified release moves to the recorded and selected C29 (schema 41,
-projection `a79a4d5d-4490-53f1-8bd1-ae890ea198fa`). The single M2 bump moves both versions:
+Owner-approved version change. The certified release moves to the locally recorded and selected C30
+(schema 42, projection `47a65e5a-ddde-50d2-9429-46f00ee1d200`). C30 is C29 (schema 41,
+`a79a4d5d-4490-53f1-8bd1-ae890ea198fa`, the release this note first named) carried across the
+schema-only lift `5d-lift-schema-41-to-42`: no fact or acceptance changes, and no component schema id,
+template digest, operation, fall, award, grapple, flight or S1 pin moved, so it is the same bump with
+no further version change. A store bound to C29 is refused on its projection. Nothing is published
+or activated. The single M2 bump moves both versions:
 `15b-manifest-25` and `15b-d20-34`. The manifest moves because M2 adds 21 executable operations, the
 grapple rule set, and the vision, hiding and Tremorsense rows on `contest`, `creature_attack`,
 `difficulty_check` and `weapon_attack`. The adapter moves for M2's runtime: classed companions and
@@ -1791,7 +1796,7 @@ the martial features they execute. C29 itself moved no governing set: it types o
 which are certified per read. The same `-25` / `-34` cover the hero's flight certificate, with no
 further bump. A hero's map move is no manifest operation, and `creature_move`'s pin names no flight
 record. So a pinned `flight` set outside the manifest, like the grapple and fall sets, governs it:
-`capability.certify_flight`, pinned on C29 (`5c9e7804…`). It covers 24 components: the walking
+`capability.certify_flight`, pinned on C29 (`5c9e7804…`) and unmoved on C30. It covers 24 components: the walking
 procedure (`movement.CITATIONS`) plus every component of `glossary.flying`, `glossary.fly_speed` and
 `glossary.hover`. It is checked when a hero's Fly Speed is priced and before a flier's stays-up or
 falls decision. Its fingerprint is recorded on a fall from flight. The checkpoint change, where a

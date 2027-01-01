@@ -159,6 +159,8 @@ __all__ = [
     "SCHEMA_40_VERSION",
     "SCHEMA_41_HASH",
     "SCHEMA_41_VERSION",
+    "SCHEMA_42_HASH",
+    "SCHEMA_42_VERSION",
     "SchemaLiftRecord",
     "UnknownSchemaLiftError",
     "lift_for",
@@ -254,6 +256,8 @@ SCHEMA_40_VERSION = "5d-representation-schema-40"
 SCHEMA_40_HASH = "c983d73c93968b987cd21553eb4e258d147e1f56745619f23f9fee658667fdbd"  # noqa: E501  # pragma: allowlist secret
 SCHEMA_41_VERSION = "5d-representation-schema-41"
 SCHEMA_41_HASH = "6dd5c8e09ee746ad28869393c2671a42b2c93db4108d6c8a60d579a94448f7b7"  # noqa: E501  # pragma: allowlist secret
+SCHEMA_42_VERSION = "5d-representation-schema-42"
+SCHEMA_42_HASH = "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177"  # noqa: E501  # pragma: allowlist secret
 
 
 class SchemaLiftError(ValueError):
@@ -1392,6 +1396,26 @@ SCHEMA_LIFTS: dict[tuple[str, str], SchemaLift] = {
             "asserting. A schema-40 declaration carrying either is refused, "
             "never flattened. It adds no family, value object or component "
             "key, and the policy contract does not move with it."
+        ),
+    ),
+    (SCHEMA_41_VERSION, SCHEMA_41_HASH): SchemaLift(
+        lift_id="5d-lift-schema-41-to-42",
+        from_version=SCHEMA_41_VERSION,
+        from_hash=SCHEMA_41_HASH,
+        to_version=SCHEMA_42_VERSION,
+        to_hash=SCHEMA_42_HASH,
+        rationale=(
+            "Schema 42 (CRD Issue 15d C30, #231 M2) admits nothing: no "
+            "family, vocabulary member, field, value object or component "
+            "key. It corrects the introduction manifest, which under "
+            "schemas 40 and 41 rendered no value set for the 113 "
+            "vocabulary_member rows they registered; each now names its "
+            "whole vocabulary, as every earlier row does. Admission (the "
+            "member indexes) is unchanged, so every accepted payload -- and "
+            "its fact key and provenance coordinate -- is byte-identical "
+            "under both contracts, which verify_lift proves element by "
+            "element rather than asserting. The policy contract does not "
+            "move with it."
         ),
     ),
 }

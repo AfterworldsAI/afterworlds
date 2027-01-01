@@ -36,15 +36,15 @@ from tests.services.dnd5e_state.test_sheet_revision import FIXED, LEVEL_1, fight
 
 __all__ = ["client", "g1_store", "gm"]  # fixtures used by pytest
 
-#: The recorded C29 successor's projection, pinned independently in
+#: The recorded C30 successor's projection, pinned independently in
 #: ``tests/pipeline/rpg/test_certification``. This witness
 #: first ran on C14 (``0c04114b-…``, see EVIDENCE.md "In-play HTTP proof"),
 #: then on C15 (``82d3eacc-…``), C16 (``ef142713-…``), C17 (``e43087f2-…``),
 #: C18 (``9fd11116-…``), C19 (``4b8a3123-…``), C20 (``70905440-…``),
 #: C21 (``cb7617d4-…``), C22 (``b5bfe933-…``), C23 (``4e35ede4-…``),
 #: C24 (``6f4cce5b-…``), C25 (``bca371d8-…``), C26 (``e2a302e9-…``),
-#: C27 (``25e1654b-…``) and C28 (``23788f18-…``).
-C29_PROJECTION = UUID("a79a4d5d-4490-53f1-8bd1-ae890ea198fa")
+#: C27 (``25e1654b-…``), C28 (``23788f18-…``) and C29 (``a79a4d5d-…``).
+C30_PROJECTION = UUID("47a65e5a-ddde-50d2-9429-46f00ee1d200")
 REASON = "Recovered the stolen reliquary and returned it to the shrine"
 
 
@@ -205,7 +205,7 @@ def test_an_award_to_300_is_gained_as_level_2_once_over_http(
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C29_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C30_PROJECTION
         service.update_character(
             s,
             rpg.character_sheet_id,
@@ -267,7 +267,7 @@ def test_an_award_to_300_is_gained_as_level_2_once_over_http(
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C29_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C30_PROJECTION
 
     # Repeating the confirmed request gains nothing more.
     again = client.post(
@@ -300,7 +300,7 @@ def _fighter_at_300(client: TestClient, story: str, wisdom: int) -> None:
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C29_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C30_PROJECTION
         state = with_totals(fighter((LEVEL_1,), 11), wisdom=wisdom)
         service.update_character(
             s,
@@ -356,7 +356,7 @@ def test_a_first_level_in_monk_is_offered_and_gained_over_http(
         rpg = get_rpg_session_state_by_story(s, UUID(story))
         assert rpg is not None
         found = service.read_character(s, rpg.character_sheet_id)
-        assert found.binding.mechanical_projection_uuid == C29_PROJECTION
+        assert found.binding.mechanical_projection_uuid == C30_PROJECTION
     assert [e[0] for e in _events(client, story)] == ["advanced"]
 
 

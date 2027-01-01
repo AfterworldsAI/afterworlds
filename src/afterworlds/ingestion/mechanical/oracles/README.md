@@ -13,7 +13,25 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c29.json`** (SHA-256 `c9e85683…33f1`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c30.json`** (SHA-256 `b3f831e1…a848`)
+— the CRD Issue 15d C30 successor for the same official-order release at
+representation schema 42 (`3bc009eb…d177`, registered lift
+`5d-lift-schema-41-to-42`), oracle identity `a4c01870…01ba`,
+projection `47a65e5a-ddde-50d2-9429-46f00ee1d200`. It is recorded C29
+carried across that lift and nothing else: no proposal, fact or acceptance
+edit. Schema 42 admits nothing; it corrects the introduction manifest, whose
+113 schema-40/41 `vocabulary_member` rows rendered no value set. On
+2026-12-31 (Pacific) Codex approved its local recording and selection as a
+schema-only correction of verified C29 (base `85a4f2f6`), under the Owner's
+standing delegation for verified SRD data; the Owner did not approve it
+personally, and the approval is not publication, activation, gameplay
+acceptance, adapter certification or merge.
+`review-15d-m2/recording-c30/record_c30.py` recorded it at
+2027-01-01T00:37:51Z (31 December Pacific).
+Record: `review-15d-m2/recording-c30/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c29.json`** (SHA-256 `c9e85683…33f1`).
+What follows describes it as it was accepted
 — the CRD Issue 15d C29 successor for the same official-order release at
 representation schema 41 (`6dd5c8e0…f7b7`, registered lift
 `5d-lift-schema-40-to-41`), oracle identity `45dd60b7…2e3e`,

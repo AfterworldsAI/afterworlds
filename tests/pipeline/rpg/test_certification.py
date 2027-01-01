@@ -30,6 +30,7 @@ from afterworlds.pipeline.rpg.capability import (
     certify_template,
     governing_fingerprint,
 )
+from afterworlds.services.dnd5e_state.authority import component_schema_id
 from afterworlds.services.dnd5e_state.turn import TurnCreature
 from tests.pipeline.rpg.c13_rules import c12_index, c12_inputs
 from tests.pipeline.rpg.test_bounded_checks import _with_component
@@ -57,11 +58,15 @@ from tests.services.dnd5e_state.builders import (
 )
 
 WOLF = "animals.wolf"
-#: The approved CRD Issue 15d C29 successor's projection (schema 41, #231
-#: M2), selected; C28 (schema 40), C27 (schema 39) and the C26, C25, C24, C23,
-#: C22, C21, C20, C19, C18, C17, C16, C15, C14, C13, C12, C11, C10, C9 and C8
-#: successors superseded by digest before it.
+#: The approved CRD Issue 15d C30 successor's projection (schema 42, #231
+#: M2, a schema-only correction of C29), selected; C29 (schema 41), C28
+#: (schema 40), C27 (schema 39) and the C26, C25, C24, C23, C22, C21, C20,
+#: C19, C18, C17, C16, C15, C14, C13, C12, C11, C10, C9 and C8 successors
+#: superseded by digest before it.
+C30_PROJECTION = "47a65e5a-ddde-50d2-9429-46f00ee1d200"
 C29_PROJECTION = "a79a4d5d-4490-53f1-8bd1-ae890ea198fa"
+C29_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-c29.json"
+C29_ORACLE_IDENTITY = "45dd60b7435451ac28a0b497bc5f7e581b6631937f55f1905aead1a454e82e3e"  # noqa: E501  # pragma: allowlist secret
 C28_PROJECTION = "23788f18-67cd-53aa-97e4-139bf47a3a4d"
 C28_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-c28.json"
 C28_ORACLE_IDENTITY = "2b0287d389f3ca24d15be53ac7437c41678ba94fcbd6bab3e173ae8f3a001688"  # noqa: E501  # pragma: allowlist secret
@@ -826,13 +831,74 @@ def test_the_superseded_c28_successor_is_refused_on_its_projection(
     assert caught.value.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
 
 
+@cache
+def _superseded_c29_inputs() -> Any:
+    """The superseded C29 successor, loaded from its committed file (schema
+    41, lifted to 42 on load)."""
+    inputs = load_accepted_inputs(COMMITTED_ORACLE_DIR / C29_FILE)
+    assert oracle_identity(inputs.oracle) == C29_ORACLE_IDENTITY
+    return inputs
+
+
+@cache
+def _superseded_c29_index() -> Any:
+    """C29 bound under the projection it derives: the 41 -> 42 lift keeps it."""
+    index = index_for(_superseded_c29_inputs())
+    assert index.binding.mechanical_projection_uuid == UUID(C29_PROJECTION)
+    return index
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        Operation.INITIATIVE,
+        Operation.START_ENCOUNTER,
+        Operation.WEAPON_ATTACK,
+        Operation.CREATURE_ATTACK,
+        Operation.HIDE,
+    ],
+    ids=lambda op: op.value,
+)
+def test_the_superseded_c29_successor_is_refused_on_its_projection(
+    operation: Operation,
+) -> None:
+    """C30 is C29 under schema 42 and moved no governing set
+    (``.claude-pr/m2-scratch/cert30.md``): a story still bound to C29 keeps
+    every fingerprint and is refused on its projection alone, before any die."""
+    index = _superseded_c29_index()
+    assert governing_fingerprint(index, operation) == MANIFEST[operation].fingerprint
+    with pytest.raises(AdjudicationRefusal) as caught:
+        certify(operation, index)
+    assert caught.value.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
+    assert C29_PROJECTION in caught.value.detail
+
+
+def test_c30_moves_no_component_template_or_governing_set() -> None:
+    """C30 admits nothing new (schema 42 renders 113 manifest rows' closure):
+    every component keeps its schema id, every template its digest and every
+    executable operation its governing fingerprint; only the projection moves."""
+    new, old = real_index(), _superseded_c29_index()
+    assert new.binding.mechanical_projection_uuid == UUID(C30_PROJECTION)
+    assert new.records.keys() == old.records.keys()
+    for key, record in new.records.items():
+        assert certify_template(new, key) == certify_template(old, key), key
+        for c in record.components:
+            moved = old.component(key, c.semantic_key)
+            assert moved is not None
+            assert component_schema_id(moved) == component_schema_id(c), key
+    for operation in EXECUTABLE:
+        assert governing_fingerprint(new, operation) == governing_fingerprint(
+            old, operation
+        )
+
+
 def test_c29_moves_only_the_257_creature_templates_and_types_their_senses() -> None:
     """C29 typed the 309 printed Senses grants on 257 stat blocks: a subject
     certificate made on C28 for one of them is stale on C29, every other
     record keeps its digest, and the release now types creature sight."""
     from afterworlds.pipeline.rpg import vision
 
-    new, old = real_index(), _superseded_c28_index()
+    new, old = _superseded_c29_index(), _superseded_c28_index()
     assert new.records.keys() == old.records.keys()
     moved = [
         k for k in new.records if certify_template(old, k) != certify_template(new, k)
@@ -844,7 +910,7 @@ def test_c29_moves_only_the_257_creature_templates_and_types_their_senses() -> N
     assert (vision.senses_typed(old), vision.senses_typed(new)) == (False, True)
 
 
-def test_every_executable_operation_certifies_on_the_selected_c29_successor() -> None:
+def test_every_executable_operation_certifies_on_the_selected_c30_successor() -> None:
     index = real_index()
     # CRD Issue 15d adds join_encounter, then rage, then rest; #231 M2 adds
     # second_wind, lay_on_hands, healing_item (recovery) and action_surge,
@@ -858,10 +924,10 @@ def test_every_executable_operation_certifies_on_the_selected_c29_successor() ->
         index.binding.release_version,
         index.binding.mechanical_projection_uuid,
     ) == CERTIFIED_RELEASE
-    assert CERTIFIED_RELEASE[2] == UUID(C29_PROJECTION)
+    assert CERTIFIED_RELEASE[2] == UUID(C30_PROJECTION)
     for operation in EXECUTABLE:
         certificate = certify(operation, index)
-        assert certificate.projection_uuid == UUID(C29_PROJECTION)
+        assert certificate.projection_uuid == UUID(C30_PROJECTION)
         assert certificate.fingerprint == MANIFEST[operation].fingerprint
 
 
@@ -1527,8 +1593,6 @@ CONTEST_SCHEMA_ID_PREFIX = "802ea038"
 
 
 def test_the_contest_certifies_only_with_the_s1_supplement() -> None:
-    from afterworlds.services.dnd5e_state.authority import component_schema_id
-
     index = s1_index()
     assert str(index.binding.override_set_uuid) == S1_OVERRIDE_SET
     component = index.component("play.d20_tests", "contest")
@@ -1537,7 +1601,7 @@ def test_the_contest_certifies_only_with_the_s1_supplement() -> None:
     certificate = certify(Operation.CONTEST, index)
     assert certificate.fingerprint == MANIFEST[Operation.CONTEST].fingerprint
     assert certificate.override_set_uuid == index.binding.override_set_uuid
-    assert certificate.projection_uuid == UUID(C29_PROJECTION)
+    assert certificate.projection_uuid == UUID(C30_PROJECTION)
     # S1 changes no other operation's governing set.
     for operation in EXECUTABLE:
         assert certify(operation, index).fingerprint == MANIFEST[operation].fingerprint

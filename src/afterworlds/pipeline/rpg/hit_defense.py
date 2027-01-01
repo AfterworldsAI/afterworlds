@@ -272,12 +272,14 @@ def plan(
     damage_types: list[DamageType],
     attacker: TurnSubject | None = None,
     actor: TurnCharacter | None = None,
+    sees: bool | None = None,
 ) -> Plan | None:
     """The defender's answerable Reactions to this attack, settled before any
     die, or ``None`` (nothing to ask). Refuses where it cannot be settled:
     no question can follow the die, or the GameMaster stated nothing.
     *actor*: the Turn's own character, which *subjects* does not hold; a
-    redirect may name it."""
+    redirect may name it. *sees*: the attack's own sight of the attacker
+    (:func:`.vision.target_sees`), which a Reaction requiring it reads."""
     from afterworlds.pipeline.rpg import steps
     from afterworlds.pipeline.rpg.conditions import cannot_act
 
@@ -341,9 +343,15 @@ def plan(
         )
     # Stone's Endurance alone reads no statement of sight or range.
     stated = stated or HitDefense(sees_attacker=False)
-    unseen = _unseen(target, attacker, stated, subjects)
+    unseen = _unseen(target, attacker, stated, subjects, sees)
     if unseen:
         raise _refuse(RefusalKind.INVALID_SELECTION, unseen)
+    if any(getattr(r.fact, "requires_seeing_attacker", False) for r in rules):
+        # Only a Reaction reading the sight is held to it (Deflect Attacks
+        # and Stone's Endurance never are).
+        from afterworlds.pipeline.rpg import vision
+
+        vision.refuse_contradicted(stated.sees_attacker, sees)
     authorities = {
         f"feature:{r.feature}": certify_template(index, r.feature) for r in rules
     }
@@ -396,11 +404,14 @@ def _unseen(
     attacker: TurnSubject | None,
     stated: HitDefense,
     subjects: dict[tuple[str, str], TurnSubject],
+    sees: bool | None = None,
 ) -> str | None:
     """What the record says the GameMaster's statement of sight cannot be:
     a Blinded defender sees no one, an Invisible creature is not seen
     (``rules-glossary.md`` Blinded, Invisible). ``None`` when nothing
-    recorded contradicts it."""
+    recorded contradicts it. With the attack's own sight (*sees*) the
+    attacker's is that one's (a Blindsight or Truesight sees through
+    both), checked by :func:`.vision.refuse_contradicted`."""
 
     def has(subject: Any, kind: ConditionKind) -> bool:
         conditions = getattr(subject.stored.state, "conditions", None) or ()
@@ -409,6 +420,7 @@ def _unseen(
     blind = has(defender, ConditionKind.BLINDED)
     if (
         stated.sees_attacker
+        and sees is None
         and attacker is not None
         and (blind or has(attacker, ConditionKind.INVISIBLE))
     ):

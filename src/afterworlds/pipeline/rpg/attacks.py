@@ -3331,6 +3331,8 @@ def prepare(
         subjects=subjects.values(),
         in_range=sel.auras_in_range,
         actor_id=actor.subject_id,
+        # PR #268: the roll's own sight governs every reader of it.
+        sees=vision.target_sees(sight, actor, target),
     )
     # A character target's Uncanny Dodge or Deflect Attacks (#231 M2).
     defense = hit_defense.plan(
@@ -3342,6 +3344,7 @@ def prepare(
         damage_types=list(hit_types),
         attacker=actor,
         actor=actor,
+        sees=vision.target_sees(sight, actor, target),
     )
     knockout = knockout_rule(target) if sel.knock_out or not ranged else None
     if sel.knock_out and (

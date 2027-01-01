@@ -77,6 +77,7 @@ from afterworlds.pipeline.rpg import (
     open_maximum,
     prose_holds,
     roster,
+    vision,
 )
 from afterworlds.pipeline.rpg.attacks import (
     _SIZES_UP_TO,
@@ -853,7 +854,9 @@ def prepare(
     from afterworlds.pipeline.rpg import dodge
 
     # #231 M2 everyday: a Dodging target that sees the attacker.
-    dodged = dodge.against(target, attacker, proposal.hit_defense)
+    # PR #268: one sight governs the roll's modifiers, Dodge and the Reactions.
+    seen_by_target = vision.target_sees(sight, attacker, target)
+    dodged = dodge.against(target, attacker, proposal.hit_defense, seen_by_target)
     if dodged is not None:
         mods.disadvantage.append(dodged)
     # Prose holds (#231 M1, WS-D); another holder's is the Turn's question.
@@ -988,6 +991,7 @@ def prepare(
         subjects=subjects.values(),
         in_range=sel.auras_in_range,
         actor_id=actor.subject_id,
+        sees=seen_by_target,
     )
     # A character target's Uncanny Dodge or Deflect Attacks (#231 M2), asked
     # after the damage dice; settled now, before any die.
@@ -1000,6 +1004,7 @@ def prepare(
         damage_types=[t.damage_type for t in dealt if t.damage_type is not None],
         attacker=attacker,
         actor=actor,
+        sees=seen_by_target,
     )
     from afterworlds.pipeline.rpg import species_traits
 

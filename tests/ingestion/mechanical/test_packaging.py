@@ -296,6 +296,7 @@ def test_the_production_oracle_directory_ships_only_reviewed_content() -> None:
         "srd-5-2-1-corpus-8781d4e0-a3b-c27.json",
         "srd-5-2-1-corpus-8781d4e0-a3b-c28.json",
         "srd-5-2-1-corpus-8781d4e0-a3b-c29.json",
+        "srd-5-2-1-corpus-8781d4e0-a3b-c30.json",
         "srd-5-2-1-corpus-8781d4e0-a3b-g1.json",
         "srd-5-2-1-corpus-8781d4e0-a3b.json",
     ]

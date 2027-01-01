@@ -795,11 +795,11 @@ def test_an_allowance_the_record_cannot_keep_stays_guarded(
 def test_the_selected_authority_types_reactive_on_the_marilith_s_traits() -> None:
     """C27 (projection 25e1654b) records Reactive as schema 39's
     ``CreatureReactionAllowanceFact`` on the Marilith's Traits: one, of one
-    Reaction per turn, which is what the reader executes. The selected C29
-    (``a79a4d5d``, #231 M2) carries it unchanged."""
+    Reaction per turn, which is what the reader executes. The selected C30
+    (``47a65e5a``, #231 M2, schema 42) carries it unchanged."""
     from afterworlds.pipeline.rpg.capability import CERTIFIED_RELEASE
 
-    assert str(CERTIFIED_RELEASE[2]).startswith("a79a4d5d")
+    assert str(CERTIFIED_RELEASE[2]).startswith("47a65e5a")
     marilith = _creature(MARILITH, hp=200)
     assert marilith.index is not None
     record = marilith.index.record(MARILITH)

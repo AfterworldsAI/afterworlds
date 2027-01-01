@@ -36,10 +36,20 @@ printed value. The other 77 are held, each for a reason the pinned SRD
 snapshot or its C16 fact shows (a lair value, 0 XP, the Archmage's printed
 value disagreeing with its CR, a trait that replaces or conditions death,
 revives it, changes its Hit Points where the engine does not, or is an
-always-on defense the attack path does not read, or a death that triggers an
-effect the kill does not execute). Optional reactions are not held.
-``tests/pipeline/rpg/test_creature_reward_family.py`` regenerates the list
-from the C16 oracle and the snapshot and pins both.
+always-on defense the attack path did not read when screened, or a death
+that triggers an effect the kill does not execute). Optional reactions are
+not held. ``tests/pipeline/rpg/test_creature_reward_family.py`` regenerates
+the list from the C16 oracle and the snapshot and pins both.
+
+The screening is C16's and historical; a hold is lifted only by a separate
+review of the 77, never by a later engine change alone. One such change: the
+Invisible Stalker was held because the attack path did not read its
+standing Invisible. Since C29 types creature senses (#231 M2), an attack on
+it reads that sight and resolves correctly (Disadvantage for an attacker who
+can't see it), but it is not reclassified for this reward, so a kill of it
+still pays nothing
+(``tests/ingestion/mechanical/test_creature_reward_family_on_published_release.py``,
+``test_a_held_template_kill_pays_nothing[unapplied_defense]``).
 
 Every refusal is the same fixed text (:data:`REFUSAL`), naming no creature,
 so a claim on a creature the Sojourner never saw reveals nothing about it.

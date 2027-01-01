@@ -212,12 +212,16 @@ def _require_typed(subject: TurnSubject) -> None:
 
 
 def against(
-    target: TurnSubject, attacker: TurnSubject, stated: HitDefense | None
+    target: TurnSubject,
+    attacker: TurnSubject,
+    stated: HitDefense | None,
+    sees: bool | None = None,
 ) -> str | None:
     """The Disadvantage a Dodging *target* gives an attack roll against it:
     its source, when it stands, is not lost and the GameMaster states the
     target sees the attacker (``hit_defense.sees_attacker``); ``None`` else.
-    Refuses an unstated sight, or one the record contradicts."""
+    Refuses an unstated sight, or one the record or the attack's own sight
+    (*sees*, :func:`.vision.target_sees`) contradicts."""
     if not standing(target):
         return None
     _require_typed(target)
@@ -232,12 +236,15 @@ def against(
     from afterworlds.pipeline.rpg.hit_defense import _unseen
 
     contradicted = (
-        _unseen(target, attacker, stated, {})
+        _unseen(target, attacker, stated, {}, sees)
         if isinstance(target, TurnCharacter)
         else None
     )
     if contradicted:
         raise _refuse(RefusalKind.INVALID_SELECTION, contradicted)
+    from afterworlds.pipeline.rpg import vision
+
+    vision.refuse_contradicted(stated.sees_attacker, sees)
     return SOURCE if stated.sees_attacker else None
 
 

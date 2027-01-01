@@ -9,7 +9,7 @@ prompt waits on M1's loopback control channel (``scripts/e2e_m1_play_server``:
 ``frontend/e2e/m2-owner-play.spec.ts`` does the player's part in the built
 app and then answers.
 
-    set M2_OWNER_STORE=.claude-pr\\m2-owner\\store29\\store.db
+    set M2_OWNER_STORE=.claude-pr\\m2-owner\\store30\\store.db
     python review-15d-m2/m2-owner-play/e2e_server.py --port 8027 --control-port 8028
 """
 

@@ -60,7 +60,9 @@ __all__ = [
     "judge",
     "prose_sight",
     "prose_sight_hold",
+    "refuse_contradicted",
     "sees",
+    "target_sees",
     "typed",
 ]
 
@@ -896,6 +898,31 @@ class AttackSight:
     advantage: tuple[str, ...]
     disadvantage: tuple[str, ...]
     record: dict[str, object]
+
+
+def target_sees(
+    sight: AttackSight | None, attacker: TurnSubject, target: TurnSubject
+) -> bool | None:
+    """The attack's one answer whether *target* sees *attacker* (computed, or
+    the GameMaster's statement where the engine has none), for every reader
+    of it: Dodge, a defensive Reaction, a creature's Reaction. ``None`` where
+    vision is untyped, or where a condition only projected for the preflight
+    (``speculative``) may change it: each reader keeps its own reading."""
+    if sight is None or attacker.speculative or target.speculative:
+        return None
+    return sight.target_sees
+
+
+def refuse_contradicted(stated: bool, sees: bool | None) -> None:
+    """Refuse a ``hit_defense.sees_attacker`` the attack's own sight
+    (:func:`target_sees`) contradicts. Which way is not named."""
+    if sees is not None and stated != sees:
+        raise _refuse(
+            RefusalKind.INVALID_SELECTION,
+            "hit_defense.sees_attacker contradicts this attack's sight of the "
+            "attacker (computed from light, senses and conditions, or stated "
+            "as target_sees_attacker); state it to match",
+        )
 
 
 def _side(sees_: bool, seen: Seen | None, subject: TurnSubject) -> dict[str, object]:

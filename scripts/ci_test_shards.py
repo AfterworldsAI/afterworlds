@@ -42,6 +42,10 @@ ROOT = Path(__file__).resolve().parents[1]
 #: Entries marked "r51" are those sums from run 51475827418 (d5d346eb), whose
 #: shards 0-6 left outcomes; "j159" are progress-line gaps in its sibling shard's
 #: job 159248516801 (ba053b8e). Several older figures were off by 2x either way.
+#: "r268" entries are #268's first 12-shard run 53051677754: outcome sums
+#: (shards 1, 6-8, 10, 11) or, for the rest, progress-line gaps. Only the eight
+#: largest drifts were refreshed; with them, that run's own figures predict its
+#: longest shard at about 4,190 s instead of shard 11's 6,138 s.
 WEIGHTS: dict[str, float] = {
     # Its development check (8,429 s in #258's job 156430154614, re-running every linked
     # proof) now runs in the gate job over the shards' outcomes; the rest of
@@ -51,28 +55,31 @@ WEIGHTS: dict[str, float] = {
     "tests/ingestion/mechanical/test_accepted_release_publication.py": 2098,  # r51
     # Run 51918506348 (#264): the module took 5,388 s; its nine framing-to-
     # final-ten recording tests (3,784 s) moved to the two modules below.
-    "tests/ingestion/mechanical/test_animals_proposal.py": 1604,
+    "tests/ingestion/mechanical/test_animals_proposal.py": 2085,  # r268
     # #265 first CI (run 52038963945, db242efc): the nine recording tests
     # took 5,157 s of calls plus 136 s first setup in one shard (90m12), so
     # they are split 5+4.
     # Measured: setup 136 + framing..equipment class eligibility 3,115.
-    "tests/ingestion/mechanical/test_recording_chain_after_animals.py": 3251,
+    # r268: 1,860 (progress-line gaps).
+    "tests/ingestion/mechanical/test_recording_chain_after_animals.py": 1860,
     # Measured 2,041 for its four calls, plus 136 setup and the chain prefix it
     # now rebuilds cold: at most 747 s in run 51918506348, scaled by this run's
-    # 1.36x slower calls to 1,018.
-    "tests/ingestion/mechanical/test_recording_chain_reference_routes.py": 3195,
+    # 1.36x slower calls to 1,018. r268: 1,440 (outcomes).
+    "tests/ingestion/mechanical/test_recording_chain_reference_routes.py": 1440,
     "tests/ingestion/mechanical/test_equipment_spell_references_candidate.py": 1850,
     "tests/ingestion/mechanical/test_magic_items_proposal.py": 2708,  # r51
     "tests/ingestion/mechanical/test_classes_proposal.py": 854,  # r51
     "tests/ingestion/mechanical/test_monsters_proposal.py": 1511,  # r51
-    "tests/ingestion/mechanical/test_committed_accepted_authority.py": 751,  # r51
+    # r268: one call took 1,331 s (751 in r51); it grows with each committed
+    # release, so re-measure after C30.
+    "tests/ingestion/mechanical/test_committed_accepted_authority.py": 1491,
     "tests/ingestion/mechanical/test_rage_on_published_release.py": 1013,  # j159
     "tests/ingestion/mechanical/test_spell_descriptions_proposal.py": 816,  # j159
-    "tests/ingestion/mechanical/test_crd22_rpg_export_on_published_release.py": 1121,
+    "tests/ingestion/mechanical/test_crd22_rpg_export_on_published_release.py": 745,  # r268  # noqa: E501
     "tests/ingestion/mechanical/test_remote_rpg_on_published_release.py": 991,  # r51
     "tests/ingestion/mechanical/test_final_ten_references_candidate.py": 664,  # r51
     "tests/pipeline/rpg/test_certification.py": 966,  # j159
-    "tests/ingestion/mechanical/test_bounded_d20_on_published_release.py": 688,
+    "tests/ingestion/mechanical/test_bounded_d20_on_published_release.py": 387,  # r268
     "tests/ingestion/mechanical/test_rpg_actions_on_published_release.py": 661,
     "tests/ingestion/mechanical/test_creature_reward_on_published_release.py": 620,
     "tests/ingestion/mechanical/test_character_origins_feats_proposal.py": 646,  # r51
@@ -87,7 +94,7 @@ WEIGHTS: dict[str, float] = {
     "tests/ingestion/mechanical/test_combat_entry_correction_on_published_release.py": 534,  # noqa: E501
     "tests/ingestion/corpus/test_source_lifecycle.py": 295,  # r51
     "tests/ingestion/mechanical/test_combat_entry_on_published_release.py": 517,
-    "tests/pipeline/rpg/test_roll_source_certification.py": 506,
+    "tests/pipeline/rpg/test_roll_source_certification.py": 811,  # r268
     "tests/ingestion/mechanical/test_sunlight_at_roll_sequences.py": 610,  # j159
     "tests/ingestion/mechanical/test_crd21_rpg_startup.py": 490,
     # "r51 >=": that run's one node over 100 s, a lower bound for the file.
@@ -175,7 +182,7 @@ WEIGHTS: dict[str, float] = {
     "tests/persistence/test_alembic.py": 31,
     "tests/test_installed_remote_runtime.py": 670,  # r51
     "tests/ingestion/mechanical/test_m1_playtest_on_published_release.py": 354,  # r51
-    "tests/ingestion/mechanical/test_armor_speed_on_published_release.py": 450,  # r51
+    "tests/ingestion/mechanical/test_armor_speed_on_published_release.py": 914,  # r268
     # Provisional, not CI-observed: local Windows runs of new modules, each
     # building the published-release store (g1_store) itself, as then.
     # Cold local runs, each module alone: 2 tests in 492 s, 4 tests in 476 s.

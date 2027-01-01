@@ -131,6 +131,7 @@ __all__ = [
     "SCHEMA_39_VERSION",
     "SCHEMA_40_VERSION",
     "SCHEMA_41_VERSION",
+    "SCHEMA_42_VERSION",
     "UnsupportedSchemaVersionError",
     "validate_schema_binding",
 ]
@@ -684,6 +685,7 @@ SCHEMA_38_VERSION = "5d-representation-schema-38"
 SCHEMA_39_VERSION = "5d-representation-schema-39"
 SCHEMA_40_VERSION = "5d-representation-schema-40"
 SCHEMA_41_VERSION = "5d-representation-schema-41"
+SCHEMA_42_VERSION = "5d-representation-schema-42"
 
 
 class LegacySchemaPayloadError(ValueError):
@@ -1206,6 +1208,16 @@ _MERGED_COMPONENT_FIELDS: dict[str, frozenset[str]] = {
             "prose_retention_reason_code",
         }
     ),
+    # Schema 42 corrects the manifest rendering and adds no component key.
+    SCHEMA_42_VERSION: frozenset(
+        {
+            "applies_when",
+            "options",
+            "fact_qualifiers",
+            "recurs",
+            "prose_retention_reason_code",
+        }
+    ),
 }
 
 # Minting a new schema without giving it a row here would leave the current
@@ -1279,6 +1291,7 @@ _RECORD_OWNED_REFERENCE_VERSIONS: frozenset[str] = frozenset(
         SCHEMA_39_VERSION,
         SCHEMA_40_VERSION,
         SCHEMA_41_VERSION,
+        SCHEMA_42_VERSION,
     }
 )
 
@@ -1323,6 +1336,7 @@ _OPTION_SCOPED_PROSE_VERSIONS: frozenset[str] = frozenset(
         SCHEMA_39_VERSION,
         SCHEMA_40_VERSION,
         SCHEMA_41_VERSION,
+        SCHEMA_42_VERSION,
     }
 )
 
@@ -1363,6 +1377,7 @@ _RETENTION_REASON_PROSE_VERSIONS: frozenset[str] = frozenset(
         SCHEMA_39_VERSION,
         SCHEMA_40_VERSION,
         SCHEMA_41_VERSION,
+        SCHEMA_42_VERSION,
     }
 )
 
@@ -1396,6 +1411,7 @@ _REFERENCE_ALTERNATIVE_VERSIONS: frozenset[str] = frozenset(
         SCHEMA_39_VERSION,
         SCHEMA_40_VERSION,
         SCHEMA_41_VERSION,
+        SCHEMA_42_VERSION,
     }
 )
 

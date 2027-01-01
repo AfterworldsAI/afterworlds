@@ -958,8 +958,14 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C29 successor (schema 41), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C28
+#: Issue 15d C30 successor (schema 42), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C29
+#: (projection ``a79a4d5d-…``) within the same M2 version bump: C30 is C29
+#: under the schema-only lift ``5d-lift-schema-41-to-42`` (113 manifest rows
+#: render their enumeration; no fact, no acceptance edit), so no component,
+#: template digest, operation, fall, award, grapple, flight or S1 pin moved,
+#: only the projection (``.claude-pr/m2-scratch/cert30.md``). A story still
+#: bound to C29 is refused on its projection. C29 was itself recertified from C28
 #: (projection ``23788f18-…``) for #231 M2, with the single M2 version bump
 #: (``15b-manifest-25`` / ``15b-d20-34``): C29 adds the 309 printed Senses
 #: grants (``sensory_capability``) on 257 creature stat blocks and nothing
@@ -1109,7 +1115,7 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("a79a4d5d-4490-53f1-8bd1-ae890ea198fa"),
+    UUID("47a65e5a-ddde-50d2-9429-46f00ee1d200"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -2832,7 +2838,7 @@ def certify_grapple(index: AuthorityIndex) -> dict[str, str]:
 #: where it is consumed (priced, or fallen from): the walking procedure it
 #: rides on (:data:`.movement.CITATIONS`, the move's fingerprint) and every
 #: component of the three flight records (Flying, Fly Speed, Hover).
-#: Pinned on C29 (``.claude-pr/m2-hero/flightcert/``).
+#: Pinned on C29 (``.claude-pr/m2-hero/flightcert/``); holds on C30.
 FLIGHT_RECORDS: tuple[str, ...] = (
     "glossary.flying",
     "glossary.fly_speed",

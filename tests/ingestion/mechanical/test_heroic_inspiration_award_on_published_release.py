@@ -47,7 +47,7 @@ from tests.ingestion.mechanical.test_bounded_d20_on_published_release import (
 from tests.pipeline.rpg.test_inspiration_award import (
     C24_AWARD_PIN,
     C24_PROJECTION,
-    C29_PROJECTION,
+    C30_PROJECTION,
     _release,
     c25_selected,
 )
@@ -140,15 +140,15 @@ def test_the_award_is_delivered_reloaded_and_spent_over_http(
 ) -> None:
     caplog.set_level(logging.DEBUG)
     story = _rpg_story(client)
-    # The story is bound to the published, recorded C29: nothing injected.
+    # The story is bound to the published, recorded C30: nothing injected.
     binding = _sheet(client, story).binding
-    assert binding.mechanical_projection_uuid == C29_PROJECTION
+    assert binding.mechanical_projection_uuid == C30_PROJECTION
     gm.append(_award())
     body = _turn(client, story, "I hold the bridge until the last one crosses.")
     assert body["disposition"] == "delivered", body
     [award] = _awards(client, story)
     assert (award["outcome"], award["reason"]) == ("gained", MARKER)
-    assert UUID(award["binding"]["projection_uuid"]) == C29_PROJECTION
+    assert UUID(award["binding"]["projection_uuid"]) == C30_PROJECTION
     assert _held(client, story) is True  # reloaded from the store
     assert MARKER not in _public(client, story, body)
     # The narration is told the award in code's words; no pass but the

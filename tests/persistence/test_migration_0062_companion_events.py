@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 from alembic import command
+from sqlalchemy.orm import Session
 
 from tests.persistence.test_migration_0049_reactions_spent import (
     _STORY,
@@ -16,12 +17,14 @@ from tests.persistence.test_migration_0049_reactions_spent import (
 )
 
 
-def _event(sequence: int, kind: str = "bound", turn: str = "t1") -> str:
+def _event(
+    sequence: int, kind: str = "bound", turn: str = "t1", story: str = "s1"
+) -> str:
     return (
         "INSERT INTO rpg_companion_events (event_id, story_id, sheet_id,"
         " sequence, kind, turn_id, payload, recorded_at) VALUES"
-        f" ('e{sequence}', 's1', 'c1', {sequence}, '{kind}', '{turn}', '{{}}',"
-        " 'now')"
+        f" ('{story}e{sequence}', '{story}', 'c1', {sequence}, '{kind}', '{turn}',"
+        " '{}', 'now')"
     )
 
 
@@ -47,3 +50,32 @@ def test_0062_records_registrations_and_refuses_to_lose_them(tmp_path: Path) -> 
             sa.create_engine(f"sqlite:///{db.as_posix()}")
         ).get_table_names()
     )
+
+
+def test_terminal_disposal_removes_one_storys_events_only(tmp_path: Path) -> None:
+    """A disposed story's bind and release go, the release on a Turn outside
+    the inventory included; another story's events stay."""
+    from afterworlds.operations.disposal import (
+        dispose_story_content,
+        remaining_story_content,
+    )
+
+    db = tmp_path / "store.db"
+    command.upgrade(_cfg(db), "head")
+    _execute(
+        db,
+        _STORY,
+        _STORY.replace("'s1'", "'s2'"),
+        _event(1),
+        _event(2, kind="released", turn="t2"),
+        _event(1, turn="u1", story="s2"),
+    )
+    engine = sa.create_engine(f"sqlite:///{db.as_posix()}")
+    with Session(engine) as s, s.begin():
+        counts = dispose_story_content(s, ["s1"], ["t1"])
+        assert remaining_story_content(s, ["s1"], ["t1"]) == {}
+    engine.dispose()
+    assert counts["character_sheets"] == 2
+    assert _execute(db, "SELECT event_id, story_id FROM rpg_companion_events") == [
+        ("s2e1", "s2")
+    ]

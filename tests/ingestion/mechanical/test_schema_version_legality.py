@@ -149,6 +149,7 @@ from afterworlds.ingestion.mechanical.representation import (
     MovementPermissionFact,
     MovementWindow,
     ObscurementState,
+    PerceptionRelation,
     Phase,
     ProficiencyApplicationFact,
     ProficiencyBonusOperation,
@@ -195,6 +196,7 @@ from afterworlds.ingestion.mechanical.representation import (
     SustainedState,
     SustainedStateRequirementFact,
     TargetingProhibition,
+    TargetRole,
     TerminationScope,
     TimePeriod,
     TimeUnit,
@@ -289,7 +291,9 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_39_VERSION,
     SCHEMA_40_HASH,
     SCHEMA_40_VERSION,
+    SCHEMA_41_HASH,
     SCHEMA_41_VERSION,
+    SCHEMA_42_VERSION,
     SchemaLiftError,
     accepted_schema_contracts,
     lift_accepted_inputs,
@@ -1291,6 +1295,24 @@ SCHEMA_39_ONLY = [
 SCHEMA_40_ONLY = [
     pytest.param(fact_from_payload(p), id=f"schema-40-{i}")
     for i, p in enumerate(C28_SCHEMA_40_PAYLOADS)
+] + [
+    # C28 states these two vocabularies only in its fact-qualifier entries,
+    # never in a fact payload; the null-vocabulary manifest rows (schemas
+    # 40-41) hid that neither had an exemplar here until schema 42.
+    pytest.param(
+        Applicability(
+            kind=ApplicabilityKind.PERCEPTION,
+            perception=PerceptionRelation.TRYING_TO_SEE_INTO_OBSCURED_SPACE,
+        ),
+        id="vocabulary-perception_relation",
+    ),
+    pytest.param(
+        Applicability(
+            kind=ApplicabilityKind.TARGET_ROLE,
+            target_role=TargetRole.CONDITION_SOURCE,
+        ),
+        id="vocabulary-target_role",
+    ),
 ]
 
 #: Schema 41 (CRD Issue 15d C29): Blindsight, Truesight and Darkvision
@@ -1895,6 +1917,13 @@ def test_schema_41_admits_what_it_and_its_predecessors_introduced(obj: object) -
     assert post_schema_3_violations(obj, SCHEMA_41_VERSION) == []
 
 
+@pytest.mark.parametrize("obj", [*SCHEMA_41_ONLY, *SCHEMA_40_ONLY, *SCHEMA_39_ONLY])
+def test_schema_42_admits_what_schema_41_admits(obj: object) -> None:
+    """Schema 42 (CRD Issue 15d C30) admits nothing new and refuses nothing
+    schema 41 admitted: it corrects only the introduction manifest."""
+    assert post_schema_3_violations(obj, SCHEMA_42_VERSION) == []
+
+
 @pytest.mark.parametrize("obj", [*SCHEMA_30_ONLY, *SCHEMA_29_ONLY, *SCHEMA_28_ONLY])
 def test_schema_30_admits_what_it_and_its_predecessors_introduced(obj: object) -> None:
     assert post_schema_3_violations(obj, SCHEMA_30_VERSION) == []
@@ -2445,6 +2474,8 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         (SCHEMA_39_VERSION, SCHEMA_39_HASH),
         # ... and schema 40 at schema 41.
         (SCHEMA_40_VERSION, SCHEMA_40_HASH),
+        # ... and schema 41 at schema 42.
+        (SCHEMA_41_VERSION, SCHEMA_41_HASH),
     }
 
 

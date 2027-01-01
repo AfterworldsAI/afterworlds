@@ -145,14 +145,14 @@ def test_the_bound_index_types_the_2_per_day_on_one_record_only() -> None:
                 holders.add(key)
                 facts.append(fact)
     assert holders == set(burst.TEMPLATES)
-    # The selected C27 artifact: every record key or reference target naming
+    # The selected C30 artifact: every record key or reference target naming
     # a Sphinx of Wonder, Find Familiar's "Special form" (so Pact of the
     # Chain's familiar) included, is this one record.
     from afterworlds.pipeline.rpg.srd_inventory import REPO_ROOT
 
     oracle = REPO_ROOT / (
         "src/afterworlds/ingestion/mechanical/oracles/"
-        "srd-5-2-1-corpus-8781d4e0-a3b-c27.json"
+        "srd-5-2-1-corpus-8781d4e0-a3b-c30.json"
     )
     text = oracle.read_text(encoding="utf-8")
     pattern = r'"(?:record_key|target_record_key)": "([^"]*sphinx_of_wonder[^"]*)"'

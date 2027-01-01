@@ -39,7 +39,9 @@ from tests.ingestion.mechanical.test_m1_playtest_on_published_release import (
 
 __all__ = ["g1_store"]  # fixture used by pytest
 
-C29 = UUID("a79a4d5d-4490-53f1-8bd1-ae890ea198fa")
+#: The selected C30 (schema 42): C29 under a schema-only lift, no fact moved,
+#: so the route's outcome pinned on C29 carries over.
+C30 = UUID("47a65e5a-ddde-50d2-9429-46f00ee1d200")
 #: The route's totals after E1..E5 (E2 with the documented alternate roster).
 TOTALS = (66, 166, 266, 299, 315)
 
@@ -80,8 +82,8 @@ def _store(request: pytest.FixtureRequest) -> Path:
 def test_the_m2_route_plays_what_the_selected_release_delivers(
     request: pytest.FixtureRequest, tmp_path: Path
 ) -> None:
-    if CERTIFIED_RELEASE[2] != C29:
-        pytest.skip("the selected release is not C29: re-pin the route's outcome")
+    if CERTIFIED_RELEASE[2] != C30:
+        pytest.skip("the selected release is not C30: re-pin the route's outcome")
     lines: list[str] = []
 
     def ask(key: str, question: str, default: str) -> str:

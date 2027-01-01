@@ -4,10 +4,9 @@
 
 ## Binding
 
-* **Selected release: C29**, schema 41, projection `a79a4d5d-4490-53f1-8bd1-ae890ea198fa`.
-  * It is recorded locally in commit `7d40fa2d` ([recording-c29/](recording-c29/), [native-c29/](native-c29/)).
-  * C29 adds only typed creature Senses to C28 ([recording-c28/](recording-c28/), [native-c28/](native-c28/), [c28-source/](c28-source/)).
-  * No operation pin moved. The C28 projection is refused as superseded.
+* **Selected and certified release: C30**, schema 42, projection `47a65e5a-ddde-50d2-9429-46f00ee1d200`. It is recorded, selected and certified locally only (31 Dec, Pacific; not committed, published or activated): [recording-c30/](recording-c30/), [native-c30/](native-c30/). The recording README is a snapshot from before certification moved.
+  * C30 is C29 under the schema-only lift `5d-lift-schema-41-to-42`: 113 manifest rows now render their enumeration. No fact or acceptance changes. No component schema id, template digest, operation, fall, award, grapple, flight or S1 pin moved, so it stays within the single M2 bump. Only the projection changed, and a store bound to C29 is refused on its projection.
+  * C29 (schema 41, `a79a4d5d-…`) is recorded in commit `7d40fa2d` ([recording-c29/](recording-c29/), [native-c29/](native-c29/)). It added only typed creature Senses to C28 ([recording-c28/](recording-c28/), [native-c28/](native-c28/), [c28-source/](c28-source/)); the C28 projection is refused as superseded.
 * **Rogue 3.** Rogue 3 (Thief) is now verified in the recorded rules, Jumper included ([native-c28/README.md](native-c28/README.md)).
 * **Versions.** `15b-manifest-25` / `15b-d20-34` are proposed, pending merge, in a version note in [ADR-015b](../docs/decisions/adr-015b-structured-rpg-roll-lifecycle.md). Codex reviewed that note for technical consistency with the verified recording. It is not an Owner-approved version change, and it changes no decision.
 * **Prompt.** `rpg_adjudication` is v58: the Fighter's half-Speed moves (Remarkable Athlete, Tactical Shift). The v57 entry (a Retaliation offer's engine-added Unarmed Strike ways and `retaliation.target_save`) stays in its history. This branch changes the prompt from `main`, so it is part of the M2 change.
@@ -35,6 +34,8 @@
   * **Ending the flight.** A save that ends it (a Ghast's Claw → Paralyzed) makes the flier fall. A flier killed outright falls as a corpse, with no die and no Prone, and flies no more.
 
   All map geometry belongs to Claude Duet (#211). The interface is [flight/duet-interface.md](flight/duet-interface.md) (§7 has the current status and holds); the Large Form footprint is proposed in [flight/large-form-interface.md](flight/large-form-interface.md).
+* **Sight for one attack (PR #268 Codex P2).** Uncanny Dodge, Dodge, Redirect Attack and the hit-defense shortcut all read the attack's own resolved sight (`vision.attack_sight`). A `sees_attacker` statement that contradicts it is refused before any die, without saying which way; where vision is untyped, each keeps its earlier reading (`tests/pipeline/rpg/test_m2_attack_sight_readers.py`).
+* **Invisible Stalker.** With C29's senses, an attack on it by an attacker who can't see it rolls with computed Disadvantage (no longer the M1 refusal); its own attack has Advantage where the target can't see it, but its Wind Swipe still refuses. Its creature-XP hold (`unapplied_defense`, from the historical C16 screening) stands until the held templates are reviewed, so a kill of it still pays nothing.
 * **Long Rest (AC3).** A delivered Long Rest restores Hit Points and also ends temporary Hit Points, ends a maximum's reduction, regains spent Hit Point Dice and ends a reduced ability score, keeping raises. The result survives a fresh read of the store, and a replayed finish is refused. Untyped, a reduced score refuses by name and writes nothing. These are focused tests on C29; the node list is in `.claude-pr/m2-owner/rest-ac3.md`. Spell slots (M3) and Exhaustion from dehydration or malnutrition (M4) are not built here.
 * **Adjudication output budget.** The main adjudication ask allows 4096 output tokens, room for a companion bind's complete sheet. The four short clarification asks keep 512. An answer the provider cuts off at its limit is refused before anything it names is applied. The details are in the playability doc's M2 section.
 
@@ -42,11 +43,11 @@
 
 [m2-owner-play/](m2-owner-play/README.md) plays `preparation/turns/owner-route.md` on one story, "M2 Ford", with the same party from creation through level 2 and a server restart.
 
-* **Current evidence (C29, the integrated working tree, 31 Dec 14:03–14:09).** The #267 integration, the Fighter's half-Speed moves, the Goliath work and the phase-4 flight edits were all present. Both local logs are under `.claude-pr/m2-owner/`, not in the repo.
-  * **Terminal:** 105 checks passed, none failed, unchecked or blocked (`terminal-integration.log`).
-  * **Browser:** 126 checks passed in the built app, none failed, unchecked or blocked (`browser-integration.log`). The Playwright spec passed.
+* **Current evidence (C30, integrated working tree on a disposable store, 31 Dec, Pacific).** Both local logs are under `.claude-pr/m2-owner/`, not in the repo.
+  * **Terminal:** 105 checks passed, none failed, unchecked or blocked (`terminal-integration30.log`).
+  * **Browser:** 126 checks passed in the built app, none failed, unchecked or blocked (`browser-integration30.log`). The Playwright spec passed.
   * The only refusal in either run is the expected Goblin Boss refusal (E2-HOLD).
-  * They supersede the merged-#267 runs (`terminal267.log`, `browser267.log`) and the pre-merge runs (`run29f.log`, `browser29d.log`), all with the same counts.
+  * They supersede the C29 integrated runs (`terminal-integration.log`, `browser-integration.log`, 31 Dec 14:03–14:09, with the #267 integration, the half-Speed moves, the Goliath work and the phase-4 flight edits present), the merged-#267 runs (`terminal267.log`, `browser267.log`) and the pre-merge runs (`run29f.log`, `browser29d.log`), all with the same counts.
   * Both runs include four events beyond the route's first pass:
     * Oska's Rage and his Hit Point Die at a Short Rest;
     * Second Wind;
@@ -56,7 +57,7 @@
   * The route itself plays no flight; flight is covered by its own tests and still needs the Owner's and the joint flight tests.
   * Nobody on the route reaches Champion (Fighter 3) or Tactical Shift (Fighter 5). The half-Speed moves never apply there, so these runs are not invalidated by them.
 * **Alternate camp roster.** E2 uses six Goblin Warriors, keeping the same 300 XP. The Goblin Boss's refusal is kept as a regression: it is refused before any die and nothing is recorded, and the party is never told the hidden cause.
-* **Regression test.** `tests/ingestion/mechanical/test_m2_owner_play.py` pins these checks. It skips unless C29 is selected.
+* **Regression test.** `tests/ingestion/mechanical/test_m2_owner_play.py` pins these checks. It skips unless C30 is selected; the outcome pinned on C29 carries over, since no fact moved.
 * **Levels 3–5.** Levels 3–5 are covered by product tests, not by this route.
 * **M2 stays open** until the milestone PR's head passes the full gates, CI and Codex review, flight passes the Owner's and the joint tests, and the Owner has playtested it.
 
@@ -87,8 +88,8 @@
    * the ADR-015c classed-companions amendment;
    * M-3 (2b companion create);
    * M-4 (the #211 boundary, now narrowed by flight).
-3. **Version note.** The ADR-015b M2 version note is proposed, pending merge. It now also names the hero's flight certificate under the same `-25` / `-34`.
-4. **Inventory.** `docs/architecture/issue-15d-srd-inventory/` is regenerated for C29 locally and still under review; current status is in [inventory/README.md](inventory/README.md). 342 unique test nodes (162 new lane witnesses and the 180 already linked to the changed rows) passed on the working tree; that is focused evidence, not acceptance.
+3. **Version note.** The ADR-015b M2 version note is proposed, pending merge. It names C30 under the same `-25` / `-34`, and the hero's flight certificate with no further bump.
+4. **Inventory.** `docs/architecture/issue-15d-srd-inventory/` is regenerated locally and still under review (not committed). Its header now names C30 (oracle `b3f831e1…`, schema 42), by the inventory lane. [inventory/README.md](inventory/README.md), its evidence record, still describes the C29 regeneration. 342 unique test nodes (162 new lane witnesses and the 180 already linked to the changed rows) passed on the working tree; that is focused evidence, not acceptance.
 5. **Legacy diagnostics.** Some lane tests and fixtures still assume earlier releases. These diagnostics are unresolved; each lane migrates its own.
 6. **Not yet run:**
    * the full gates;
@@ -100,7 +101,7 @@
 
 One substantial milestone PR carries:
 
-* the live party (one hero, classed companions, XP policy B) and the C28/C29 rules above;
+* the live party (one hero, classed companions, XP policy B) and the C28/C29 rules above, on the selected C30;
 * live flight on #267's merged geometry, with evidence bounded to phase 5 (falls at every delivery, and the shared-landing hold).
 
 It does not carry, and these stay with later work:

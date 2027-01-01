@@ -1,6 +1,6 @@
 # M2 Owner route: hands-on runner (#231)
 
-One story, **"M2 Ford"**, played on the **selected release** (`capability.CERTIFIED_RELEASE`, C29, projection `a79a4d5d-…`), following `../preparation/turns/owner-route.md`. That route document is read only; this runner does not change it.
+One story, **"M2 Ford"**, played on the **selected release** (`capability.CERTIFIED_RELEASE`: C30 today, schema 42, projection `47a65e5a-…`, certified locally only), following `../preparation/turns/owner-route.md`. That route document is read only; this runner does not change it.
 
 **This is not M2 acceptance.**
 * The runner reports what the selected release does today.
@@ -10,12 +10,12 @@ One story, **"M2 Ford"**, played on the **selected release** (`capability.CERTIF
 
 ## Current evidence (local logs, not acceptance)
 
-Both runs used the integrated working tree on 31 Dec, 14:03–14:09, with the #267 integration, the Fighter's half-Speed moves, the Goliath work and the phase-4 flight edits present. Nobody on the route reaches Champion (Fighter 3) or Tactical Shift (Fighter 5), so the half-Speed moves are never offered here. Both logs are under `.claude-pr/m2-owner/`, not in the repo.
+Both current runs used the integrated working tree on the selected C30, on a disposable store (31 Dec, Pacific). Nobody on the route reaches Champion (Fighter 3) or Tactical Shift (Fighter 5), so the half-Speed moves are never offered here. All logs are under `.claude-pr/m2-owner/`, not in the repo.
 
-* **Terminal:** `terminal-integration.log` reports 105 checks passed, none failed or unchecked, and 0 blocked steps.
-* **Browser:** `browser-integration.log` reports 126 checks passed in the built app, none failed or unchecked, and 0 blocked steps; the Playwright spec passed.
+* **Terminal (C30):** `terminal-integration30.log` reports 105 checks passed, none failed or unchecked, and 0 blocked steps.
+* **Browser (C30):** `browser-integration30.log` reports 126 checks passed in the built app, none failed or unchecked, and 0 blocked steps; the Playwright spec passed.
 * The one refusal in each log is E2-HOLD, the expected Goblin Boss refusal.
-* They supersede the earlier merged-#267 runs (`terminal267.log`, `browser267.log`).
+* **Historical (C29), superseded:** `terminal-integration.log` and `browser-integration.log` (31 Dec 14:03–14:09, the same integrated edits, the same counts), and before them the merged-#267 runs (`terminal267.log`, `browser267.log`). They are kept as receipts of C29 play.
 * **Still to run:** the full gates, CI and Codex review on the milestone PR's head, and the Owner's playtest.
 
 ## Running it
@@ -58,11 +58,11 @@ Double-click `play-m2.cmd`, or run:
 | E2 | Goblin camp, **alternate roster**: six Goblin Warriors (6 × 50 = 300 XP), replacing the route's Goblin Boss (200) and 2 Warriors (Codex review, 31 Dec 03:21). **Wren Helps Oska** against a goblin, and Oska's attack uses it. Goblin F hits Brakka. Brakka then uses **Second Wind** (your d10; default 1) and, on a later turn, drinks the **Potion** as his Bonus Action. | +100 each, the same as the route's camp. The Help effect is held on the foe for Oska, then spent by his attack. Second Wind heals and spends its use. The Potion heals and is used up. The party, thresholds and order are unchanged. |
 | LR1 | Long Rest: Brakka (gains Heroic Inspiration), then Oska. | Delivered. Hit Points are restored and the Second Wind use returns. A Long Rest's other restorations (temporary Hit Points, a reduced maximum, spent Hit Point Dice, a reduced score) are proved in product tests, not on this route. |
 | E3, E4, E5 | Wolf pack, Goblin scouts, Frog in the reeds. | +100, +33 and +16: totals 266, 299 and 315. |
-| Q1 | At 299 XP, no level is offered and Level up is refused naming 300 and 299. | Delivered on C29. |
-| A2F, A2R/A2B | Level 2: Brakka (fixed, max 20), Wren (rolled, max 13), Oska (fixed, max 23). | Delivered on C29. |
+| Q1 | At 299 XP, no level is offered and Level up is refused naming 300 and 299. | Delivered on C30 (and earlier on C29). |
+| A2F, A2R/A2B | Level 2: Brakka (fixed, max 20), Wren (rolled, max 13), Oska (fixed, max 23). | Delivered on C30 (and earlier on C29). |
 | RS1 | Restart the server over the same store, reload, then climb again. | Delivered. The sidebar, all three stored sheets, the companions and the transcript are identical, and play continues. Heroic Inspiration is offered, kept and still held. |
 
-**Where the events are legal.** The product decides, and the runner only asks where the rules allow. A Potion out of combat is refused (`healing_item` takes the drinker's own Bonus Action, on its turn), so it is drunk on Brakka's turn in E2. A rest is never started while combat runs. Second Wind and the Potion are used only while Brakka is hurt. Each event the fight ends before is reported **BLOCKED** ("the fight ended before its turn") and is never skipped silently. On C29 all of them play. Levels 3–5 are covered by product tests, not by this route.
+**Where the events are legal.** The product decides, and the runner only asks where the rules allow. A Potion out of combat is refused (`healing_item` takes the drinker's own Bonus Action, on its turn), so it is drunk on Brakka's turn in E2. A rest is never started while combat runs. Second Wind and the Potion are used only while Brakka is hurt. Each event the fight ends before is reported **BLOCKED** ("the fight ended before its turn") and is never skipped silently. On C30, as on C29, all of them play. Levels 3–5 are covered by product tests, not by this route.
 
 **What you can't see yet.** The app has no player surface that lists companions. Only the transcript tells you that Wren and Oska joined. The runner confirms the bind through a labelled backend read. This is product work outside this runner.
 
@@ -80,14 +80,14 @@ Following M1's precedent (`frontend/e2e/m1-owner-play.spec.ts`), `frontend/e2e/m
 Each roll prompt names the terminal's default (`faces …`, `choose …` or `narrate`), so the browser enters the same dice the terminal would. The runner's checks must all pass with nothing blocked.
 
     npm --prefix frontend run build
-    set M2_OWNER_STORE=D:\...\afterworlds\.claude-pr\m2-owner\store29\store.db
+    set M2_OWNER_STORE=D:\...\afterworlds\.claude-pr\m2-owner\store30\store.db
     npm --prefix frontend run e2e -- --config playwright.m2-owner-play.config.ts
 
-The store is copied, never written.
+The store must be a built store of the selected release (C30 today); play on a superseded release's store, such as `store29`, is refused by certification on its projection. The store is copied, never written.
 
 ## Pending previews
 
-A pending candidate cannot be served behind the app without stubbing its binding or certificates, and this runner never does that. Preview behaviour stays at rig level as **fixture diagnostics only**, never selected play. Once a candidate is recorded and selected, this runner plays it. The scripted test pins C29's outcome and skips on any other selection until someone re-pins it.
+A pending candidate cannot be served behind the app without stubbing its binding or certificates, and this runner never does that. Preview behaviour stays at rig level as **fixture diagnostics only**, never selected play. Once a candidate is recorded and selected, this runner plays it. The scripted test pins the route's outcome on C30 (carried over from C29: C30 moved no fact) and skips on any other selection until someone re-pins it.
 
 ## Files
 

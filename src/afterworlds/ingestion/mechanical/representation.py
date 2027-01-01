@@ -19851,7 +19851,14 @@ assert (
 #: ``excluding``, ``HealingFact.plus_class_level``). Each field is omitted
 #: when unset, so every accepted fact key and provenance coordinate has the
 #: same canonical form under 39 and 40.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-41"
+#:
+#: Version ``42`` (CRD Issue 15d C30, #231 M2) admits nothing. It corrects
+#: the introduction manifest: the 113 ``vocabulary_member`` rows schemas 40
+#: and 41 registered rendered no value set, and now each names its whole
+#: vocabulary (:data:`_SCHEMA_40_VOCABULARY_ALL`). No family, member,
+#: field, value object or component key moves, so every accepted fact key
+#: and provenance coordinate has the same canonical form under 41 and 42.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-42"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -20689,6 +20696,7 @@ def _vocabulary_shape(owner: str) -> list[str] | None:
         or _SCHEMA_31_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_32_VOCABULARY_MEMBERS.get(owner)
         or _SCHEMA_34_VOCABULARY_MEMBERS.get(owner)
+        or _SCHEMA_40_VOCABULARY_ALL.get(owner)
     )
     return None if members is None else sorted(members)
 
@@ -21835,6 +21843,22 @@ _SCHEMA_41_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
     for member in members
 )
 
+#: Written out because schemas 40 and 41 registered their ``_MEMBERS`` rows
+#: without a rendering, so those rows named no value set; schema 42 adds
+#: it and moves no member. Every entry is the whole live vocabulary, as
+#: :data:`_SCHEMA_16_VOCABULARY_ALL`'s is: the wholly new ones as minted,
+#: and the four widened ones named outright, so no entry depends on an
+#: earlier table answering first.
+_SCHEMA_40_VOCABULARY_ALL: dict[str, tuple[str, ...]] = {
+    **_SCHEMA_40_VOCABULARY_MEMBERS,
+    **{
+        cls.__name__: tuple(m.value for m in cls)
+        for cls in (ObscurementState, AllowanceScope, ApplicabilityKind, Sense)
+    },
+}
+
+SCHEMA_42 = "5d-representation-schema-42"
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -22840,6 +22864,12 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
         {
             "5d-representation-schema-4",
             *(f"5d-representation-schema-{n}" for n in range(5, 42)),
+        }
+    ),
+    SCHEMA_42: frozenset(
+        {
+            "5d-representation-schema-4",
+            *(f"5d-representation-schema-{n}" for n in range(5, 43)),
         }
     ),
 }

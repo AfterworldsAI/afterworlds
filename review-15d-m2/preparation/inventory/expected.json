@@ -11,8 +11,8 @@
   "guarded_refusal": 72,
   "open": 5731
  },
- "inventory_sha256": "sha256:53fa070c93cbf65e97f8d6d576604e9c5565f0bf9fc08da8d19d42e87105a9f4",
- "oracle_sha256": "sha256:c9e8568306df99c6dc792ccdcaf6a16b99a5102a03bd1b172da01b8d345033f1",
+ "inventory_sha256": "sha256:aaf30becb9ef4d97a7c5f6103057c9ef0890735f5f358c8eb8540c0a898ce850",
+ "oracle_sha256": "sha256:b3f831e140b9fbfb6324bf2d0507313490f7135f147e7a8b89bc12e07817a848",
  "rows": 5803,
  "rule_hits": {
   "actions": 77,

@@ -1,5 +1,45 @@
 # M2 inventory accountability, AC3 (CRD Issue 15d, #231)
 
+## C30 rebind, 31 Dec 2026 (identity-only successor; supersedes the basis below)
+
+The inventory is now bound to recorded and selected **C30**:
+- oracle `srd-5-2-1-corpus-8781d4e0-a3b-c30.json` `b3f831e1…`, schema 42, projection `47a65e5a-ddde-50d2-9429-46f00ee1d200`;
+- this equals `capability.CERTIFIED_RELEASE`; adapter `15b-d20-34` and manifest `15b-manifest-25` are unchanged.
+
+C30 is C29 under the schema-only lift `5d-lift-schema-41-to-42` (`review-15d-m2/native-c30/`), so this pass moves **bindings only**.
+
+What moved:
+- The header's oracle file, oracle sha, projection and schema.
+- All 594 proofs: their `projection_uuid` (72 guarded_refusal, 522 pending).
+
+What did not move:
+- Every row's generated half, digests included. This is asserted by `.claude-pr/m2-scratch/inventory30/rebind30.py`.
+- Dispositions, notes, transitions, owners, milestones and linked tests.
+- Regeneration is byte-identical.
+
+The "C29" in review clauses, `rows.md` "Review (C29)" labels and `ac3-outcomes.json` is **history**: those reviews and the 510 recorded node outcomes were performed on C29 and are not claimed as rerun on C30.
+
+| Check (C30) | Result |
+|---|---|
+| Inventory check (evidence={}) vs `dd672a30` and vs HEAD `85a4f2f6` | only `proof absent` ×1476; invalidated none; pending 522; stale bindings 0, stale digests 0; vs HEAD 0 disposition moves |
+| `m2_inventory.py check` after re-pin / `selftest` | 0 problems / 0 control failures |
+| `diff --ref dd672a30` | the same 16 `guarded_refusal → open` rows as C29 |
+| `test_srd_inventory.py`, development check deselected | 66 passed |
+| Linked nodes in `test_profile_initiative_evidence.py` (its `…runs_on_the_selected_c26` pins the C30 header) | 687/687 passed |
+
+Re-pinned: `expected.json` `inventory_sha256` `53fa070c…` → `aaf30bec…`, `oracle_sha256` `c9e85683…` → `b3f831e1…`. Tags, scope, delta and dispositions are unchanged. The previous file is at `.claude-pr/m2-scratch/inventory30/expected-before-c30.json`.
+
+Regenerated reports:
+- `m2-summary.txt`: its two header lines.
+- `rows.md`: 26 "bound to" lines.
+- `m2-planning.csv` and `open-options.md`: byte-identical.
+
+Full status and node-run results: `.claude-pr/m2-scratch/inventory30.md`.
+
+---
+
+## C29 AC3 (historical basis of the reviews below)
+
 **Status: final AC3 evidence integration, local and reviewable. Acceptance is open.**
 - Nothing is closed and no disposition moved in this pass. No Owner approval was used or added.
 - There were no git writes and no CI run. No rules, capability, source, mapper or baseline edits were made.

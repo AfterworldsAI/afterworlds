@@ -137,21 +137,41 @@ def test_a_held_template_kill_pays_nothing(
 ) -> None:
     """The engine records each of these dead by its generic monster death
     (for the Zombie, after a Critical Hit, which Undead Fortitude excludes),
-    except two held before any die, which live: the Mephit (C24 holds damage
-    that can kill a Death Burst holder) and the Stalker (its standing
-    Invisible, ``monsters-A-Z.md``:10103, refuses as a recorded one: #231
-    M1). These assert today's path and change when it executes the trait.
-    The claim is refused and nothing is written."""
+    except the Mephit, held before any die, which lives (C24 holds damage
+    that can kill a Death Burst holder). The Stalker's standing Invisible
+    (``monsters-A-Z.md``:10103) was held as untyped sight until C29 typed the
+    senses (#231 M2): the character, who can't see it, now throws at the
+    computed Disadvantage and kills it. Its template stays unreviewed for the
+    reward (``creature_rewards.REVIEWED_TEMPLATES``), so in every case the
+    claim is refused and nothing is written."""
     story = play.story(DiceHandling.AI_ROLLS)
     beast = play.creature(story, template=template, hp=2, name="Beast")
     held = {
         # #231 M1 (AC6): the party isn't told the mephit's trait or template.
         "monsters.mephits.dust_mephit": disclosure.GENERIC,
-        "monsters.invisible_stalker.invisible_stalker": (
-            "invisible: sight that depends on a sense's range is not executable"
-        ),
     }
-    if template == "monsters.zombies.zombie":
+    if template == "monsters.invisible_stalker.invisible_stalker":
+
+        def unseen_kill(stack: Stack, gm: GM, story: Story_, b: UUID) -> None:
+            rolled = scripted_dice(
+                monkeypatch,
+                lambda e: (
+                    (15, 15) if e.startswith("2d20") else (15,) if "d20" in e else (4,)
+                ),
+            )
+            dagger_kill(stack, gm, story, b)
+            assert any(e.startswith("2d20kl1") for e in rolled), rolled
+            (throw,) = [
+                m
+                for r in stack.audit(story)
+                if "play.combat/unseen_target"
+                in (m := json.loads(r.modifiers_json)).get("disadvantage_sources", ())
+            ]
+            assert throw["sight"]["attacker"]["sees"] is False
+
+        fight(play, gm, monkeypatch, story, (beast,), kill=unseen_kill)
+        assert play.hp(beast)[1] == 0
+    elif template == "monsters.zombies.zombie":
 
         def critical_kill(stack: Stack, gm: GM, story: Story_, b: UUID) -> None:
             scripted_dice(monkeypatch, lambda e: (20,) if "d20" in e else (4,))

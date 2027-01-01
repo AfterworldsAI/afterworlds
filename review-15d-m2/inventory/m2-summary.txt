@@ -1,5 +1,5 @@
-inventory sha256:53fa070c93cb  oracle srd-5-2-1-corpus-8781d4e0-a3b-c29.json sha256:c9e8568306df
-binding adapter 15b-d20-34 manifest 15b-manifest-25 projection a79a4d5d-4490-53f1-8bd1-ae890ea198fa
+inventory sha256:aaf30becb9ef  oracle srd-5-2-1-corpus-8781d4e0-a3b-c30.json sha256:b3f831e140b9
+binding adapter 15b-d20-34 manifest 15b-manifest-25 projection 47a65e5a-ddde-50d2-9429-46f00ee1d200
 identities: oracle 1847+3956=5803, inventory rows 5803, errors 0
 tags {'M1': 430, 'M2': 1960, 'M3': 1141, 'M4': 2272}  dispositions {'guarded_refusal': 72, 'open': 5731}
 
