@@ -97,6 +97,46 @@ Brakka's and Wren's sets repeat nothing but differ from the builds' plan. `owner
 
 **What you can't see yet.** The app has no player surface that lists companions. Only the transcript tells you that Wren and Oska joined. The runner confirms the bind through a labelled backend read. This is product work outside this runner.
 
+## Alternate party: "M2 Vale" (`--party vale`)
+
+    venv\Scripts\python.exe review-15d-m2/m2-owner-play/play.py --party vale [--to-level-5]
+    review-15d-m2\m2-owner-play\play-m2.cmd --party vale
+
+The same runner and XP ledger (E1–E5, then E6–E23 with `--to-level-5`) are played by the builds' other martial classes, in their own story "M2 Vale". The "M2 Ford" route and its pins are unchanged.
+* **Sorrel (hero).** Sorrel is a Wood Elf Sage Monk, created through GM-led setup. You make the origin choice (Wood Elf lineage) yourself, and Accept offers **Unarmored Defense**, which is chosen.
+* **Tova and Kesh (companions).** Tova is a Dwarf Acolyte Paladin (Chain Mail, Shield, Longsword). Kesh is a Dragonborn Soldier Ranger (Studded Leather, Longbow and arrows). The GameMaster binds both.
+
+What the route checks (stored records and backend reads):
+* **Level 1 to the first rest.**
+  * Tova's Lay on Hands pool is full at bind.
+  * In E1, before any rest, Tova heals Sorrel from that pool.
+  * Sorrel makes Martial Arts' bonus Unarmed Strike with Dexterity and the Martial Arts die.
+  * Each shot of Kesh's longbow spends one of Kesh's own arrows.
+* **Rests.**
+  * SR1 spends Hit Point Dice.
+  * LR1 restores Hit Points, the Lay on Hands pool and Sorrel's Focus.
+* **Level 2.**
+  * Sorrel advances through the advance endpoint.
+  * Tova takes Defense and Kesh takes Archery, each with a Fighting Style feat, not the Warrior option.
+  * The party then restarts and reloads at level 2.
+* **With `--to-level-5`.** Each feature below is checked at its first legal turn:
+  * Flurry of Blows (E6);
+  * Deflect Attacks, the Open Hand topple, Sacred Weapon and Colossus Slayer (E10 onwards);
+  * Extra Attack and Stunning Strike (E23).
+
+  The route then restarts and reloads once more, at level 5. That makes two restarts in all: one at level 2 and one at level 5.
+
+Files:
+* `tests/ingestion/mechanical/m2_alt_sheets.py`: the builds.
+* `m2_alt_play.py`: the route, a subclass of the M2 runner.
+* `test_m2_alt_play.py`: the tests.
+  * The quick route (about 5 minutes) runs on C31.
+  * The level-5 run is opt-in with `M2_ALT_EXTENDED=1`.
+
+The quick route passed locally on 2 Jan, on the shared tree and a copy of the configured C31 store. The level-5 run then passed on a C31 copy migrated to 0065: 386 checks passed, none failed and none blocked, in 928 s. Both are focused diagnostics, not acceptance.
+
+Kesh has 20 arrows, and C31 does not recover spent ammunition after a fight (it keeps that source rule without executing it). Kesh therefore shoots the longbow only on the first turn of E1, E6, E10 and E23, and for Colossus Slayer's shot. Otherwise Kesh strikes with the scimitar from starting equipment. The route never resupplies arrows.
+
 ## Automated browser proof
 
 Following M1's precedent (`frontend/e2e/m1-owner-play.spec.ts`), `frontend/e2e/m2-owner-play.spec.ts` plays this route in the **built** app. `e2e_server.py` serves the runner in browser mode on 8027, with M1's loopback control channel on 8028. The spec then does the player's part:

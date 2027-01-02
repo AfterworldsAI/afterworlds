@@ -172,16 +172,24 @@ def test_fighter_4_leaves_a_mastery_kind_and_its_feat_for_the_sheet() -> None:
 
 def test_what_a_gain_leaves_unrecorded_is_named_with_it() -> None:
     """A gained feature whose choice no field records yet is named in the
-    gain's record, never recorded or executed: Ranger 2's Deft Explorer
-    languages (prose in C27) and, with Oath of Devotion picked at Paladin 3,
-    its always-prepared spells (M3). Paladin 2 (inapplicable pair) names
+    gain's record, never recorded or executed: with Oath of Devotion picked
+    at Paladin 3, its always-prepared spells (M3). Ranger 2's Deft Explorer
+    languages are typed on the selected release (a grant choice made with
+    the gain, ``test_class_languages``), so not named; with their typing
+    removed (prose, as C27) they are. Paladin 2 (inapplicable pair) names
     neither."""
     index = real_index()
     ranger = _sheet("classes.ranger", 1, DieSize.D10)
     _, told = advancement.gained(index, ranger, "classes.ranger", FIXED)
-    assert (
-        "Deft Explorer (Ranger 2): two languages of your choice is not recorded" in told
+    named = "Deft Explorer (Ranger 2): two languages of your choice is not recorded"
+    assert named not in told
+    prose = without_at(
+        index,
+        (("classes.ranger.deft_explorer", "languages"),),
+        lambda f: family(f) == "language_grant",
     )
+    _, told = advancement.gained(prose, ranger, "classes.ranger", FIXED)
+    assert named in told
     two = _sheet(PALADIN, 1, DieSize.D10)
     _, told = advancement.gained(index, two, PALADIN, FIXED)
     assert not [t for t in told if "not recorded" in t]

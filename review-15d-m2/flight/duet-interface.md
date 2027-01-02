@@ -165,7 +165,7 @@ Tests: `tests/pipeline/rpg/test_flight_contract.py` loads [`fixtures/flight-v1.j
 
 *Still open after phase 2 (history; superseded below):* a fall from flight lost to damage is refused (the existing pairing rule), not fallen; R7 isn't read on sequence or resumed Turns, nor after a move in the same Turn (refused); turn-end Prone for a shared space isn't applied; spoken waypoints aren't flown through; an `ask` reaches the player as a refusal (no GM answer wired); creature and companion flight; Duet's sight gap (3D sight, §3).
 
-**Current integration status (the combined M2 PR after #268; not merged, not accepted).** R7 is read on every delivered Turn. ADR-015b 15b-45 and 15b-50 (see its implementation note) decide when the fall lands: on the Turn that narrates the hit.
+**Current integration status (merged in #269, `04bbc8d5`, and changed by the M2 integrated-play batch on `crd-15d/m2-integrated-play`, which is not merged; nothing is accepted).** R7 is read on every delivered Turn. ADR-015b 15b-45 and 15b-50 (see its implementation note) decide when the fall lands: on the Turn that narrates the hit.
 
 * **No "keep going?" after grounding (15b-45).** A trigger the flight meets aloft is marked (`OpportunityTrigger.aloft`), and the mark is kept in `MoveContinuation.aloft`, written only when set. A hit there that grounds the flier asks nothing, on the announce Turn or on resume. An older continuation reads with none and asks as it did.
 * **Ordinary Turn.** A hit or a save on the Turn, a move first included, brings the flier down after the hit's damage, on the sheet it leaves, and the move ends there. So does a hit at a trigger met aloft: with no question to ask, it is an ordinary delivery. So does the 10-minute end of Draconic Flight, attested on the Turn (a record of it).
@@ -177,19 +177,48 @@ Tests: `tests/pipeline/rpg/test_flight_contract.py` loads [`fixtures/flight-v1.j
   * A retry walks the move as it walked, stages the landing again with no die and asks the same question, drawing and spending nothing again. The question can't be answered, or the sequence resumed again, before its Turn is delivered.
   * The answer resolves the fall on the checkpoint's sheet, and the final delivery applies it once.
 * **A loss that predates the Turn** (a settled sheet correction, or an older store). The fall comes first, before the Turn's records, on the sheet as read, and the records follow on the sheet it leaves.
+  * *Current batch:* a predated fall that asks is now the Turn's only operation.
+    * The Turn delivers the landing and the question. The player is told that the stated action hasn't happened and is still theirs. Nothing of the turn is spent (`_Plan.deferred`).
+    * The resume narrates the fall alone.
+    * This replaces the refusal of such a fall on a Turn that changed Hit Points.
+    * It is an ADR-015b 15b-50 engineering note, not Owner-approved.
 
 Ends of Draconic Flight on Incapacitated come from any record (hit, save or rider) through `species_traits.ended_in`. A dead flier falls at once (`aloft_until_land_fall_or_die`), with no die and no Prone. Live tests: `tests/pipeline/orchestrator/test_flight_live_turn.py`.
 
 **Holds that remain (each refuses the Turn, keeping nothing):**
 
 * **A second question at one pause.** This is a fall that asks, on an announce Turn or a resumed later pause whose pause already asks.
-* **A predated fall that asks, on a Turn whose records change the flier's Hit Points.** In a player-rolled story the fall always asks. Its sequence's operation comes after the Turn's records, and its damage is judged on the Hit Points read, so the pass refuses by name before any die. A Turn changing no Hit Points delivers the landing and asks. Resolving such a fall first, with the Turn's records after it, needs a fall-first sequence, which the engine doesn't have.
-* **A shared landing, only in an order not supported (C31, below).** On C31 a landing in another creature's space is no longer held in general: the Prone it may owe is judged at the faller's own turn end. It is held only where this Turn's records already carry the Sojourner's own `end_turn` and the fall lands after them, so that end was judged before the landing. A predated fall, which comes first, is never held for this. Under a release that doesn't type the rule (C30), every site holds as before.
+* ~~**A predated fall that asks, on a Turn whose records change the flier's Hit Points.**~~ *Lifted by the current batch (above): the fall delivers alone.* (As of #269: in a player-rolled story the fall always asks. Its sequence's operation came after the Turn's records, and its damage was judged on the Hit Points read, so the pass refused by name before any die.)
+* **A shared landing, only in an order not supported (C31, below).** On C31 a landing in another creature's space is no longer held in general: the Prone it may owe is judged at the faller's own turn end. A predated fall, which comes first, is never held for this. Under a release that doesn't type the rule (C30), every site holds as before.
+  * *As of #269,* it was held wherever this Turn's records already carried the Sojourner's own `end_turn` and the fall landed after them.
+  * *Current batch:* it is held only where the grounding record comes before that end (`_grounded_before`).
+  * **Rejudgment.** Every judged end after the grounding record is judged again (`_landed_ends`), whoever's end it is. It uses the map at that end, with the flier on its landing. It runs at three sites:
+    * **An ordinary Turn whose fall resolves after the records** (`_fall_before_ends`). Where a verdict changes, the fall is moved to right after the grounding record.
+    * **An ordinary Turn whose fall asks.** An end whose Prone turns on the fall's outcome is refused.
+    * **A resumed delivery's fall** (`_delivery_landed_ends`). Changed ends are replaced in place. With a held fall, a changed Prone is refused. A delivery that moved another token is refused where an end follows the grounding.
+  * **Refused at any site, keeping nothing:**
+    * a later move moves the flier or enters a square sharing its landing;
+    * a later non-edge record resolved without the changed Prone;
+    * no landed map can be rebuilt.
+    * On an ordinary Turn, it is also refused where an operation changed the flier in between and a Prone changes.
+  * **Fallback.** A Turn paused for another question isn't judged again. Where no end is judged again, or nothing changes, the fallback is the hold above.
+  * **Tests.** The details and the Turn tests (`test_flight_live_turn.py`) are in [../README.md](../README.md), Limitations 3.
+    * Covered: a step clear of the landing (delivered); a step into the landing (refused); a Bite on the grounded flier before the creature's end (refused for a wolf, status only for a rat); a fall whose die waits (refused for a wolf, delivered for a rat).
+    * Not covered by a dedicated Turn test: the resumed-delivery site, and a later record reading the changed Prone.
 * **Unchanged from phase 2:** spoken waypoints; `ask` reaching the player as a refusal; creature and companion flight (and a creature's fall die, §8.5); Duet's sight gap (§3).
 
 **M2 dependency: `play.combat › ending_in_occupied_space` (`playing-the-game.md:1015`; inventory milestone M2, disposition open).** The rule says that if you somehow end a turn in a space with another creature, you have the Prone condition, unless you are Tiny or larger than the other creature.
 
-*C31 integration status (the combined M2 PR after #268; not merged, not accepted).* C31 (schema 43, projection `89a0913e-2c1d-5c0c-a9ad-f3fdb9884120`) is recorded and selected on Codex's approval under the Owner's delegation. It is not activated in any live store. It types the trigger `ends_turn_in_occupied_space` and the size exception. `pipeline/rpg/shared_space.py` reads that exact clause per use and applies the Prone at the subject's own `end_turn`, on the map as it then stands. That is the faller's own turn, not the moment of landing. `orchestrator/service.py` `_shared_landing_held` keeps `spatial_turn.shared_landing_owed` only for the unsupported order in the hold above, and for C30. No mapper change was made or needed. It uses Duet's existing `heights.sharing_space` and `Snapshot` reads, and the geometry stays Duet's (#211).
+*C31 integration status (merged in #269, `04bbc8d5`; not accepted).* C31 (schema 43, projection `89a0913e-2c1d-5c0c-a9ad-f3fdb9884120`) is recorded and selected on Codex's approval under the Owner's delegation. It is not activated in any live store. It types the trigger `ends_turn_in_occupied_space` and the size exception. `pipeline/rpg/shared_space.py` reads that exact clause per use and applies the Prone at the subject's own `end_turn`, on the map as it then stands. That is the faller's own turn, not the moment of landing. `orchestrator/service.py` `_shared_landing_held` keeps `spatial_turn.shared_landing_owed` only for the unsupported order in the hold above, and for C30. No mapper change was made or needed. It uses Duet's existing `heights.sharing_space` and `Snapshot` reads, and the geometry stays Duet's (#211).
+
+*Current batch (after #269; not merged, not accepted):*
+* **A resumed end.** Where nothing in the Turn moves (`shared_space.fixed_map`), a resumed end is judged in order on the story's active map. That map is read through Duet's existing `mapper.store.active_scene`, read-only; there is no mapper edit.
+  * The delivery refuses if the map moved after that judgment (`_Plan.judged_on`).
+  * `LATER` still refuses after a move, a push, a Withdraw or a paused move.
+* **Several moves.** A shared end is judged on every course the Turn's moves can take (`shared_space._landings`): every combination of moves and Withdraws, times each consistent push course. Before, it was judged on each move singly and on all of them together.
+* **Sizes.** A GameMaster-established size survives a lapsed `end_turn`.
+
+ADR-015b 15b-50 implementation note; engineering, not Owner-approved.
 
 **A creature the Turn can't otherwise read** (Owner decision A, 1 Jan 2027: "Have the GM privately establish and remember the bystander's size when needed"; ADR-015b 15b-56).
 * A landing may share the space of a token the story placed with no creature instance, or of a creature whose stat block prints several sizes. When the faller's end turns on that size, the GameMaster is asked for it once, privately, before any die. The RPG coordination remembers it for that token on that map, not the mapper.

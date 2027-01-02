@@ -1536,16 +1536,95 @@ The held fall stays in the resumed sequence's own ledger: no second sequence is 
 question adds one delivered Turn, the checkpoint that asks it.
 
 At every site that lands a flier, a landing in a creature's space that could owe the untyped turn-end
-Prone is held (`spatial_turn.shared_landing_owed`). It is judged on the Prone the landing Turn's records
+Prone is held (`spatial_turn.shared_landing_owed`). Where C31 types the rule, the landing is held only
+when the record that grounded the flier comes before the flier's own `end_turn` in the same records
+(`_grounded_before`, #231 M2 integrated play). A record before that end that changed the flier without
+grounding it no longer holds the landing. It is judged on the Prone the landing Turn's records
 leave. A fall still to be resolved is not counted, since its answer (Slow Fall, a low die) may leave the
 flier standing.
 
+A fall can follow the records while turn ends came after the grounding record. Those ends may be
+any subject's: the flier's own, a creature's, or a companion's. Each is judged again on the map as it
+really stood at that end (`_fall_before_ends`, #231 M2 integrated play, engineering; the boundary
+check applies AC1/4/6 and 15b-50 to every subject). That map is the first run's map at the end
+(`shared_space.Scene.truth_at`, carried on `AdjudicationPassResult.shared_scene`, the Turn's landed
+moves included), with the flier on its landing. It is judged on the state the earlier records and
+the fall leave.
+- An end whose judgement is unchanged is kept as is (an unrelated end, or a creature that stepped
+  clear).
+- Where any judgement changed, the fall is placed right after the grounding record, told and applied
+  there, and the changed ends are replaced. Examples: Prone for a Medium creature in a Medium flier's
+  space, or `exempt` for a Tiny or larger creature.
+- A change that only corrects the recorded status (`exempt`, not `alone`) after an operation's
+  effect on the flier keeps the fall where it resolved.
+
+The Turn is withheld, with the generic movement refusal (15b-55) and the reason logged, where the
+change can't be made correctly. It is a first-run refusal, so it persists no die, spend or sequence.
+The cases are:
+- a changed Prone that a later non-edge record resolved without;
+- a changed Prone after an operation's effect on the flier between the grounding and the fall (its
+  order with the fall isn't known);
+- the judgement refusing on the landed map;
+- a move landed after the grounding that moved the flier, or entered a square the landed flier holds.
+  It was planned with the flier aloft; a move starting there and stepping clear is not held.
+
+A fall whose die or choice asks the Sojourner (10 ft or more in a player-rolled story) resolves after
+the records are delivered, so whether the flier lives waits on it. There, a changed Prone withholds
+the Turn before its sequence is stored; a change of status only is left as judged.
+
+The same judgement runs on a resumed delivery's fall (`_delivery_landed_ends`), before its die is
+written to the ledger. It uses the map the delivery stands on, with the rest walked, and a changed
+end is replaced in place, the fall keeping its place on the ledger. A delivery that moved another
+token, or an asking fall whose outcome a Prone turns on, refuses there.
+
+Fail closed:
+- no record seen to ground the flier: the first record that changed it counts, and any change
+  refuses;
+- no map scene, or no token for the flier, where a judged end follows: refused.
+
+A flier's own end whose judgement doesn't change is left to the hold above. Before this, ends after
+the grounding were judged on the pre-landing map ("alone").
+
+Where a Turn has several moves, the maps judged for a shared end are each course the moves can take,
+not only each single move (`shared_space._landings`, #231 M2 integrated play, engineering). Creature
+moves and Withdraws are taken in every combination. A push is planned on the branch the earlier pushes
+took (`grapple_moves.plan_pushes`), so only that branch's plan lands with them. A later push's plan made
+on an earlier push landing never lands with that push resisted, nor the reverse. The "all landed" map
+is one such course. Before this it applied every branch at once. Unknown sizes and a creature with no
+instance still refuse. Sizes the GM
+establishes (15b-56) are remembered from the proposal that carried them even when that `end_turn`
+lapses (a grounding stopped the move), so the resumed end does not ask again.
+
+A turn end a resume resolves, where nothing in the Turn moves (no creature move, push or Withdraw,
+and the Sojourner's move did not pause; `shared_space.fixed_map`), is judged in operation order
+during the replay, before the operations after it (#231 M2 integrated play, engineering, not
+Owner-approved). Play reaches it when the Sojourner starts a Turn in another creature's space
+(a 5-ft landing on the other creature's turn: no damage, so not Prone). A die of their own then
+pauses the Turn before their end (player-rolled), and the foe's turn follows. This is an architecture
+change: the sequence service reads the story's active map (`mapper.store.active_scene`, read-only)
+at replay and judges the end there, as the first run's `resolve_turn(shared=...)` does, so the Prone
+is in the state the later operations read. It stores the map revision it judged on
+(`_Plan.judged_on`, written only when set), only when that replay newly judged an end, and a
+delivery checkpoint that delivers every resolved operation clears it (its own Turn moves the map). The delivery refuses if the map has moved
+since, or if it has no map service; nothing re-judges the end, so that refusal stands until the map
+is restored. Nothing in the engine stages a map revision between the judging replay and its
+delivery. The preflight's `LATER` refusal is lifted for exactly those ends. It still refuses an end that follows a
+move, a push or a Withdraw, or the Sojourner's paused move. No such end is seen in a shared space in
+play: a stopped move lapses the mover's end (`rpg.service._lapses`), a completed one never ends in
+an occupied square, and other moves are planned before the die.
+
 A flight lost before the Turn, by state entering between Turns (a settled sheet correction, an older
 store), falls first, before the Turn's records. Its fall is judged on the sheet as read, and the records
-follow on the sheet it leaves. A predated fall that asks (in a player-rolled story, always) becomes its
-own sequence, whose operation comes after the Turn's records. A Turn whose records change the flier's Hit
-Points is then refused by name before any die, because the fall's damage would be judged on Hit Points
-they set. A Turn that changes none delivers the landing and asks. The timed end of a flight, attested on
+follow on the sheet it leaves. A predated fall that asks (in a player-rolled story, always) is that Turn's
+only operation (#231 M2 integrated play, engineering, not Owner-approved). As with a route choice
+(15b-47), no model is asked and nothing else resolves: the Turn delivers the landing and the question,
+and the Sojourner acts on a later Turn, on the sheet the answer leaves. The Turn first tells them that
+what they stated has not happened and that their turn and its action are still theirs after the fall
+(the view "Your action waits"). The sequence is marked `deferred` (`_Plan.deferred`, written only when
+set). Its resume gives the Writer a frame of its own: narrate the fall alone, never the stated action
+as done, and end by saying they may now act; the announce Turn's Writer gets the same instruction
+(ledger note `rpg_action_deferred`). Nothing of the turn's economy is spent. This replaces the earlier
+refusal of such a Turn whose records changed the flier's Hit Points. The timed end of a flight, attested on
 a Turn, is one of that Turn's records, so its fall follows them as any record-caused loss does.
 
 **Decision (15b-51): what a GameMaster-controlled creature knows when it moves (Owner, 2026-12-01).**

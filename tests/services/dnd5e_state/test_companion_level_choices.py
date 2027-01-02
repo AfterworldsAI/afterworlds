@@ -29,6 +29,7 @@ from afterworlds.models.rpg import CompanionAdvanceProposal
 from afterworlds.persistence.orm.dnd5e_state import RpgSheetAdvancementORM
 from afterworlds.pipeline.rpg import (
     advancement,
+    armor_class_legality,
     feat_legality,
     fighting_style,
     grants,
@@ -373,10 +374,11 @@ def test_an_unresolved_roll_still_holds_a_companions_level(
 def test_a_ranger_companion_takes_deft_explorers_expertise_with_level_2(
     table: Table, srd_content: Seeder
 ) -> None:
-    """Ranger 2's Deft Explorer Expertise is a typed choice: without it the
-    level is refused listing its keys; with it the Expertise is recorded,
-    sourced to Deft Explorer. Its languages are prose in C27 and are named
-    as not recorded, never invented."""
+    """Ranger 2's Deft Explorer Expertise and two languages are typed
+    choices (C31 ``LanguageGrantFact``), the GameMaster's: without them the
+    level is refused listing their keys; a language the companion already
+    knows is never offered and is refused; with them each is recorded,
+    sourced to Deft Explorer, and read back."""
     story, _ = _story(table, srd_content)
     index = real_index()
     state = legal_character(index, RANGER, 1, hit_die=DieSize.D10).model_copy(
@@ -408,25 +410,60 @@ def test_a_ranger_companion_takes_deft_explorers_expertise_with_level_2(
         rpg_sheet.FIXED_GAIN,
         picks=advancement.LevelPicks(fighting_style=style),
     )
-    (expertise,) = proficiency_legality.open_choices(index, two)
+    expertise, languages = sorted(
+        proficiency_legality.open_choices(index, two), key=lambda c: c.kind
+    )
+    assert (expertise.kind, languages.kind) == ("expertise", "language")
     assert expertise.source.record_key == "classes.ranger.deft_explorer"
+    assert languages.source.component_key == "languages"
+    assert languages.remaining == 2
+    known = {g.language for g in one.languages or ()}
+    offered = {o.grant.language for o in languages.options}  # type: ignore[union-attr]
+    assert known and not known & offered
     pick = proficiency_legality.grant_key(expertise.options[0].grant)
+    tongues = tuple(
+        proficiency_legality.grant_key(o.grant) for o in languages.options[:2]
+    )
     before = _writes(table, story, sheet)
     with table.factory() as s:
         problems = companions.advance_problems(
             s, story, _level(sheet, RANGER, fighting_style=style), now=NOW
         )
     assert any(pick in p for p in problems)
+    assert any(tongues[0] in p for p in problems)
     with pytest.raises(InvalidStateError):
         _gain(table, story, _level(sheet, RANGER, fighting_style=style))
+    with pytest.raises(InvalidStateError):  # the languages left unmade
+        _gain(table, story, _level(sheet, RANGER, fighting_style=style, picks=(pick,)))
+    stale = tongues[0].replace(
+        f'"{languages.options[0].grant.language.value}"',  # type: ignore[union-attr]
+        f'"{next(iter(known)).value}"',
+    )
+    with pytest.raises(InvalidStateError):  # a language it already knows
+        _gain(
+            table,
+            story,
+            _level(
+                sheet, RANGER, fighting_style=style, picks=(pick, stale, tongues[1])
+            ),
+        )
     assert _writes(table, story, sheet) == before
     gained = _gain(
-        table, story, _level(sheet, RANGER, fighting_style=style, picks=(pick,))
+        table,
+        story,
+        _level(sheet, RANGER, fighting_style=style, picks=(pick, *tongues)),
     )
-    assert any("two languages" in g and "not recorded" in g for g in gained.grants)
+    assert not any("not recorded" in g for g in gained.grants)
+    assert (
+        sum("language from classes.ranger.deft_explorer" in g for g in gained.grants)
+        == 2
+    )
     _, after = _read(table, sheet)
     assert expertise.options[0].grant in (after.skill_proficiencies or ())
+    for o in languages.options[:2]:
+        assert o.grant in (after.languages or ())
     assert proficiency_legality.open_choices(index, after) == ()
+    assert proficiency_legality.grant_failures(index, after) == ()
     assert validation.validate_character(index, after) == ()
 
 
@@ -499,6 +536,13 @@ def _companion_at_1(
         o.key
         for c in fighting_style.choices(index, state)
         for o in c.options[: c.remaining]
+    )
+    # Only One Base AC, the GameMaster's at bind: the Barbarian's Unarmored
+    # Defense (its higher AC unarmored), never the listed-first default.
+    bind_picks += tuple(
+        f"{companions.BASE_AC_PREFIX}{c}"
+        for c in armor_class_legality.setup_choices(index, state)
+        if c != "default"
     )
     sheet = _bind(
         table, story, _proposal(sheet=state.model_dump(mode="json"), picks=bind_picks)

@@ -873,9 +873,9 @@ def test_the_turn_cannot_fire_more_than_it_holds_and_the_last_is_removed() -> No
     from afterworlds.services.dnd5e_state.turn import with_effects
 
     attacker, wolf, proposal = _shot("longbow", "arrows", quantity=1)
-    _ammunition_supply([proposal], attacker)
+    _ammunition_supply([proposal], attacker, {})
     with pytest.raises(AdjudicationRefusal) as caught:
-        _ammunition_supply([proposal, proposal], attacker)
+        _ammunition_supply([proposal, proposal], attacker, {})
     assert caught.value.kind is RefusalKind.INVALID_SELECTION
     record = _run(attacker, wolf, proposal, _dice((15,), (3,)))
     spent = [e for e in record.sheet_effects if e.target == "item_quantity"]

@@ -150,11 +150,32 @@ def _subject(subject: TurnSubject, acting: bool) -> dict[str, object]:
         # every choice it takes, for companion_advance; absent when it has
         # not the Experience Points (or its sheet is not in order).
         if subject.zero_hit_point_treatment is not None and subject.index is not None:
-            from afterworlds.services.companions import level_offers
+            from afterworlds.services.companions import (
+                completion_offers,
+                level_offers,
+                recorded_choices,
+            )
 
             offers = level_offers(subject.index, state)
             if offers:
                 out["next_level"] = offers
+            # What its stored sheet leaves open (a base AC never chosen, a
+            # class language now typed), for companion_advance's completion;
+            # apart from it, choices already recorded with their legal values
+            # (optional: a recorded choice stands).
+            from afterworlds.services.dnd5e_state.errors import StateServiceError
+
+            try:
+                completing = completion_offers(subject.index, state)
+                recorded = recorded_choices(subject.index, state)
+            except (AdjudicationRefusal, StateServiceError):
+                # An unreadable sheet lists nothing; a completion still refuses
+                # it by name.
+                completing, recorded = {}, {}
+            if completing:
+                out["sheet_completion"] = completing
+            if recorded:
+                out["recorded_choices"] = recorded
         # #231 M1: a drop it is near or makes can give it Temporary Hit
         # Points (Dark One's Blessing, or a sheet that could hold it).
         try:

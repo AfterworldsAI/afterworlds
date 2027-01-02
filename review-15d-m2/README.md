@@ -8,9 +8,159 @@
 
 Every test result named below is a focused local diagnostic, not acceptance or full-gate evidence.
 
-The first M2 batch (C30, the martial party, flight on #267's geometry) merged to `main` as #268 (`5d59a8f5`). The current batch is the combined M2 PR after #268, on branch `crd-15d/m2-party-continuity`. It is not merged. Use the PR and `git log` to see what it contains.
+Merged so far:
 
-## Current batch: C31 (the combined PR after #268; selected, no live activation)
+* **#268** (`5d59a8f5`): the first M2 batch. It added C30, the martial party and flight on #267's geometry.
+* **#269** (merge commit `04bbc8d5`, PR head `b9ccdea4`): the C31 batch. It added the shared turn end, GameMaster-established sizes, the held fall, G1 and the extended route. It is kept below as history.
+
+The current batch is on branch `crd-15d/m2-integrated-play`, based on `04bbc8d5`. It is not merged.
+
+## Current batch: M2 integrated play (after #269, branch `crd-15d/m2-integrated-play`)
+
+The release is unchanged. It is still C31: schema 43, projection `89a0913e-2c1d-5c0c-a9ad-f3fdb9884120`, selected and not activated in any live store. `capability.py` is untouched, so no adapter or manifest version moved. The batch adds migration **0065** and moves two prompt versions.
+
+Each item below states what the code and its tests do. None is a support claim beyond those tests, and no inventory disposition was edited. Every row named below stays `open`.
+
+### What this batch changes
+
+* **Class languages on C31.** See `pipeline/rpg/proficiency_legality.py` and `tests/services/dnd5e_state/test_class_languages.py`.
+  * **Rows.** `classes.rogue.thieves_cant/thieves_cant` (Thieves' Cant plus one language) and `classes.ranger.deft_explorer/languages` (two languages, from Ranger 2). These are C31's typed `LanguageGrantFact`s.
+  * **Tables.** The offer is drawn from the two tables, `character_creation.create_your_character/standard_languages` and `/rare_languages`. It is the whole `Language` vocabulary, minus Common, the feature's fixed language and anything already recorded.
+  * **Shared paths.** Languages now go through the same legality as proficiencies. Setup, the sheet review and repair, a hero's level gain, companion bind and `companion_advance` therefore all name an open language choice and list its legal values (`; legal: …`).
+  * **Fail closed.** Each of these refuses with `MISSING_AUTHORITY`, and nothing is offered or accepted:
+    * a fact citing tables other than exactly those two;
+    * a table component missing from the binding;
+    * an override of `character_creation.create_your_character`.
+
+    The override and suppression tests are synthetic: they mutate the index in memory. No real override was applied.
+  * **Who chooses.** The Sojourner chooses the hero's languages: setup prompt **v8** asks, and never chooses for them. The GameMaster chooses a companion's (OD-M2-1): adjudication prompt **v61**.
+  * **Sheet view.** The sheet shows a read-only "Languages" line (`RpgSheetViewDTO.languages`, `RpgSheetPanel`, with its vitest case).
+  * **Legacy behaviour.**
+    * A stored hero sheet is not blocked. A revision is refused only for a failure it introduces, and the legal list is ignored when failures are compared.
+    * A language cited to the bare class record is read as that feature's grant when the character is single-class and has gained exactly one such feature. The sheet is not rewritten.
+    * The same citation is refused by name on a multiclass, a class the character lacks, or Ranger 1.
+    * A stored companion Rogue, or a Ranger 2 or higher, without its languages can be completed (below). Otherwise its next advance asks for them.
+  * **Still open, untyped.**
+    * Base creation languages (Common plus two Standard, `character_creation.create_your_character/languages`) are typed nowhere, so they are recorded as stated and not judged.
+      * The class checks depend on them, because a class pick must be a language the character doesn't already know. An untyped base language only counts as already known.
+      * They need a reviewed rules-package successor fact.
+    * Druidic is for M3.
+    * A character who already knows every language would get an empty offer. This is not reachable in M2, and no rule was added.
+* **Companion bind matches hero Accept.** See `services/companions.py` and `tests/services/dnd5e_state/test_companion_bind_parity.py`.
+  * **F1, `classes.paladin.lay_on_hands/lay_on_hands`.** Bind now creates the full pool, as Accept does.
+  * **F2, `play.d20_tests` component `only_one_base_ac`.** Bind takes one `base_armor_class:<choice>` pick wherever the calculations differ, with the ordinary base among the options. The pick is required.
+  * **Route fixture.** It now binds Oska on Unarmored Defense, at AC 13 (F2b).
+* **The GameMaster completes a companion's stored sheet.** This is `companion_advance` with `completion: true`. It has no class, Hit Point or level fields and gains no level.
+  * **What it completes.** The keys the GameMaster's scene lists under `sheet_completion`: a base AC, a missing fixed grant such as Thieves' Cant, or an open choice such as languages.
+  * **Recorded choices.** A recorded legal choice is listed separately under `recorded_choices`, and it stands. A legacy `default` base AC is honoured until the GameMaster changes it.
+  * **Guards.** Completion uses compare-and-set on the Turn's revision. It refuses while a sequence is unresolved and refuses a pick that changes nothing.
+  * **Audit (invariant 11).** Each completion appends one row to the new table `rpg_companion_completions` (**migration 0065**, `down_revision` 0064).
+    * The row holds the picks, the reason, the changed fields and their values before and after, in the Turn's transaction.
+    * Downgrade refuses while any rows exist.
+    * No player route reads the table.
+  * **Writer.** It is told that the companion "gains no level", and never that it gains a level.
+  * **Tests.** `test_companion_completion_turn.py`, `test_companion_completion_writer.py` and `tests/persistence/test_migration_0065_companion_completions.py`. The head pin is now 0065 in `test_action_resolution_migration.py`.
+  * **Stores.** A store copy must be upgraded to 0065 before it plays.
+* **A companion's ammunition (B1, `equipment.weapons.ammunition/ammunition`).** The Turn's preflight now counts each shot against its own attacker's items (`rpg/service.py` `_ammunition_supply`). Before, it counted them against the Sojourner's, so a companion's arrows "held 0".
+  * **Tests.** `tests/pipeline/orchestrator/test_companion_ammunition_turn.py` covers shots that hit and miss, a failed delivery, the retry and reload.
+  * **Still not executed.** Recovering ammunition after a fight (half the expended ammunition, by searching) is not executed. `capability.py` keeps the source rule but doesn't run it. Spent ammunition therefore never returns, and the Vale route rations Kesh's shots.
+* **Falls and shared turn ends** (ADR-015b 15b-50 implementation note). These are engineering readings, not Owner-approved. They change limitations 2–5 of the #269 batch; the current list is below.
+* **Second party route, "M2 Vale."** Sorrel is the Monk hero; Tova (Paladin) and Kesh (Ranger) are companions. Files: `tests/ingestion/mechanical/m2_alt_sheets.py`, `m2_alt_play.py` and `test_m2_alt_play.py`; see [m2-owner-play/](m2-owner-play/README.md).
+  * The level-5 run is opt-in with `M2_ALT_EXTENDED=1`. It restarts the server at level 2 and at level 5.
+  * The "M2 Ford" route and its pins are unchanged, apart from Oska's corrected AC.
+* **CI shard weights.** `scripts/ci_test_shards.py` refreshes `WEIGHTS` only, from #269's run 53213253004. The algorithm and the shard count are unchanged.
+  * The longest shard drops by about 900 s in-sample, against a model error of about ±340 s. On held-out runs it drops by 200–400 s, which is inside those runs' own error.
+  * Both gains are estimates, not observed.
+  * `test_m2_alt_play.py` is weighted provisionally.
+
+### Evidence (focused local diagnostics; not acceptance or full-gate evidence)
+
+* **Owner route "M2 Ford," extended** (F/R/B to level 5, both server restarts): passed in 1,894 s, with Oska's corrected AC.
+* **Owner route, browser:** 126 checks passed, 0 failed and 0 blocked. It ran on a disposable copy of the configured C31 store, upgraded to migration 0065.
+* **"M2 Vale."** Both runs used disposable copies on C31, projection `89a0913e-…`.
+  * The quick route passed in 281 s.
+  * The extended route passed on 2 Jan in 928 s: 386 checks passed, 0 failed, 0 not checked and 0 blocked. It included both restarts and Archery on Kesh's longbow. The log is local (`.claude-pr/m2-integration/classes/tmp-ext/test_the_alternate_party_reach0/transcript.log`), not in the repo.
+  * An earlier extended attempt ran out of arrows. That was the unexecuted ammunition recovery above, not a product defect. The route now rations the shots.
+* **Frontend.** tsc, lint and prettier passed, and vitest passed 35 tests in one file.
+* **Lanes.** Each lane's focused pytest sets passed, with `--no-cov`.
+  * Lanes: languages, bind, completion, ammunition, falls and shared space, shard tests.
+  * Their own checks were clean: ruff, black and mypy on the changed source.
+  * The counts are in each lane's local progress note under `.claude-pr/m2-integration/`, which is not in the repo.
+* **Not run.** The full suite, coverage, pip-audit, the inventory development check, CI and Codex review. The Owner's flight test and the joint live flight tests with Duet have not been run either.
+
+### Limitations (current; each refuses by name and keeps nothing unless stated)
+
+1. **A fall that asks, at a pause that already asks:** still refused (`_TWO_QUESTIONS`). No reachable witness was found, so the guard is kept.
+2. **A predated fall that asks** now delivers alone.
+   * It is the Turn's only operation. No model is asked.
+   * The player is told that the stated action hasn't happened and that their turn and action are still theirs ("Your action waits"). Nothing of the turn is spent.
+   * The resume's Writer narrates only the fall.
+   * This replaces the earlier refusal.
+3. **Shared landing order.** This covers a flight-loss fall where turn ends came after the record that grounded the flier. Two mechanisms apply, in this order.
+   * **First, rejudgment** (`orchestrator/service.py` `_landed_ends`).
+     * **What it does.** Every judged turn end after the grounding is judged again, whoever's end it is: the flier's, a creature's or a companion's. Each end is judged on the map as it stood then, with the flier's token on its landing square.
+     * **Where it runs.** It runs at three sites, each with its own outcomes.
+     * **An ordinary Turn whose fall resolves after the records** (`_fall_before_ends`). The map includes the Turn's landed moves.
+       * If no verdict changes, nothing is rewritten.
+       * If a verdict changes and no operation between the grounding and the fall changed the flier, the changed ends are replaced. The fall is moved to right after the grounding record, and the Writer is told it there.
+       * If an operation did change the flier in between and only an end's status changes (no Prone added or removed), that status is corrected in place. The fall stays where it resolved. If a Prone changes, the Turn is withheld.
+     * **An ordinary Turn whose fall asks** (its die or choice waits on the sequence).
+       * An end whose Prone would turn on the fall's outcome is withheld.
+       * An end whose status alone changes is left as judged.
+       * A Turn paused for another question isn't judged again.
+     * **A resumed delivery's fall** (`_delivery_landed_ends`). The ends that delivery resolved after the grounding are judged again on the map the delivery stands on. This happens before the fall's die goes on the ledger.
+       * A changed end is replaced in place, and the fall keeps its place on the ledger.
+       * Where the fall asks (the held fall), a changed Prone is withheld, and a change of status alone is left.
+       * A delivery that moved another token has no map this can rebuild, so it is withheld where an end follows the grounding.
+     * **Withheld at any site.** The Turn gets the generic movement refusal (15b-55) and keeps nothing where:
+       * no landed map can be rebuilt, or the flier has no token;
+       * a move landed after the grounding moves the flier, or enters a square sharing its landing;
+       * an end's Prone changes and a later non-edge record resolved without it;
+       * the grounding record can't be identified and any end changes;
+       * the judgment itself refuses on the landed map.
+   * **Then, the fallback hold** (`_shared_landing_held`). This applies where rejudgment finds no end to judge or changes nothing. A landing that would owe the Prone is held only in one case: the record that grounded the flier comes before the Sojourner's own `end_turn` in those records (`_grounded_before`). The Turn then gets the same generic refusal and keeps nothing. Under C30 every such landing is held.
+   * **Witnesses** (`tests/pipeline/orchestrator/test_flight_live_turn.py`):
+     * **Turn edges only:** a creature's end after the landing is judged on the landed map, owed for a wolf and exempt for a rat or a horse (`test_a_creatures_end_after_the_fliers_landing_is_judged_on_the_landed_map`).
+     * **The flier's own end:** judged on the landed map too (`test_a_fall_before_the_fliers_own_end_in_one_turn_lands_before_that_end`).
+     * **Moves after the grounding:**
+       * the Lich steps clear of the landing, its end stays `alone`, and the Turn is delivered (`test_a_creatures_end_after_it_steps_clear_of_the_landing_is_unchanged`);
+       * the Lich steps into the landed flier's square, and the Turn is withheld (`test_a_creatures_move_into_the_landed_fliers_square_is_withheld`).
+     * **A step followed by the hero's own end:** held by the fallback (`test_a_fall_before_the_fliers_own_end_after_another_operation_is_held`).
+     * **An effect on the flier between:**
+       * the wolf bites the grounded hero before its own end, which would now owe Prone, so the Turn is withheld (`test_a_creatures_end_after_the_landing_and_its_bite_on_the_flier_is_withheld`);
+       * a Tiny rat doing the same only changes its status to `exempt`, and the Turn is delivered (`test_a_tiny_creatures_end_after_its_bite_on_the_landed_flier_is_exempt`).
+     * **A fall that asks:** with a wolf the Turn is withheld; with a rat it is delivered, and the fall's die is asked (`test_a_creatures_end_after_a_landing_whose_die_waits`).
+   * **Not covered by a dedicated Turn test:** the resumed-delivery site (`_delivery_landed_ends`), and a later non-edge record that resolved without an end's changed Prone.
+4. **Shared space on resume.** A resumed end in a Turn where nothing moves (`shared_space.fixed_map`) is now judged in operation order on the story's active map.
+   * The map is read with `mapper.store.active_scene`, read-only. The delivery refuses if the map has moved since (`_Plan.judged_on`).
+   * `LATER` still refuses after a move, a push, a Withdraw or a paused move. Those cases are constructed only, not reached in play.
+   * The ADR note calls this an architecture change. It is not Owner-approved.
+5. **Sizes and several moves.**
+   * A shared end is judged on every course the Turn's moves can take: every combination of moves and Withdraws, times each push course consistent with the earlier pushes' branches.
+   * A size the GameMaster establishes survives a lapsed `end_turn`.
+   * An unknown size, or a token with no instance, still refuses.
+6. **No mount binding:** unchanged (the #269 list, item 6).
+7. **G2, the Bugbear Warrior's Light Hammer:** deferred to M4, unchanged.
+8. **Base creation languages and Druidic** are untyped (above). The class language checks read base languages only as already known.
+9. **Ammunition recovery after a fight** is not executed (above). Spent ammunition never returns.
+10. **Companions in the app.** The app has no player surface that lists companions, and no player surface shows a completion.
+
+### Remaining before M2 can close
+
+* **The batch's PR.** Its final head must pass the full gates, pip-audit, the inventory development check, CI and Codex review.
+* **The inventory.** Its links are updated separately, so no totals are given here.
+* **Flight.** The Owner's flight test and the joint live flight tests with Duet (#211), on Duet's geometry ([flight/duet-interface.md](flight/duet-interface.md) §7).
+* **Owner amendments and the version note.** Both are still proposed (the #269 list below, items 2–3). The new ADR-015b 15b-50 paragraphs are not Owner-approved either.
+* **The Owner's playtest** on that head.
+
+### Boundary
+
+* **Duet (#211).** This batch makes no mapper edits. It adds one read-only call to an existing mapper API (`mapper.store.active_scene`, at replay). Remembered sizes and completions live in RPG state. Geometry, the map's storage, the UI, a Large Form footprint, teleport and creature or companion flight stay Duet's.
+* **Nothing accepted.** Nothing here claims acceptance, merge, publication or activation.
+
+## Historical: the C31 batch (#269, merged as `04bbc8d5`; kept as written except where marked)
+
+*Limitations 2–5 below are superseded in part by the current batch above. Every count and timing in this section is a #269 figure, kept as history; none is re-measured for the current batch.*
 
 ### Release
 
@@ -65,7 +215,7 @@ The first M2 batch (C30, the martial party, flight on #267's geometry) merged to
   * E6 now strikes Oska with the Ogre again, exercising G1: a Critical Hit leaves him at 1 Hit Point and the use is spent, then restored on the next Long Rest.
   * Oska's level-1 class skills now follow the build (Perception and Survival), because the generic cohort repeated the background's Athletics.
 
-### Milestone snapshot (focused local evidence; not acceptance)
+### Milestone snapshot (#269 figures; focused local evidence; not acceptance)
 
 The GameMaster-established sizes above are now implemented: ADR-015b 15b-56, with prompt v60 stating the clarification. The snapshot in the next list predates that change and is kept as recorded. The current evidence after it follows.
 
@@ -75,7 +225,7 @@ The GameMaster-established sizes above are now implemented: ADR-015b 15b-56, wit
 * **Bystander sizes.** After the "when needed" fix, Codex independently checked the G8 and H8 cases:
   * G8: no size is asked where Medium Wren already decides the Prone;
   * H8: the size is asked where the bystander alone decides.
-* **Inventory.** The row `play.combat/ending_in_occupied_space` now links 142 tests. The row remains open.
+* **Inventory.** At #269, the row `play.combat/ending_in_occupied_space` linked 142 tests. The row remains open.
 
 **Earlier snapshot (before the bystander-size change):**
 
@@ -91,6 +241,8 @@ The GameMaster-established sizes above are now implemented: ADR-015b 15b-56, wit
   * the Owner's playtest (see Status).
 
 ### Limitations (supported behaviour: each refuses by name and keeps nothing)
+
+*As of #269. Items 2–5 are changed by the current batch (its Limitations 2–5 above). Items 1, 6 and 7 stand.*
 
 1. **A fall that asks, at a pause that already asks** (an announce Turn, or a resumed later pause) is refused: one pause carries one question.
 2. **A fall whose cause predates the Turn, which asks a question, on a Turn whose records change the flier's Hit Points,** is refused before any die.
@@ -192,11 +344,11 @@ The GameMaster-established sizes above are now implemented: ADR-015b 15b-56, wit
 * **The Net.** Escaping a Net is typed and tested: a check against the Net's typed DC frees the creature (`pipeline/rpg/thrown.py`, `net_escape`; `tests/pipeline/orchestrator/test_m2_gear_turns.py`). Destroying a Net, and throwing at objects, are still refused by name: no attack on an object is executed (the gear notes; `docs/prompts/rpg_adjudication.md`).
 * **Survival.** The survival gear's hazards (malnutrition, dehydration, extreme cold) are deferred to M4 (prep `inventory/m2-scope-findings.md`, S-survival-gear). This includes the Exhaustion they cause.
 * **Casting and other holds.** Casting (M3) and the other named holds stay refused by name; the dated snapshot in [proposals/README.md](proposals/README.md) lists them.
-* **Companions in the app.** The app has no player surface that lists companions; only the transcript shows them.
+* **Companions in the app.** The app has no player surface that lists companions; only the transcript shows them. *Still true in the current batch.*
 * **G1, Orc Relentless Endurance on a companion** (found by the party route at E6). *Fixed in the C31 batch* (above).
 * **G2, the Bugbear Warrior's Light Hammer.** A creature special, deferred to M4 (Limitations 7 above).
 
-### Remaining dependencies (updated for the C31 batch)
+### Remaining dependencies (updated for the C31 batch; the current list is under the current batch above)
 
 1. **Duet (#211).**
    * Flight: #267's geometry is merged and bound ([flight/duet-interface.md](flight/duet-interface.md)).
@@ -216,7 +368,7 @@ The GameMaster-established sizes above are now implemented: ADR-015b 15b-56, wit
 ### Boundary
 
 * **#268 (merged)** carried the live party (one hero, classed companions, XP policy B), the C28/C29 rules on C30, and live flight on #267's merged geometry.
-* **The combined PR after #268** carries:
+* **The combined PR after #268** (merged as #269) carried:
   * C31's typed clause and its runtime, with the GameMaster-established sizes (above);
   * the flier's own fall die and the held fall;
   * G1;

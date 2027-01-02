@@ -494,6 +494,49 @@ class RpgCompanionEventORM(Base):
     recorded_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
 
 
+class RpgCompanionCompletionORM(Base):
+    """Append-only: the GameMaster's completion of an open classed
+    companion's stored sheet (CRD Issue 15d, #231 M2; migration ``0065``),
+    written by the delivered Turn that made it, in its transaction. Neither a
+    registration (``rpg_companion_events``) nor a level
+    (``rpg_sheet_advancements``). ``sheet_revision`` is the revision it was
+    made on; ``payload`` holds the GameMaster's ``picks`` and ``reason``, the
+    ``changes`` it recorded, and ``before`` / ``after``: each changed sheet
+    field's value at that revision and at the next, so the sheet's change is
+    reconstructable from it (CLAUDE.md invariant 11). GameMaster-private:
+    no player surface reads it. One per companion per Turn, and one per
+    revision of a sheet."""
+
+    __tablename__ = "rpg_companion_completions"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "story_id", "sequence", name="uq_rpg_companion_completions_sequence"
+        ),
+        sa.UniqueConstraint(
+            "turn_id", "sheet_id", name="uq_rpg_companion_completions_turn_sheet"
+        ),
+        sa.UniqueConstraint(
+            "sheet_id",
+            "sheet_revision",
+            name="uq_rpg_companion_completions_revision",
+        ),
+    )
+
+    event_id: Mapped[str] = mapped_column(sa.String(36), primary_key=True)
+    story_id: Mapped[str] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("stories.story_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    sheet_id: Mapped[str] = mapped_column(sa.String(36), nullable=False)
+    sequence: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    sheet_revision: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    turn_id: Mapped[str] = mapped_column(sa.String(36), nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(sa.JSON, nullable=False)
+    recorded_at: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+
+
 class RpgCreatureRewardORM(Base):
     """Append-only: each creature whose printed Experience Points were paid
     (CRD Issue 15d C16), keyed by the creature, so a defeat pays once and a

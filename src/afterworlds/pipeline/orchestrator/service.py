@@ -40,7 +40,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import suppress
@@ -64,6 +64,7 @@ from afterworlds.models.enums import (
     InteractionRejectionReason,
     InteractionStyle,
     OocVerdict,
+    RollVisibility,
     RpgPlayStatus,
     StoryMode,
     WritingCanonEligibility,
@@ -76,6 +77,7 @@ from afterworlds.models.intent_classification import (
     IntentClassificationResult,
 )
 from afterworlds.models.retrieval import RetrievalQueryRequest
+from afterworlds.models.rpg import WriterAdjudicationView
 from afterworlds.models.rules_package import RuleSliceRequest
 from afterworlds.pipeline._refusal import (
     ProviderRefusal,
@@ -1647,6 +1649,8 @@ class OrchestratorService:
                 # and the map it leaves (as a paid Step of the Wind's spend).
                 _first: AdjudicationPassResult | None = None
                 _fell_first = False
+                # The predated fall asks: this Turn is that fall alone.
+                _fall_alone = False
                 if (
                     _scene is not None
                     and _scene.intent is None
@@ -1704,7 +1708,7 @@ class OrchestratorService:
                                 planner_result=planner_result,
                             )
                         if _early is not None:
-                            movement, _first = _early
+                            movement, _first, _fall_alone = _early
                             _fell_first = True
                 # Issue #211 M2b3c1: GameMaster creatures move on the map as
                 # the Sojourner's own move leaves it, and the GameMaster sees
@@ -1776,6 +1780,13 @@ class OrchestratorService:
                     _adj_sheet = _stepped_sheet
 
                 def _adjudicate() -> AdjudicationPassResult:
+                    if _fall_alone:
+                        # #231 M2: the fall happened before anything this
+                        # Turn does and asks first (its die, a reroll, a
+                        # Reaction), so, as a route choice, nothing else
+                        # resolves this Turn and no model is asked; the
+                        # Sojourner acts on the sheet its answer leaves.
+                        return AdjudicationPassResult(proposals=(), writer_views=())
                     if _held is not None:
                         return _adj_svc.settle_correction(
                             ctx,
@@ -2205,7 +2216,47 @@ class OrchestratorService:
                             planner_result=planner_result,
                         )
                     adj_result = fell
-                    if _flight_lost and _shared_landing_held(
+                    if _fall_alone and adj_result.sequence is not None:
+                        # #231 M2: the fall came before the Sojourner could act,
+                        # so what they stated is not taken: they are told so,
+                        # and its resume narrates the fall alone.
+                        from dataclasses import replace as _replace_deferred
+
+                        ctx.pass_forward_ledger.add(
+                            "rpg_action_deferred", _DEFERRED_NOTE
+                        )
+                        adj_result = adj_result.model_copy(
+                            update={
+                                "sequence": _replace_deferred(
+                                    adj_result.sequence, deferred=True
+                                ),
+                                "writer_views": (
+                                    _DEFERRED_VIEW,
+                                    *adj_result.writer_views,
+                                ),
+                            }
+                        )
+                    # #231 M2: a turn end after the record that grounded the
+                    # flier is judged on the landed map where supported.
+                    _before_ends = (
+                        _fall_before_ends(
+                            self._spatial, _scene, movement, sheet, adj_result
+                        )
+                        if _flight_lost and _fall_after_records
+                        else None
+                    )
+                    if isinstance(_before_ends, str):
+                        return self._pipeline_error(
+                            intent_result,
+                            latency,
+                            turn_start,
+                            f"movement resolution failed: {_before_ends}",
+                            input_safety_result=input_safety,
+                            planner_result=planner_result,
+                        )
+                    if _before_ends is not None:
+                        adj_result = _before_ends
+                    elif _flight_lost and _shared_landing_held(
                         _scene, movement, sheet, adj_result
                     ):
                         return self._pipeline_error(
@@ -5005,7 +5056,15 @@ class OrchestratorService:
         # Sojourner prose, and no mechanical fact (those are the views above).
         ctx.pass_forward_ledger.add(
             "rpg_resume_continuation",
-            _PAUSE_FRAME if delivery.checkpointed else _CONTINUATION_FRAME,
+            (
+                _PAUSE_FRAME
+                if delivery.checkpointed
+                else (
+                    _DEFERRED_FRAME
+                    if getattr(delivery, "deferred", False)
+                    else _CONTINUATION_FRAME
+                )
+            ),
         )
 
         writer_turn_id = uuid4()
@@ -5284,6 +5343,16 @@ class OrchestratorService:
         from afterworlds.pipeline.rpg import shared_space, withdraw
 
         records = adj_result.proposals
+        judged_on = getattr(delivery, "judged_on", None)
+        if judged_on is not None:
+            # A replay judged a turn end on this map revision, in operation
+            # order (ADR-015b 15b-50 note): a map moved since refuses. Nothing
+            # re-judges it, so the refusal holds until the map is restored.
+            now = None if self._spatial is None else self._spatial.prepare(story_id, "")
+            if now is None or now.revision.revision != judged_on:
+                raise AdjudicationPassError(
+                    "the map changed after this Turn's turn ends were judged on it"
+                )
         if self._spatial is None or not any(
             shared_space.ends_turn(r) and not shared_space.judged(r) for r in records
         ):
@@ -5586,6 +5655,21 @@ class OrchestratorService:
         )
         if fell is None and delivery.landing:
             return "the fall on the sequence's ledger no longer comes"
+        if fell is not None and not isinstance(fell, str):
+            # #231 M2 (15b-50 note): the ends this delivery resolved after the
+            # grounding were judged with the flier aloft (``_shared_ends``):
+            # judged again on its landing, before its die is on the ledger.
+            landed = self._delivery_landed_ends(
+                scene,
+                movement,
+                fell.landing if isinstance(fell, _FallAsks) else fell[2],
+                delivery.prepared.sheet,
+                adj_result,
+                None if isinstance(fell, _FallAsks) else fell[0],
+            )
+            if isinstance(landed, str):
+                return landed
+            adj_result = landed
         if isinstance(fell, _FallAsks):
             return self._hold_fall(delivery, adj_result, legs, scene, fell)
         if fell is None or isinstance(fell, str):
@@ -5620,6 +5704,68 @@ class OrchestratorService:
             ),
             (*legs[:-1], (scene, lost)),
         )
+
+    def _delivery_landed_ends(
+        self,
+        scene: SceneTurn,
+        movement: MoveOutcome | None,
+        lost: MoveOutcome,
+        sheet: TurnCharacter,
+        adj_result: AdjudicationPassResult,
+        fall: Any,
+    ) -> AdjudicationPassResult | str:
+        """#231 M2: :func:`_landed_ends` for a resumed delivery's fall
+        (*fall* ``None``: it asks, so its outcome waits). The map is the one
+        the delivery stands on, the rest walked included; a delivery that
+        moved another token has none this can rebuild (fail closed where an
+        end follows the grounding). A changed end is replaced in place (the
+        fall keeps its place on the sequence's ledger); one whose outcome
+        waits on the fall refuses. Before anything is written."""
+        from afterworlds.pipeline.rpg import shared_space
+
+        assert self._spatial is not None  # noqa: S101 — caller checks
+        mover = scene.mover
+        if mover is None:
+            return adj_result
+        base = (
+            scene.truth
+            if movement is None
+            else self._spatial.scene_after(scene, movement).truth
+        )
+        records = list(adj_result.proposals)
+        shared = (
+            None
+            if any(shared_space.moves_a_token(r) for r in records)
+            else shared_space.Scene(base, {}, {}, {})
+        )
+        flier = mover.profile.token_id
+        judged = _landed_ends(
+            shared,
+            flier,
+            self._spatial.scene_after(scene, lost).truth.token(flier),
+            sheet,
+            adj_result,
+            records,
+            fall,
+            map_id=scene.record.map_id,
+        )
+        if judged is None:
+            return adj_result
+        if isinstance(judged, str):
+            return judged
+        _, changed = judged
+        if fall is None:
+            # Its outcome waits (whether the flier lives): a changed Prone
+            # refuses; a status only (``exempt``, not ``alone``) is left.
+            if any(
+                len(s.sheet_effects) != len(records[j].sheet_effects)
+                for j, s in changed.items()
+            ):
+                return _shared_landing_refused()
+            return adj_result
+        for j, s in changed.items():
+            records[j] = s
+        return adj_result.model_copy(update={"proposals": tuple(records)})
 
     def _fall_scan(
         self, story_id: UUID, scene: SceneTurn, adj_result: AdjudicationPassResult
@@ -8540,6 +8686,40 @@ _CONTINUATION_FRAME = (
 )
 
 
+#: #231 M2: what the Sojourner and the Writer are told on the Turn whose
+#: fall came before the Sojourner could act (ADR-015b 15b-50 note).
+_DEFERRED_VIEW = WriterAdjudicationView(
+    check_label="Your action waits",
+    visibility=RollVisibility.SHOWN,
+    player_facing_summary=(
+        "You are falling before you can act: what you said you would do has "
+        "not happened. Resolve the fall first; your turn and its action are "
+        "still yours to take after it."
+    ),
+)
+
+#: The Writer's code-owned instruction on that Turn itself.
+_DEFERRED_NOTE = (
+    "[Action Deferred]\n"
+    "The Sojourner is falling before they can act. The action they stated "
+    "this turn was not taken: do not narrate it, or any result of it, as "
+    "done. Narrate the fall beginning and ask for the pending roll; tell them "
+    "they may act once the fall is resolved, their turn and its action still "
+    "theirs."
+)
+
+#: The frame of that fall's resume: the fall alone, the action not taken.
+_DEFERRED_FRAME = (
+    "[Action Resolution]\n"
+    "This turn narrates only the fall that came before the Sojourner could "
+    "act, from the resolved facts in the rpg_adjudication block. The action "
+    "the Sojourner stated above was not taken: do not narrate it, or any "
+    "result of it, as done. End by telling them they may now act, their turn "
+    "and its action still theirs. No new input arrived from the Sojourner; "
+    "add no mechanic of your own."
+)
+
+
 #: Issue #211 M2b3: the frame of a resumed move's later pause, delivered
 #: before the Sojourner answers it (ADR-015b 15b-50).
 _PAUSE_FRAME = (
@@ -9117,17 +9297,19 @@ def _fall_first(
     gm_cheating: bool,
     player_rolls: bool,
     backend: DiceService,
-) -> tuple[MoveOutcome, AdjudicationPassResult | None] | str | None:
+) -> tuple[MoveOutcome, AdjudicationPassResult | None, bool] | str | None:
     """#231 M2 R7: the Sojourner, aloft at the Turn's start on a flight
     already lost (its cause predates the Turn), falls first, straight down,
     its die on *dice* (the fall's guards, :func:`_fall_guarded`). The landed
     move (its ``fall`` cleared) and the fall's record and view, judged on
     the sheet as read, for the Turn to put before its operations. A fall
-    whose damage would ask the Sojourner (a reroll, Slow Fall, Relentless
-    Rage, or the Sojourner's own die in a player-rolled story, left undrawn)
-    comes back as the move with its fall, so the Turn records it as before
-    (:func:`_with_fall`, whose Hit Point pairing then holds). ``None`` when
-    it stays up; a refusal as :meth:`aloft_fall`'s."""
+    whose damage asks the Sojourner (a reroll, Slow Fall, Relentless Rage,
+    or the Sojourner's own die in a player-rolled story, left undrawn) comes
+    back as the move with its fall and ``True``: it is the Turn's only
+    operation (its question comes first; nothing after it resolves on Hit
+    Points it hasn't set yet). One whose Slow Fall Reaction is taken comes
+    back with its fall and ``False``, recorded by the Turn's own path.
+    ``None`` when it stays up; a refusal as :meth:`aloft_fall`'s."""
     from dataclasses import replace
 
     lost = spatial.aloft_fall(
@@ -9158,8 +9340,8 @@ def _fall_first(
     if fell.sequence is not None or any(r.reactions_taken for r in fell.proposals):
         # Asked, or a Reaction taken (Slow Fall): the pass reads coordination
         # as stored, so the Turn's own path records it, once, as before.
-        return lost, None
-    return replace(lost, fall=None), fell
+        return lost, None, fell.sequence is not None
+    return replace(lost, fall=None), fell, False
 
 
 def _landed_fall(
@@ -9399,11 +9581,7 @@ def _shared_landing_held(
         and r.turn_edge.subject.kind == "character"
         and r.turn_edge.subject.subject_id == sheet.subject_id
     ]
-    caused_before_end = bool(ends) and any(
-        e.subject_kind in (None, "character") and e.subject_id in (None, sheet.sheet_id)
-        for r in records[: ends[-1]]
-        for e in r.sheet_effects
-    )
+    caused_before_end = bool(ends) and _grounded_before(sheet, records, ends[-1])
     if typed and (judged or not caused_before_end):
         return False
     after = with_effects(sheet, _own_effects(sheet, adj_result))
@@ -9411,6 +9589,272 @@ def _shared_landing_held(
         c.condition.value == "prone" for c in after.stored.state.conditions or ()
     )
     return shared_landing_owed(scene, outcome, after, prone)
+
+
+def _mine(sheet: TurnCharacter, record: Any) -> list[SheetEffect]:
+    return [
+        e
+        for e in record.sheet_effects
+        if e.subject_kind in (None, "character")
+        and e.subject_id in (None, sheet.sheet_id)
+    ]
+
+
+def _grounding_at(sheet: TurnCharacter, records: Sequence[Any]) -> int | None:
+    """#231 M2: the first record whose effects leave the flier held up no
+    longer (:func:`.spatial_turn.grounds`), or ``None`` where none is seen
+    to (the rules can't be read, or it was down before the Turn)."""
+    from afterworlds.pipeline.rpg.spatial_turn import grounds
+    from afterworlds.services.dnd5e_state.turn import with_effects
+
+    now = sheet
+    for at, record in enumerate(() if grounds(sheet) else records):
+        changed = _mine(sheet, record)
+        if not changed:
+            continue
+        now = with_effects(now, changed)
+        if grounds(now):
+            return at
+    return None
+
+
+def _grounded_before(sheet: TurnCharacter, records: Sequence[Any], end: int) -> bool:
+    """#231 M2: whether the flier came down before the record at *end* (its
+    own turn end): the record that grounded it (:func:`_grounding_at`) comes
+    before *end*. A record before *end* that changed it without grounding it
+    (a Second Wind it hovered on after) doesn't count. Where no record is
+    seen to ground it, any record before *end* that changed it counts, fail
+    closed."""
+    at = _grounding_at(sheet, records)
+    if at is not None:
+        return at < end
+    return any(_mine(sheet, r) for r in records[:end])
+
+
+def _fall_before_ends(
+    spatial: SpatialTurnService,
+    scene: Any,
+    outcome: MoveOutcome,
+    sheet: TurnCharacter,
+    adj_result: AdjudicationPassResult,
+) -> AdjudicationPassResult | str | None:
+    """#231 M2 (ADR-015b 15b-50 note): a flight-loss fall that follows the
+    Turn's records (R7), while turn ends (any subject's: the flier's, a
+    creature's, a companion's) came after the record that grounded the flier.
+    The fall happened at that record, so each such end is judged again on the
+    map as it really stood then: the first run's map at that end
+    (``shared_space.Scene.truth_at``, the Turn's landed moves included) with
+    the flier on its landing, on the state the records before it and the
+    fall leave.
+
+    An end whose judgement is unchanged is kept as it is. Where any changed,
+    the fall is put right after the grounding record and the changed ends
+    replaced. That change is withheld (the refusal string, read as any move
+    held on what the party can't see, 15b-55) where it can't be made
+    correctly: a Prone it adds or removes that a later non-edge record
+    resolved without; an effect on the flier between the grounding and the
+    fall (its order with the fall is unknown); the judgement itself refusing
+    on the landed map. So is any Turn where a move landed after the grounding
+    moved the flier or passed through its landing (planned on the map with
+    the flier aloft). ``None``: nothing to judge again (no grounding, no
+    judged end after it, no map scene, a paused Turn); the landing is then
+    left to :func:`_shared_landing_held`. Changes nothing itself."""
+    from afterworlds.pipeline.rpg import falls
+
+    proposals = adj_result.proposals
+    mover = getattr(scene, "mover", None)
+    asks = adj_result.sequence is not None  # the fall's own die or choice waits
+    if asks and getattr(adj_result.sequence, "fall", None) is None:
+        return None  # a Turn paused for another question: no fall resolved here
+    if not asks and (not proposals or not falls.is_fall(proposals[-1])):
+        return None
+    if mover is None:
+        return None
+    records = list(proposals if asks else proposals[:-1])
+    fall = None if asks else proposals[-1]
+    landing = spatial.scene_after(scene, outcome).truth.token(mover.profile.token_id)
+    judged = _landed_ends(
+        adj_result.shared_scene,
+        mover.profile.token_id,
+        landing,
+        sheet,
+        adj_result,
+        records,
+        fall,
+        map_id=getattr(getattr(scene, "record", None), "map_id", None),
+    )
+    if judged is None or isinstance(judged, str):
+        return judged
+    grounded, changed = judged
+    if not changed:
+        return None
+    prone_changed = any(
+        len(s.sheet_effects) != len(records[j].sheet_effects)
+        for j, s in changed.items()
+    )
+    interposed = _interposed(sheet, records, grounded)
+    if asks and not prone_changed:
+        # Whether the flier lives waits on its die; no Prone turns on it
+        # either way (``exempt`` alive, ``alone`` as a body): left as judged.
+        return None
+    if asks or (prone_changed and interposed):
+        # The fall's outcome (its die waits, so whether the flier lives), or
+        # its order with an effect on the flier between, isn't known.
+        return _shared_landing_refused()
+    for j, s in changed.items():
+        records[j] = s
+    views = adj_result.writer_views
+    if len(views) != len(proposals) or interposed:
+        # Only what the records say changed, in place: the fall stays where it
+        # resolved (after an effect on the flier it can't be ordered with).
+        return adj_result.model_copy(update={"proposals": (*records, fall)})
+    at = grounded + 1
+    fall_at = len(records)
+    return adj_result.model_copy(
+        update={
+            "proposals": (*records[:at], fall, *records[at:]),
+            "writer_views": (*views[:at], views[fall_at], *views[at:fall_at]),
+        }
+    )
+
+
+def _interposed(sheet: TurnCharacter, records: Sequence[Any], grounded: int) -> bool:
+    """An operation's effect on the flier after the grounding (not a turn
+    edge's: those read no Hit Points), resolved on it before its fall, in an
+    order the fall can't be put back into."""
+    return any(r.turn_edge is None and _mine(sheet, r) for r in records[grounded + 1 :])
+
+
+def _landed_ends(
+    shared: Any,
+    flier: str,
+    landing: Any,
+    sheet: TurnCharacter,
+    adj_result: AdjudicationPassResult,
+    records: Sequence[Any],
+    fall: Any,
+    *,
+    map_id: Any,
+) -> tuple[int, dict[int, Any]] | str | None:
+    """#231 M2 (15b-50 note): each judged turn end in *records* (the fall
+    not among them) after the record that grounded the flier, judged again on
+    *shared*'s map at that end with the flier's token on *landing*, on the
+    state the records before it and *fall* (``None``: not resolved yet) leave.
+    ``(grounding index, changed ends by index)``; the refusal string where an
+    end can't be judged correctly (see :func:`_fall_before_ends`); ``None``
+    where no judged end follows the grounding. Where no record is seen to
+    ground the flier, the first that changed it counts and any change
+    refuses (fail closed, as :func:`_grounded_before`)."""
+    from afterworlds.mapper import heights
+    from afterworlds.pipeline.rpg import shared_space
+    from afterworlds.pipeline.rpg.capability import AdjudicationRefusal
+    from afterworlds.services.dnd5e_state.turn import TurnCreature, advanced
+
+    found = _grounding_at(sheet, records)
+    certain = found is not None
+    grounded = (
+        found
+        if found is not None
+        else next((i for i, r in enumerate(records) if _mine(sheet, r)), -1)
+    )
+    ends = [
+        j
+        for j in range(grounded + 1, len(records))
+        if shared_space.ends_turn(records[j]) and shared_space.judged(records[j])
+    ]
+    if not ends:
+        return None
+    if shared is None or landing is None:
+        # Judged on a map this can't rebuild, or a flier with no token left.
+        logger.warning("a turn end after a flier's grounding has no landed map")
+        return _shared_landing_refused()
+    for i, plan in shared.landed(records):
+        if i <= grounded:
+            continue
+        # A move after the grounding was planned with the flier aloft.
+        if plan.token_id == flier or any(
+            flier
+            in {
+                t.token_id
+                for t in heights.sharing_space(
+                    _on_landing(plan.after.truth, flier, landing),
+                    _at(plan.after.truth, plan.token_id, square),
+                )
+            }
+            # Its own first square is where it started, not a square entered.
+            for square in plan.outcome.travelled[1:]
+        ):
+            return _shared_landing_refused()
+    subjects = {
+        (
+            "creature" if isinstance(s, TurnCreature) else "character",
+            str(s.subject_id),
+        ): s
+        for s in adj_result.subjects
+    }
+    stored = adj_result.coordination
+    known = {
+        **shared_space.remembered(
+            [
+                *(() if stored is None else stored.document.sizes),
+                *(s for r in records for s in r.bystander_sizes),
+            ],
+            map_id,
+            shared.base,
+        ),
+        **shared.known,
+    }
+    work = list(records)
+    changed: dict[int, Any] = {}
+    for j in ends:
+        now, around = advanced(
+            sheet,
+            subjects,
+            tuple(
+                e
+                for r in (
+                    *work[: grounded + 1],
+                    *(() if fall is None else (fall,)),
+                    *work[grounded + 1 : j],
+                )
+                for e in r.sheet_effects
+            ),
+        )
+        actual = _on_landing(shared.truth_at(j, records), flier, landing)
+        try:
+            settled = shared_space.settle(
+                shared_space.unjudged(records[j]), actual, now, around, known=known
+            )
+        except AdjudicationRefusal as exc:
+            logger.warning("a turn end after a flier's grounding was held: %s", exc)
+            return _shared_landing_refused()
+        before = json.loads(records[j].modifiers_json)[shared_space.COMPONENT]
+        if json.loads(settled.modifiers_json)[shared_space.COMPONENT] == before:
+            continue  # the landing changes nothing at this end
+        if not certain or (
+            len(settled.sheet_effects) != len(records[j].sheet_effects)
+            and any(r.turn_edge is None for r in records[j + 1 :])
+        ):
+            # Where it fell isn't known, or a later record read the old Prone.
+            return _shared_landing_refused()
+        work[j] = changed[j] = settled
+    return grounded, changed
+
+
+def _on_landing(truth: Any, flier: str, landing: Any) -> Any:
+    """*truth* with the flier's token where its fall landed it."""
+    return truth.model_copy(
+        update={
+            "tokens": tuple(landing if t.token_id == flier else t for t in truth.tokens)
+        }
+    )
+
+
+def _at(truth: Any, token_id: str, square: Any) -> Any:
+    """*token_id*'s token on *truth*, standing on *square*."""
+    token = truth.token(token_id)
+    assert token is not None  # noqa: S101 - the plan's own mover
+    return token.model_copy(update={"square": square})
 
 
 def _serialize_adj_views(

@@ -46,38 +46,48 @@ ROOT = Path(__file__).resolve().parents[1]
 #: (shards 1, 6-8, 10, 11) or, for the rest, progress-line gaps. Only the eight
 #: largest drifts were refreshed; with them, that run's own figures predict its
 #: longest shard at about 4,190 s instead of shard 11's 6,138 s.
+#:
+#: "r269" entries are outcome sums from #269's run 53213253004 (PR head b9ccdea4,
+#: merged as 04bbc8d5; shards 2,359-5,311 s against about 3,800 predicted): the
+#: drifts of 240 s and 20% or
+#: more, and unlisted files of 100 s or more. A shard's first g1_store user there
+#: is credited its first node at its module's median, not the build that node
+#: paid (403-921 s, median 581, across that run, 52085932698 and 53051677754).
+#: A replacement-chain figure there that ran after another chain user's prefix
+#: is kept only if it rose (test_monsters_proposal's 1,032 and
+#: test_committed_accepted_authority's 1,128 did not).
 WEIGHTS: dict[str, float] = {
     # Its development check (8,429 s in #258's job 156430154614, re-running every linked
     # proof) now runs in the gate job over the shards' outcomes; the rest of
     # the module, estimated from that run's --durations (the nested-collection
     # test alone took 73 s).
     "tests/pipeline/rpg/test_srd_inventory.py": 200,
-    "tests/ingestion/mechanical/test_accepted_release_publication.py": 2098,  # r51
+    "tests/ingestion/mechanical/test_accepted_release_publication.py": 3823,  # r269
     # Run 51918506348 (#264): the module took 5,388 s; its nine framing-to-
     # final-ten recording tests (3,784 s) moved to the two modules below.
-    "tests/ingestion/mechanical/test_animals_proposal.py": 2085,  # r268
+    "tests/ingestion/mechanical/test_animals_proposal.py": 1539,  # r269
     # #265 first CI (run 52038963945, db242efc): the nine recording tests
     # took 5,157 s of calls plus 136 s first setup in one shard (90m12), so
     # they are split 5+4.
     # Measured: setup 136 + framing..equipment class eligibility 3,115.
     # r268: 1,860 (progress-line gaps).
-    "tests/ingestion/mechanical/test_recording_chain_after_animals.py": 1860,
+    "tests/ingestion/mechanical/test_recording_chain_after_animals.py": 2840,  # r269
     # Measured 2,041 for its four calls, plus 136 setup and the chain prefix it
     # now rebuilds cold: at most 747 s in run 51918506348, scaled by this run's
     # 1.36x slower calls to 1,018. r268: 1,440 (outcomes).
-    "tests/ingestion/mechanical/test_recording_chain_reference_routes.py": 1440,
-    "tests/ingestion/mechanical/test_equipment_spell_references_candidate.py": 1850,
+    "tests/ingestion/mechanical/test_recording_chain_reference_routes.py": 1877,  # r269
+    "tests/ingestion/mechanical/test_equipment_spell_references_candidate.py": 2564,  # r269  # noqa: E501
     "tests/ingestion/mechanical/test_magic_items_proposal.py": 2708,  # r51
-    "tests/ingestion/mechanical/test_classes_proposal.py": 854,  # r51
+    "tests/ingestion/mechanical/test_classes_proposal.py": 1136,  # r269
     "tests/ingestion/mechanical/test_monsters_proposal.py": 1511,  # r51
     # r268: one call took 1,331 s (751 in r51); it grows with each committed
     # release, so re-measure after C30.
     "tests/ingestion/mechanical/test_committed_accepted_authority.py": 1491,
-    "tests/ingestion/mechanical/test_rage_on_published_release.py": 1013,  # j159
+    "tests/ingestion/mechanical/test_rage_on_published_release.py": 695,  # r269
     "tests/ingestion/mechanical/test_spell_descriptions_proposal.py": 816,  # j159
     "tests/ingestion/mechanical/test_crd22_rpg_export_on_published_release.py": 745,  # r268  # noqa: E501
-    "tests/ingestion/mechanical/test_remote_rpg_on_published_release.py": 991,  # r51
-    "tests/ingestion/mechanical/test_final_ten_references_candidate.py": 664,  # r51
+    "tests/ingestion/mechanical/test_remote_rpg_on_published_release.py": 1235,  # r269
+    "tests/ingestion/mechanical/test_final_ten_references_candidate.py": 1079,  # r269
     "tests/pipeline/rpg/test_certification.py": 966,  # j159
     "tests/ingestion/mechanical/test_bounded_d20_on_published_release.py": 387,  # r268
     "tests/ingestion/mechanical/test_rpg_actions_on_published_release.py": 661,
@@ -180,9 +190,9 @@ WEIGHTS: dict[str, float] = {
     "tests/ingestion/test_ingestion.py": 32,
     "tests/pipeline/orchestrator/test_relentless_fall_turn.py": 32,
     "tests/persistence/test_alembic.py": 31,
-    "tests/test_installed_remote_runtime.py": 670,  # r51
+    "tests/test_installed_remote_runtime.py": 1154,  # r269
     "tests/ingestion/mechanical/test_m1_playtest_on_published_release.py": 354,  # r51
-    "tests/ingestion/mechanical/test_armor_speed_on_published_release.py": 914,  # r268
+    "tests/ingestion/mechanical/test_armor_speed_on_published_release.py": 388,  # r269
     # Provisional, not CI-observed: local Windows runs of new modules, each
     # building the published-release store (g1_store) itself, as then.
     # Cold local runs, each module alone: 2 tests in 492 s, 4 tests in 476 s.
@@ -205,11 +215,20 @@ WEIGHTS: dict[str, float] = {
     "tests/ingestion/mechanical/test_pending_roll_old_snapshot.py": 391,  # r51
     "tests/ingestion/corpus/test_source_completeness.py": 158,  # r51 >=
     "tests/ingestion/mechanical/test_accept_across_schema_succession.py": 115,
-    # Provisional, not yet in tests/: the created-profile module moving in from
-    # review-15d-m1/m1-integrated-profiles (15 delivered app-turn nodes). One
-    # store build (STORE_SECONDS) plus about 20 s a node, by analogy with the
-    # other app-turn modules.
-    "tests/ingestion/mechanical/test_created_profiles_on_published_release.py": 680,
+    # The created-profile app turns (680 provisional until r269).
+    "tests/ingestion/mechanical/test_created_profiles_on_published_release.py": 410,  # r269  # noqa: E501
+    # The M2 owner route: 79 s of its own after another module built the store.
+    "tests/ingestion/mechanical/test_m2_owner_play.py": 457,  # r269
+    # Provisional, not CI-observed: the alternate M2 route, the owner route's
+    # own 79 s plus the 41 s its local run took beyond the owner's (281, 240).
+    "tests/ingestion/mechanical/test_m2_alt_play.py": 498,
+    "tests/pipeline/rpg/test_item_creature_binding.py": 277,  # r269
+    "tests/ingestion/corpus/test_persistence_quarantine.py": 136,  # r269
+    "tests/ingestion/mechanical/test_actions_pilot_acceptance.py": 126,  # r269
+    "tests/pipeline/rpg/test_hidden_acquisition_preferences.py": 124,  # r269
+    "tests/ingestion/corpus/test_vector_publication.py": 124,  # r269
+    "tests/ingestion/corpus/test_vector_identity.py": 111,  # r269
+    "tests/pipeline/rpg/test_inspiration_award.py": 107,  # r269
 }
 
 #: Files that run before the rest of their shard. The installed-artifact

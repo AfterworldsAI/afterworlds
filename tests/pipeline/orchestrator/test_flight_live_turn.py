@@ -13,6 +13,7 @@ damage on the same delivered Turn.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections.abc import Iterator
 from typing import Any
@@ -216,12 +217,14 @@ def _live(
     second: tuple[str, str, str] | None = None,
     unseen_at: str | None = None,
     player: bool = False,
+    also: tuple[Token, ...] = (),
     **update: Any,
 ) -> _Live:
     """*on_map*: the wolf stands at G8 (reacting as a map creature does), in
     an encounter where the hero's turn has begun; else it is off the map.
     *second*: another foe on the map, as ``(template, entry, square)``;
-    *unseen_at*: a hidden creature's square; *player*: player-rolls mode."""
+    *unseen_at*: a hidden creature's square; *player*: player-rolls mode;
+    *also*: more tokens on the map (a story-placed bystander)."""
     index = selected_index()
     hero = srd_character(_dragonborn(index, **update), index=index)
     monkeypatch.setattr(spatial, "srd_character", lambda: hero)
@@ -255,6 +258,7 @@ def _live(
             hidden=True,
         )
         snapshot = snapshot.model_copy(update={"tokens": (*snapshot.tokens, hidden)})
+    snapshot = snapshot.model_copy(update={"tokens": (*snapshot.tokens, *also)})
     rig = spatial._make_rig(
         session_factory,
         snapshot,
@@ -1118,9 +1122,8 @@ def _ended(world: _Live) -> Any:
     (``play.combat › ending_in_occupied_space``), from its audit row."""
     from afterworlds.pipeline.rpg import shared_space
 
-    rows = [
-        json.loads(r.modifiers_json).get(shared_space.COMPONENT) for r in _audits(world)
-    ]
+    loaded = (json.loads(r.modifiers_json) for r in _audits(world))
+    rows = [m.get(shared_space.COMPONENT) for m in loaded if isinstance(m, dict)]
     judged = [j for j in rows if j is not None]
     assert judged, "no end was judged"
     return judged[-1]
@@ -1297,14 +1300,46 @@ def test_a_fall_and_a_creatures_move_on_a_map_moved_since_are_refused(
     assert int(world.state().hit_points.current) == 44
 
 
-def test_a_fall_before_the_fliers_own_end_in_one_turn_is_held(
+def test_a_fall_before_the_fliers_own_end_in_one_turn_lands_before_that_end(
+    live: Any, faces: list[int]  # noqa: F811
+) -> None:
+    """README residual 3, in ordinary play: on the Lich's turn, a Turn
+    narrating the round on, its touch and then the flier's own next end.
+    The fall happened at the touch, so it is told and applied right after
+    it, before both ends, and each end is judged on the landed map: the
+    Lich's (Medium in the Medium flier's space) and the flier's own are
+    Prone. Only turn edges came between, so nothing read the aloft state."""
+    world = _over_the_foe(live, "monsters.lich.lich")
+    _delivered(
+        world.turn(
+            "I hover.", _edge("end_turn", world.me), _edge("begin_turn", world.foe)
+        )
+    )
+    _delivered(
+        world.turn(
+            "I hover through the round.",
+            _bite(world, entry="Paralyzing Touch"),
+            _edge("end_turn", world.foe),
+            _edge("begin_turn", world.me),
+            _edge("end_turn", world.me),
+        )
+    )
+    told = _told(world)
+    assert told.index("Paralyzing Touch") < told.index("Falling 5 ft"), told
+    assert told.index("Falling 5 ft") == told.index("Paralyzing Touch") + 1, told
+    assert world.where() == ("G8", 0)
+    assert "prone" in _conditions(world) and "paralyzed" in _conditions(world)
+    assert _ended(world)["status"] == "owed"
+
+
+def test_a_fall_before_the_fliers_own_end_after_another_operation_is_held(
     live: Any, faces: list[int], caplog: pytest.LogCaptureFixture  # noqa: F811
 ) -> None:
-    """The one order still held: on the Lich's turn, a Turn narrating the
-    round on, its touch and then the flier's own next end. The fall lands
-    after the records, so that end would be judged without the landing in
-    the Lich's space: the Turn is held with the generic movement refusal (the
-    reason is logged), and nothing is kept."""
+    """The order still held: a record that isn't a turn edge (the Lich's
+    step after its touch) came between the grounding touch and the flier's
+    own end, resolved on the map as the flier was aloft. The Turn is held
+    with the generic movement refusal (the reason is logged), and nothing is
+    kept."""
     world = _over_the_foe(live, "monsters.lich.lich")
     _delivered(
         world.turn(
@@ -1315,6 +1350,7 @@ def test_a_fall_before_the_fliers_own_end_in_one_turn_is_held(
     result = world.turn(
         "I hover through the round.",
         _bite(world, entry="Paralyzing Touch"),
+        _lich_moves(world, "F8"),
         _edge("end_turn", world.foe),
         _edge("begin_turn", world.me),
         _edge("end_turn", world.me),
@@ -1325,6 +1361,62 @@ def test_a_fall_before_the_fliers_own_end_in_one_turn_is_held(
     assert int(world.state().hit_points.current) == 44
     assert len(world.rig.revisions()) == revisions
     assert SHARED_LANDING in caplog.text
+
+
+def test_a_second_wind_before_the_end_and_a_touch_after_it_lands_later(
+    live: Any, faces: list[int]  # noqa: F811
+) -> None:
+    """README limitation 3, narrowed to the record that grounds the flier.
+    On one Turn the hovering flier takes Second Wind (it changes the flier
+    but doesn't ground it), ends its turn, and the Lich's touch then
+    Paralyzes it. Its 5-ft fall lands after its end, so the landing in the
+    Lich's space is left to its next own end, as any knock-down after the
+    end is: delivered, Second Wind healed, not Prone on landing; Prone at
+    that next end, which is judged on the landed map."""
+    world = live(
+        on_map=True,
+        foe="monsters.lich.lich",
+        hit_points=HitPoints(current=30, maximum=44, temporary=0),
+    )
+    _delivered(world.turn("I spread my spectral wings.", _start_flight()))
+    _delivered(world.turn("I fly up over it.", drawn=OVER_FOE))
+    assert world.where() == ("G8", 5)
+    _delivered(
+        world.turn(
+            "I hover.", _edge("end_turn", world.me), _edge("begin_turn", world.foe)
+        )
+    )
+    _delivered(
+        world.turn(
+            "It waits.", _edge("end_turn", world.foe), _edge("begin_turn", world.me)
+        )
+    )
+    faces[:] = [4, 18]  # Second Wind's 1d10, then the touch hits
+    _delivered(
+        world.turn(
+            "I catch my breath and hover.",
+            {
+                "check_label": "Second Wind",
+                "subsystem_tag": "healing",
+                "visibility": "shown",
+                "operation": "second_wind",
+                "tactical_move": False,
+            },
+            _edge("end_turn", world.me),
+            _edge("begin_turn", world.foe),
+            _bite(world, entry="Paralyzing Touch"),
+            _edge("end_turn", world.foe),
+        )
+    )
+    _fell_after_the_bite(world, 5, "Paralyzing Touch")
+    assert world.where() == ("G8", 0)
+    assert _conditions(world) == ["paralyzed"]  # not Prone on landing
+    told = _told(world)
+    assert told.index("Second Wind") < told.index("Paralyzing Touch"), told
+    assert 30 < int(world.state().hit_points.current) + 14 <= 30 + 15
+    _delivered(_my_turn(world))
+    assert "prone" in _conditions(world)
+    assert _ended(world)["status"] == "owed"
 
 
 def _neutral(result: Any) -> None:
@@ -1491,37 +1583,68 @@ def test_a_flight_lost_before_the_turn_falls_first_and_its_hits_follow(
 def test_a_player_rolled_fall_from_a_flight_lost_before_the_turn_asks_first(
     live: Any, faces: list[int]  # noqa: F811
 ) -> None:
-    """Player-rolled, the predated fall's 1d6 is the Sojourner's, so it is
-    its own sequence, whose operation comes after the Turn's records: a Turn
-    whose Bite changes Hit Points is held (the fall's damage would be judged
-    on Hit Points the Bite set), keeping and drawing nothing. A Turn
-    changing no Hit Points delivers the landing and asks for the die; the
-    Sojourner's 3 lands once; the Bite is then ordinary play."""
+    """Player-rolled, the predated fall's 1d6 is the Sojourner's. The fall
+    happened before anything the Turn does, so it is that Turn's only
+    operation (README limitation 2, lifted): the Turn the wolf would bite is
+    delivered with the landing and the question alone. No model is asked, no
+    Bite resolves and no die is drawn. The Sojourner's 3 lands once (a second
+    resume refused, one audit row, a fresh reader agrees), and the Bite is
+    then ordinary play on the Hit Points the fall left. A failed narration of
+    the asking Turn keeps nothing."""
     world = live(hit_points=HitPoints(current=44, maximum=44, temporary=0), player=True)
     _aloft(world, 10)
     _lapse_flight(world)
     revisions = len(world.rig.revisions())
     before = list(_World.drawn)  # type: ignore[attr-defined]
-    held = _wolf_turn(world)
-    assert held.disposition is PipelineDisposition.PIPELINE_ERROR
-    # The pass's own typed refusal, before any die; the fall from flight is
-    # in the party's sight, so it is named (no hidden pit to keep).
-    assert "needs a later Turn" in str(held.pipeline_error_summary)
+    asked: list[int] = []
+    scripted = world.adjudication.adjudicate
+    world.adjudication.adjudicate = (  # type: ignore[method-assign]
+        lambda *a, **k: asked.append(1) or scripted(*a, **k)
+    )
+    writer = world.rig.orch._writer_service  # noqa: SLF001
+    writer.raise_exc = RuntimeError("writer down")
+    failed = _wolf_turn(world)
+    assert failed.disposition is PipelineDisposition.PIPELINE_ERROR
     assert world.where() == ("B5", 10) and not world.state().conditions
-    assert int(world.state().hit_points.current) == 44
     assert len(world.rig.revisions()) == revisions
-    assert _World.drawn == before  # type: ignore[attr-defined]
-    _delivered(world.turn("I get my bearings."))
+    assert world.sequences.current(world.rig.story_id) is None
+    writer.raise_exc = None
+    with world.rig.session_factory() as s:
+        turn_before = coordination.read(s, world.rig.story_id).document
+    _delivered(_wolf_turn(world))
+    assert not asked  # no model was asked, on either attempt
+    # The Sojourner is told first that what they stated hasn't happened.
+    assert _told(world) == ["Your action waits", "Falling 10 ft"], _told(world)
+    last = [c for n, c in world.rig.seen.writer if n == "rpg_adjudication"][-1]
+    assert "what you said you would do has not happened" in last
+    notes = [c for n, c in world.rig.seen.writer if n == "rpg_action_deferred"]
+    assert len(notes) == 1 and "was not taken: do not narrate it" in notes[0]
+    assert turn_before.active is not None  # the hero's turn, begun
     assert world.where() == ("B5", 0)
-    assert int(world.state().hit_points.current) == 44
+    assert int(world.state().hit_points.current) == 44  # no Bite, no fall yet
     assert _World.drawn == before  # type: ignore[attr-defined]  # the die is theirs
     ready = world.roll(3)
     _delivered(world.resume(ready.sequence_id))
+    frames = [c for n, c in world.rig.seen.writer if n == "rpg_resume_continuation"]
+    assert "was not taken: do not narrate it" in frames[-1], frames[-1]
+    # Nothing of the turn was spent: it is still the hero's, its uses unchanged.
+    with world.rig.session_factory() as s:
+        turn_after = coordination.read(s, world.rig.story_id).document
+    assert (turn_after.active, turn_after.uses) == (
+        turn_before.active,
+        turn_before.uses,
+    )
     state = world.state()
     assert int(state.hit_points.current) == 44 - 3
     assert "prone" in [c.condition.value for c in state.conditions or ()]
     assert _World.drawn == before  # type: ignore[attr-defined]
+    assert world.resume(ready.sequence_id).disposition is not (
+        PipelineDisposition.DELIVERED
+    )
     assert sum(r.check_label.startswith("Fall") for r in _audits(world)) == 1
+    reader = _Pass(world.rig.session_factory, selected_index())
+    reader.sheet_id = world.adjudication.sheet_id
+    assert reader.character().stored.state.hit_points == state.hit_points
     _delivered(_wolf_turn(world))
     assert int(world.state().hit_points.current) == 44 - 3 - 5
 
@@ -1567,6 +1690,140 @@ def test_draconic_flights_ten_minutes_end_on_a_hit_turn_and_the_fall_follows(
     assert sum(r.check_label.startswith("Fall") for r in _audits(world)) == 1
 
 
+def _paused_end_turn(world: _Live, gm: Any, drawn: DrawnRoute | None = PAST_LOW) -> Any:
+    """The Turn that flies *drawn*. The GameMaster (*gm*, answering the size
+    question too) takes every Opportunity Attack (the goblin's Scimitar at
+    F8, the Lich's touch at E10), then the hero's own turn ends. On PAST_LOW
+    that end comes after the pause at F8, so it resolves on resume."""
+
+    def adjudicate(ctx: Any, state: Any, sheet: Any, dice: Any, **kw: Any) -> Any:
+        gm.rolls[:] = [
+            *(
+                _bite(
+                    world,
+                    t.trigger_id,
+                    (
+                        "Scimitar"
+                        if t.reactor.subject_id == world.wolf
+                        else "Paralyzing Touch"
+                    ),
+                    by=t.reactor,
+                )
+                for t in kw.get("triggers") or ()
+            ),
+            _edge("end_turn", world.me),
+        ]
+        kw["provider"] = gm
+        return world.adjudication.service.adjudicate(ctx, state, sheet, dice, **kw)
+
+    world.adjudication.adjudicate = adjudicate  # type: ignore[method-assign]
+    return world.rig.turn("I dash past them.", drawn)
+
+
+def _plan_sizes(world: _Live) -> list[Any]:
+    """The sizes the paused sequence carries on its persisted proposals."""
+    from afterworlds.persistence.orm.rpg import ActionResolutionSequenceORM
+
+    with world.rig.session_factory() as s:
+        [row] = s.query(ActionResolutionSequenceORM).filter_by(
+            story_id=str(world.rig.story_id)
+        )
+        plan = json.loads(row.plan_json)
+    return [b for p in plan["proposals"] for b in p.get("bystander_sizes") or ()]
+
+
+@pytest.mark.parametrize("hidden", [False, True])
+@pytest.mark.parametrize(("size", "status"), [("medium", "owed"), ("tiny", "exempt")])
+def test_a_size_established_before_a_pause_is_used_on_resume(
+    live: Any,
+    faces: list[int],  # noqa: F811
+    caplog: pytest.LogCaptureFixture,
+    size: str,
+    status: str,
+    hidden: bool,
+) -> None:
+    """README limitations 3 and 5 in ordinary play (ADR-015b 15b-56). The
+    miller, a creature the story placed at E10 with no instance, seen by the
+    party or hidden from it, stands under the flier's route. The Scimitar's
+    hit at F8 pauses the move ("keep going?"). The hero's own end comes
+    after that pause, so it resolves on resume, which asks no GameMaster.
+    The flier may come down at E10, where the Lich waits, so the size is
+    asked once, privately, before any die. It is durable on the paused
+    sequence, and the Sojourner is never asked. Kept going, the Lich's touch
+    Paralyzes the flier at E10, and it falls 5 ft into the miller's space.
+    The resumed end is judged on that landing (no longer held) with the size
+    the pause carried (Medium: Prone; Tiny: not). The resume asks nothing
+    more and commits the size as the story's ``size`` event. Nothing the
+    party reads states the size or its basis; hidden, nothing names it."""
+    import logging
+
+    from tests.pipeline.rpg.test_m2_bystander_sizes import _GM, BASIS, TOKEN, _answer
+
+    caplog.set_level(logging.DEBUG)
+    miller = Token(
+        token_id=TOKEN,
+        glyph="b",
+        ref=f"story:{TOKEN}",
+        side="hostile" if hidden else "neutral",
+        label="The miller",
+        square=coords.parse("E10"),
+        hidden=hidden,
+    )
+    world = live(
+        on_map=True,
+        foe="monsters.goblins.goblin_warrior",
+        entry="Scimitar",
+        second=("monsters.lich.lich", "Paralyzing Touch", "D10"),
+        hit_points=HitPoints(current=44, maximum=44, temporary=0),
+        also=(miller,),
+    )
+    _delivered(world.turn("I spread my spectral wings.", _start_flight()))
+    gm = _GM([], [_answer(size)])
+    faces[:] = [18, 18]  # both attacks hit
+    _delivered(_paused_end_turn(world, gm))
+    assert world.where() == ("F8", 5)
+    assert len(gm.asked) == 1  # asked once, before the pause
+    [carried] = _plan_sizes(world)  # a fresh read of the stored sequence
+    assert (carried["token"], carried["size"]) == (TOKEN, size)
+    view = world.sequences.current(world.rig.story_id)
+    assert view is not None and view.pending_decision is not None
+    assert "size" not in view.pending_decision.prompt.lower()  # never the player's
+    seen = len(world.rig.seen.writer)
+    ready = world.answer("keep_going")
+    # A failed narration of the resume whose end lapses saves no size.
+    writer = world.rig.orch._writer_service  # noqa: SLF001
+    writer.raise_exc = RuntimeError("writer down")
+    failed = world.resume(ready.sequence_id)
+    assert failed.disposition is PipelineDisposition.PIPELINE_ERROR
+    with world.rig.session_factory() as s:
+        assert coordination.read(s, world.rig.story_id).document.sizes == ()
+    writer.raise_exc = None
+    _delivered(world.resume(ready.sequence_id))
+    with world.rig.session_factory() as s:
+        kept = coordination.read(s, world.rig.story_id).document.sizes
+    assert [(f.token, f.size.value) for f in kept] == [(TOKEN, size)]  # once
+    assert len(gm.asked) == 1  # the resume asked nothing
+    _fell_after_the_bite(world, 5, "Paralyzing Touch")
+    assert world.where() == ("E10", 0)
+    # The hit stopped the move, so the Turn's planned end lapsed: the
+    # Sojourner's turn goes on, and nothing is Prone yet.
+    assert _conditions(world) == ["paralyzed"]
+    _delivered(_paused_end_turn(world, gm, None))  # no move: the end alone
+    assert len(gm.asked) == 1  # the size established before the pause
+    assert ("prone" in _conditions(world)) is (status == "owed")
+    assert _ended(world)["status"] == status
+    if hidden:
+        for _name, content in world.rig.seen.writer[seen:]:
+            assert TOKEN not in content and "miller" not in content.lower()
+    with world.rig.session_factory() as s:
+        remembered = coordination.read(s, world.rig.story_id).document.sizes
+    assert [(f.token, f.size.value) for f in remembered] == [(TOKEN, size)]
+    # The miller is in the party's sight; its size and the basis are not.
+    for _name, content in world.rig.seen.writer:
+        assert BASIS not in content and "broad-shouldered" not in content
+    assert BASIS not in caplog.text
+
+
 def test_a_changed_flight_authority_refuses_the_hit_turn_aloft_and_keeps_nothing(
     live: Any, faces: list[int], monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:
@@ -1585,3 +1842,371 @@ def test_a_changed_flight_authority_refuses_the_hit_turn_aloft_and_keeps_nothing
     assert len(world.rig.revisions()) == revisions
     assert world.where() == ("B5", 5)
     assert not world.state().conditions
+
+
+def _flight_elapsed(world: _Live) -> dict[str, Any]:
+    standing = world.flight()
+    assert standing is not None
+    return {
+        "check_label": "Draconic Flight",
+        "subsystem_tag": "feature",
+        "visibility": "shown",
+        "operation": "species_trait",
+        "species_trait": "draconic_flight",
+        "species_trait_step": "elapsed",
+        "attestation": {"instance_id": standing.instance_id, "elapsed_seconds": 600},
+    }
+
+
+_SECOND_WIND = {
+    "check_label": "Second Wind",
+    "subsystem_tag": "healing",
+    "visibility": "shown",
+    "operation": "second_wind",
+    "tactical_move": False,
+}
+
+
+def _landed_in_the_wolfs_space(live: Any, player: bool) -> _Live:
+    """Hovering 5 ft over the wolf, the flight's ten minutes run out on the
+    wolf's turn, after the hero's own end: it falls 5 ft into the wolf's
+    space (no damage, so not Prone), and the round comes back to it."""
+    world = live(
+        on_map=True,
+        player=player,
+        hit_points=HitPoints(current=30, maximum=44, temporary=0),
+    )
+    _delivered(world.turn("I spread my spectral wings.", _start_flight()))
+    _delivered(world.turn("I fly up over it.", drawn=OVER_FOE))
+    assert world.where() == ("G8", 5)
+    _delivered(
+        world.turn(
+            "I hover as the wolf circles.",
+            _edge("end_turn", world.me),
+            _edge("begin_turn", world.foe),
+            _flight_elapsed(world),
+            _edge("end_turn", world.foe),
+        )
+    )
+    assert world.where() == ("G8", 0)
+    assert "prone" not in _conditions(world)
+    # The wolf's own end came after the landing, so it is judged on the
+    # landed map: Medium in the hero's space, it is Prone (residual 3's sibling).
+    assert _told(world).index("Falling 5 ft") < len(_told(world)) - 1
+    assert _ended(world)["status"] == "owed"
+    _delivered(world.turn("My turn comes round.", _edge("begin_turn", world.me)))
+    return world
+
+
+def _hovering_over(live: Any, foe: str) -> _Live:
+    world = live(
+        on_map=True, foe=foe, hit_points=HitPoints(current=30, maximum=44, temporary=0)
+    )
+    _delivered(world.turn("I spread my spectral wings.", _start_flight()))
+    _delivered(world.turn("I fly up over it.", drawn=OVER_FOE))
+    assert world.where() == ("G8", 5)
+    return world
+
+
+def _grounded_on_its_turn(world: _Live, *between: dict[str, Any]) -> Any:
+    """The flight runs out on the foe's turn; *between*, then its end."""
+    return world.turn(
+        "I hover as it circles.",
+        _edge("end_turn", world.me),
+        _edge("begin_turn", world.foe),
+        _flight_elapsed(world),
+        *between,
+        _edge("end_turn", world.foe),
+    )
+
+
+def _foe_conditions(world: _Live) -> list[str]:
+    with world.rig.session_factory() as s:
+        stored = state_store.get_creature(s, world.wolf)
+    assert stored is not None
+    return [c.condition.value for c in stored.state.conditions or ()]
+
+
+@pytest.mark.parametrize(
+    ("foe", "status"),
+    [
+        ("animals.wolf", "owed"),  # Medium in the Medium hero's space
+        ("animals.rat", "exempt"),  # Tiny
+        ("animals.riding_horse", "exempt"),  # Large: larger than the hero
+    ],
+)
+def test_a_creatures_end_after_the_fliers_landing_is_judged_on_the_landed_map(
+    live: Any, faces: list[int], foe: str, status: str  # noqa: F811
+) -> None:
+    """The flight ends on the foe's turn with the hero hovering over it: the
+    hero falls into its space then, before the foe's own end, which is judged
+    on the landed map (not the map with the hero aloft): Prone unless the
+    foe is Tiny or larger than the hero. The fall is told where it happened."""
+    world = _hovering_over(live, foe)
+    _delivered(_grounded_on_its_turn(world))
+    assert world.where() == ("G8", 0)
+    told = _told(world)
+    assert told.index("Falling 5 ft") == len(told) - 2, told  # before its end
+    assert _ended(world)["status"] == status
+    assert ("prone" in _foe_conditions(world)) is (status == "owed")
+    assert "prone" not in _conditions(world)
+
+
+def test_a_creatures_end_after_it_steps_clear_of_the_landing_is_unchanged(
+    live: Any, faces: list[int]  # noqa: F811
+) -> None:
+    """A real operation between the grounding and the foe's end: the Lich's
+    touch grounds the hero over it, then it steps from under the landing to
+    F8. On the landed map it still ends alone, so its judgement stands and the
+    Turn is delivered, the hero landed at G8 (the move started in the
+    landing square, so it entered none the landed hero holds)."""
+    world = _over_the_foe(live, "monsters.lich.lich")
+    _delivered(
+        world.turn(
+            "I hover.", _edge("end_turn", world.me), _edge("begin_turn", world.foe)
+        )
+    )
+    _delivered(
+        world.turn(
+            "It touches me and drifts aside.",
+            _bite(world, entry="Paralyzing Touch"),
+            _lich_moves(world, "F8"),
+            _edge("end_turn", world.foe),
+        )
+    )
+    assert world.where() == ("G8", 0)
+    lich = world.map().token(fixture.GOBLIN)
+    assert lich is not None and lich.square is not None
+    assert coords.label(lich.square) == "F8"
+    assert _ended(world)["status"] == "alone"
+    assert "prone" not in _foe_conditions(world)
+
+
+def test_a_creatures_end_after_the_landing_and_its_bite_on_the_flier_is_withheld(
+    live: Any, faces: list[int], caplog: pytest.LogCaptureFixture  # noqa: F811
+) -> None:
+    """The wolf bites the grounded hero before its own end: its end, judged
+    on the map with the hero aloft, would owe Prone on the landed map, and
+    the Bite's damage can't be ordered with the fall's landing. That Turn is
+    withheld with the generic movement refusal: nothing is kept (no landing,
+    no Bite, no flight spent, no sequence)."""
+    world = _hovering_over(live, "animals.wolf")
+    revisions = len(world.rig.revisions())
+    faces[:] = [18, 3]  # the Bite hits
+    result = _grounded_on_its_turn(world, _bite(world))
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    _neutral(result)
+    assert SHARED_LANDING in caplog.text  # held here, the reason logged only
+    assert world.where() == ("G8", 5)
+    assert int(world.state().hit_points.current) == 30
+    assert world.flight() is not None
+    assert len(world.rig.revisions()) == revisions
+    assert world.sequences.current(world.rig.story_id) is None
+    assert _foe_conditions(world) == []
+    _delivered(_grounded_on_its_turn(world))  # the same Turn, without the Bite
+
+
+def test_a_tiny_creatures_end_after_its_bite_on_the_landed_flier_is_exempt(
+    live: Any, faces: list[int]  # noqa: F811
+) -> None:
+    """The precision control for the withheld Bite: a Tiny rat, not the
+    wolf. Landed on, it owes no Prone either way, so only its record changes
+    (``exempt``, not ``alone``): the Turn is delivered, the fall left after
+    the Bite it can't be ordered with."""
+    world = _hovering_over(live, "animals.rat")
+    faces[:] = [18, 1]  # the Bite hits
+    _delivered(_grounded_on_its_turn(world, _bite(world)))
+    assert world.where() == ("G8", 0)
+    assert int(world.state().hit_points.current) < 30
+    assert _ended(world)["status"] == "exempt"
+    assert _foe_conditions(world) == []
+
+
+#: Up to hover 10 ft over the foe at G8: a fall with a die.
+HIGH_OVER_FOE = DrawnRoute(squares=OVER_FOE.squares, z_ft=(0, 5, 10, 10, 10, 10))
+
+
+@pytest.mark.parametrize(
+    ("foe", "withheld"), [("animals.wolf", True), ("animals.rat", False)]
+)
+def test_a_creatures_end_after_a_landing_whose_die_waits(
+    live: Any,
+    faces: list[int],  # noqa: F811
+    caplog: pytest.LogCaptureFixture,
+    foe: str,
+    withheld: bool,
+) -> None:
+    """In a player-rolled story a 10-ft fall asks the Sojourner's die, so it
+    resolves after the Turn's records are delivered. The foe's end after the
+    landing would owe Prone on the landed map if the hero lives: that waits on
+    the die, so the Turn is withheld (nothing kept, no sequence). A Tiny foe
+    owes none either way, so its Turn is delivered and the die asked."""
+    world = live(
+        on_map=True,
+        foe=foe,
+        player=True,
+        hit_points=HitPoints(current=30, maximum=44, temporary=0),
+    )
+    _delivered(world.turn("I spread my spectral wings.", _start_flight()))
+    _delivered(world.turn("I fly up over it.", drawn=HIGH_OVER_FOE))
+    assert world.where() == ("G8", 10)
+    revisions = len(world.rig.revisions())
+    result = _grounded_on_its_turn(world)
+    if not withheld:
+        _delivered(result)
+        view = world.sequences.current(world.rig.story_id)
+        assert view is not None and view.pending_roll is not None  # the fall's die
+        assert _foe_conditions(world) == []
+        return
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    _neutral(result)
+    assert SHARED_LANDING in caplog.text
+    assert world.where() == ("G8", 10) and world.flight() is not None
+    assert len(world.rig.revisions()) == revisions
+    assert world.sequences.current(world.rig.story_id) is None
+    assert _foe_conditions(world) == []
+
+
+#: Up to hover 5 ft over F8, beside the foe at G8.
+BESIDE_FOE = DrawnRoute(squares=("B5", "C6", "D7", "E8", "F8"), z_ft=(0, 5, 5, 5, 5))
+
+
+def test_a_creatures_move_into_the_landed_fliers_square_is_withheld(
+    live: Any, faces: list[int], caplog: pytest.LogCaptureFixture  # noqa: F811
+) -> None:
+    """The Lich's touch grounds the hero hovering beside it, then it steps
+    into F8, the square the hero fell into: that move was planned with the
+    hero aloft there. The Turn is withheld, nothing kept."""
+    world = live(
+        on_map=True,
+        foe="monsters.lich.lich",
+        hit_points=HitPoints(current=44, maximum=44, temporary=0),
+    )
+    _delivered(world.turn("I spread my spectral wings.", _start_flight()))
+    _delivered(world.turn("I fly up beside it.", drawn=BESIDE_FOE))
+    assert world.where() == ("F8", 5)
+    _delivered(
+        world.turn(
+            "I hover.", _edge("end_turn", world.me), _edge("begin_turn", world.foe)
+        )
+    )
+    revisions = len(world.rig.revisions())
+    result = world.turn(
+        "It touches me and steps under me.",
+        _bite(world, entry="Paralyzing Touch"),
+        _lich_moves(world, "F8"),
+        _edge("end_turn", world.foe),
+    )
+    assert result.disposition is PipelineDisposition.PIPELINE_ERROR
+    _neutral(result)
+    assert SHARED_LANDING in caplog.text
+    assert world.where() == ("F8", 5) and not world.state().conditions
+    assert len(world.rig.revisions()) == revisions
+
+
+def _my_end_judged(world: _Live) -> Any:
+    """The hero's ``end_turn`` judgement of the shared space, as the
+    sequence's stored records hold it (a resumed edge draws no audit row)."""
+    from afterworlds.persistence.orm.rpg import ActionResolutionSequenceORM
+    from afterworlds.pipeline.rpg import shared_space
+
+    with world.rig.session_factory() as s:
+        [row] = s.query(ActionResolutionSequenceORM).filter_by(
+            story_id=str(world.rig.story_id)
+        )
+        records = json.loads(row.records_json)
+    mine = [
+        m[shared_space.COMPONENT]
+        for r in records
+        if isinstance(m := json.loads(r["modifiers_json"]), dict)
+        and shared_space.COMPONENT in m
+        and m.get("subject", {}).get("kind") == "character"
+    ]
+    assert len(mine) == 1, mine
+    return mine[0]
+
+
+def _paused_second_wind(world: _Live) -> Any:
+    """In a player-rolled story, Second Wind's 1d10 is the Sojourner's, so
+    the Turn pauses before the hero's end; the wolf's turn follows."""
+    return world.turn(
+        "I catch my breath.",
+        _SECOND_WIND,
+        _edge("end_turn", world.me),
+        _edge("begin_turn", world.foe),
+        _bite(world),
+        _edge("end_turn", world.foe),
+    )
+
+
+def test_a_resumed_end_in_a_creatures_space_is_prone_before_the_bite_after_it(
+    live: Any, faces: list[int]  # noqa: F811
+) -> None:
+    """README limitation 4 in ordinary play. The hero starts its turn in the
+    wolf's space (landed there 5 ft on the wolf's turn: not Prone). Its
+    Second Wind die is its own, so the Turn pauses before its end, and the
+    wolf's turn follows on the same Turn. The resume judges the hero's end in
+    operation order on the map it reads (ADR-015b 15b-50 note): Prone there,
+    before the wolf's Bite resolves. The wolf is Prone too (its own end in
+    the hero's space, after the landing), so the Bite's Disadvantage meets
+    the Advantage of a Prone target within 5 ft: one d20 (without the hero's
+    Prone in order it would be ``2d20kl1``). Once this Turn was the refusal
+    ``shared_space.LATER``. A failed narration keeps the dice, the retry
+    serves them, nothing is drawn or healed twice, and a second resume is
+    refused."""
+    world = _landed_in_the_wolfs_space(live, player=True)
+    _delivered(_paused_second_wind(world))
+    assert "prone" not in _conditions(world)
+    before = list(_World.drawn)  # type: ignore[attr-defined]
+    faces[:] = [18, 3]
+    ready = world.roll(4)
+    drawn = _World.drawn[len(before) :]  # type: ignore[attr-defined]
+    assert drawn == ["1d20", "1d6"], drawn  # Advantage and Disadvantage cancel
+    writer = world.rig.orch._writer_service  # noqa: SLF001
+    writer.raise_exc = RuntimeError("writer down")
+    failed = world.resume(ready.sequence_id)
+    assert failed.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert "prone" not in _conditions(world)
+    assert int(world.state().hit_points.current) == 30
+    writer.raise_exc = None
+    _delivered(world.resume(ready.sequence_id))
+    assert _World.drawn[len(before) :] == drawn  # type: ignore[attr-defined]
+    assert "prone" in _conditions(world)
+    assert _my_end_judged(world)["status"] == "owed"
+    # Second Wind 4 + 5, then the Bite's 3 + 2.
+    assert int(world.state().hit_points.current) == 30 + 9 - 5
+    assert [r.check_label for r in _audits(world)].count("Second Wind") == 1
+    assert world.resume(ready.sequence_id).disposition is not (
+        PipelineDisposition.DELIVERED
+    )
+
+
+def test_a_map_moved_after_the_resume_judged_the_end_refuses_its_delivery(
+    live: Any, faces: list[int], monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """The stale guard: the replay judged the hero's end on the map revision
+    it read, and the delivery finds the map moved since, so it refuses and
+    applies nothing. On the map the replay read, it delivers."""
+    world = _landed_in_the_wolfs_space(live, player=True)
+    _delivered(_paused_second_wind(world))
+    faces[:] = [18, 3]
+    ready = world.roll(4)
+    spatial_service = world.rig.orch._spatial  # noqa: SLF001
+    real = spatial_service.prepare
+
+    def moved(*a: Any, **k: Any) -> Any:
+        scene = real(*a, **k)
+        bumped = scene.revision.model_copy(
+            update={"revision": scene.revision.revision + 1}
+        )
+        return dataclasses.replace(scene, revision=bumped)
+
+    monkeypatch.setattr(spatial_service, "prepare", moved)
+    refused = world.resume(ready.sequence_id)
+    assert refused.disposition is PipelineDisposition.PIPELINE_ERROR
+    assert "map changed" in str(refused.pipeline_error_summary)
+    assert "prone" not in _conditions(world)
+    assert int(world.state().hit_points.current) == 30
+    monkeypatch.setattr(spatial_service, "prepare", real)
+    _delivered(world.resume(ready.sequence_id))
+    assert "prone" in _conditions(world)

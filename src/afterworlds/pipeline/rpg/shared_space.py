@@ -62,6 +62,7 @@ import json
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from itertools import combinations, product
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
@@ -482,13 +483,24 @@ class Scene:
     #: The sizes the GameMaster determined, by token id (:func:`remembered`):
     #: the coordination's and this Turn's own (ADR-015b 15b-56).
     known: Mapping[str, CreatureSize] = field(default_factory=dict)
+    #: #231 M2: a replay's map (the story's active map as the resume reads
+    #: it, nothing planned): an end a move came before is left to the delivery.
+    resumed: bool = False
+
+    def judges(self, records: Sequence[Any]) -> bool:
+        """Whether an end after *records* is judged on this map now: always
+        on a first run; on a replay only if none of them moved a token."""
+        return not self.resumed or not any(moves_a_token(r) for r in records)
 
     def truth_at(self, index: int, records: Sequence[Any]) -> Snapshot:
         """The map as the operations before *index* leave it."""
+        return moved(self.base, self.landed(records[:index]))
+
+    def landed(self, done: Sequence[Any]) -> list[tuple[int, CreatureMovePlan]]:
+        """The planned moves the records *done* took, by operation index."""
         from afterworlds.pipeline.rpg import grapple_moves, withdraw
 
-        done = records[:index]
-        landed = [
+        return [
             *(
                 (i, p)
                 for i, p in self.moves.items()
@@ -504,7 +516,6 @@ class Scene:
                 for i, p, _ in grapple_moves._taken(self.pushes, done)  # noqa: SLF001
             ),
         ]
-        return moved(self.base, landed)
 
     def planned(self, index: int) -> list[tuple[int, CreatureMovePlan]]:
         """Every move planned before *index* (each push branch included)."""
@@ -552,26 +563,26 @@ def preflight(
       creature move's squares ahead). Where its subject may share a space
       with a creature that may be living, the rule is read now, and the end
       refuses now if Prone could be owed while a later non-edge operation
-      would resolve without it (:data:`LATER`), or if what isn't known could
+      would resolve without it (:data:`LATER`; not where :func:`fixed_map`
+      holds, which the replay judges in order), or if what isn't known could
       decide it (:data:`UNKNOWN`). A committed resume is then never left on a
       refusal it can't get past.
 
     The subject's own turn-end effects (a Large Form ending) are the edge's:
     they change a known size to another, never to an unknown one."""
     for index, subject, mine in _ends(proposals, hero, subjects):
-        landed = moved(scene.base, scene.planned(index))
         resumed = pause_at is not None and index >= pause_at
         if not resumed:
             shared = [
                 _living_sharers(truth, mine, hero, subjects)
-                for truth in (scene.base, landed)
+                for truth in (scene.base, _landings(scene, index)[0])
             ]
             if all(shared):
                 _read_or_hide(subject, [t for s in shared for t in s])
             continue
         per_map = [
             _living_sharers(truth, mine, hero, subjects)
-            for truth in _resumed_maps(scene, index, landed, stops)
+            for truth in _resumed_maps(scene, index, stops)
         ]
         sharing = [t for there in per_map for t in there]
         if not sharing:
@@ -591,13 +602,36 @@ def preflight(
             continue
         if None in verdicts:
             _hide(sharing, AdjudicationRefusal(RefusalKind.MISSING_STATE, UNKNOWN))
-        if any(
+        if not fixed_map(scene, index, stops) and any(
             p.operation not in ("begin_turn", "end_turn")
             for p in proposals[index + 1 :]
         ):
             _hide(
                 sharing, AdjudicationRefusal(RefusalKind.UNSUPPORTED_CAPABILITY, LATER)
             )
+
+
+def _pushed(record: Any) -> bool:
+    data = json.loads(record.modifiers_json or "{}")
+    return isinstance(data, dict) and data.get("result") == "pushed"
+
+
+def moves_a_token(record: Any) -> bool:
+    """Whether *record* moved a token: a creature's move, a Withdraw, or a
+    landed push."""
+    from afterworlds.pipeline.rpg import withdraw
+
+    return (
+        record.creature_move is not None or withdraw.withdrew(record) or _pushed(record)
+    )
+
+
+def fixed_map(scene: Scene, index: int, stops: Sequence[tuple[str, Any]]) -> bool:
+    """Whether the end at *index* is judged on the map the resume reads, in
+    operation order (ADR-015b 15b-50 note): nothing planned before it moves
+    a token and the Sojourner's move did not pause (no *stops*), so the
+    replay judges it before the operations after it."""
+    return not stops and not scene.planned(index)
 
 
 def _ends(
@@ -618,19 +652,50 @@ def _ends(
     return out
 
 
+def _landings(scene: Scene, index: int) -> list[Snapshot]:
+    """Each map the moves planned before *index* may leave, the first with
+    all of them landed and the last with none: every combination of the
+    creature moves and Withdraws (each lands whole or not at all), with each
+    course the pushes may take. A push is planned on the branch the earlier
+    pushes took (``grapple_moves.plan_pushes``: each landed or resisted), so
+    only that branch's plan lands with them: never one planned on an earlier
+    push landed when it was resisted, or the reverse."""
+    free = [
+        *((i, p) for i, p in scene.moves.items() if i < index),
+        *((i, p) for i, p in scene.withdraws.items() if i < index),
+    ]
+    ops = sorted({i for i, _ in scene.pushes if i < index})
+    out = []
+    for course in product((True, False), repeat=len(ops)):
+        landed = [(i, scene.pushes.get((i, course[:k]))) for k, i in enumerate(ops)]
+        pushed = [
+            (i, p[0]) for (i, p), took in zip(landed, course, strict=True) if took and p
+        ]
+        if len(pushed) != sum(course):
+            continue  # a branch not planned: not a course the pushes can take
+        for n in range(len(free), -1, -1):
+            for some in combinations(free, n):
+                out.append(moved(scene.base, [*some, *pushed]))
+    return out
+
+
 def _resumed_maps(
-    scene: Scene, index: int, landed: Snapshot, stops: Sequence[tuple[str, Any]]
+    scene: Scene, index: int, stops: Sequence[tuple[str, Any]]
 ) -> list[Snapshot]:
-    """The maps an end a resume resolves may be judged on: before the
-    Turn's moves, with them landed, and each place a mover may stop."""
+    """The maps an end a resume resolves may be judged on: each the Turn's
+    moves may leave (:func:`_landings`, before them included), and each
+    place a mover may stop on each of those."""
     ahead = [
         (p.token_id, square)
         for _, p in scene.planned(index)
         if p.pause is not None
         for square in p.pause.ahead
     ]
-    return [scene.base, landed] + [
-        _placed(landed, token_id, square) for token_id, square in (*stops, *ahead)
+    landings = _landings(scene, index)
+    return landings + [
+        _placed(truth, token_id, square)
+        for truth in landings
+        for token_id, square in (*stops, *ahead)
     ]
 
 
@@ -661,11 +726,8 @@ def to_determine(
     those, only what the GameMaster can settle is asked: a story token's
     size (any size), and the size of a creature, the end's own included,
     whose stat block prints several (those sizes). A creature not read
-    stays unknown and refuses, fail closed.
-
-    shortcut: each single move landed stands in for every subset of the
-    Turn's moves; an end a subset leaves unsettled still refuses, fail
-    closed. Upgrade if play shows Turns with several moves to one space."""
+    stays unknown and refuses, fail closed. The moves are taken in every
+    combination that can land together (:func:`_landings`)."""
     out: dict[int, dict[str, Asked]] = {}
     for index, subject, mine in _ends(proposals, hero, subjects):
         try:
@@ -674,12 +736,10 @@ def to_determine(
             continue  # preflight refuses it
         if _moot(subject) is not None:
             continue
-        plans = scene.planned(index)
-        landed = moved(scene.base, plans)
         maps = (
-            _resumed_maps(scene, index, landed, stops)
+            _resumed_maps(scene, index, stops)
             if pause_at is not None and index >= pause_at
-            else [scene.base, landed, *(moved(scene.base, [p]) for p in plans)]
+            else _landings(scene, index)
         )
         asked: dict[str, Asked] = {}
         for truth in maps:
@@ -772,6 +832,28 @@ def judged(record: Any) -> bool:
     return isinstance(data, dict) and COMPONENT in data
 
 
+def unjudged(record: ResolvedAdjudicationRecord) -> ResolvedAdjudicationRecord:
+    """*record*, a judged turn end, as it was before :func:`settle`: its
+    ``ending_in_occupied_space`` provenance and the Prone it applied gone."""
+    data = json.loads(record.modifiers_json or "{}")
+    data.pop(COMPONENT, None)
+
+    def applied_here(e: SheetEffect) -> bool:
+        if e.operation != "apply_condition":
+            return False
+        source = json.loads(e.value_json or "{}").get("source")
+        return bool(source == {"record_key": RECORD, "component_key": COMPONENT})
+
+    return record.model_copy(
+        update={
+            "sheet_effects": tuple(
+                e for e in record.sheet_effects if not applied_here(e)
+            ),
+            "modifiers_json": json.dumps(data, sort_keys=True),
+        }
+    )
+
+
 def settle(
     record: ResolvedAdjudicationRecord,
     truth: Snapshot,
@@ -841,7 +923,8 @@ def settle_resumed(
     ``truth_at(position)``: the map as the stored revision and the rest of a
     paused move leave it, which only the delivery plans. The announce Turn's
     :func:`preflight` refused every end that could refuse here; a Prone owed
-    before a later non-edge record still refuses (:data:`LATER`), defensively."""
+    before a later non-edge record still refuses (:data:`LATER`), defensively.
+    An end the replay judged in order (:func:`fixed_map`) is left as judged."""
     from afterworlds.services.dnd5e_state.turn import advanced
 
     out = list(records)

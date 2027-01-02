@@ -41,7 +41,8 @@ echo.
 rem Always a fresh store: never an older one named by the environment.
 set "M2_OWNER_STORE="
 set "PYTHONUTF8=1"
-"%PY%" "review-15d-m2\m2-owner-play\play.py"
+rem Arguments pass through, e.g. play-m2.cmd --party vale
+"%PY%" "review-15d-m2\m2-owner-play\play.py" %*
 set "RESULT=%ERRORLEVEL%"
 echo.
 if "%RESULT%"=="0" (

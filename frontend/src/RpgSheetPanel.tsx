@@ -1455,6 +1455,12 @@ export default function RpgSheetPanel({
         </ul>
       )}
 
+      {(view.languages ?? []).length > 0 && (
+        <p className="rpg-sheet-languages">
+          Languages: {(view.languages ?? []).join("; ")}
+        </p>
+      )}
+
       {(view.primal_strength_options ?? []).length > 0 && (
         <form
           className="rpg-sheet-primal-strength"
@@ -1591,11 +1597,11 @@ export default function RpgSheetPanel({
                       : "weapons"
                     : choice.kind}
                   {/* Origin, Order role, class cantrip, subclass, subclass
-                      preference, feat and feature option choices (#231) are
-                      not proficiencies. */}
+                      preference, feat, feature option and language choices
+                      (#231) are not proficiencies. */}
                   {mastery ||
                   choice.options.every((o) =>
-                    /^(origin_choice|order_role|class_cantrip|subclass_pick|subclass_preference|fighting_style|feat_legality|feature_option):/.test(
+                    /^(origin_choice|order_role|class_cantrip|subclass_pick|subclass_preference|fighting_style|feat_legality|feature_option|languages):/.test(
                       o.key,
                     ),
                   )

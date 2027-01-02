@@ -10,7 +10,9 @@ character (``rules-glossary.md``:1105, :1109, :1167).
 Registration is product state beside the 2b document (proposed 2b amendment
 M-3): append-only ``rpg_companion_events``, ``bound`` and ``released``, each
 written by the delivered Turn that made it (CLAUDE.md invariant 11). The
-open set is the sheets whose latest event is ``bound``.
+open set is the sheets whose latest event is ``bound``. A GameMaster's
+completion of a bound sheet is its own append-only evidence,
+``rpg_companion_completions`` (migration 0065), never a registration.
 
 A bind always creates a **new** sheet and identity; nothing is ever matched
 by name. Ordinary names repeat among distinct characters, so only the party
@@ -56,6 +58,9 @@ from afterworlds.persistence.orm.session_state import RpgSessionStateORM
 #: the reason (unknown, another story's, not bound), so nothing about another
 #: story is revealed (ADR-021 D8).
 NOT_A_COMPANION = "that character is not a classed companion of this story"
+#: A ``picks`` key choosing the companion's base Armor Class (Only One Base
+#: AC), followed by a :data:`validation.BASE_ARMOR_CLASS_CHOICES` value.
+BASE_AC_PREFIX = "base_armor_class:"
 
 
 @dataclass(frozen=True)
@@ -188,6 +193,36 @@ def _open_choices(index: Any, state: Any) -> list[str]:
     ]
 
 
+def _base_ac_listed(offered: tuple[str, ...]) -> str:
+    return (
+        "open choice at Only One Base AC: the GameMaster picks the base Armor "
+        "Class in `picks` from: " + "; ".join(f"{BASE_AC_PREFIX}{o}" for o in offered)
+    )
+
+
+def _base_ac_picked(
+    state: Any, picks: tuple[str, ...], offered: tuple[str, ...]
+) -> tuple[Any, list[str]]:
+    """*state* with the GameMaster's base AC pick among *offered* recorded,
+    and why it cannot be (a second pick, or one not offered)."""
+    from afterworlds.services.dnd5e_state import validation
+
+    named = [
+        k.removeprefix(BASE_AC_PREFIX) for k in picks if k.startswith(BASE_AC_PREFIX)
+    ]
+    if len(named) > 1:
+        return state, ["pick one base Armor Class, not several"]
+    if named and named[0] not in offered:
+        return state, [
+            f"{BASE_AC_PREFIX}{named[0]} is not a base Armor Class choice offered "
+            "for this companion"
+        ]
+    if named:
+        chosen = validation.base_armor_class_of(named[0])
+        return state.model_copy(update={"base_armor_class": chosen}), []
+    return state, []
+
+
 def judge(
     session: Session,
     story_id: UUID,
@@ -197,15 +232,24 @@ def judge(
     now: str,
 ) -> tuple[Any, list[str]]:
     """``(state, problems)`` for a bind: the sheet with the GameMaster's
-    picks made, and why it cannot be bound (empty: it can). Writes nothing."""
+    picks made, and why it cannot be bound (empty: it can). Writes nothing.
+
+    As hero Accept does (``rpg_setup.accept``): where the companion's base AC
+    calculations differ (:func:`armor_class_legality.setup_choices`), the
+    GameMaster picks one (``base_armor_class:`` keys, the ordinary base
+    among them) whatever the sheet records, so none is ever assumed; and a
+    Lay on Hands pool its typed rule gives is recorded full, since a new
+    companion has drawn on nothing (``recovery.created_pool``)."""
     from pydantic import ValidationError
 
     from afterworlds.models.dnd5e_state import Dnd5eCharacterState
     from afterworlds.pipeline.rpg import (
+        armor_class_legality,
         feat_legality,
         feature_options,
         fighting_style,
         mastery_legality,
+        recovery,
     )
     from afterworlds.services import rpg_setup
     from afterworlds.services.dnd5e_state.authority import (
@@ -237,6 +281,7 @@ def judge(
         mastery_legality.PREFIX,
         fighting_style.PREFIX,
         feature_options.PREFIX,
+        BASE_AC_PREFIX,
     )
     problems += [
         f"pick {k!r} is not an option key a choice offers"
@@ -251,6 +296,12 @@ def judge(
         state, _ = feature_options.chosen(index, state, options)
     except InvalidStateError as exc:
         problems += [str(f) for f in exc.failures]
+    offered = armor_class_legality.setup_choices(index, state)
+    state, refused = _base_ac_picked(state, picks, offered)
+    problems += refused
+    if offered and not refused and not any(k.startswith(BASE_AC_PREFIX) for k in picks):
+        problems.append(_base_ac_listed(offered))
+    state = recovery.created_pool(index, state)
     _, found, _ = rpg_setup._judge(
         session, package_uuid, state.model_dump(mode="json"), [], now=now
     )
@@ -577,6 +628,17 @@ def _level(
         if expected_revision is None
         else expected_revision
     )
+    if proposal.completion:
+        return _complete(
+            session,
+            story_id,
+            proposal,
+            revision=revision,
+            confirm=confirm,
+            turn_id=turn_id,
+            now=now,
+        )
+    assert proposal.class_record_key is not None and proposal.hit_points is not None
     return rpg_sheet.advance(
         session,
         story_id,
@@ -616,17 +678,45 @@ def level_picked(
     state it is made on, so nothing is granted that no source gives. A
     choice still open refuses, listing its keys, as a bind does: a companion
     has no player sheet route to finish it."""
+    from afterworlds.pipeline.rpg import proficiency_legality
+    from afterworlds.services.dnd5e_state.errors import (
+        FailureCode,
+        InvalidStateError,
+        StateFailure,
+    )
+
+    state, lines = _picked(index, state, picks)
+    still = _open_choices(index, state) + [
+        f"open choice at {c.source.record_key}: the GameMaster picks the "
+        f"{c.kind} in `picks` from: "
+        + "; ".join(
+            f"{proficiency_legality.grant_key(o.grant)} "
+            f"({proficiency_legality.describe(o.grant)})"
+            for o in c.options
+        )
+        for c in proficiency_legality.open_choices(index, state)
+    ]
+    if still:
+        raise InvalidStateError(
+            tuple(
+                StateFailure(FailureCode.MISSING_STATE, "level_history", p)
+                for p in still
+            )
+        )
+    return state, lines
+
+
+def _picked(
+    index: Any, state: Any, picks: tuple[str, ...]
+) -> tuple[Any, tuple[str, ...]]:
+    """*state* with *picks* made in :func:`level_picked`'s order, and what
+    they record; a key no choice of the state it is made on offers refuses."""
     from afterworlds.pipeline.rpg import (
         feat_legality,
         feature_options,
         fighting_style,
         mastery_legality,
         proficiency_legality,
-    )
-    from afterworlds.services.dnd5e_state.errors import (
-        FailureCode,
-        InvalidStateError,
-        StateFailure,
     )
 
     lines: list[str] = []
@@ -646,24 +736,207 @@ def level_picked(
     if rest:
         state, done, _ = proficiency_legality.edited(index, state, rest, ())
         lines += done
-    still = _open_choices(index, state) + [
-        f"open choice at {c.source.record_key}: the GameMaster picks the "
-        f"{c.kind} in `picks` from: "
-        + "; ".join(
-            f"{proficiency_legality.grant_key(o.grant)} "
-            f"({proficiency_legality.describe(o.grant)})"
-            for o in c.options
-        )
-        for c in proficiency_legality.open_choices(index, state)
-    ]
-    if still:
-        raise InvalidStateError(
-            tuple(
-                StateFailure(FailureCode.MISSING_STATE, "level_history", p)
-                for p in still
-            )
-        )
     return state, tuple(lines)
+
+
+def _missing_grants(index: Any, state: Any) -> dict[str, Any]:
+    """The fixed grants *state*'s held sources state and it does not record
+    (a legacy sheet's Thieves' Cant), by their ``picks`` keys."""
+    from afterworlds.pipeline.rpg import proficiency_legality as pl
+
+    if not pl.stated(index, state):
+        return {}
+    return {pl.grant_key(g): g for g in pl.report(index, state).missing}
+
+
+def completion_offers(index: Any, state: Any) -> dict[str, Any]:
+    """What an open companion's stored sheet still leaves open, by the keys a
+    ``completion`` takes (#231 M2), for the GameMaster's scene; empty when
+    nothing is. A base Armor Class is open where none is recorded and the
+    calculations differ, or where the recorded one fails; every other open
+    choice is :func:`_listed`'s. Reads only; nothing is written."""
+    from afterworlds.pipeline.rpg import armor_class_legality
+
+    out: dict[str, Any] = {}
+    if (
+        state.base_armor_class is None
+        and armor_class_legality.setup_choices(index, state)
+    ) or armor_class_legality.failures(index, state):
+        out["base_armor_class"] = [
+            f"{BASE_AC_PREFIX}{c}" for c in armor_class_legality.choices(index, state)
+        ]
+    if missing := _missing_grants(index, state):
+        out["missing_grants"] = list(missing)
+    if listed := _listed(index, state):
+        out["choices"] = listed
+    return out
+
+
+def recorded_choices(index: Any, state: Any) -> dict[str, Any]:
+    """The choices an open companion's stored sheet already records that
+    have other legal values, each with its recorded key and every legal key
+    (the recorded one among them), for the GameMaster's private scene
+    (#231 M2). Nothing here is missing: a recorded choice stands as recorded,
+    and a ``completion`` may change it only as the GameMaster decides (as the
+    hero's sheet route may). Empty when none. Reads only."""
+    from afterworlds.pipeline.rpg import armor_class_legality
+    from afterworlds.services.dnd5e_state import validation
+
+    out: dict[str, Any] = {}
+    recorded = validation.base_armor_class_choice(state)
+    legal = armor_class_legality.choices(index, state)
+    if (
+        state.base_armor_class is not None
+        and recorded in legal
+        and len(legal) > 1
+        and not armor_class_legality.failures(index, state)
+    ):
+        out["base_armor_class"] = {
+            "recorded": f"{BASE_AC_PREFIX}{recorded}",
+            "legal": [f"{BASE_AC_PREFIX}{c}" for c in legal],
+        }
+    return out
+
+
+def completed(
+    index: Any, state: Any, picks: tuple[str, ...]
+) -> tuple[Any, tuple[str, ...]]:
+    """*state* as stored with the GameMaster's *picks* completing it, and
+    what changed (#231 M2). Each key names a missing fixed grant
+    (:func:`_missing_grants`), a base Armor Class among
+    :func:`armor_class_legality.choices` (the player's sheet route's; it may
+    replace a recorded choice, as the hero's ``set_base_armor_class`` may),
+    or an option of a choice the sheet leaves open (:func:`_picked`).
+    Nothing else moves: no level, Hit Points, resource, holding or other
+    grant, and no Lay on Hands pool (what an unrecorded pool has spent is
+    unknown; a Long Rest records it). A key nothing offers, or picks that
+    change nothing, refuse."""
+    from afterworlds.pipeline.rpg import armor_class_legality
+    from afterworlds.pipeline.rpg import proficiency_legality as pl
+    from afterworlds.services.dnd5e_state import validation
+    from afterworlds.services.dnd5e_state.errors import (
+        FailureCode,
+        InvalidStateError,
+        StateFailure,
+    )
+
+    def refuse(detail: str) -> InvalidStateError:
+        return InvalidStateError(
+            (StateFailure(FailureCode.INCONSISTENT, "completion", detail),)
+        )
+
+    if len(set(picks)) != len(picks):
+        raise refuse("a key is named twice")
+    missing = _missing_grants(index, state)
+    fixed = [missing[k] for k in picks if k in missing]
+    lines: list[str] = []
+    if fixed:
+        fields = {
+            name: tuple(getattr(state, name) or ()) + gained
+            for name, kind in pl.GRANT_FIELDS.items()
+            if (gained := tuple(g for g in fixed if isinstance(g, kind)))
+        }
+        state = state.model_copy(update=fields)
+        lines += [f"{pl.describe(g)} from {pl.where(g.source)} added" for g in fixed]
+    before = validation.base_armor_class_choice(state)
+    bases = tuple(k for k in picks if k.startswith(BASE_AC_PREFIX))
+    offered = armor_class_legality.choices(index, state)
+    state, refused = _base_ac_picked(state, bases, offered)
+    if refused:
+        raise refuse(refused[0])
+    after = validation.base_armor_class_choice(state)
+    if bases and after != before:
+        lines.append(f"base Armor Class: {before or 'none'} -> {after}")
+    rest = tuple(k for k in picks if k not in missing and k not in bases)
+    state, done = _picked(index, state, rest)
+    lines += done
+    if not lines:
+        raise refuse("these picks change nothing the sheet leaves open")
+    return state, tuple(lines)
+
+
+def _complete(
+    session: Session,
+    story_id: UUID,
+    proposal: CompanionAdvanceProposal,
+    *,
+    revision: int,
+    confirm: bool,
+    turn_id: UUID | None,
+    now: str,
+) -> tuple[str, ...]:
+    """The GameMaster's completion of an open companion's stored sheet
+    (:func:`completed`), written on *revision* in the delivered Turn's
+    transaction when *confirm*, with its append-only evidence row
+    (``rpg_companion_completions``: the Turn, the picks and each changed
+    field before and after); judged alike either way. A second completion of
+    the same sheet in one Turn, or on a revision already completed, is stale
+    and writes nothing."""
+    from afterworlds.persistence.orm.dnd5e_state import RpgCompanionCompletionORM
+    from afterworlds.services import rpg_sheet
+    from afterworlds.services.dnd5e_state import service as character_service
+    from afterworlds.services.dnd5e_state.authority import (
+        authority_index,
+        require_current,
+    )
+    from afterworlds.services.dnd5e_state.errors import (
+        AffectedEventsPendingError,
+        StaleRevisionError,
+    )
+
+    sheet = proposal.subject.subject_id
+    stored = character_service.read_character(session, sheet)
+    if stored.revision != revision:
+        raise StaleRevisionError(
+            f"the sheet is at revision {stored.revision}, not {revision}"
+        )
+    require_current(session, stored.binding, now=now)
+    if rpg_sheet._unresolved_sequences(session, story_id):  # noqa: SLF001
+        raise AffectedEventsPendingError(
+            "finish the roll or turn in progress before changing the sheet"
+        )
+    index = authority_index(session, stored.binding, now=now)
+    state, lines = completed(index, stored.state, proposal.picks)
+    rpg_sheet._judge_revision(index, stored.state, state)  # noqa: SLF001
+    if not confirm:
+        return lines
+    assert turn_id is not None  # a delivered Turn's completion
+    before = stored.state.model_dump(mode="json")
+    after = state.model_dump(mode="json")
+    changed = sorted(k for k in after if after[k] != before.get(k))
+    last = session.execute(
+        sa.select(sa.func.max(RpgCompanionCompletionORM.sequence)).where(
+            RpgCompanionCompletionORM.story_id == str(story_id)
+        )
+    ).scalar()
+    session.add(
+        RpgCompanionCompletionORM(
+            event_id=str(uuid4()),
+            story_id=str(story_id),
+            sheet_id=str(sheet),
+            sequence=(last or 0) + 1,
+            sheet_revision=revision,
+            turn_id=str(turn_id),
+            payload={
+                "picks": list(proposal.picks),
+                "reason": proposal.reason,
+                "changes": list(lines),
+                "before": {k: before.get(k) for k in changed},
+                "after": {k: after[k] for k in changed},
+            },
+            recorded_at=now,
+        )
+    )
+    try:
+        session.flush()
+    except sa.exc.IntegrityError as exc:
+        raise StaleRevisionError(
+            f"story {story_id}'s companion completions changed"
+        ) from exc
+    rpg_sheet.revise_character(
+        session, sheet, state, expected_revision=revision, now=now
+    )
+    return lines
 
 
 def _listed(index: Any, state: Any) -> list[dict[str, Any]]:

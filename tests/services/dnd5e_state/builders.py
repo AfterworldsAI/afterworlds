@@ -462,6 +462,8 @@ def with_legal_grants(
                 # Made last (below): it rests on the proficiencies chosen here.
                 expertise.add(source)
                 continue
+            if kind == pl.LANGUAGE:
+                continue  # made last (below), from what the sheet offers
             # Only what is still open: choices already recorded stay.
             count -= made(
                 "tool_proficiencies" if "tool" in kind else "skill_proficiencies",
@@ -495,7 +497,31 @@ def with_legal_grants(
                 have.add((skill, False))
                 added.append(SkillGrant(skill=skill, expertise=False, source=source))
     state = with_expertise(index, pl.with_grants(state, tuple(added)), expertise)
-    return with_mastery(index, state)
+    return with_mastery(index, with_languages(index, state))
+
+
+def with_languages(
+    index: AuthorityIndex, state: Dnd5eCharacterState
+) -> Dnd5eCharacterState:
+    """*state* with each open class language choice (Thieves' Cant, Deft
+    Explorer) made with its first offered languages (by value), one choice at
+    a time so two never take the same language."""
+    from afterworlds.pipeline.rpg import proficiency_legality as pl
+
+    for _ in range(8):  # one pass per language choice; bounded
+        choice = next(
+            (
+                c
+                for c in pl.open_choices(index, state)
+                if c.kind == pl.LANGUAGE and c.options
+            ),
+            None,
+        )
+        if choice is None:
+            return state
+        picks = sorted(choice.options, key=lambda o: o.grant.language.value)  # type: ignore[union-attr]
+        state = pl.with_grants(state, tuple(o.grant for o in picks[: choice.remaining]))
+    return state
 
 
 def with_mastery(

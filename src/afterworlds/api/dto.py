@@ -1204,6 +1204,9 @@ class RpgSheetViewDTO(BaseModel):
     grant_fallback_blocked: str | None = None
     #: Each recorded specialization or forgone choice, in words.
     grant_specializations: list[str] = Field(default_factory=list)
+    #: Each language the sheet records, as its table prints it, with the
+    #: source it is recorded from (#231 M2: Thieves' Cant, Deft Explorer).
+    languages: list[str] = Field(default_factory=list)
     #: Primal Knowledge's standing hidden-check preference (#231 Owner
     #: ruling): the skills (values) it may set to Strength, empty when the
     #: feature is not gained, and those set. Changed between checks with a

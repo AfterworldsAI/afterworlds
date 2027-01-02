@@ -381,12 +381,45 @@ def _preflight(yard: _Yard, proposals: list[Any], **kw: Any) -> None:
     shared_space.preflight(_scene(yard), proposals, yard.hero, _subjects(yard), **kw)
 
 
-def test_a_resumed_end_owing_prone_before_a_later_operation_refuses_now() -> None:
+def test_a_resumed_end_owing_prone_before_a_later_operation_is_the_replays() -> None:
+    """Nothing moves before the end (``fixed_map``): the replay judges it in
+    operation order on the map it reads, so the Turn may pause. A move
+    planned before it still refuses now (LATER): the delivery plans that."""
     yard = _yard()
     proposals = [_op("end_turn", yard.goblin), _op("attack", yard.wren)]
+    _preflight(yard, proposals, pause_at=0)
+    still = SimpleNamespace(
+        scene=SimpleNamespace(truth=yard.snap),
+        after=SimpleNamespace(truth=yard.snap),
+        pause=None,
+    )
+    scene = shared_space.Scene(yard.snap, {0: still}, {}, {})  # type: ignore[dict-item]
     with pytest.raises(AdjudicationRefusal) as caught:
-        _preflight(yard, proposals, pause_at=0)
+        shared_space.preflight(
+            scene,
+            [_op("creature_move", yard.wren), *proposals],
+            yard.hero,
+            _subjects(yard),
+            pause_at=0,
+        )
     assert caught.value.detail == shared_space.LATER
+
+
+def test_a_replay_judges_an_end_only_where_no_record_before_it_moved() -> None:
+    """A replay's map is the stored one with nothing planned on it: an end
+    after a creature's move is left to the delivery, which plans the rest."""
+    yard = _yard()
+    still = _record(yard.wren, edge="begin")
+    moved = _record(yard.goblin, edge="begin").model_copy(
+        update={
+            "turn_edge": None,
+            "creature_move": SimpleNamespace(),  # a move landed before the end
+        }
+    )
+    replay = shared_space.Scene(yard.snap, {}, {}, {}, resumed=True)
+    assert replay.judges([still])
+    assert not replay.judges([still, moved])
+    assert _scene(yard).judges([still, moved])  # a first run plans its moves
 
 
 def test_the_same_order_resolved_in_the_first_run_is_left_to_it() -> None:
@@ -483,7 +516,8 @@ def test_a_resumed_end_another_creature_decides_is_not_held_by_an_unknown() -> N
     """PR #269 P2: resumed, the Small goblin ending in Medium Wren's space
     owes Prone whatever the story bystander's size, so the preflight agrees
     with :func:`to_determine` (nothing asked) and :func:`at_turn_end` (owed):
-    no refusal for the unknown. A later operation still refuses (LATER)."""
+    no refusal for the unknown. A later operation is the replay's to order
+    with nothing moving; after a paused move it still refuses (LATER)."""
     yard = _with_story_bystander(_yard(wren_at="G8"))
     end = [_op("end_turn", yard.goblin)]
     _preflight(yard, end, pause_at=0)
@@ -493,8 +527,10 @@ def test_a_resumed_end_another_creature_decides_is_not_held_by_an_unknown() -> N
         )
         == {}
     )
+    later = [*end, _op("attack", yard.wren)]
+    _preflight(yard, later, pause_at=0)
     with pytest.raises(AdjudicationRefusal) as caught:
-        _preflight(yard, [*end, _op("attack", yard.wren)], pause_at=0)
+        _preflight(yard, later, pause_at=0, stops=((fixture.HERO, coords.parse("B5")),))
     assert caught.value.kind is RefusalKind.UNSUPPORTED_CAPABILITY
     assert caught.value.detail == spatial_turn.MOVE_REFUSED  # hidden: player-safe
 
