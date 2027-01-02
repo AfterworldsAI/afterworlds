@@ -1995,22 +1995,30 @@ def _bind_responders(
     return source
 
 
-def _ammunition_supply(proposals: list[RollProposal], actor: TurnCharacter) -> None:
+def _ammunition_supply(
+    proposals: list[RollProposal],
+    hero: TurnCharacter,
+    subjects: dict[tuple[str, str], TurnSubject],
+) -> None:
     """Refuse, before any die, attacks that together fire more of a held
-    ammunition item than the actor holds: each attack expends one, hit or
-    miss (CRD Issue 15c C7)."""
-    fired = Counter(
-        p.weapon_attack.ammunition_item_id
-        for p in proposals
-        if p.weapon_attack is not None and p.weapon_attack.ammunition_item_id
-    )
-    held = {i.item_id: i.quantity for i in actor.items}
-    for item_id, count in fired.items():
-        if count > held.get(item_id, 0):
+    ammunition item than its attacker holds: each attack expends one, hit or
+    miss (CRD Issue 15c C7). Counted per attacker's own sheet (#231 M2 B1:
+    a classed companion fires its own ammunition, not the hero's)."""
+    fired: Counter[tuple[UUID, UUID]] = Counter()
+    holders: dict[UUID, TurnCharacter] = {}
+    for p in proposals:
+        if p.weapon_attack is None or not p.weapon_attack.ammunition_item_id:
+            continue
+        actor = _resolver_of(p, hero, subjects)[0]
+        holders[actor.subject_id] = actor
+        fired[(actor.subject_id, p.weapon_attack.ammunition_item_id)] += 1
+    for (who, item_id), count in fired.items():
+        held = next((i.quantity for i in holders[who].items if i.item_id == item_id), 0)
+        if count > held:
             raise AdjudicationRefusal(
                 RefusalKind.INVALID_SELECTION,
                 f"the turn fires {count} of ammunition item {item_id}, which "
-                f"holds {held.get(item_id, 0)}",
+                f"its attacker holds {held} of",
             )
 
 
@@ -2675,6 +2683,7 @@ class RpgAdjudicationPassService:
         ):
             # #231 M2: what the narration may say; the sheet stays off it.
             joined = result.companion_bind
+            advance = result.companion_advance  # (proposal, revision read)
             result = result.model_copy(
                 update={
                     "writer_views": (
@@ -2691,12 +2700,20 @@ class RpgAdjudicationPassService:
                                     "the party."
                                     if result.companion_resume is not None
                                     else (
-                                        "A companion the GameMaster runs gains "
-                                        "a level."
-                                        if result.companion_advance is not None
-                                        else "A companion the GameMaster runs "
-                                        "leaves the party; their story stays "
-                                        "recorded."
+                                        # #231 M2: a completion records choices
+                                        # the companion already had; no level.
+                                        "The GameMaster records choices a "
+                                        "companion they run already had; the "
+                                        "companion gains no level."
+                                        if advance is not None and advance[0].completion
+                                        else (
+                                            "A companion the GameMaster runs gains "
+                                            "a level."
+                                            if advance is not None
+                                            else "A companion the GameMaster runs "
+                                            "leaves the party; their story stays "
+                                            "recorded."
+                                        )
                                     )
                                 )
                             ),
@@ -3384,6 +3401,7 @@ class RpgAdjudicationPassService:
                 pause_at=pause_at,
                 stops=stops,
             )
+        usage = usage.model_copy(update={"shared_scene": shared})
         # An interrupted move's Turn isn't judged in its first run: where the
         # move stops is known only as its Reactions resolve. A stop that asks
         # the Sojourner pauses, and its resume judges the end with the rest
@@ -4513,7 +4531,7 @@ class RpgAdjudicationPassService:
         )
         ahead = proposals[delivered:]
         self._limited_uses(ahead, subjects)
-        _ammunition_supply(ahead, sheet)
+        _ammunition_supply(ahead, sheet, subjects)
         _species_once(proposals)
         if ahead:
             # CRD Issue 15d: post-roll rerolls, their overrides and shapes
@@ -4996,8 +5014,10 @@ class RpgAdjudicationPassService:
         """Resolve the prepared operations in order; return their Writer
         views. *shared*: the Turn's map (first run), on which each
         ``end_turn`` judges ending a turn in another creature's space
-        (:mod:`.shared_space`); a resume judges it where the rest of its move
-        is planned. *unpushable*: the Retaliation ways whose push couldn't be made
+        (:mod:`.shared_space`). A replay passes the map it reads
+        (``Scene.resumed``) and judges there each end no move came before;
+        the delivery judges the rest where the rest of its move is planned.
+        *unpushable*: the Retaliation ways whose push couldn't be made
         as the Turn paused (``SequenceStart.unpushable``); one chosen is
         refused before its die. *records* holds what is already resolved:
         those operations are folded from their records, never resolved
@@ -5189,13 +5209,11 @@ class RpgAdjudicationPassService:
                     prepared.answering.get(index, ()),
                 )
                 record = _addressed(record, acting, current)
-                if (
-                    not skipped
-                    and proposal.bystander_sizes
-                    and shared_space.ends_turn(record)
-                ):
+                if proposal.bystander_sizes:
                     # #231 M2 (15b-56): the sizes determined for this end,
-                    # remembered with the Turn that resolves it.
+                    # remembered with the Turn that resolves it, or the one
+                    # where it lapses (a hit that stopped the move): once
+                    # established, a size is never asked again.
                     record = record.model_copy(
                         update={"bystander_sizes": proposal.bystander_sizes}
                     )
@@ -5203,6 +5221,7 @@ class RpgAdjudicationPassService:
                     shared is not None
                     and not skipped
                     and shared_space.ends_turn(record)
+                    and shared.judges(records)
                 ):
                     # #231 M2 (C31): after the edge's expiry and repeat saves,
                     # on the map the operations before it leave.

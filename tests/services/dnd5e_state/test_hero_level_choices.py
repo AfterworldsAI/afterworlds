@@ -241,29 +241,95 @@ def test_a_level_opening_no_gate_choice_offers_none(
     assert rpg_sheet._gain_choices(index, state, class_key) == ()
 
 
+def _expertise_and_languages(
+    offer: rpg_sheet.LevelOffer,
+) -> tuple[mastery_legality.Choice, mastery_legality.Choice]:
+    """Ranger 2's two gain choices, by kind: Expertise, then languages."""
+    by_kind = {c.kind: c for c in offer.gain_choices}
+    assert sorted(by_kind) == ["expertise", "language"]
+    return by_kind["expertise"], by_kind["language"]
+
+
 def test_a_ranger_takes_deft_explorers_expertise_with_level_2(
     table: Table, srd_content: Seeder
 ) -> None:
+    """Deft Explorer's Expertise and its two languages (C31
+    ``LanguageGrantFact``) are the player's, made with the level: each left
+    unmade refuses it, a known language is not offered, and the picks are
+    recorded sourced to Deft Explorer and read back."""
     index = real_index()
     start = _hero(RANGER, 1, XP[2])
     story, sheet = in_story(table, srd_content, start)
     offer = _offer(table, story, RANGER)
-    (choice,) = offer.gain_choices
+    choice, languages = _expertise_and_languages(offer)
     assert "deft_explorer" in choice.source and choice.remaining == 1
+    assert languages.source == "classes.ranger.deft_explorer/languages"
+    assert (languages.kind, languages.remaining) == ("language", 2)
+    known = [proficiency_legality.grant_key(g) for g in start.languages or ()]
+    assert known and all(k.startswith("languages:") for k in known)
+    offered = [o.key for o in languages.options]
+    assert all(k.startswith("languages:") for k in offered)
+    assert not {k.split('"language":')[1].split(",")[0] for k in known} & {
+        k.split('"language":')[1].split(",")[0] for k in offered
+    }
     pick = choice.options[0].key
+    tongues = tuple(offered[:2])
     assert pick.startswith("skill_proficiencies:")
-    assert "Expertise" in _refused(table, story, RANGER)
+    assert "Expertise" in _refused(table, story, RANGER, choose=tongues)
+    assert "language" in _refused(table, story, RANGER, choose=(pick,))
+    assert "only what this level offers" in _refused(
+        table, story, RANGER, choose=(pick, known[0], tongues[0])
+    )
     assert reloaded(table, sheet)[0] == 1 and _events(table, story) == []
-    gain = _advance(table, story, RANGER, choose=(pick,))
+    gain = _advance(table, story, RANGER, choose=(pick, *tongues))
     assert any("Expertise" in g for g in gain.grants)
+    assert (
+        sum("language from classes.ranger.deft_explorer" in g for g in gain.grants) == 2
+    )
     _, after = reloaded(table, sheet)
     assert [
         proficiency_legality.grant_key(g)
         for g in after.skill_proficiencies or ()
         if g.expertise and g.source.record_key == "classes.ranger.deft_explorer"
     ] == [pick]
+    assert [
+        proficiency_legality.grant_key(g)
+        for g in after.languages or ()
+        if g.source.record_key == "classes.ranger.deft_explorer"
+    ] == list(tongues)
     assert validation.validate_character(index, after) == ()
     assert proficiency_legality.open_choices(index, after) == ()
+    assert proficiency_legality.grant_failures(index, after) == ()
+    with pytest.raises(StaleRevisionError):
+        _advance(table, story, RANGER, choose=(pick, *tongues))
+
+
+def test_a_player_rolled_ranger_2_keeps_its_languages_with_the_request(
+    table: Table, srd_content: Seeder
+) -> None:
+    """Stored with the die request before any result, the languages gain
+    the level with the result alone; other languages are refused while the
+    request is open, and nothing is recorded until the result."""
+    start = _hero(RANGER, 1, XP[2])
+    story, sheet = in_story(table, srd_content, start)
+    set_dice(table, story, DiceHandling.PLAYER_ROLLS)
+    choice, languages = _expertise_and_languages(_offer(table, story, RANGER))
+    picks = (choice.options[0].key, *(o.key for o in languages.options[:2]))
+    other = (choice.options[0].key, *(o.key for o in languages.options[2:4]))
+    assert _advance(table, story, RANGER, "rolled", choose=picks).roll is None
+    request = review(table, story).die_request
+    assert request is not None and request.choose == picks
+    assert reloaded(table, sheet)[0] == 1
+    assert "made with the roll request" in _refused(
+        table, story, RANGER, "rolled", choose=other, roll=7
+    )
+    gain = _advance(table, story, RANGER, "rolled", roll=7)
+    assert gain.choose == picks
+    _, after = reloaded(table, sheet)
+    assert {proficiency_legality.grant_key(g) for g in after.languages or ()} >= set(
+        picks[1:]
+    )
+    assert [k for k, _ in _events(table, story)] == ["pending", "advanced"]
 
 
 def test_a_player_rolled_level_keeps_its_choice_with_the_request(

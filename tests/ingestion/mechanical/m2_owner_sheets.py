@@ -166,5 +166,19 @@ def _planned_class_skills(
     return state.model_copy(update={"skill_proficiencies": (*picked, *rest)})
 
 
+def bind_picks(member: str) -> tuple[str, ...]:
+    """The GameMaster's bind picks for companion *member* beyond its sheet:
+    Only One Base AC, the GameMaster's at bind where the calculations differ
+    (``companions.judge``), taken as the vector plans it (``base_ac``; B's
+    Unarmored Defense, AC 13). None where the planned base is the ordinary
+    one, which bind offers no choice for on an armored build (F, R)."""
+    v = vector(member)
+    base = v["base_ac"]
+    if base == "default":
+        return ()
+    monk = "monk_" if v["class_key"] == "classes.monk" else ""
+    return (f"base_armor_class:{monk}{base}",)
+
+
 def dumped(state: Dnd5eCharacterState) -> dict[str, Any]:
     return state.model_dump(mode="json")

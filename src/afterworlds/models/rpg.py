@@ -1575,13 +1575,20 @@ class CompanionAdvanceProposal(BaseModel):
     afterwards (a level 4 feat or Ability Score Improvement and its
     increase, a further Weapon Mastery kind, Deft Explorer's Expertise), by
     the option keys a refusal lists: a companion has no sheet route, so a
-    level that would leave one open is refused."""
+    level that would leave one open is refused.
+
+    ``completion`` true gains no level (no class, Hit Points or level
+    field): ``picks`` complete what the companion's stored sheet still
+    leaves open (a base Armor Class never chosen at its bind, a class
+    language its binding now types), by the keys the scene's
+    ``sheet_completion`` lists, on the sheet as it stands."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     subject: SubjectRef
-    class_record_key: str = Field(min_length=1)
-    hit_points: Literal["fixed", "rolled"]
+    completion: bool = False
+    class_record_key: str | None = Field(default=None, min_length=1)
+    hit_points: Literal["fixed", "rolled"] | None = None
     weapon_mastery: tuple[str, ...] = ()
     picks: tuple[str, ...] = ()
     subclass: str | None = None
@@ -1594,6 +1601,31 @@ class CompanionAdvanceProposal(BaseModel):
     forgo: bool = False
     fighting_style: str | None = None
     reason: str = Field(min_length=1, max_length=400)
+
+    @model_validator(mode="after")
+    def _level_or_completion(self) -> CompanionAdvanceProposal:
+        level = (self.class_record_key, self.hit_points)
+        if not self.completion:
+            if None in level:
+                raise ValueError("a level names class_record_key and hit_points")
+            return self
+        leveled = (
+            *level,
+            self.subclass,
+            self.primal_knowledge,
+            self.relinquish,
+            self.replacement,
+            self.specialize,
+            self.domain,
+            self.fighting_style,
+        )
+        if any(v is not None for v in leveled) or (
+            self.weapon_mastery or self.chain or self.forgo
+        ):
+            raise ValueError("a completion gains no level: it takes only picks")
+        if not self.picks:
+            raise ValueError("a completion names what it completes in picks")
+        return self
 
 
 class AdjudicationProposalOutput(BaseModel):

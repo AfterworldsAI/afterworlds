@@ -3942,6 +3942,8 @@ export interface components {
             grant_fallback_blocked?: string | null;
             /** Grant Specializations */
             grant_specializations?: string[];
+            /** Languages */
+            languages?: string[];
             /** Primal Strength Options */
             primal_strength_options?: string[];
             /** Primal Strength */

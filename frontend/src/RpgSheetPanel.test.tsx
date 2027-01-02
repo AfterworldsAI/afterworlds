@@ -1432,6 +1432,24 @@ describe("RpgSheetPanel (CRD Issue 15d, AC2)", () => {
       expect(await screen.findByText(line)).toBeTruthy();
   });
 
+  it("reads back the recorded languages with their sources", async () => {
+    mocks.getRpgSheet.mockResolvedValue(
+      view({
+        languages: [
+          "Common (character_creation.character_creation/-)",
+          "Thieves' Cant (classes.rogue.thieves_cant/thieves_cant)",
+        ],
+      }),
+    );
+    renderPanel();
+    expect(
+      await screen.findByText(
+        "Languages: Common (character_creation.character_creation/-); " +
+          "Thieves' Cant (classes.rogue.thieves_cant/thieves_cant)",
+      ),
+    ).toBeTruthy();
+  });
+
   const OPTIONS = [
     "acrobatics",
     "intimidation",

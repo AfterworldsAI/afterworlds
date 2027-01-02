@@ -2695,10 +2695,14 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 "required": ["kind", "subject_id"],
                                 "additionalProperties": False,
                             },
-                            "class_record_key": {"type": "string", "minLength": 1},
+                            "completion": {"type": "boolean"},
+                            "class_record_key": {
+                                "type": ["string", "null"],
+                                "minLength": 1,
+                            },
                             "hit_points": {
-                                "type": "string",
-                                "enum": ["fixed", "rolled"],
+                                "type": ["string", "null"],
+                                "enum": ["fixed", "rolled", None],
                             },
                             "weapon_mastery": {
                                 "type": "array",
@@ -2725,12 +2729,7 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                                 "maxLength": 400,
                             },
                         },
-                        "required": [
-                            "subject",
-                            "class_record_key",
-                            "hit_points",
-                            "reason",
-                        ],
+                        "required": ["subject", "reason"],
                         "additionalProperties": False,
                     },
                     {"type": "null"},
@@ -2743,8 +2742,17 @@ PRODUCE_ADJUDICATION_PROPOSALS_TOOL_SPEC: dict[str, Any] = {
                     " next_level for that class: give every choice it lists,"
                     " the named fields from their options and every other"
                     " choice's keys in picks (a feat's key, then a key from"
-                    " its then), exactly as listed. Only in a Turn whose"
-                    " rolls array is empty, and not with companion_bind,"
+                    " its then), exactly as listed. Or, with completion true"
+                    " and no class, Hit Points or other level field, it gains"
+                    " no level: picks complete what the scene's"
+                    " sheet_completion lists for it (a base_armor_class key,"
+                    " the ordinary base among them; a missing_grants key; a"
+                    " choice's option keys), your choices. The scene's"
+                    " recorded_choices shows choices the sheet already records"
+                    " with their legal keys; a recorded choice stands as"
+                    " recorded, and a completion may name another legal key"
+                    " only when you decide to change it. Only in a Turn"
+                    " whose rolls array is empty, and not with companion_bind,"
                     " companion_release or companion_resume. Null otherwise."
                 ),
             },

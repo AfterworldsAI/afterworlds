@@ -1,5 +1,25 @@
 # M2 inventory accountability, AC3 (CRD Issue 15d, #231)
 
+## Pending-evidence reconciliation after #269, 2 Jan 2027 (current)
+
+Still bound to the selected **C31** (header unchanged). Still 72 guarded and 5,731 open: no disposition, transition, guarded proof or generated field moved, and nothing is claimed. The inventory sha is `010f1b1e…`, and `expected.json` is re-pinned to it.
+
+- **1 Jan link refreshes** (after the rebind below): the bystander-size witnesses were added to `play.combat/ending_in_occupied_space`, where its note's unknown-size refusal became Owner decision A's private GameMaster size. The 3 #269 P2 nodes were added too, giving 142 links.
+- **2 Jan, the working tree after #269** (`04bbc8d5`, some files untracked). Pending links and notes were reconciled for 10 open rows:
+  - the shared row, 159 links;
+  - the four flight rows: falling 63, fly_speed 62, hover 62, draconic_flight 50;
+  - Thieves' Cant 31;
+  - Deft Explorer languages 31;
+  - Lay on Hands 6;
+  - Only One Base AC 20;
+  - weapon Ammunition 6.
+- **Renames:** `…_in_one_turn_is_held` → `…_lands_before_that_end`, and `…_refuses_now` → `…_is_the_replays`. No other linked node is gone.
+- **The Vale route:** only its level-2 node is linked, as pending. Its opt-in level-5 node is not linked.
+- **The landing clause of the shared and flight rows** describes the repaired order. Every judged turn end after the flier's grounding is judged again on the landed map; where that can't be made correctly, the Turn is withheld with the generic movement refusal. This also covers a Turn that asks the fall's own die, and a resumed delivery's fall. The earlier fail-open residual is gone.
+- **Evidence status:** new links were collected, not run, by this reconciliation. The guarded Thaumaturge and Magician nodes, whose test file changed, were rerun: 8 passed.
+- **`rows.md`:** its generated "the rest passed in the earlier scoped runs" does not cover links new since 1 Jan.
+- **Run records:** `.claude-pr/m2-integration/inv/progress.md`.
+
 ## C31 rebind, 1 Jan 2027 (supersedes the C30 binding below)
 
 The inventory is now bound to recorded and selected **C31**:
@@ -18,7 +38,7 @@ What moved:
   - `play.combat/ending_in_occupied_space`: **open**, with the shared-space witness files linked as pending (two at the rebind; the resume-turn file was added by the link refresh below);
   - `glossary.flying/falling`, `glossary.fly_speed/fly_speed_use`, `glossary.hover/hovering` and `character_origins.dragonborn/draconic_flight`: **open**, with the live and held-fall flight files linked as pending (refreshed below);
   - `character_origins.orc/relentless_endurance`: **guarded**, with the 17 companion Relentless Endurance nodes added to its proof.
-- **Shared landing** (the Owner confirmed the reading on 1 Jan; the code is `orchestrator/service.py` `_shared_landing_held`):
+- **Shared landing** (the Owner confirmed the reading on 1 Jan; the code is `orchestrator/service.py` `_shared_landing_held`; the unsupported order below is superseded by the 2 Jan landing repair above):
   - it is lifted where `shared_space.read` certifies the clause (C31 only);
   - it is still held where the clause doesn't read;
   - it is still held in the one unsupported order: the Sojourner's own turn end among the records after a record that changed their sheet.
@@ -109,10 +129,10 @@ Full status and node-run results: `.claude-pr/m2-scratch/inventory30.md`.
 
 ## C29 AC3 (historical basis of the reviews below)
 
-**Status: final AC3 evidence integration, local and reviewable. Acceptance is open.**
+**Status at C29 (history; superseded by the C30 and C31 sections above): final AC3 evidence integration of that pass, local and reviewable. Acceptance is open.**
 - Nothing is closed and no disposition moved in this pass. No Owner approval was used or added.
 - There were no git writes and no CI run. No rules, capability, source, mapper or baseline edits were made.
-- `review-15d-m2/preparation/inventory/expected.json` is re-pinned to the current inventory (see "Re-pin" below).
+- `review-15d-m2/preparation/inventory/expected.json` was re-pinned to that pass's inventory (see "Re-pin" below); the current pin is in the top section.
 
 **Basis:**
 - Head `13538755` plus uncommitted peer edits on the working tree. Some lanes were still editing during this pass, so the outcomes reflect the tree at run time.
@@ -175,9 +195,9 @@ These rows are not in this pass and are unchanged:
 
 ## M2 scope and the M3/M4 open options
 
-The prep tool produced these after the re-pin: [m2-summary.txt](m2-summary.txt), [m2-planning.csv](m2-planning.csv) (5803 rows) and [open-options.md](open-options.md).
+The prep tool produced these after the C29 re-pin: [m2-summary.txt](m2-summary.txt), [m2-planning.csv](m2-planning.csv) (5803 rows) and [open-options.md](open-options.md). They have since been regenerated on C31; the files are current, and the counts below are C29's.
 - **M2 tag, 1960 rows:** in 1158, partial 118, out:M3 74, out:M4 610.
-- **M2 work areas:** 1287 rows. Evidence: guard 28, linked-open 64, cert-input 305, code-mention 178, none 712.
+- **M2 work areas at C29:** 1287 rows. Evidence: guard 28, linked-open 64, cert-input 305, code-mention 178, none 712. On 2 Jan 2027 (C31): guard 28, linked-open 70, cert-input 302, code-mention 178, none 709.
 
 Still open, unchanged:
 - **M4 Redirect Attack gap:** `monsters.goblins.goblin_boss/reactions`.

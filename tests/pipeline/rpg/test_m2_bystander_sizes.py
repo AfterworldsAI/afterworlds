@@ -451,6 +451,68 @@ def test_a_printed_choice_of_sizes_is_asked_within_those_sizes(
     )
 
 
+def test_several_moves_are_judged_on_each_course_they_can_take() -> None:
+    """README limitation 5: a creature's move (op 0), a push (op 1) and a
+    later push (op 2) planned on each branch of the first (``plan_pushes``:
+    to E5 if the first landed, to D4 if it was resisted). The maps judged
+    are every course they can take: the move landed or not, with the
+    pushes landed or resisted in turn. Never the later push's landed-branch
+    plan with the first resisted, or its resisted-branch plan with the first
+    landed. The first map has everything landed, the last is the base."""
+    from types import SimpleNamespace
+
+    yard = _yard()
+    base = yard.snap
+    [a, b, c, *_] = base.tokens
+
+    def put(on: Any, token: Any, square: str) -> Any:
+        return on.model_copy(
+            update={
+                "tokens": tuple(
+                    (
+                        t.model_copy(update={"square": coords.parse(square)})
+                        if t.token_id == token.token_id
+                        else t
+                    )
+                    for t in on.tokens
+                )
+            }
+        )
+
+    def plan(on: Any, token: Any, square: str) -> Any:
+        return SimpleNamespace(
+            scene=SimpleNamespace(truth=on),
+            after=SimpleNamespace(truth=put(on, token, square)),
+            pause=None,
+        )
+
+    move = plan(base, c, "H2")
+    first = plan(move.after.truth, b, "C3")
+    scene = shared_space.Scene(
+        base,
+        {0: move},  # type: ignore[dict-item]
+        {
+            (1, ()): (first, ()),
+            (2, (True,)): (plan(first.after.truth, a, "E5"), ()),
+            (2, (False,)): (plan(move.after.truth, a, "D4"), ()),
+        },  # type: ignore[dict-item]
+        {},
+    )
+    maps = shared_space._landings(scene, 3)  # noqa: SLF001
+
+    def at(truth: Any) -> tuple[str, str, str]:
+        where = {t.token_id: coords.label(t.square) for t in truth.tokens}
+        return where[a.token_id], where[b.token_id], where[c.token_id]
+
+    a0, b0, c0 = at(base)
+    assert at(maps[0]) == ("E5", "C3", "H2") and at(maps[-1]) == (a0, b0, c0)
+    pushes = {(x, y) for x, y, _ in map(at, maps)}
+    assert pushes == {("E5", "C3"), (a0, "C3"), ("D4", b0), (a0, b0)}
+    assert ("E5", b0) not in pushes and ("D4", "C3") not in pushes  # impossible
+    assert {z for _, _, z in map(at, maps)} == {"H2", c0}
+    assert len(maps) == 4 * 2  # four courses of the pushes, the move or not
+
+
 # -- the prompt and the tool --------------------------------------------------
 
 
@@ -459,7 +521,7 @@ def test_prompt_v60_and_the_tool_tell_the_gamemaster_how_to_answer() -> None:
     from afterworlds.pipeline.rpg.service import load_adjudication_prompt
 
     prompt = " ".join(load_adjudication_prompt().split())
-    assert "*Version: v60 (CRD Issue 15d, #231 M2, ADR-015b 15b-56" in prompt
+    assert "; v60 (CRD Issue 15d, #231 M2, ADR-015b 15b-56" in prompt
     assert "; v59 (CRD Issue 15d, #231 M2 the GameMaster's role on C31" in prompt
     section = prompt[prompt.index("### When a creature's size is asked of you") :]
     section = section[: section.index("### When a Reaction waits on you")]

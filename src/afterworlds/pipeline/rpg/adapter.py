@@ -781,11 +781,23 @@ def own_damage(record: ResolvedAdjudicationRecord, actor: UUID | None) -> list[s
     (before any save halved it) and as taken, the damage responses applied,
     then its Hit Points before and after. Another character's hit and a
     creature's damage and Hit Points never appear here."""
+    from afterworlds.pipeline.rpg.hit_defense import _NAMES
+
     hits = _own_hits(record, actor)
+    # #231 M2: a taken Uncanny Dodge or Deflect Attacks cut the attack's one
+    # hit before the damage step, whose ``rolled`` is then what was left.
+    defense = json.loads(record.modifiers_json).get("hit_defense") or {}
+    cut = defense if "reduction" in defense and len(hits) == 1 else None
     lines = []
     for hit in hits:
         applied = dict.fromkeys(_RESPONSES[r] for r in hit["responses"])
         how = [f"rolled {hit.get('rolled_before_save', hit['rolled'])}"]
+        if cut is not None:
+            how = [
+                f"rolled {cut['before']}",
+                f"{_NAMES[cut['feature']]} reduced it by {cut['reduction']} "
+                f"to {cut['after']}",
+            ]
         if "rolled_before_save" in hit:
             how.append(f"halved to {hit['rolled']}")
         how += [f"{r} applied" for r in applied]

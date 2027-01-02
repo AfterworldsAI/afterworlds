@@ -255,6 +255,10 @@ class Delivery:
     #: While that Turn is still owed (a retry), the move is walked as it
     #: walked, the landing staged again with no die; after it, nothing more.
     fallen: bool = False
+    #: ``_Plan.judged_on``: the map revision a replay judged a turn end on.
+    judged_on: int | None = None
+    #: ``_Plan.deferred``: the fall came before the Sojourner could act.
+    deferred: bool = False
 
     @property
     def checkpointed(self) -> bool:
@@ -318,6 +322,11 @@ class _Plan:
     #: its landing is staged by the Turn that asks, the fall resolves as
     #: :attr:`fall`, and the move is flown no further.
     fell: bool = False
+    #: #231 M2: the map revision a replay judged a turn end on, in operation
+    #: order (:func:`.shared_space.fixed_map`); the delivery refuses a moved map.
+    judged_on: int | None = None
+    #: ``SequenceStart.deferred``: the Sojourner's stated action was not taken.
+    deferred: bool = False
 
     @property
     def operations(self) -> int:
@@ -355,6 +364,8 @@ class _Plan:
                 ),
                 **({"landed": True} if self.landed else {}),
                 **({"fell": True} if self.fell else {}),
+                **({"judged_on": self.judged_on} if self.judged_on is not None else {}),
+                **({"deferred": True} if self.deferred else {}),
             }
         )
 
@@ -382,6 +393,10 @@ class _Plan:
             unpushable={int(i): str(w) for i, w in data.get("unpushable", {}).items()},
             landed=bool(data.get("landed", False)),
             fell=bool(data.get("fell", False)),
+            judged_on=(
+                None if data.get("judged_on") is None else int(data["judged_on"])
+            ),
+            deferred=bool(data.get("deferred", False)),
         )
 
     @property
@@ -612,7 +627,12 @@ class ActionResolutionService:
             award_hidden=start.award_hidden,
             unpushable=dict(start.unpushable),
             landed=start.landed is not None,
+            deferred=start.deferred,
         )
+        if start.deferred and (start.fall is None or start.proposals):
+            raise ActionSequenceIntegrityError(
+                "a deferred action's sequence holds its fall alone"
+            )
         if start.fall is not None and (start.proposals or start.route_choice):
             raise ActionSequenceIntegrityError("a fall's sequence holds the fall alone")
         if start.landed is not None and (
@@ -1082,6 +1102,8 @@ class ActionResolutionService:
                 if isinstance(e.payload, RollEventPayload)
             ),
             player_rolls=plan.player_rolls,
+            judged_on=plan.judged_on,
+            deferred=plan.deferred,
         )
 
     def checkpoint(
@@ -1156,6 +1178,10 @@ class ActionResolutionService:
         plan.due = None
         plan.narrate = False
         plan.landed = plan.landed or landed
+        # The delivery rechecked the pin; the Turn's own edits move the map.
+        # Kept while a resolved (possibly judged) end is still undelivered.
+        if delivered == done:
+            plan.judged_on = None
         if continuation is not None:
             plan.continuation = continuation
         if unreached is not None:
@@ -1496,6 +1522,40 @@ class ActionResolutionService:
             )
         return prepared
 
+    @staticmethod
+    def _resumed_scene(
+        session: Session, row: Any, plan: _Plan, prepared: PreparedTurn
+    ) -> tuple[Any, int] | None:
+        """#231 M2 (15b-50 note): the map a replay judges each turn end on
+        in operation order, before the operations after it: the story's
+        active map, read only, where the Sojourner's move did not pause
+        (``resolve_turn`` skips an end a move came before), and its
+        revision, which the replay pins for the delivery to recheck when it
+        newly judges an end. ``None`` with no map or a paused move: the
+        delivery judges those ends (orchestrator ``_shared_ends``)."""
+        if plan.continuation is not None or not any(
+            p.operation == "end_turn" for p in plan.proposals
+        ):
+            return None
+        from afterworlds.mapper import store
+        from afterworlds.pipeline.rpg import shared_space
+
+        found = store.active_scene(session, UUID(row.story_id))
+        if found is None:
+            return None
+        record, revision = found
+        stored = prepared.coordination
+        known = shared_space.remembered(
+            [
+                *(() if stored is None else stored.document.sizes),
+                *(s for p in plan.proposals for s in p.bystander_sizes),
+            ],
+            record.map_id,
+            revision.snapshot,
+        )
+        scene = shared_space.Scene(revision.snapshot, {}, {}, {}, known, resumed=True)
+        return scene, revision.revision
+
     def _replay(
         self,
         session: Session,
@@ -1557,6 +1617,8 @@ class ActionResolutionService:
             },
         )
         pause: PlayerInputRequired | None = None
+        resumed = self._resumed_scene(session, row, plan, prepared)
+        judged_from = len(records)
         try:
             if plan.route_choice is not None:
                 # Issue #211 (15b-47): the route is the Sojourner's to choose
@@ -1573,6 +1635,7 @@ class ActionResolutionService:
                 ends=_ends(plan.continuation),
                 unpushable=plan.unpushable,
                 aloft=frozenset(plan.continuation.aloft if plan.continuation else ()),
+                shared=None if resumed is None else resumed[0],
             )
             if plan.fall is not None and len(records) == len(plan.proposals):
                 # CRD Issue 15d: the fall, on the mover as it now stands; its
@@ -1600,6 +1663,14 @@ class ActionResolutionService:
             raise ActionSequenceIntegrityError(
                 f"the sequence's resolution failed: {exc}"
             ) from exc
+        from afterworlds.pipeline.rpg import shared_space
+
+        if resumed is not None and any(
+            shared_space.ends_turn(r) and shared_space.judged(r)
+            for r in records[judged_from:]
+        ):
+            # Pinned only by a replay that judged an end on it, pause or not.
+            plan.judged_on = resumed[1]
         if dice.accept is not None:
             raise ActionSequenceIntegrityError(
                 "the submission was not reached by the sequence's resolution"

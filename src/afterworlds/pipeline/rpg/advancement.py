@@ -65,6 +65,7 @@ from afterworlds.ingestion.mechanical.representation import (
     CharacterAdvancementRowFact,
     ClassPrimaryAbilityFact,
     HitPointDieFact,
+    LanguageGrantFact,
     MulticlassPrerequisiteFact,
     ProgressionEntryFact,
     RecordKind,
@@ -1009,8 +1010,9 @@ UNRECORDED_ACQUISITIONS: Mapping[str, str] = {
         "always-prepared spells"
     ),
     "classes.ranger.hunter.hunters_prey": "a feature option of your choice",
-    # A class feature, named with its gain (CRD Issue 15d M2): its languages
-    # component is prose in C27, so the sheet cannot ask for them yet.
+    # A class feature, named with its gain (CRD Issue 15d M2) where its
+    # languages are prose (C27); from C28 they are a ``LanguageGrantFact``,
+    # chosen with the gain like any grant choice (:func:`_acquisitions`).
     "classes.ranger.deft_explorer": "two languages of your choice",
     "classes.sorcerer.draconic_sorcery.draconic_spells": "always-prepared spells",
     "classes.sorcerer.draconic_sorcery.elemental_affinity": (
@@ -1019,6 +1021,23 @@ UNRECORDED_ACQUISITIONS: Mapping[str, str] = {
     "classes.warlock.fiend_patron.fiend_spells": "always-prepared spells",
     "classes.wizard.evoker.evocation_savant": "spells added to your spellbook",
 }
+
+
+def _acquisitions(index: AuthorityIndex) -> dict[str, str]:
+    """:data:`UNRECORDED_ACQUISITIONS` under *index*: less each feature whose
+    languages the binding types (``LanguageGrantFact``), which the sheet
+    records as a grant choice made with the gain."""
+
+    def typed(feature: str) -> bool:
+        record = index.record(feature)
+        return any(
+            isinstance(f.fact, LanguageGrantFact)
+            for c in (record.components if record is not None else ())
+            for f in c.facts
+        )
+
+    return {f: w for f, w in UNRECORDED_ACQUISITIONS.items() if not typed(f)}
+
 
 #: Standing preferences a subclass feature is gained with (#231 Owner
 #: guidance: set at acquisition): the field, its one value, whether *state*
@@ -1127,7 +1146,7 @@ def subclass_choices(
             unrecorded = tuple(
                 f"{_printed(feature)} ({_title(c.class_record_key)} {level}): "
                 f"{what} is not recorded"
-                for feature, what in UNRECORDED_ACQUISITIONS.items()
+                for feature, what in _acquisitions(index).items()
                 if feature in index.members.get(sub, ())
                 and (level := _gain_level(index, feature)) is not None
                 and level <= c.level
@@ -1947,7 +1966,7 @@ def gained(
         if e.level == gained.level
     }
     sub = picks.subclass or gained.subclass_record_key
-    for feature, what in UNRECORDED_ACQUISITIONS.items():
+    for feature, what in _acquisitions(index).items():
         if feature in at_level or (
             sub is not None
             and feature.startswith(f"{sub}.")

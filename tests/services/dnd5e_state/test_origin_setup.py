@@ -573,7 +573,7 @@ def test_setup_names_the_unchosen_role_through_the_real_judge(
 
 def test_the_setup_prompt_v2_asks_for_the_players_own_choices() -> None:
     prompt = RpgSetupWriterService()._system_prompt
-    assert "*Version: v7*" in prompt
+    assert "*Version: v8*" in prompt
     assert "Never work one out from an effect they want" in prompt
     assert "classes.cleric.divine_order" in prompt and "cantrip_known" in prompt
     assert "A cantrip cited to the class itself does not choose a role" in prompt

@@ -464,6 +464,7 @@ def gm_level_fields(offer: dict[str, Any], plan: dict[str, Any]) -> dict[str, An
         feat.get("key") or "",
         *plan.get("add_masteries", ()),
         *(feat.get("increases") or {}),
+        *plan.get("want", ()),  # further picks a route names (a Fighting Style)
     ]
     fields: dict[str, Any] = {}
     if "subclass" in offer:
@@ -475,6 +476,13 @@ def gm_level_fields(offer: dict[str, Any], plan: dict[str, Any]) -> dict[str, An
         [fields["primal_knowledge"]] = prefer(offer["primal_knowledge"], want, 1)
     picks: list[str] = []
     for choice in choices:
+        # A Fighting Style offers its feat or its option (Blessed Warrior's
+        # cantrips), not both: once the feat is picked the option is skipped.
+        record = _style_record(choice["options"][0]) if choice["options"] else None
+        if record and f"fighting_style:{record}:" in "".join(
+            p for p in picks if ":feat:" in p
+        ):
+            continue
         chosen = prefer(choice["options"], want, choice["remaining"])
         picks += chosen
         for key in chosen:
@@ -483,6 +491,15 @@ def gm_level_fields(offer: dict[str, Any], plan: dict[str, Any]) -> dict[str, An
     if picks:
         fields["picks"] = picks
     return fields
+
+
+def _style_record(key: str) -> str | None:
+    """The feature of a Fighting Style option key that is not its feat
+    (``fighting_style:<record>:<component>:<verb>:<target>``), else None."""
+    parts = key.split(":")
+    if parts[0] != "fighting_style" or len(parts) < 5 or parts[3] == "feat":
+        return None
+    return parts[1]
 
 
 def _declines(label: str) -> bool:
@@ -588,15 +605,25 @@ class _Seen(logging.Handler):
 
 
 def _outfit(
-    index: Any, name: str, member: str, wielded: tuple[str, ...]
+    index: Any,
+    name: str,
+    member: str,
+    wielded: tuple[str, ...],
+    *,
+    sheet: Callable[[str], Any] = cast.sheet,
+    options: dict[str, str] | None = None,
 ) -> tuple[Any, dict[str, Any], Any]:
-    """*member*'s sheet, its starting-equipment choice (option A from each
-    source, *wielded* record-key suffixes worn or wielded) and that choice
-    judged under the story's own authority *index*; the product judges it
-    again where it is stated (setup Accept, companion bind)."""
-    state = cast.sheet(member)
+    """*member*'s sheet (from *sheet*), its starting-equipment choice (each
+    source's letter in *options*, else A; *wielded* record-key suffixes worn
+    or wielded) and that choice judged under the story's own authority
+    *index*; the product judges it again where it is stated (setup Accept,
+    companion bind)."""
+    state = sheet(member)
     choice: dict[str, Any] = {
-        "options": {source: "A" for source in starting_equipment.sources(state)}
+        "options": {
+            source: (options or {}).get(source, "A")
+            for source in starting_equipment.sources(state)
+        }
     }
     # The coins are what the chosen options leave (whole Gold Pieces here).
     funds = starting_equipment.judge(index, state, choice, ask=True).funds_gp
@@ -623,7 +650,7 @@ def _bind(
         "companion_bind": {
             "name": name,
             "sheet": cast.dumped(state),
-            "picks": [],
+            "picks": list(cast.bind_picks(member)),
             "zero_hit_point_treatment": "character",
             "starting_equipment": choice,
             "holdings": [
@@ -641,6 +668,18 @@ def _bind(
 
 
 class Route(Playtest):
+    #: The story, its hero, the hero's class and the GameMaster's companions,
+    #: with each member's cast id and vectors (``m2_alt_play`` overrides them).
+    title = TITLE
+    hero_name = "Brakka"
+    hero_class = "classes.fighter"
+    companion_names: tuple[str, ...] = ("Wren", "Oska")
+    cast_ids = MEMBER
+    strikes = STRIKES
+    vector = staticmethod(cast.vector)
+    #: The level-5 features E23 must show (``event`` kinds).
+    level_five_kinds: tuple[str, ...] = ("extra", "oska_extra")
+
     def __init__(self, db: Path, port: int, ask: Ask, out: Out) -> None:
         super().__init__(db, port, _labelled(ask), out)
         self.blocked: list[tuple[str, str]] = []
@@ -730,18 +769,26 @@ class Route(Playtest):
         found: dict[str, Any] = resp.json().get("interaction") or {}
         return found
 
+    def _default_choice(self, options: dict[str, dict[str, Any]]) -> str:
+        """The player's default for a choice the rules offer (its number)."""
+        return _default_option(options)
+
     @staticmethod
-    def _hint(now: dict[str, Any], d20: str) -> str:
+    def _hint(
+        now: dict[str, Any],
+        d20: str,
+        default: Callable[[dict[str, dict[str, Any]]], str] = _default_option,
+    ) -> str:
         """What the terminal would enter for the panel's current step, for
         the browser spec: ``faces <term> | <term>``, ``choose <label>`` or
-        ``narrate``."""
+        ``narrate``. *default*: the route's default choice."""
         if roll := now.get("pending_roll"):
             return "faces " + " | ".join(
                 _default_faces(roll, t, d20) for t in roll["terms"]
             )
         if asked := now.get("pending_decision"):
             options = {str(i): o for i, o in enumerate(asked["options"], 1)}
-            return "choose " + options[_default_option(options)]["player_visible_label"]
+            return "choose " + options[default(options)]["player_visible_label"]
         return "narrate"
 
     def _ledger(self, story: str) -> dict[str, dict[str, Any]]:
@@ -817,7 +864,7 @@ class Route(Playtest):
             ok = got == [want]
         elif asked := now.get("pending_decision"):
             options = {str(i): o for i, o in enumerate(asked["options"], 1)}
-            want_id = options[_default_option(options)]["option_id"]
+            want_id = options[self._default_choice(options)]["option_id"]
             got = [
                 p["accepted_decision_option_id"]
                 for p in new
@@ -851,10 +898,11 @@ class Route(Playtest):
                 seen = self._ledger(story)
                 self.ask(
                     f"browser-roll-{key}",
-                    f'In "{TITLE}", the roll panel asks for {asked}:'
+                    f'In "{self.title}", the roll panel asks for {asked}:'
                     " roll your dice, enter them there and answer any choice it"
                     " offers; press Enter here when the result shows"
-                    f" (the terminal's default: {self._hint(now, face)})",
+                    " (the terminal's default:"
+                    f" {self._hint(now, face, self._default_choice)})",
                     "",
                 )
                 if self.follows_hints:
@@ -893,7 +941,7 @@ class Route(Playtest):
                 listed = "; ".join(
                     f"[{i}] {o['player_visible_label']}" for i, o in options.items()
                 )
-                default = _default_option(options)
+                default = self._default_choice(options)
                 pick = self.choose(
                     f"{key}-{n}",
                     f"{asked['prompt']} {listed}",
@@ -974,10 +1022,11 @@ class Route(Playtest):
         summary: str | None = None
         if self.browser:
             others = self._elsewhere(story)
-            question = f'In the story "{TITLE}", send: {said} (press Enter here after)'
+            title = self.title
+            question = f'In the story "{title}", send: {said} (press Enter here after)'
             while len(self.provider.calls_for("rpg_adjudication")) == calls:
                 answer = self.ask(f"browser-{key}", question, "")
-                question = f'Nothing reached the GameMaster yet. In "{TITLE}", send it'
+                question = f'Nothing reached the GameMaster yet. In "{title}", send it'
             if self.follows_hints and answer:
                 # The spec's capture of the app's /turns response for an
                 # undelivered Turn: the player-safe summary the app showed.
@@ -1017,9 +1066,9 @@ class Route(Playtest):
             if moved:
                 raise Halt(
                     f"the message went to story {sorted(moved)}, not {story}"
-                    f' ("{TITLE}"). Play only in "{TITLE}"'
+                    f' ("{self.title}"). Play only in "{self.title}"'
                 )
-        return str(summary or f'not delivered in "{TITLE}" (the app shows why)')
+        return str(summary or f'not delivered in "{self.title}" (the app shows why)')
 
     def must(
         self, key: str, story: str, tool_input: dict[str, Any], said: str, **kw: Any
@@ -1036,7 +1085,9 @@ class Route(Playtest):
 
     def run(self) -> None:
         self.out(f"Store: {self.db}")
-        self.out(f'This is the M2 route (story "{TITLE}", port {self.port}), not M1.')
+        self.out(
+            f'This is the M2 route (story "{self.title}", port {self.port}), not M1.'
+        )
         self.out(
             "Prompts start with [THIS WINDOW] (answer here) or [BROWSER] (act in"
             f" the app at http://127.0.0.1:{self.port}, then press Enter here)."
@@ -1266,7 +1317,7 @@ class Route(Playtest):
         self.step(f"{eid}. {title}: {names}")
         refs = [
             _ref(sheet, "character"),
-            *(_ref(party[n], "character") for n in ("Wren", "Oska")),
+            *(_ref(party[n], "character") for n in self.companion_names),
         ]
         newcomers = tuple(_new(n, t) for n, t in foes)
         everyone = [*refs, *(f["subject"] for f in newcomers)]
@@ -1285,10 +1336,10 @@ class Route(Playtest):
         self.out(f"    Initiative order (backend read): {_order(self.s, story)}")
         admitted = _audits(self.s, story, "start_encounter")[-1]["admitted"]
         ids = {a["name"]: str(a["subject_id"]) for a in admitted}
-        members = {"Brakka": sheet, **party}
+        members = {self.hero_name: sheet, **party}
         strikes = {
             ids[foe]: (dict(foes)[foe], members[member])
-            for foe, member in STRIKES.get(eid, ())
+            for foe, member in self.strikes.get(eid, ())
         }
         refused = self.fight(eid, story, sheet, party, ids, strikes)
         if refused is not None:
@@ -1844,7 +1895,7 @@ class Route(Playtest):
     ) -> bool:
         gain = GAIN[eid]
         self.step(f"{eid} settlement: each helper gains {gain} (route total {total})")
-        members = (("Brakka", sheet), *party.items())
+        members = ((self.hero_name, sheet), *party.items())
         before = {
             who: _stored(self.s, who).state.experience_points or 0 for _, who in members
         }
@@ -1856,7 +1907,7 @@ class Route(Playtest):
             ],
             "helpers": [
                 {**_ref(x, "character"), "contribution": "fought beside the party"}
-                for x in (sheet, party["Wren"], party["Oska"])
+                for x in (sheet, *(party[n] for n in self.companion_names))
             ],
             "reason": f"{eid}: the foes are dead",
         }
@@ -2067,7 +2118,7 @@ class Route(Playtest):
         view = _sheet(self.s, story)
         body = {
             "expected_sheet_revision": view["sheet_revision"],
-            "class_record_key": "classes.fighter",
+            "class_record_key": self.hero_class,
             "method": "fixed",
             "confirm": confirm,
         }
@@ -2077,7 +2128,7 @@ class Route(Playtest):
         if self.waiting is not None:
             self.block("Q1 level offer refused at 299", f"needs {self.waiting}")
             return
-        self.step("Q1. Brakka has 299 XP: the level offer is refused")
+        self.step(f"Q1. {self.hero_name} has 299 XP: the level offer is refused")
         view = _sheet(self.s, story)
         self.check("no level offered", view["advancement_available"] is False)
         refused = self._advance(story, False)
@@ -2160,7 +2211,7 @@ class Route(Playtest):
             "sheet": _sheet(self.s, story),
             "stored": {
                 n: _stored(self.s, x).state.model_dump(mode="json")
-                for n, x in {"Brakka": sheet, **party}.items()
+                for n, x in {self.hero_name: sheet, **party}.items()
             },
             "turns": self._turns(story),
         }
@@ -2228,7 +2279,7 @@ class Route(Playtest):
         delivered path, a Long Rest each night, levels 3 and 4 for all three,
         then E22's 6,728 XP and the hero's level 5 die request. True when
         that request is stored for the player to answer after a restart."""
-        members = {"Brakka": sheet, **party}
+        members = {self.hero_name: sheet, **party}
         # TEST-ONLY: a hosted top-up on the temp store for the long route's
         # several hundred Turns (as C1's seed; exhaustion stops play).
         self.s._events(  # noqa: SLF001
@@ -2256,11 +2307,11 @@ class Route(Playtest):
         level-5 features."""
         if pending:
             self.hero_die(story, sheet, 5)
-        for name in ("Wren", "Oska"):
+        for name in self.companion_names:
             self.companion_level(story, party[name], name, 5)
-        self.night(story, "LR11", {"Brakka": sheet, **party})
+        self.night(story, "LR11", {self.hero_name: sheet, **party})
         self.encounter(story, sheet, party, "E23", *FIGHTS["E23"])
-        for kind in ("extra", "oska_extra"):
+        for kind in self.level_five_kinds:
             if kind not in self.shown:
                 self.block(f"E23 {kind}", "no turn with two attacks came")
 
@@ -2278,7 +2329,7 @@ class Route(Playtest):
             begun = anchors.begun if anchors else 0
             last = anchors.last_long_rest_marker if anchors else None
             ref = _ref(who, "character")
-            me = {} if name == "Brakka" else {"actor": ref, "subject": ref}
+            me = {} if name == self.hero_name else {"actor": ref, "subject": ref}
             start = _rest("start", rest="long") | me
             if last is not None:
                 start["attestation"] = {
@@ -2307,7 +2358,7 @@ class Route(Playtest):
 
     def _plan(self, name: str, level: int) -> dict[str, Any]:
         """The builds' vector for *name* at *level*: its picks and numbers."""
-        plan: dict[str, Any] = cast.vector(MEMBER[name])["levels"][level - 1]
+        plan: dict[str, Any] = self.vector(self.cast_ids[name])["levels"][level - 1]
         assert plan["level"] == level, plan
         return plan
 
@@ -2322,7 +2373,7 @@ class Route(Playtest):
             return False
         pending = self.hero_level(story, sheet, level)
         if level < 5:  # level 5's companions follow the restart (level_five)
-            for name in ("Wren", "Oska"):
+            for name in self.companion_names:
                 self.companion_level(story, party[name], name, level)
         return pending
 
@@ -2345,15 +2396,14 @@ class Route(Playtest):
         confirm with the level's choices (subclass, a further mastery kind),
         then any feat the level opens, made on the sheet. Under
         ``player_rolls`` a rolled gain stores the die request first (True)."""
-        plan = self._plan("Brakka", level)
-        self.step(f"A{level}F. Brakka reaches level {level} (the player's choices)")
+        hero, tag = self.hero_name, self.cast_ids[self.hero_name]
+        plan = self._plan(hero, level)
+        self.step(f"A{level}{tag}. {hero} reaches level {level} (the player's choices)")
         view = _sheet(self.s, story)
         self.check(f"level {level} offered", bool(view["advancement_available"]))
-        offers = [
-            o for o in view["offers"] if o["class_record_key"] == "classes.fighter"
-        ]
+        offers = [o for o in view["offers"] if o["class_record_key"] == self.hero_class]
         if not offers or offers[0]["refusal"] is not None:
-            self.stop(f"A{level}F", str(offers and offers[0]["refusal"]))
+            self.stop(f"A{level}{tag}", str(offers and offers[0]["refusal"]))
             return False
         [offer] = offers
         want = [
@@ -2362,13 +2412,13 @@ class Route(Playtest):
         ]
         body: dict[str, Any] = {
             "expected_sheet_revision": view["sheet_revision"],
-            "class_record_key": "classes.fighter",
+            "class_record_key": self.hero_class,
             "method": plan["hp"]["method"],
         }
         if offer["subclass_options"]:
             body["subclass"] = self._one_of(
                 f"a{level}-subclass",
-                "Brakka's subclass",
+                f"{hero}'s subclass",
                 list(offer["subclass_options"]),
                 want,
             )
@@ -2397,8 +2447,9 @@ class Route(Playtest):
         kept = _stored(self.s, sheet).state.model_dump(mode="json")
         preview = _post(self.s, story, "advance", {**body, "confirm": False})
         self.out(f"    Preview: {preview.status_code} {preview.text[:400]}")
+        label = self.hero_class.rsplit(".", 1)[-1].title()
         self.check(
-            f"a Fighter {level} preview is offered and changes nothing (backend read)",
+            f"a {label} {level} preview is offered and changes nothing (backend read)",
             preview.status_code == 200
             and _sheet(self.s, story)["sheet_revision"] == at
             and _stored(self.s, sheet).state.model_dump(mode="json") == kept,
@@ -2409,7 +2460,7 @@ class Route(Playtest):
         ):
             gained = _post(self.s, story, "advance", {**body, "confirm": True})
             if gained.status_code != 200:
-                self.stop(f"A{level}F", f"{gained.status_code} {gained.text}")
+                self.stop(f"A{level}{tag}", f"{gained.status_code} {gained.text}")
                 return False
             self._gain = gained.json().get("level_gain")
         if method == "rolled":
@@ -2426,13 +2477,14 @@ class Route(Playtest):
     def hero_die(self, story: str, sheet: str, level: int) -> None:
         """After the restart: the player's face against the one stored
         request; the level, with the choices stored with the request."""
-        plan = self._plan("Brakka", level)
-        self.step(f"A{level}F. After the restart, Brakka's stored die is answered")
+        hero, tag = self.hero_name, self.cast_ids[self.hero_name]
+        plan = self._plan(hero, level)
+        self.step(f"A{level}{tag}. After the restart, {hero}'s stored die is answered")
         view = _sheet(self.s, story)
         request = view["die_request"]
         self.check("the die request survived the restart", request is not None)
         if request is None:
-            self.stop(f"A{level}F die", "no stored request after the restart")
+            self.stop(f"A{level}{tag} die", "no stored request after the restart")
             return
         face = self.choose(
             f"a{level}-die",
@@ -2448,14 +2500,14 @@ class Route(Playtest):
                 "advance",
                 {
                     "expected_sheet_revision": view["sheet_revision"],
-                    "class_record_key": "classes.fighter",
+                    "class_record_key": self.hero_class,
                     "method": "rolled",
                     "confirm": True,
                     "roll": int(face),
                 },
             )
             if gained.status_code != 200:
-                self.stop(f"A{level}F die", f"{gained.status_code} {gained.text}")
+                self.stop(f"A{level}{tag} die", f"{gained.status_code} {gained.text}")
                 return
             self._gain = gained.json().get("level_gain")
             self.check(
@@ -2467,25 +2519,26 @@ class Route(Playtest):
     def gained(self, story: str, sheet: str, level: int, hp: int) -> None:
         """What the hero's level *level* left: the builds' numbers, then any
         feat it opens, made on the sheet (backend reads)."""
-        plan = self._plan("Brakka", level)
+        hero = self.hero_name
+        plan = self._plan(hero, level)
         self.reads(story)
         after = _stored(self.s, sheet).state
-        self.check(f"Brakka is level {level}", self._level(sheet) == level)
+        self.check(f"{hero} is level {level}", self._level(sheet) == level)
         self.check("current HP unchanged", after.hit_points.current == hp)
-        self.out(f"    Brakka's level {level} brings: {level_features(after)}")
+        self.out(f"    {hero}'s level {level} brings: {level_features(after)}")
         self._gain = None
         if plan.get("feat"):
             self.hero_feat(story, sheet, plan)
             after = _stored(self.s, sheet).state
         expect = plan["expect"]
-        self.out(f"    Brakka: maximum {after.hit_points.maximum} (backend read)")
+        self.out(f"    {hero}: maximum {after.hit_points.maximum} (backend read)")
         self.check(
-            f"Brakka: maximum {expect['hp_max']} (the build's)",
+            f"{hero}: maximum {expect['hp_max']} (the build's)",
             after.hit_points.maximum == expect["hp_max"],
         )
         if plan.get("subclass"):
             self.check(
-                f"Brakka is a {plan['subclass'].rsplit('.', 1)[-1].title()}",
+                f"{hero} is a {plan['subclass'].rsplit('.', 1)[-1].title()}",
                 (after.classes or ())[0].subclass_record_key == plan["subclass"],
             )
 
@@ -2534,15 +2587,17 @@ class Route(Playtest):
             and view["problems"] == [],
         )
         feats = [f.feat_record_key for f in _stored(self.s, sheet).state.feats or ()]
-        self.check(f"Brakka took {feat['key']}", feat["key"] in feats)
+        self.check(f"{self.hero_name} took {feat['key']}", feat["key"] in feats)
 
     def companion_level(self, story: str, who: str, name: str, level: int) -> None:
         """The GameMaster's ``companion_advance`` for *name*: its fields read
         from the ``next_level`` offer in its own request (the scene), picked
         as the builds' vector; a backend die where the vector rolls."""
         plan = self._plan(name, level)
-        cls = cast.vector(MEMBER[name])["class_key"]
-        self.step(f"A{level}{MEMBER[name]}. The GameMaster levels {name} to {level}")
+        cls = self.vector(self.cast_ids[name])["class_key"]
+        self.step(
+            f"A{level}{self.cast_ids[name]}. The GameMaster levels {name} to {level}"
+        )
         hp = self._hp_of(who)
 
         def propose(texts: list[str]) -> dict[str, Any]:
@@ -2623,7 +2678,7 @@ class Route(Playtest):
                 f"{name}'s level-5 sheet unchanged",
                 now["stored"][name] == kept["stored"][name],
             )
-        members = {"Brakka": sheet, **party}
+        members = {self.hero_name: sheet, **party}
         for name, who in members.items():
             self.check(f"{name} is level 5 after the restart", self._level(who) == 5)
         total = FIGHTS["E23"][2]
@@ -2656,18 +2711,20 @@ def run(
     *,
     follows_hints: bool = False,
     extended: bool = False,
+    route: type[Route] = Route,
 ) -> Route:
     """Play the M2 route on a copy of the published *store* in the empty
     directory *work* (the caller disposes of it). Everything else this
     changes (environment, dice, keyring, provider transport) is restored on
     return. *follows_hints* is for ``e2e_server.py`` only: the browser is a
     spec entering every suggested default, which the runner verifies.
-    *extended* plays on from RS1 to level 5 (``Route.to_level_five``)."""
+    *extended* plays on from RS1 to level 5 (``Route.to_level_five``).
+    *route* is the story played (``m2_alt_play.Vale``: the alternate party)."""
     db = work / "store.db"
     shutil.copyfile(store, db)
     mp = pytest.MonkeyPatch()
     previous = keyring.get_keyring()
-    game = Route(db, port or _free_port(), ask, out)
+    game = route(db, port or _free_port(), ask, out)
     game.follows_hints = follows_hints
     game.extended = extended
     try:

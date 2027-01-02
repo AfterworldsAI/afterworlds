@@ -1294,6 +1294,10 @@ class SequenceStart:
     #: Turn and applied by its delivery checkpoint (ADR-015b 15b-50) as the
     #: operation after the proposals; its die, if any, is among *steps*.
     landed: ResolvedAdjudicationRecord | None = None
+    #: #231 M2: a fall that came before the Sojourner could act, the Turn's
+    #: only operation: the action they stated was not taken, and its resume
+    #: narrates the fall alone (``_Plan.deferred``).
+    deferred: bool = False
 
     def announcement(self) -> WriterAdjudicationView:
         """The announce Turn's Writer view: what the Sojourner is asked for,

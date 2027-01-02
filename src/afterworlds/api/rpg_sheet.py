@@ -371,6 +371,10 @@ def _view(
         grant_specializations=[
             pl.describe_specialization(s) for s in state.skill_specializations or ()
         ],
+        languages=[
+            f"{pl.language_label(g.language)} ({pl.where(g.source, choice=False)})"
+            for g in state.languages or ()
+        ],
         primal_strength_options=[s.value for s in review.primal_strength_options],
         primal_strength=[s.value for s in state.primal_strength_skills or ()],
         base_armor_class_options=list(review.base_armor_class_options),

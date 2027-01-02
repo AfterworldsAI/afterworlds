@@ -1,6 +1,7 @@
 """Play the CRD Issue 15d (#231) M2 Owner route by hand. Local only.
 
     venv\\Scripts\\python.exe review-15d-m2/m2-owner-play/play.py [--port 8025]
+        [--party vale] [--to-level-5]
 
 Builds a temporary published store of the selected release
 (``capability.CERTIFIED_RELEASE``; minutes), or copies ``--store`` or the one
@@ -55,11 +56,22 @@ def main() -> int:
         help="after the reload at level 2, play on to level 5 (E6-E23, two"
         " more restarts; long: most Turns are scripted)",
     )
+    parser.add_argument(
+        "--party",
+        choices=("ford", "vale"),
+        default="ford",
+        help="ford: Brakka, Wren and Oska (Fighter, Rogue, Barbarian); vale:"
+        " Sorrel, Tova and Kesh (Monk, Paladin, Ranger), story 'M2 Vale'",
+    )
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
 
     from scripts.e2e_rpg_server import build_store
-    from tests.ingestion.mechanical.m2_owner_play import run
+
+    if args.party == "vale":
+        from tests.ingestion.mechanical.m2_alt_play import run
+    else:
+        from tests.ingestion.mechanical.m2_owner_play import run
 
     cached = args.store or os.environ.get("M2_OWNER_STORE")
     if cached:

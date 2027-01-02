@@ -59,6 +59,16 @@ recorded one). An Expertise choice (``ExpertiseChoiceFact``, once per gain)
 is a held choice: its picks are counted and an unmade one is *unchosen*; each
 recorded Expertise grant is validated as ``grants.skill_proficiency`` does.
 
+A class feature's languages (``LanguageGrantFact``: Thieves' Cant, Deft
+Explorer; CRD Issue 15d M2) are judged the same way: its ``known`` languages
+are fixed grants, its ``choose`` count a held choice whose picks come from its
+language tables. Unlike a proficiency, a chosen language must be one the
+character does not already know (the fact's own reading): a pick repeating a
+language recorded from any source, or the fact's own ``known``, is refused
+and never offered. Only a language sourced to such a component is judged; the
+base languages (Common and two Standard, ``character-creation.md``:202) and
+any other source's are untyped in the package, so they count only as known.
+
 A historic binding that types no level-1 grant is not judged. A binding that
 types some but lacks a family (absent, or suppressed by an override) is
 judged, and each field that family decides is refused by name
@@ -79,9 +89,11 @@ from afterworlds.ingestion.mechanical.representation import (
     ArmorTrainingGrantFact,
     ExpertiseChoiceFact,
     GrantContext,
+    LanguageGrantFact,
     MulticlassProficiencyGrantFact,
     MulticlassSkillProficiencyChoiceFact,
     QualifiedWeaponCategory,
+    RecordKind,
     SavingThrowProficiencyGrantFact,
     Skill,
     SkillProficiencyChoiceFact,
@@ -101,6 +113,7 @@ from afterworlds.models.dnd5e_state import (
     ChoiceRecord,
     Dnd5eCharacterState,
     GrantSource,
+    LanguageGrant,
     SavingThrowGrant,
     SkillGrant,
     SkillSpecialization,
@@ -108,7 +121,7 @@ from afterworlds.models.dnd5e_state import (
     VocabularyChoice,
     WeaponProficiencyGrant,
 )
-from afterworlds.models.dnd5e_vocabulary import ArmorCategory
+from afterworlds.models.dnd5e_vocabulary import ArmorCategory, Language
 from afterworlds.pipeline.rpg import grants
 from afterworlds.pipeline.rpg.capability import AdjudicationRefusal, RefusalKind
 from afterworlds.services.dnd5e_state.authority import AuthorityIndex
@@ -163,6 +176,7 @@ Grant = (
     | WeaponProficiencyGrant
     | ArmorTrainingGrant
     | ToolGrant
+    | LanguageGrant
 )
 
 #: The sheet fields this module judges, with the grant type each holds.
@@ -172,8 +186,72 @@ GRANT_FIELDS: dict[str, type[Grant]] = {
     "weapon_proficiencies": WeaponProficiencyGrant,
     "armor_training": ArmorTrainingGrant,
     "tool_proficiencies": ToolGrant,
+    "languages": LanguageGrant,
 }
 _FIELD = {kind: name for name, kind in GRANT_FIELDS.items()}
+
+#: The kind of a class feature's language choice (``LanguageGrantFact``).
+LANGUAGE = "language"
+#: The accepted C31 language tables (``character-creation.md``:206, :261).
+#: Together they list exactly the ``Language`` vocabulary
+#: (``tests/models/test_dnd5e_vocabulary.py``). Every C31 fact cites both, so
+#: no per-table split is kept: a fact citing any other set fails closed.
+_TABLES = "character_creation.create_your_character"
+LANGUAGE_TABLES: frozenset[tuple[str, str]] = frozenset(
+    {(_TABLES, "standard_languages"), (_TABLES, "rare_languages")}
+)
+
+
+#: Where an unmade language choice's failure lists its legal languages.
+_LEGAL = "; legal: "
+
+#: "Every player character knows Common" (``character-creation.md``:204):
+#: known whether or not the sheet records it, so never a class pick.
+_ALWAYS_KNOWN = frozenset({Language.COMMON})
+
+
+def language_named(printed: str) -> Language | None:
+    """The ``Language`` a table prints as *printed* ("Thieves' Cant")."""
+    key = printed.strip().lower().replace("'", "").replace(" ", "_")
+    return next((m for m in Language if m.value == key), None)
+
+
+def _language_fact(
+    index: AuthorityIndex, source: GrantSource
+) -> LanguageGrantFact | None:
+    """The ``LanguageGrantFact`` of *source*'s component, if it types one."""
+    record = index.record(source.record_key)
+    return next(
+        (
+            f.fact
+            for c in (record.components if record is not None else ())
+            if c.semantic_key == source.component_key
+            for f in c.facts
+            if isinstance(f.fact, LanguageGrantFact)
+        ),
+        None,
+    )
+
+
+def _language_terms(
+    index: AuthorityIndex,
+    fact: LanguageGrantFact,
+) -> tuple[frozenset[Language], frozenset[Language]] | None:
+    """*fact*'s known languages and the languages its tables list; ``None``
+    (fail closed: nothing is offered and the sheet is told why) when a known
+    name is unreadable, the fact cites other than both accepted tables, or a
+    table is missing from or changed by an override in this binding."""
+    known = [language_named(k) for k in fact.known]
+    cited = {(r.record_key, r.component_key) for r in fact.from_tables}
+    if (
+        None in known
+        or cited != LANGUAGE_TABLES
+        or _TABLES in index.overridden
+        or any(index.component(r, c) is None for r, c in cited)
+    ):
+        return None
+    return frozenset(k for k in known if k is not None), frozenset(Language)
+
 
 #: (record, component, kind): one choice's picks, as ``grants`` keys them.
 _ChoiceKey = tuple[str, str | None, str]
@@ -240,6 +318,8 @@ def describe(grant: Grant) -> str:
         return f"proficiency with {grant.category} weapons"
     if isinstance(grant, ArmorTrainingGrant):
         return f"{grant.category.value} training"
+    if isinstance(grant, LanguageGrant):
+        return f"the {language_label(grant.language)} language"
     kind = f" ({grant.variant.value})" if grant.variant else ""
     return f"{grant.component_key or grant.record_key}{kind} proficiency"
 
@@ -253,7 +333,16 @@ def _value(grant: Grant) -> tuple[object, ...]:
         return ("weapon", grant.category, grant.weapon_record_key)
     if isinstance(grant, ArmorTrainingGrant):
         return ("armor", grant.category)
+    if isinstance(grant, LanguageGrant):
+        return (LANGUAGE, grant.language)
     return ("tool", grant.record_key, grant.component_key, grant.variant)
+
+
+def language_label(language: Language) -> str:
+    """*language* as its table prints it."""
+    if language is Language.THIEVES_CANT:
+        return "Thieves' Cant"
+    return _title(language.value)
 
 
 def _key(grant: Grant) -> tuple[object, ...]:
@@ -440,6 +529,11 @@ def _held_facts(
                 if gains:
                     yield source, fact, gains
                 continue
+            if isinstance(fact, LanguageGrantFact):
+                # Gained once, with its feature (Rogue 1, Ranger 2).
+                if grants._gains(index, classes, key):
+                    yield source, fact, 1
+                continue
             if not isinstance(
                 fact, (SavingThrowProficiencyGrantFact, SkillProficiencyChoiceFact)
             ):
@@ -508,6 +602,12 @@ def _fixed(index: AuthorityIndex, source: GrantSource, fact: object) -> list[Gra
         ]
     if isinstance(fact, ArmorTrainingGrantFact):
         return _armor(source, fact.armor, fact.shields)
+    if isinstance(fact, LanguageGrantFact):
+        terms = _language_terms(index, fact)
+        return [
+            LanguageGrant(language=k, source=source)
+            for k in sorted(terms[0] if terms else ())
+        ]
     if isinstance(fact, WeaponProficiencyGrantFact):
         return [
             *(
@@ -557,6 +657,8 @@ def _choices(
         return [((*where, "multiclass-tool"), fact.tool_choice.count)]
     if isinstance(fact, ExpertiseChoiceFact):
         return [((*where, EXPERTISE), fact.count_per_gain * times)]
+    if isinstance(fact, LanguageGrantFact) and fact.choose:
+        return [((*where, LANGUAGE), fact.choose * times)]
     return []
 
 
@@ -612,6 +714,67 @@ def _failure(grant: Grant | None, refusal: AdjudicationRefusal) -> StateFailure:
     return StateFailure(code, path, refusal.detail)
 
 
+def _class_cited(
+    index: AuthorityIndex,
+    recorded: list[Grant],
+    levels: dict[str, int],
+    gained: dict[tuple[str, str | None], LanguageGrantFact],
+) -> tuple[dict[int, GrantSource], list[tuple[Grant | None, StateFailure]]]:
+    """Languages cited to a class record itself (a sheet recorded before its
+    features were typed), where that class types a ``LanguageGrantFact``: on
+    a single-class character with exactly one such feature gained, each is
+    judged as that feature's (by ``id``), so it fills the feature's known
+    language or choice and nothing is added beside it; anything else is
+    refused by name, changing nothing. A class typing no language fact (a
+    Druid's Druidic) is left unjudged."""
+    attributed: dict[int, GrantSource] = {}
+    refused: list[tuple[Grant | None, StateFailure]] = []
+    for grant in recorded:
+        if not isinstance(grant, LanguageGrant) or grant.source.component_key:
+            continue
+        cls = grant.source.record_key
+        if index.kind(cls) is not RecordKind.CLASS:
+            continue
+        features = [
+            GrantSource(record_key=key, component_key=c.semantic_key)
+            for key, record in index.records.items()
+            if key.startswith(f"{cls}.")
+            for c in record.components
+            if any(isinstance(f.fact, LanguageGrantFact) for f in c.facts)
+        ]
+        if not features:
+            continue
+        mine = [s for s in features if (s.record_key, s.component_key) in gained]
+        if cls not in levels:
+            why = "a class this character does not have"
+        elif len(levels) > 1:
+            why = (
+                "the class itself on a multiclass character, so which feature "
+                "gave it cannot be told; cite the feature"
+            )
+        elif not mine:
+            why = "the class itself, which grants no language at this level"
+        elif len(mine) > 1:
+            why = (
+                "the class itself, whose features grant more than one "
+                "language choice; cite the feature"
+            )
+        else:
+            attributed[id(grant)] = mine[0]
+            continue
+        refused.append(
+            (
+                grant,
+                StateFailure(
+                    FailureCode.INCONSISTENT,
+                    "languages",
+                    f"{describe(grant)} is recorded from {where(grant.source)}, {why}",
+                ),
+            )
+        )
+    return attributed, refused
+
+
 def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
     """*state*'s proficiency and training cohort against its held sources."""
     try:
@@ -623,7 +786,67 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
     allowances: dict[_ChoiceKey, int] = {}
     recorded = _recorded(state)
     expert: list[SkillGrant] = []
+    held_facts = list(_held_facts(index, state, classes))
+    gained = {
+        (s.record_key, s.component_key): f
+        for s, f, _ in held_facts
+        if isinstance(f, LanguageGrantFact)
+    }
+    invented += [
+        (
+            None,
+            StateFailure(
+                FailureCode.MISSING_AUTHORITY,
+                "languages",
+                f"{where(GrantSource(record_key=k[0], component_key=k[1]))} names a "
+                "language this vocabulary does not list, or language tables "
+                "this Rules Package does not hold unchanged, so its languages "
+                "cannot be judged",
+            ),
+        )
+        for k, f in gained.items()
+        if _language_terms(index, f) is None
+    ]
+    attributed, refused_cited = _class_cited(index, recorded, classes.levels, gained)
+    invented += refused_cited
     for grant in recorded:
+        if isinstance(grant, LanguageGrant):
+            source = attributed.get(id(grant), grant.source)
+            tongue = _language_fact(index, source)
+            terms = None if tongue is None else _language_terms(index, tongue)
+            if tongue is None or terms is None:
+                continue  # a base language, or one no typed fact can judge
+            where_ = (source.record_key, source.component_key)
+            if where_ not in gained:
+                invented.append(
+                    (
+                        grant,
+                        StateFailure(
+                            FailureCode.INCONSISTENT,
+                            "languages",
+                            f"{describe(grant)} is recorded from "
+                            f"{where(grant.source)}, a feature this character has "
+                            "not gained",
+                        ),
+                    )
+                )
+            elif grant.language not in terms[1]:
+                invented.append(
+                    (
+                        grant,
+                        StateFailure(
+                            FailureCode.INCONSISTENT,
+                            "languages",
+                            f"{where(grant.source)} chooses from its language "
+                            f"tables, which do not list {describe(grant)}",
+                        ),
+                    )
+                )
+            elif grant.language not in terms[0]:
+                key = (*where_, LANGUAGE)
+                picks[key].append(grant)
+                allowances[key] = tongue.choose
+            continue
         if isinstance(grant, SkillGrant) and grant.expertise:
             expert.append(grant)
             # Counted toward its choice; its count and eligibility are judged
@@ -652,8 +875,11 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
                 _check(index, state, grant)
         except AdjudicationRefusal as refusal:
             invented.append((grant, _failure(grant, refusal)))
-    held_facts = list(_held_facts(index, state, classes))
-    keys = {_key(g) for g in recorded}
+    keys = {_key(g) for g in recorded} | {
+        (*_value(g), s.record_key, s.component_key)
+        for g in recorded
+        if (s := attributed.get(id(g))) is not None
+    }
     missing: list[Grant] = []
     for source, fact, _ in held_facts:
         for grant in _fixed(index, source, fact):
@@ -665,16 +891,39 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
             needed[key] = needed.get(key, 0) + count
     invented += _specializations(state, picks, needed)
     unchosen = []
+    refused_ids = {id(g) for g, _ in invented}
     for key, count in needed.items():
         taken = len(picks.get(key, ()))
         if taken < count:
             noun = "Expertise" if key[2] == EXPERTISE else _noun(key[2])
+            offer = ""
+            if key[2] == LANGUAGE and (
+                terms := _language_terms(index, gained[(key[0], key[1])])
+            ):
+                # Named so a setup or bind asks from them (``open_choices``'
+                # options, by schema value): the prompt sees only this text.
+                known = (
+                    {
+                        g.language
+                        for g in recorded
+                        if isinstance(g, LanguageGrant) and id(g) not in refused_ids
+                    }
+                    | terms[0]
+                    | _ALWAYS_KNOWN
+                )
+                offer = _LEGAL + ", ".join(
+                    lang.value for lang in Language if lang in terms[1] - known
+                )
             unchosen.append(
                 StateFailure(
                     FailureCode.MISSING_STATE,
-                    f"{_noun(key[2])}_proficiencies",
+                    (
+                        "languages"
+                        if key[2] == LANGUAGE
+                        else f"{_noun(key[2])}_proficiencies"
+                    ),
                     f"{key[0]}/{key[1]} offers {count} {noun} choice(s); "
-                    f"{taken} recorded, choose {count - taken} more",
+                    f"{taken} recorded, choose {count - taken} more{offer}",
                 )
             )
     for key, chosen in picks.items():
@@ -701,10 +950,13 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
                     StateFailure(FailureCode.INCONSISTENT, _FIELD[type(grant)], detail),
                 )
             )
+    invented += _known_already(recorded, missing, picks, invented)
     # Expertise rests on the proficiency picks, which ``skill_proficiency``
     # validates whole: judged only once they stand (counts included), so a
-    # pick's fault is not reported again against an Expertise grant.
-    for grant in expert if not invented else ():
+    # pick's fault is not reported again against an Expertise grant. A
+    # language's fault changes no skill.
+    standing = not any(f.path != "languages" for _, f in invented)
+    for grant in expert if standing else ():
         try:
             grants.skill_proficiency(index, state, grant.skill)
         except AdjudicationRefusal as refusal:
@@ -744,7 +996,59 @@ def report(index: AuthorityIndex, state: Dnd5eCharacterState) -> GrantReport:
     )
 
 
+def _known_already(
+    recorded: list[Grant],
+    missing: list[Grant],
+    picks: dict[_ChoiceKey, list[Grant]],
+    invented: list[tuple[Grant | None, StateFailure]],
+) -> list[tuple[Grant | None, StateFailure]]:
+    """Each language pick naming a language the character already knows: from
+    a grant that is no pick (a base language, a fact's known one, recorded or
+    omitted) or an earlier pick. ``LanguageGrantFact``: "a chosen language is
+    one the subject does not already know". A pick already refused is skipped.
+    shortcut: judged on the sheet as it stands, not on when each source was
+    gained; a later source repeating an earlier pick would refuse it. Only a
+    multiclass entry could do that, and none into Rogue or Ranger is admitted
+    yet (their entry skill choice); date it by ``_when`` once one is."""
+    chose = [g for key, chosen in picks.items() if key[2] == LANGUAGE for g in chosen]
+    mine = {id(g) for g in chose}
+    wrong = {id(g) for g, _ in invented}
+    seen: dict[Language, Grant] = {
+        g.language: g
+        for g in reversed([*recorded, *missing])
+        if isinstance(g, LanguageGrant) and id(g) not in mine | wrong
+    }
+    out: list[tuple[Grant | None, StateFailure]] = []
+    for grant in (g for g in recorded if id(g) in mine):
+        assert isinstance(grant, LanguageGrant)
+        other = seen.get(grant.language)
+        giver = (
+            where(other.source)
+            if other is not None
+            else "character creation (every player character knows Common)"
+        )
+        if (other is not None or grant.language in _ALWAYS_KNOWN) and id(
+            grant
+        ) not in wrong:
+            out.append(
+                (
+                    grant,
+                    StateFailure(
+                        FailureCode.INCONSISTENT,
+                        "languages",
+                        f"{where(grant.source)} chooses {describe(grant)}, which "
+                        f"the character already knows from {giver}; choose a "
+                        "language it does not know",
+                    ),
+                )
+            )
+        seen.setdefault(grant.language, grant)
+    return out
+
+
 def _noun(kind: str) -> str:
+    if kind == LANGUAGE:
+        return LANGUAGE
     return "tool" if "tool" in kind else "skill"
 
 
@@ -1357,7 +1661,13 @@ def revision_failures(
     )
     if all(getattr(stored, f) == getattr(proposed, f) for f in fields):
         return ()
-    before = set(grant_failures(index, stored))
+
+    def same(f: StateFailure) -> tuple[object, ...]:
+        # A language choice's listed legal languages move with the recorded
+        # ones; the choice left open is still the one the sheet carried.
+        return (f.code, f.path, f.detail.split(_LEGAL)[0])
+
+    before = {same(f) for f in grant_failures(index, stored)}
     # A feat taken in this revision offers its own picks next (Skilled's
     # three), as feat_legality offers its increase: a choice still to make,
     # not a failure (#231 M2 owner route).
@@ -1367,7 +1677,7 @@ def revision_failures(
     return tuple(
         f
         for f in grant_failures(index, proposed)
-        if f not in before
+        if same(f) not in before
         and not (
             f.code is FailureCode.MISSING_STATE
             and f.detail.startswith(opened)
@@ -1577,6 +1887,32 @@ def open_choices(
             ]
             out.append(OpenChoice(source, key[2], count - len(taken), tuple(options)))
             continue
+        if key[2] == LANGUAGE:
+            fact = _language_fact(index, source)
+            terms = None if fact is None else _language_terms(index, fact)
+            # Every language its tables list that the character does not
+            # know (the fact's own known ones included); none when the
+            # binding's terms cannot be read (``report`` says why).
+            known = {
+                g.language
+                for g in [*standing_grants, *found.missing]
+                if isinstance(g, LanguageGrant)
+            }
+            out.append(
+                OpenChoice(
+                    source,
+                    key[2],
+                    count - len(taken),
+                    tuple(
+                        Option(LanguageGrant(language=lang, source=source), None)
+                        for lang in Language
+                        if terms is not None
+                        and lang in terms[1]
+                        and lang not in known | terms[0] | _ALWAYS_KNOWN
+                    ),
+                )
+            )
+            continue
         barred = _barred(index, state, found, key)
         candidates: list[Grant] = (
             [SkillGrant(skill=s, expertise=False, source=source) for s in Skill]
@@ -1658,12 +1994,15 @@ def findings(index: AuthorityIndex, state: Dnd5eCharacterState) -> tuple[Finding
             )
         )
         # An Expertise fault is per grant (``grants.skill_proficiency``
-        # names each of an over-taken choice already).
+        # names each of an over-taken choice already); so is a language
+        # already known, unless the choice is over-taken.
         siblings = next(
             (
                 c
                 for k, c in found.picks.items()
-                if k[2] != EXPERTISE and any(g is grant for g in c)
+                if k[2] != EXPERTISE
+                and (k[2] != LANGUAGE or " entitles " in failure.detail)
+                and any(g is grant for g in c)
             ),
             [grant],
         )
