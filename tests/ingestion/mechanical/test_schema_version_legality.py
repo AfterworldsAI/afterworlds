@@ -293,6 +293,7 @@ from afterworlds.ingestion.mechanical.schema_lift import (
     SCHEMA_40_VERSION,
     SCHEMA_41_HASH,
     SCHEMA_41_VERSION,
+    SCHEMA_42_HASH,
     SCHEMA_42_VERSION,
     SchemaLiftError,
     accepted_schema_contracts,
@@ -2476,6 +2477,8 @@ def test_the_recognized_contracts_are_exactly_the_live_pair_and_the_registry() -
         (SCHEMA_40_VERSION, SCHEMA_40_HASH),
         # ... and schema 41 at schema 42.
         (SCHEMA_41_VERSION, SCHEMA_41_HASH),
+        # ... and schema 42 at schema 43.
+        (SCHEMA_42_VERSION, SCHEMA_42_HASH),
     }
 
 

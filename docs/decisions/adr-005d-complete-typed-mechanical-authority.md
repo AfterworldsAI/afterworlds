@@ -1271,6 +1271,59 @@ declares either.
 > preview; the other twenty-three batches' rows equal C11's. C11 is kept byte for byte and skipped by
 > digest.
 
+**Amended by Owner Decision 2026-12-31: schema 43, counterpart establishment through a shared-space
+trigger (CRD Issue 15d C31, #231 M2).** The Owner explicitly approved option A of the reviewed C31
+native preview (`review-15d-m2/native-c31/`).
+
+*What it adds.* Schema 43 adds one bare applicability kind, `ApplicabilityKind.ends_turn_in_occupied_space`, with no fields. It holds when the **subject's own turn** ends while its space overlaps another creature's.
+
+*Why.* SRD `playing-the-game.md`:1015: *"If you somehow end a turn in a space with another creature, you
+have the Prone condition … unless you are Tiny or are of a larger size than the other creature."* Recorded C30 types only the Prone effect.
+
+- Without the trigger and the exception, code cannot own the consequence.
+- Under C30 the runtime therefore held a fall into a shared space (`spatial_turn.SHARED_LANDING`).
+
+"The other creature" is a second participant. So the exception needs a size comparison against `COUNTERPART`, which schema 3 restricted to components that establish it.
+
+*The counterpart rule.* The Owner decision widens establishment. It changes no fact set.
+
+- **The widening.** An **un-negated** instance of the kind establishes the counterpart. It may sit on the component, which covers every scope, or on one option, which covers that option only.
+- **What it is not.**
+  - A negated instance establishes nothing.
+  - An instance inside `ANY_OF` establishes nothing (fail closed).
+  - It does not reach across option arms.
+- **Unchanged.** `_COUNTERPART_ESTABLISHING_FACTS` remains `MovementTransportFact` alone.
+- **Rationale.**
+  - The trigger itself names exactly one other creature per instance, so the counterpart is still recovered from typed structure, never from a noun phrase.
+  - Scoping it like a fact keeps the option-arm rule exact.
+
+*Readings.*
+- "End a turn" is read as the subject's own turn.
+- "Larger" means at least one size category larger, so an equal size gives Prone.
+- Each creature in the space is judged as its own instance.
+- A body holds no space, as movement already reads it.
+
+*Expressly unresolved.* None of these is touched, and each stays a Known Unknown:
+- the attack/target relation (Unarmed Strike's Grapple/Shove size limit);
+- third-party comparisons (Black Pudding and Ochre Jelly Split);
+- any other establishing structure.
+
+*Schema succession.*
+- The schema hash moves from `3bc009eb…` (42) to `8c448039678479f9790a9a3170cbc611a6dd44ca9c152c18dd0ff7aaa9d8ba77` (43).
+- The registered lift `5d-lift-schema-42-to-43` proves C30 byte-identical across all six collections, and no accepted component's participant verdict moves.
+- Schema 42 stays recognized as the source of that lift.
+
+*Fingerprints.*
+- No component schema id or governing fingerprint moves. `component_schema_id` hashes neither applicability nor qualifiers, a gap that predates this decision and is not changed by it.
+- Consumers must therefore read the trigger and qualifier themselves.
+
+*Status.* This amendment decides the schema only.
+
+- The C31 content was reviewed and approved separately, by Codex under the Owner's delegation for verified SRD data (`review-15d-m2/recording-c31/`). That is not a further Owner decision.
+- It is now recorded and selected locally, in the same uncommitted #231 M2 batch as schema 43: oracle `srd-5-2-1-corpus-8781d4e0-a3b-c31.json`, projection `89a0913e-2c1d-5c0c-a9ad-f3fdb9884120`.
+- C30 is superseded.
+- Nothing is published, activated or accepted, and the batch is not merged.
+
 ### Decision 5 — Exact completeness, not aggregate thresholds
 
 Publication is proven through the complete reviewed source inventory and accepted expected rules,

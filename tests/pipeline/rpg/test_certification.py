@@ -58,12 +58,17 @@ from tests.services.dnd5e_state.builders import (
 )
 
 WOLF = "animals.wolf"
-#: The approved CRD Issue 15d C30 successor's projection (schema 42, #231
-#: M2, a schema-only correction of C29), selected; C29 (schema 41), C28
+#: The approved CRD Issue 15d C31 successor's projection (schema 43, #231
+#: M2 after #268: the turn-end shared-space clause), selected; C30
+#: (schema 42, a schema-only correction of C29), C29 (schema 41), C28
 #: (schema 40), C27 (schema 39) and the C26, C25, C24, C23, C22, C21, C20,
 #: C19, C18, C17, C16, C15, C14, C13, C12, C11, C10, C9 and C8 successors
 #: superseded by digest before it.
+C31_PROJECTION = "89a0913e-2c1d-5c0c-a9ad-f3fdb9884120"
+C31_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-c31.json"
 C30_PROJECTION = "47a65e5a-ddde-50d2-9429-46f00ee1d200"
+C30_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-c30.json"
+C30_ORACLE_IDENTITY = "a4c018701674b18a748b12d7d93cc8fe9df72a0194b0428f13fbce3a775a01ba"  # noqa: E501  # pragma: allowlist secret
 C29_PROJECTION = "a79a4d5d-4490-53f1-8bd1-ae890ea198fa"
 C29_FILE = "srd-5-2-1-corpus-8781d4e0-a3b-c29.json"
 C29_ORACLE_IDENTITY = "45dd60b7435451ac28a0b497bc5f7e581b6631937f55f1905aead1a454e82e3e"  # noqa: E501  # pragma: allowlist secret
@@ -877,7 +882,7 @@ def test_c30_moves_no_component_template_or_governing_set() -> None:
     """C30 admits nothing new (schema 42 renders 113 manifest rows' closure):
     every component keeps its schema id, every template its digest and every
     executable operation its governing fingerprint; only the projection moves."""
-    new, old = real_index(), _superseded_c29_index()
+    new, old = _superseded_c30_index(), _superseded_c29_index()
     assert new.binding.mechanical_projection_uuid == UUID(C30_PROJECTION)
     assert new.records.keys() == old.records.keys()
     for key, record in new.records.items():
@@ -890,6 +895,135 @@ def test_c30_moves_no_component_template_or_governing_set() -> None:
         assert governing_fingerprint(new, operation) == governing_fingerprint(
             old, operation
         )
+
+
+@cache
+def _superseded_c30_inputs() -> Any:
+    """The superseded C30 successor, loaded from its committed file (schema
+    42, lifted to 43 on load)."""
+    inputs = load_accepted_inputs(COMMITTED_ORACLE_DIR / C30_FILE)
+    assert oracle_identity(inputs.oracle) == C30_ORACLE_IDENTITY
+    return inputs
+
+
+@cache
+def _superseded_c30_index() -> Any:
+    """C30 bound under the projection it derives: the 42 -> 43 lift keeps it."""
+    index = index_for(_superseded_c30_inputs())
+    assert index.binding.mechanical_projection_uuid == UUID(C30_PROJECTION)
+    return index
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        Operation.INITIATIVE,
+        Operation.START_ENCOUNTER,
+        Operation.WEAPON_ATTACK,
+        Operation.CREATURE_ATTACK,
+        Operation.HIDE,
+        Operation.END_TURN,
+    ],
+    ids=lambda op: op.value,
+)
+def test_the_superseded_c30_successor_is_refused_on_its_projection(
+    operation: Operation,
+) -> None:
+    """C31 moved no governing set (``.claude-pr/m2-next/cert31/``): a story
+    still bound to C30 keeps every fingerprint, END_TURN's included, and is
+    refused on its projection alone, before any die."""
+    index = _superseded_c30_index()
+    assert governing_fingerprint(index, operation) == MANIFEST[operation].fingerprint
+    with pytest.raises(AdjudicationRefusal) as caught:
+        certify(operation, index)
+    assert caught.value.kind is RefusalKind.INCOMPATIBLE_CERTIFICATION
+    assert C30_PROJECTION in caught.value.detail
+
+
+_SHARED_SPACE = ("play.combat", "ending_in_occupied_space")
+
+
+def _clause(component: Any) -> Any:
+    """What ``component_schema_id`` does not hash: the trigger, recurrence and
+    each fact's qualifier (with the facts themselves, by payload)."""
+    return (
+        component.applies_when,
+        component.recurs,
+        tuple((f.fact_key, f.fact, f.qualifier) for f in component.facts),
+    )
+
+
+def test_c31_types_only_the_turn_end_shared_space_clause() -> None:
+    """C31 adds ``applies_when`` and one fact qualifier on one component.
+    ``component_schema_id`` hashes neither, so no component id, template
+    digest or governing fingerprint moves; only that component's clause and
+    the projection do."""
+    new, old = real_index(), _superseded_c30_index()
+    assert new.binding.mechanical_projection_uuid == UUID(C31_PROJECTION)
+    assert new.records.keys() == old.records.keys()
+    moved = []
+    for key, record in new.records.items():
+        assert certify_template(new, key) == certify_template(old, key), key
+        for c in record.components:
+            was = old.component(key, c.semantic_key)
+            assert was is not None
+            assert component_schema_id(was) == component_schema_id(c), key
+            if _clause(was) != _clause(c):
+                moved.append((key, c.semantic_key))
+    assert moved == [_SHARED_SPACE]
+    for operation in EXECUTABLE:
+        assert governing_fingerprint(new, operation) == governing_fingerprint(
+            old, operation
+        )
+    shared = new.component(*_SHARED_SPACE)
+    assert shared is not None and shared.applies_when is not None
+    assert shared.applies_when.kind.value == "ends_turn_in_occupied_space"
+    assert [f.qualifier is not None for f in shared.facts] == [True]
+    assert old.component(*_SHARED_SPACE).applies_when is None  # type: ignore[union-attr]
+
+
+def test_the_projection_pins_the_clause_the_schema_id_cannot_see() -> None:
+    """The release pin, not a fingerprint, is what tells C31's clause from a
+    changed one: at the same schema, dropping the qualifier or one of its
+    arms re-identifies the projection (``projection_payload`` hashes
+    ``fact_qualifiers``), so ``CERTIFIED_RELEASE`` refuses it."""
+    from afterworlds.ingestion.mechanical.oracle import candidate_from_accepted_inputs
+    from afterworlds.ingestion.mechanical.projection import identify_projection
+
+    candidate = candidate_from_accepted_inputs(
+        load_accepted_inputs(COMMITTED_ORACLE_DIR / C31_FILE)
+    )
+    assert identify_projection(candidate).projection_uuid == C31_PROJECTION
+
+    def changed(**edit: Any) -> str:
+        rep = candidate.representation
+        parts = tuple(
+            (
+                dataclasses.replace(c, **edit)
+                if (c.record_key, c.semantic_key) == _SHARED_SPACE
+                else c
+            )
+            for c in rep.components
+        )
+        changed_rep = dataclasses.replace(rep, components=parts)
+        return identify_projection(
+            dataclasses.replace(candidate, representation=changed_rep)
+        ).projection_uuid
+
+    [draft] = [
+        c
+        for c in candidate.representation.components
+        if (c.record_key, c.semantic_key) == _SHARED_SPACE
+    ]
+    [qualifier] = draft.fact_qualifiers
+    tiny_only = dataclasses.replace(
+        qualifier,
+        applies_when=dataclasses.replace(
+            qualifier.applies_when, any_of=qualifier.applies_when.any_of[:1]
+        ),
+    )
+    assert changed(fact_qualifiers=()) not in (C31_PROJECTION, C30_PROJECTION)
+    assert changed(fact_qualifiers=(tiny_only,)) not in (C31_PROJECTION, C30_PROJECTION)
 
 
 def test_c29_moves_only_the_257_creature_templates_and_types_their_senses() -> None:
@@ -910,7 +1044,7 @@ def test_c29_moves_only_the_257_creature_templates_and_types_their_senses() -> N
     assert (vision.senses_typed(old), vision.senses_typed(new)) == (False, True)
 
 
-def test_every_executable_operation_certifies_on_the_selected_c30_successor() -> None:
+def test_every_executable_operation_certifies_on_the_selected_c31_successor() -> None:
     index = real_index()
     # CRD Issue 15d adds join_encounter, then rage, then rest; #231 M2 adds
     # second_wind, lay_on_hands, healing_item (recovery) and action_surge,
@@ -924,10 +1058,10 @@ def test_every_executable_operation_certifies_on_the_selected_c30_successor() ->
         index.binding.release_version,
         index.binding.mechanical_projection_uuid,
     ) == CERTIFIED_RELEASE
-    assert CERTIFIED_RELEASE[2] == UUID(C30_PROJECTION)
+    assert CERTIFIED_RELEASE[2] == UUID(C31_PROJECTION)
     for operation in EXECUTABLE:
         certificate = certify(operation, index)
-        assert certificate.projection_uuid == UUID(C30_PROJECTION)
+        assert certificate.projection_uuid == UUID(C31_PROJECTION)
         assert certificate.fingerprint == MANIFEST[operation].fingerprint
 
 
@@ -1601,7 +1735,7 @@ def test_the_contest_certifies_only_with_the_s1_supplement() -> None:
     certificate = certify(Operation.CONTEST, index)
     assert certificate.fingerprint == MANIFEST[Operation.CONTEST].fingerprint
     assert certificate.override_set_uuid == index.binding.override_set_uuid
-    assert certificate.projection_uuid == UUID(C30_PROJECTION)
+    assert certificate.projection_uuid == UUID(C31_PROJECTION)
     # S1 changes no other operation's governing set.
     for operation in EXECUTABLE:
         assert certify(operation, index).fingerprint == MANIFEST[operation].fingerprint

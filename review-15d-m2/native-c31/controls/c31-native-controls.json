@@ -1,0 +1,88 @@
+{
+ "builder_sha256": "b9d7515b58be60ecdd3e3cd016608d038d04055ef5ef0abdf6884b6e02f0dbb5",
+ "controls": {
+  "qualifier_claim_dropped": {
+   "as_expected": true,
+   "intended": [
+    "fact_qualifier ['play.combat', 'ending_in_occupied_space', 'e756f5850569798d', '']: no provenance to a 5c leaf subspan"
+   ],
+   "validate_candidate_findings": [
+    "fact_qualifier ['play.combat', 'ending_in_occupied_space', 'e756f5850569798d', '']: no provenance to a 5c leaf subspan"
+   ]
+  },
+  "qualifier_claim_on_another_span": {
+   "as_expected": true,
+   "gate_expected_projection": "89a0913e-2c1d-5c0c-a9ad-f3fdb9884120",
+   "gate_failures": [
+    [
+     "missing_authority",
+     "provenance: accepted element absent from persisted state: {'target_kind': 'fact_qualifier', 'target_key': ['play.combat', 'ending_in_occupied_space', 'e756f5850569798d', ''], 'span_id': '6db8d972-cebb-5d14-b32c-c305d0faaa02', 'role': 'contextual'}"
+    ],
+    [
+     "unexpected_authority",
+     "provenance: persisted element outside accepted authority: {'target_kind': 'fact_qualifier', 'target_key': ['play.combat', 'ending_in_occupied_space', 'e756f5850569798d', ''], 'span_id': 'd13631bc-06f0-530c-a756-29103152bf96', 'role': 'contextual'}"
+    ],
+    [
+     "identity_mismatch",
+     "accepted authority derives projection 89a0913e-2c1d-5c0c-a9ad-f3fdb9884120, persisted state is 6aae6901-69f1-5172-9eef-e460972d7d71"
+    ]
+   ],
+   "gate_refuses_for_the_moved_claim": true,
+   "intended": [],
+   "other_span": {
+    "chars": [
+     0,
+     71
+    ],
+    "disposition": "substantive",
+    "leaf_id": "c60246e1-b4b7-5e18-beb7-f1d0659488ab",
+    "span_id": "d13631bc-06f0-530c-a756-29103152bf96"
+   },
+   "validate_candidate_findings": []
+  },
+  "trigger_dropped": {
+   "as_expected": true,
+   "intended": [
+    "component play.combat/ending_in_occupied_space: size comparison names the counterpart, but nothing in the component establishes one"
+   ],
+   "validate_candidate_findings": [
+    "component play.combat/ending_in_occupied_space: size comparison names the counterpart, but nothing in the component establishes one"
+   ]
+  }
+ },
+ "preview_projection": "89a0913e-2c1d-5c0c-a9ad-f3fdb9884120",
+ "preview_sha256": "bc3edacda9c69a0332ccaec635304339fc2f05ea06c6ce621495e089523013e2",
+ "review_only": "not an acceptance, recording, publication or activation",
+ "sandbox": {
+  "differing": {
+   "afterworlds/ingestion/mechanical/projection.py": "78f8535410363a13fdfb44e865be61a3450458800a2ccbcbb8c3d8010812feb4",
+   "afterworlds/ingestion/mechanical/representation.py": "7a905d67f7175675e45115270e7806218a0bc034f8e88acafbe0012a05870c46",
+   "afterworlds/ingestion/mechanical/schema_lift.py": "005b03656f451a4a82c8df57b068926b70c1811deae3b28e3bdc1fc9c69adc95"
+  },
+  "differing_from_rev": [
+   "afterworlds/ingestion/mechanical/projection.py",
+   "afterworlds/ingestion/mechanical/representation.py",
+   "afterworlds/ingestion/mechanical/schema_lift.py"
+  ],
+  "files": 525,
+  "identical_to_a_fresh_build": true,
+  "no_crlf": true,
+  "patch_sha256": "f2c988c0f11abfa9ecd421082958dcad3a8ea83d93da0d5b04be6a96bc1b3e30",
+  "patched": [
+   "afterworlds/ingestion/mechanical/projection.py",
+   "afterworlds/ingestion/mechanical/representation.py",
+   "afterworlds/ingestion/mechanical/schema_lift.py"
+  ],
+  "rev": "5d59a8f57d1f8dd0a8a42444cea6bcfc8adb213c",
+  "tree_sha256": "4c48940e56195e23419971e2e272f83d4301d80773f3892537a127e9fcab08f9"
+ },
+ "store_copied_from": {
+  "name": "store.db",
+  "sha256": {
+   "store.db": "1ccccd819e839ee54321e582424113e79e242492ef8dfcd4205be8469181b7b4",
+   "store.db-wal": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+ },
+ "store_unchanged": true,
+ "unmodified_candidate_findings": []
+}

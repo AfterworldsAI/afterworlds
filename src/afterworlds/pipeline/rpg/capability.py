@@ -324,8 +324,18 @@ __all__ = [
 #: Turn sum, Gift of the Protectors, Death Burst, Multiple Heads, Loathsome
 #: Limbs, Dark One's Blessing) is the most the target can take after each
 #: type's response, a type chosen at use doubled. So the adapter version moves.
+#: CRD Issue 15d (#231) M2, after #268: ``-25`` and ``-34`` are on
+#: ``main``. No operation's governing set, pin, exclusion or description
+#: moved (C31 moves none, ``.claude-pr/m2-next/cert31/``), so the manifest
+#: stays. Runtime behaviour changed: a creature ending its own turn in
+#: another's space has the Prone condition unless Tiny or larger, read
+#: per use from C31 (:mod:`.shared_space`), which lifts the shared-landing
+#: hold; a flier's fall die is its owner's, and a resumed fall that asks is
+#: held to a checkpoint; a GameMaster-run Orc companion's Relentless
+#: Endurance is the GameMaster's choice, and a companion bound as a monster
+#: holds none unless treated as a character. So the adapter version moves.
 MANIFEST_VERSION = "15b-manifest-25"
-ADAPTER_VERSION = "15b-d20-34"
+ADAPTER_VERSION = "15b-d20-35"
 
 
 class RefusalKind(StrEnum):
@@ -958,9 +968,17 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 )
 
 #: The release this adapter version was certified against: the accepted CRD
-#: Issue 15d C30 successor (schema 42), by the projection identity it
-#: derives; a store must publish it before it binds. Recertified from C29
-#: (projection ``a79a4d5d-…``) within the same M2 version bump: C30 is C29
+#: Issue 15d C31 successor (schema 43), by the projection identity it
+#: derives; a store must publish it before it binds. Recertified from C30
+#: (projection ``47a65e5a-…``) after #268 (``.claude-pr/m2-next/cert31/``):
+#: C31 types ``play.combat/ending_in_occupied_space``'s trigger and its
+#: size exception (``applies_when`` and one fact qualifier). Neither is
+#: hashed by ``component_schema_id``, so no component id, template digest,
+#: operation, fall, award, grapple, flight or S1 pin moved; the projection,
+#: which hashes both, moved, and :mod:`.shared_space` reads the exact
+#: clause per use. A story still bound to C30 is refused on its
+#: projection. C30 was itself recertified from C29
+#: (projection ``a79a4d5d-…``) within the #268 M2 bump: C30 is C29
 #: under the schema-only lift ``5d-lift-schema-41-to-42`` (113 manifest rows
 #: render their enumeration; no fact, no acceptance edit), so no component,
 #: template digest, operation, fall, award, grapple, flight or S1 pin moved,
@@ -1115,7 +1133,7 @@ _RECOVERY_AT_ZERO: tuple[tuple[str, str], ...] = (
 CERTIFIED_RELEASE: tuple[UUID, str, UUID] = (
     UUID("1299484e-c72d-509b-bd8d-d0169ee1f8d2"),
     "5.2.1-corpus.8781d4e0-a3b",
-    UUID("47a65e5a-ddde-50d2-9429-46f00ee1d200"),
+    UUID("89a0913e-2c1d-5c0c-a9ad-f3fdb9884120"),
 )
 
 #: Procedure components the check executor implements (ADR-005d D3/ADR-015 D7:
@@ -2838,7 +2856,7 @@ def certify_grapple(index: AuthorityIndex) -> dict[str, str]:
 #: where it is consumed (priced, or fallen from): the walking procedure it
 #: rides on (:data:`.movement.CITATIONS`, the move's fingerprint) and every
 #: component of the three flight records (Flying, Fly Speed, Hover).
-#: Pinned on C29 (``.claude-pr/m2-hero/flightcert/``); holds on C30.
+#: Pinned on C29 (``.claude-pr/m2-hero/flightcert/``); holds on C30 and C31.
 FLIGHT_RECORDS: tuple[str, ...] = (
     "glossary.flying",
     "glossary.fly_speed",

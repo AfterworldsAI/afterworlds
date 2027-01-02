@@ -1,0 +1,261 @@
+diff --git a/src/afterworlds/ingestion/mechanical/projection.py b/src/afterworlds/ingestion/mechanical/projection.py
+--- a/src/afterworlds/ingestion/mechanical/projection.py
++++ b/src/afterworlds/ingestion/mechanical/projection.py
+@@ -132,6 +132,7 @@
+     "SCHEMA_40_VERSION",
+     "SCHEMA_41_VERSION",
+     "SCHEMA_42_VERSION",
++    "SCHEMA_43_VERSION",
+     "UnsupportedSchemaVersionError",
+     "validate_schema_binding",
+ ]
+@@ -686,6 +687,7 @@
+ SCHEMA_40_VERSION = "5d-representation-schema-40"
+ SCHEMA_41_VERSION = "5d-representation-schema-41"
+ SCHEMA_42_VERSION = "5d-representation-schema-42"
++SCHEMA_43_VERSION = "5d-representation-schema-43"
+ 
+ 
+ class LegacySchemaPayloadError(ValueError):
+@@ -1210,6 +1212,16 @@
+     ),
+     # Schema 42 corrects the manifest rendering and adds no component key.
+     SCHEMA_42_VERSION: frozenset(
++        {
++            "applies_when",
++            "options",
++            "fact_qualifiers",
++            "recurs",
++            "prose_retention_reason_code",
++        }
++    ),
++    # Schema 43 adds one ApplicabilityKind member and no component key.
++    SCHEMA_43_VERSION: frozenset(
+         {
+             "applies_when",
+             "options",
+@@ -1292,6 +1304,7 @@
+         SCHEMA_40_VERSION,
+         SCHEMA_41_VERSION,
+         SCHEMA_42_VERSION,
++        SCHEMA_43_VERSION,
+     }
+ )
+ 
+@@ -1337,6 +1350,7 @@
+         SCHEMA_40_VERSION,
+         SCHEMA_41_VERSION,
+         SCHEMA_42_VERSION,
++        SCHEMA_43_VERSION,
+     }
+ )
+ 
+@@ -1378,6 +1392,7 @@
+         SCHEMA_40_VERSION,
+         SCHEMA_41_VERSION,
+         SCHEMA_42_VERSION,
++        SCHEMA_43_VERSION,
+     }
+ )
+ 
+@@ -1412,6 +1427,7 @@
+         SCHEMA_40_VERSION,
+         SCHEMA_41_VERSION,
+         SCHEMA_42_VERSION,
++        SCHEMA_43_VERSION,
+     }
+ )
+ 
+diff --git a/src/afterworlds/ingestion/mechanical/representation.py b/src/afterworlds/ingestion/mechanical/representation.py
+--- a/src/afterworlds/ingestion/mechanical/representation.py
++++ b/src/afterworlds/ingestion/mechanical/representation.py
+@@ -2064,6 +2064,15 @@
+     #: tool."* Over the runtime's record of the Help, not the scene; no choice
+     #: recorded, or one the helper lacks, is False (fail closed).
+     ROLL_WITH_HELPERS_CHOSEN_PROFICIENCY = "roll_with_helpers_chosen_proficiency"
++    #: Schema 43 (CRD Issue 15d C31). *"If you somehow end a turn in a space
++    #: with another creature"* (Playing the Game > Moving around Other
++    #: Creatures): the subject's own turn ends while its space and another
++    #: creature's overlap. That other creature is the component's
++    #: counterpart, which this kind establishes
++    #: (:func:`component_participant_violations`), so *"the other creature"*
++    #: of the same sentence is a size comparison against it. A bare kind: the
++    #: runtime reads the map, and evaluates each such creature separately.
++    ENDS_TURN_IN_OCCUPIED_SPACE = "ends_turn_in_occupied_space"
+ 
+ 
+ class PerceptionRelation(StrEnum):
+@@ -19858,7 +19867,14 @@
+ #: vocabulary (:data:`_SCHEMA_40_VOCABULARY_ALL`). No family, member,
+ #: field, value object or component key moves, so every accepted fact key
+ #: and provenance coordinate has the same canonical form under 41 and 42.
+-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-42"
++#:
++#: Version ``43`` (CRD Issue 15d C31, #231 M2) admits one member,
++#: ``ApplicabilityKind.ends_turn_in_occupied_space`` (Playing the Game >
++#: Moving around Other Creatures), which establishes its component's
++#: counterpart. No family, field, value object or component key, so every
++#: accepted fact key and provenance coordinate has the same canonical form
++#: under 42 and 43.
++REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-43"
+ 
+ 
+ class UnsupportedRepresentationShapeError(TypeError):
+@@ -20623,6 +20639,12 @@
+             _Introduction("vocabulary_member", vocabulary, member, SCHEMA_41)
+             for member in members
+         )
++    # Schema 43 adds one ApplicabilityKind member and no field.
++    for vocabulary, members in _SCHEMA_43_VOCABULARY_MEMBERS.items():
++        rows.extend(
++            _Introduction("vocabulary_member", vocabulary, member, SCHEMA_43)
++            for member in members
++        )
+     rows.extend(
+         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
+         for owner, keys in _OPTIONAL_SINCE.items()
+@@ -20808,6 +20830,7 @@
+             (_SCHEMA_35_MEMBER_INDEX, SCHEMA_35),
+             (_SCHEMA_40_MEMBER_INDEX, SCHEMA_40),
+             (_SCHEMA_41_MEMBER_INDEX, SCHEMA_41),
++            (_SCHEMA_43_MEMBER_INDEX, SCHEMA_43),
+         ):
+             if (
+                 type(value).__name__,
+@@ -21858,6 +21881,22 @@
+ }
+ 
+ SCHEMA_42 = "5d-representation-schema-42"
++
++SCHEMA_43 = "5d-representation-schema-43"
++
++#: Schema 43 (CRD Issue 15d C31, ending a turn in another creature's space)
++#: adds one member to an accepted vocabulary; no family, field or value
++#: object. Its manifest row renders through :data:`_SCHEMA_40_VOCABULARY_ALL`,
++#: which names the whole live ``ApplicabilityKind``.
++_SCHEMA_43_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
++    "ApplicabilityKind": (ApplicabilityKind.ENDS_TURN_IN_OCCUPIED_SPACE.value,),
++}
++
++_SCHEMA_43_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
++    (vocabulary, member)
++    for vocabulary, members in _SCHEMA_43_VOCABULARY_MEMBERS.items()
++    for member in members
++)
+ 
+ #: The seven families schema 11 admitted, for batch ``speed-1``. One per
+ #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
+@@ -22872,6 +22911,12 @@
+             *(f"5d-representation-schema-{n}" for n in range(5, 43)),
+         }
+     ),
++    SCHEMA_43: frozenset(
++        {
++            "5d-representation-schema-4",
++            *(f"5d-representation-schema-{n}" for n in range(5, 44)),
++        }
++    ),
+ }
+ 
+ _register_post_schema_3(
+@@ -23832,6 +23877,8 @@
+     ApplicabilityKind.ROLLER_WITHIN_FEET: frozenset({"value"}),
+     # Schema 40: a bare kind; the chosen proficiency is the runtime's record.
+     ApplicabilityKind.ROLL_WITH_HELPERS_CHOSEN_PROFICIENCY: frozenset(),
++    # Schema 43: a bare kind; the shared space is the map's.
++    ApplicabilityKind.ENDS_TURN_IN_OCCUPIED_SPACE: frozenset(),
+ }
+ 
+ #: Kinds whose ``value`` is a count rather than an arbitrary integer. Keyed by
+@@ -24150,6 +24197,21 @@
+     )
+ 
+ 
++def _applicability_establishes_counterpart(applies_when: object) -> bool:
++    """Whether a scope's own applicability establishes the binary relation.
++
++    Schema 43: :attr:`ApplicabilityKind.ENDS_TURN_IN_OCCUPIED_SPACE`, stated
++    un-negated, names the one other creature whose space the subject shares.
++    Negated it names none. Exact type, as for facts; a value outside the
++    closed type is ``applicability_violations``' finding.
++    """
++    return (
++        type(applies_when) is Applicability
++        and applies_when.kind is ApplicabilityKind.ENDS_TURN_IN_OCCUPIED_SPACE
++        and applies_when.negated is False
++    )
++
++
+ def _counterpart_scope_violations(
+     facts: Sequence[object],
+     applicabilities: Sequence[object],
+@@ -24410,7 +24472,9 @@
+     letting it establish the counterpart there would license a reference to a
+     creature that scope never named.
+     """
+-    component_establishes = _establishes_counterpart(facts)
++    component_establishes = _establishes_counterpart(
++        facts
++    ) or _applicability_establishes_counterpart(applies_when)
+     # A qualifier is counterpart-bearing authority exactly as an applicability
+     # on the component is, and it is scoped the same way: one attached to a
+     # direct fact answers to the component, one attached to an option's fact
+@@ -24447,7 +24511,9 @@
+                     option.applies_when,
+                     *scoped_qualifiers.get(option.semantic_key, []),
+                 ],
+-                component_establishes or _establishes_counterpart(option.facts),
++                component_establishes
++                or _establishes_counterpart(option.facts)
++                or _applicability_establishes_counterpart(option.applies_when),
+                 "the component or this option",
+             )
+         )
+diff --git a/src/afterworlds/ingestion/mechanical/schema_lift.py b/src/afterworlds/ingestion/mechanical/schema_lift.py
+--- a/src/afterworlds/ingestion/mechanical/schema_lift.py
++++ b/src/afterworlds/ingestion/mechanical/schema_lift.py
+@@ -161,6 +161,8 @@
+     "SCHEMA_41_VERSION",
+     "SCHEMA_42_HASH",
+     "SCHEMA_42_VERSION",
++    "SCHEMA_43_HASH",
++    "SCHEMA_43_VERSION",
+     "SchemaLiftRecord",
+     "UnknownSchemaLiftError",
+     "lift_for",
+@@ -258,6 +260,8 @@
+ SCHEMA_41_HASH = "6dd5c8e09ee746ad28869393c2671a42b2c93db4108d6c8a60d579a94448f7b7"  # noqa: E501  # pragma: allowlist secret
+ SCHEMA_42_VERSION = "5d-representation-schema-42"
+ SCHEMA_42_HASH = "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177"  # noqa: E501  # pragma: allowlist secret
++SCHEMA_43_VERSION = "5d-representation-schema-43"
++SCHEMA_43_HASH = "8c448039678479f9790a9a3170cbc611a6dd44ca9c152c18dd0ff7aaa9d8ba77"  # noqa: E501  # pragma: allowlist secret
+ 
+ 
+ class SchemaLiftError(ValueError):
+@@ -1418,6 +1422,26 @@
+             "move with it."
+         ),
+     ),
++    (SCHEMA_42_VERSION, SCHEMA_42_HASH): SchemaLift(
++        lift_id="5d-lift-schema-42-to-43",
++        from_version=SCHEMA_42_VERSION,
++        from_hash=SCHEMA_42_HASH,
++        to_version=SCHEMA_43_VERSION,
++        to_hash=SCHEMA_43_HASH,
++        rationale=(
++            "Schema 43 (CRD Issue 15d C31, #231 M2, ending a turn in another "
++            "creature's space) admits one member on the accepted "
++            "ApplicabilityKind vocabulary (ends_turn_in_occupied_space), which "
++            "establishes its component's counterpart; the introduction "
++            "manifest enumerates it with its whole vocabulary. No accepted "
++            "component states the member, so every accepted payload -- and "
++            "its fact key and provenance coordinate -- is byte-identical under "
++            "both contracts, which verify_lift proves element by element "
++            "rather than asserting. A schema-42 declaration carrying it is "
++            "refused, never flattened. It adds no family, field, value object "
++            "or component key, and the policy contract does not move with it."
++        ),
++    ),
+ }
+ 
+ 

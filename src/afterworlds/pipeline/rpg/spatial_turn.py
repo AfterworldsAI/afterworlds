@@ -299,14 +299,19 @@ FLIGHT_LOSS_UNREAD = (
     "whether the flier stays aloft can't be read from its rules, so the Turn "
     "is not delivered"
 )
-#: #231 M2: playing-the-game.md:1015 (``play.combat › ending_in_occupied_space``,
-#: M2, open) is untyped in the C29 release: a landing that would owe it is held.
-#: Logged only: it names a creature the party may not see, so the party reads
-#: :data:`MOVE_REFUSED` (15b-55).
+#: #231 M2: playing-the-game.md:1015 (``play.combat › ending_in_occupied_space``)
+#: is judged at the end of the character's own turn (:mod:`.shared_space`,
+#: typed from C31). A landing that would owe it is held only where that can't
+#: happen: the release doesn't type the rule, or the character's own end in
+#: the same records follows what brought the fall, so it was judged without
+#: the landing (``orchestrator._shared_landing_held``). Logged only: it names
+#: a creature the party may not see, so the party reads :data:`MOVE_REFUSED`
+#: (15b-55).
 SHARED_LANDING = (
     "the fall lands in another creature's space, and the rule for ending a turn "
-    "there (Prone, unless Tiny or larger) can't be read from the rules yet, so "
-    "the Turn is not delivered"
+    "there (Prone, unless Tiny or larger than the other creature) can't judge "
+    "it: the release doesn't type it, or this Turn's own turn end came before "
+    "the landing; so the Turn is not delivered"
 )
 STEP_HERE = (
     "Step of the Wind for Focus is taken on a route over the map's squares; "
@@ -1254,6 +1259,8 @@ class SpatialTurnService:
                 RefusalKind.UNSUPPORTED_CAPABILITY,
                 DRAG_INTERRUPTED if seen else MOVE_REFUSED,
             )
+        if triggers and scene.intent.z_ft:
+            triggers = _marked_aloft(scene, travelled, triggers)
         return triggers
 
     @staticmethod
@@ -1632,6 +1639,7 @@ class SpatialTurnService:
             bonus_action=scene.intent.bonus_action,
             surfaces=tuple((coords.label(s), z) for s, z in scene.intent.surfaces),
             z_ft=scene.intent.z_ft,
+            aloft=tuple(t.trigger_id for t in triggers if t.aloft),
         )
 
     def walk_on(
@@ -1845,6 +1853,8 @@ class SpatialTurnService:
         character: TurnCharacter,
         mover: Mover,
         dice: DiceService,
+        *,
+        own_die: bool = False,
     ) -> MoveOutcome | str | None:
         """#231 M2 R7: the Sojourner's character as this Turn's records leave
         it (*character*, priced as *mover*), where *outcome* (its move, if
@@ -1855,8 +1865,15 @@ class SpatialTurnService:
         (its die rolled on *dice*): after *outcome*'s move, kept, when it
         moved. ``None`` when it is not aloft or stays up; a refusal (never
         left aloft without flight) where the fall can't be decided: on
-        untyped or uncertified flight rules."""
+        untyped or uncertified flight rules.
+
+        *own_die*: the fall's die is left undrawn (``raw_rolls`` empty) for
+        the sequence that resolves the fall to request, so the Sojourner
+        rolls it in a player-rolled story (``SequenceDice.player_owned``,
+        ADR-015b: the fall names the mover as its roller); a
+        :class:`.falls.FallGuard` *dice* still checks it before then."""
         from afterworlds.pipeline.rpg.dice import request
+        from afterworlds.pipeline.rpg.falls import FallGuard
         from afterworlds.pipeline.rpg.flight import fall_on, flight_rules, staged
         from afterworlds.pipeline.rpg.movement import RulesChanged, fall_request
 
@@ -1901,10 +1918,15 @@ class SpatialTurnService:
             # The corpse lands; no damage die, no Prone, no death save.
             fall = replace(fall, expression="", prone=False)
         if fall.expression:
-            rolled = request(
-                dice, fall.expression, fall_request(fall.depth_ft, mover.roller)
-            )
-            fall = replace(fall, raw_rolls=tuple(rolled.raw_rolls), total=rolled.chosen)
+            described = fall_request(fall.depth_ft, mover.roller)
+            if own_die:
+                if isinstance(dice, FallGuard):
+                    dice.check(fall.expression, described)
+            else:
+                rolled = request(dice, fall.expression, described)
+                fall = replace(
+                    fall, raw_rolls=tuple(rolled.raw_rolls), total=rolled.chosen
+                )
         fall = replace(
             fall, encounter=profile.encounter, flight=tuple(sorted(authorities.items()))
         )
@@ -3786,6 +3808,65 @@ def loss_cause(character: TurnCharacter, profile: MoverProfile) -> Cause | None:
         str(getattr(s.mode, "value", s.mode)) == "fly" for s in states
     )
     return "speed_0" if had else "flight_ended"
+
+
+def grounds(character: TurnCharacter) -> bool:
+    """#231 M2 (ADR-015b 15b-45): whether *character*, aloft, is held up no
+    longer (:func:`loss_cause` under the typed rules, as :meth:`aloft_fall`
+    decides it: :func:`.flight.flight_loss`), so it falls and the rest of
+    its flight lapses. ``False`` where that can't be read: the move asks as
+    before, and the fall then refuses where it can't be decided."""
+    from afterworlds.pipeline.rpg.flight import flight_loss, flight_rules
+    from afterworlds.pipeline.rpg.movement import RulesChanged
+
+    index = character.index
+    priced = price_character(character)
+    if index is None or priced is None:
+        return False
+    profile, rules = priced
+    cause = loss_cause(character, profile)
+    if cause is None:
+        return False
+    try:
+        flight = flight_rules(lookup_from_index(index))
+    except RulesChanged:
+        return False
+    # Any depth: only whether it falls is asked here, not how far.
+    return (
+        flight_loss(
+            z_ft=rules.fall_dice_per_ft,
+            surface_ft=0,
+            cause=cause,
+            fly_after=profile.fly_ft,
+            hover_after=profile.hover,
+            rules=rules,
+            flight=flight,
+        )
+        is not None
+    )
+
+
+def _marked_aloft(
+    scene: SceneTurn,
+    travelled: tuple[Square, ...],
+    triggers: tuple[OpportunityTrigger, ...],
+) -> tuple[OpportunityTrigger, ...]:
+    """*triggers*, each marked with whether the flight is aloft at its
+    interruption point on the true map (``OpportunityTrigger.aloft``)."""
+    assert scene.intent is not None and scene.mover is not None  # noqa: S101
+    token = scene.truth.token(scene.mover.profile.token_id)
+    if token is None or len(scene.intent.z_ft) < len(travelled):
+        return triggers
+    path = along(
+        scene.truth, token, travelled, scene.intent.surfaces, scene.intent.z_ft
+    )
+    return tuple(
+        replace(
+            t,
+            aloft=t.step < len(path) and heights.is_aloft(scene.truth, path[t.step]),
+        )
+        for t in triggers
+    )
 
 
 def flight_authorities(character: TurnCharacter) -> dict[str, str]:

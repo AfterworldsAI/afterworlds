@@ -49,6 +49,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8025)
     parser.add_argument("--store", type=Path, help="a built published store.db")
+    parser.add_argument(
+        "--to-level-5",
+        action="store_true",
+        help="after the reload at level 2, play on to level 5 (E6-E23, two"
+        " more restarts; long: most Turns are scripted)",
+    )
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
 
@@ -65,7 +71,7 @@ def main() -> int:
         print(f"Built. Next time, skip the build with --store {store}", flush=True)
     work = Path(tempfile.mkdtemp(prefix="afterworlds-m2-owner-play-"))
     try:
-        game = run(store, ask, print, work, port=args.port)
+        game = run(store, ask, print, work, port=args.port, extended=args.to_level_5)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return 1 if game.failed() else 0

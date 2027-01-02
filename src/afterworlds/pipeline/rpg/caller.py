@@ -2816,6 +2816,55 @@ DETERMINE_SUNLIGHT_TOOL_SPEC: dict[str, Any] = {
     },
 }
 
+DETERMINE_SIZES_TOOL_NAME = "determine_sizes"
+#: #231 M2 (ADR-015b 15b-56, Owner decision A of 1 January 2027): the
+#: GameMaster's one private clarification of the size of each listed map
+#: token, when a turn's end in a shared space turns on a size nothing typed
+#: settles. Asked at most once per Turn; the engine applies what follows.
+DETERMINE_SIZES_TOOL_SPEC: dict[str, Any] = {
+    "name": DETERMINE_SIZES_TOOL_NAME,
+    "description": (
+        "State the size of each listed creature on the map, from what the"
+        " story has already established about it, choosing only among the"
+        " sizes listed with it. Call this tool exactly once."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "sizes": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "token": {"type": "string"},
+                        "size": {
+                            "type": "string",
+                            "enum": [
+                                "tiny",
+                                "small",
+                                "medium",
+                                "large",
+                                "huge",
+                                "gargantuan",
+                            ],
+                        },
+                        "basis": {"type": "string", "maxLength": 400},
+                    },
+                    "required": ["token", "size", "basis"],
+                    "additionalProperties": False,
+                },
+                "description": (
+                    "One entry per listed token, each once: token (as listed),"
+                    " size (one of the sizes listed with it) and basis, the"
+                    " established facts you relied on."
+                ),
+            }
+        },
+        "required": ["sizes"],
+        "additionalProperties": False,
+    },
+}
+
 DETERMINE_REDUCTION_TOOL_NAME = "determine_reduction"
 
 

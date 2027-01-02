@@ -7,6 +7,7 @@ supersedes. Exercised through the directory-parameterized resolver.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 from collections import Counter
@@ -84,6 +85,9 @@ C29_SHA256 = "c9e8568306df99c6dc792ccdcaf6a16b99a5102a03bd1b172da01b8d345033f1" 
 #: The recorded CRD Issue 15d C30 successor (2027-01-01 UTC): C29 carried
 #: across ``5d-lift-schema-41-to-42`` and nothing else.
 C30_SHA256 = "b3f831e140b9fbfb6324bf2d0507313490f7135f147e7a8b89bc12e07817a848"  # noqa: E501  # pragma: allowlist secret
+#: The recorded CRD Issue 15d C31 successor (2027-01-01 UTC): C30 with
+#: ``combat-damage-breaking`` replaced, at schema 43.
+C31_SHA256 = "5c662d2366256f7f76edd1243271fe5608e5c881668ceac5c34e349be8d35197"  # noqa: E501  # pragma: allowlist secret
 
 
 def _accepted(tmp_path: Path, name: str, reviewer: str) -> Path:
@@ -133,13 +137,13 @@ def test_superseding_the_only_claimant_resolves_nothing(
     assert _resolve_committed_inputs(PACKAGE_UUID, RELEASE_VERSION, tmp_path) is None
 
 
-def test_only_the_predecessor_g1_c5_and_c7_to_c29_are_superseded_by_digest() -> None:
+def test_only_the_predecessor_g1_c5_and_c7_to_c30_are_superseded_by_digest() -> None:
     """The original artifact, its CRD Issue 2b G1 successor, the CRD Issue 15c
     native C5, C7 and C8 successors, the CRD Issue 15b C9 successor, the #211
     C10 successor and the CRD Issue 15d M1 C11, C12, C13, C14, C15, C16, C17,
-    C18, C19, C20, C21, C22, C23, C24, C25, C26, C27, C28 and C29 successors,
-    each kept byte for byte; the CRD Issue 15d C30 successor is the one
-    claimant."""
+    C18, C19, C20, C21, C22, C23, C24, C25, C26, C27, C28, C29 and C30
+    successors, each kept byte for byte; the CRD Issue 15d C31 successor is
+    the one claimant."""
     directory = oracle.COMMITTED_ORACLE_DIR
     prior = directory / "srd-5-2-1-corpus-8781d4e0-a3b.json"
     g1 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-g1.json"
@@ -167,6 +171,7 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c29_are_superseded_by_digest() -> 
     c27 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c27.json"
     c28 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c28.json"
     c29 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c29.json"
+    c30 = directory / "srd-5-2-1-corpus-8781d4e0-a3b-c30.json"
     assert {
         _digest(prior),
         _digest(g1),
@@ -194,6 +199,7 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c29_are_superseded_by_digest() -> 
         _digest(c27),
         _digest(c28),
         _digest(c29),
+        _digest(c30),
     } == oracle.SUPERSEDED_ORACLE_SHA256
     assert _digest(g1) == (
         "2ccbaeba6de75d9787fbdd407e42dc2425fa20d4d26bcc298b681b550bd11258"  # noqa: E501  # pragma: allowlist secret
@@ -232,7 +238,8 @@ def test_only_the_predecessor_g1_c5_and_c7_to_c29_are_superseded_by_digest() -> 
     assert _digest(c27) == C27_SHA256
     assert _digest(c28) == C28_SHA256
     assert _digest(c29) == C29_SHA256
-    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c30.json") == C30_SHA256
+    assert _digest(c30) == C30_SHA256
+    assert _digest(directory / "srd-5-2-1-corpus-8781d4e0-a3b-c31.json") == C31_SHA256
 
 
 #: The eleven proposals the Owner accepted with the exact native C5 packet
@@ -577,6 +584,12 @@ _C29_CANDIDATE = (
     Path(__file__).resolve().parents[3] / "review-15d-m2/native-c29/candidate/c29.json"
 )
 
+#: The one proposal whose C31 preview Codex approved, under the Owner's
+#: delegation (``review-15d-m2/recording-c31/``).
+_ACCEPTED_C31_PROPOSALS = {
+    "combat-damage-breaking": "f7609a218a2c481c35ad3937d134f1d8e98a184dc1255e829759fe2e7df35cd8",  # noqa: E501  # pragma: allowlist secret
+}
+
 
 def _candidate_facts_recorded(
     inputs: oracle.AcceptedInputs, candidate: Path
@@ -599,11 +612,12 @@ def _candidate_facts_recorded(
     return recorded, {k: sorted(v) for k, v in by_component.items()}
 
 
-def test_the_committed_release_resolves_to_the_recorded_c30_successor() -> None:
-    """The C30 successor, which is recorded C29 carried across the 41 -> 42
-    lift and nothing else. C29: C5's eleven accepted proposals, two replaced by C7's,
-    five (one of them C7's) by C8's, four of C8's by C9's, those four by
-    C10's, those four and the 15c classes proposal by C11's, C11's
+def test_the_committed_release_resolves_to_the_recorded_c31_successor() -> None:
+    """The C31 successor: recorded C30 with C28's ``combat-damage-breaking``
+    replaced by C31's, at schema 43. C30 is recorded C29 carried across the
+    41 -> 42 lift and nothing else. C29: C5's eleven accepted proposals, two
+    replaced by C7's, five (one of them C7's) by C8's, four of C8's by C9's,
+    those four by C10's, those four and the 15c classes proposal by C11's, C11's
     ``monsters`` by C12's, Foundations, C8's ``character-origins-feats``
     and C11's ``classes`` by C13's, C13's Foundations by C14's, C13's
     ``classes`` and C14's Foundations by C15's, C11's
@@ -622,8 +636,8 @@ def test_the_committed_release_resolves_to_the_recorded_c30_successor() -> None:
     ``monsters``, C24's ``character-origins-feats`` and C25's ``classes``
     by C26's, and C26's ``monsters`` by C27's, and twelve batches by
     C28's, and ``spell-descriptions``, ``animals``, ``magic-items`` and
-    ``monsters`` by C29's; C30 at the approved oracle identity and schema 42
-    (C30 records the 41 -> 42 lift)."""
+    ``monsters`` by C29's; C30 records the 41 -> 42 lift; C31 at the approved
+    oracle identity and schema 43 (C31 records the 42 -> 43 lift)."""
     inputs = oracle.committed_inputs_for(
         "1299484e-c72d-509b-bd8d-d0169ee1f8d2", "5.2.1-corpus.8781d4e0-a3b"
     )
@@ -654,17 +668,37 @@ def test_the_committed_release_resolves_to_the_recorded_c30_successor() -> None:
         **_ACCEPTED_C27_PROPOSALS,
         **_ACCEPTED_C28_PROPOSALS,
         **_ACCEPTED_C29_PROPOSALS,
+        **_ACCEPTED_C31_PROPOSALS,
     }
     assert {k: identities[k] for k in expected} == expected
     assert oracle.oracle_identity(inputs.oracle) == (
-        "a4c018701674b18a748b12d7d93cc8fe9df72a0194b0428f13fbce3a775a01ba"  # noqa: E501  # pragma: allowlist secret
+        "9f03810190ba4dc7697fc00f79cec54d477b05b8d534f0e794a66ecf4d34ceec"  # noqa: E501  # pragma: allowlist secret
     )
-    assert inputs.oracle.schema_version == "5d-representation-schema-42"
+    assert inputs.oracle.schema_version == "5d-representation-schema-43"
     assert [lf.lift_id for lf in inputs.lifts][-3:] == [
-        "5d-lift-schema-39-to-40",
         "5d-lift-schema-40-to-41",
         "5d-lift-schema-41-to-42",
+        "5d-lift-schema-42-to-43",
     ]
+    # C31 beside C30: of 3956 components only the occupied-space rule moves,
+    # and only by its trigger and its one fact qualifier.
+    c30 = oracle.load_accepted_inputs(
+        oracle.COMMITTED_ORACLE_DIR / "srd-5-2-1-corpus-8781d4e0-a3b-c30.json"
+    )
+    was_c = set(c30.oracle.representation.components)
+    now_c = set(inputs.oracle.representation.components)
+    assert len(was_c) == len(now_c) == 3956
+    (old,) = was_c - now_c
+    (new,) = now_c - was_c
+    key = ("play.combat", "ending_in_occupied_space")
+    assert (old.record_key, old.semantic_key) == (new.record_key, new.semantic_key)
+    assert (new.record_key, new.semantic_key) == key
+    assert old.applies_when is None and not old.fact_qualifiers
+    assert new.applies_when is not None
+    assert new.applies_when.kind.value == "ends_turn_in_occupied_space"
+    assert len(new.fact_qualifiers) == 1
+    assert dataclasses.replace(new, applies_when=None, fact_qualifiers=()) == old
+    del c30, was_c, now_c
     # C30 is identity-only: beside C29 it moves the schema pair and adds the
     # one lift; every other field, every fact and every acceptance is C29's.
     directory = oracle.COMMITTED_ORACLE_DIR

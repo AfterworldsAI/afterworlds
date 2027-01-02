@@ -703,7 +703,12 @@ def test_the_schema_hash_is_a_declared_contract_not_a_file_digest() -> None:
 #: 113 schema-40/41 ``vocabulary_member`` rows now name their vocabularies;
 #: nothing is admitted. Schema 41 (``SCHEMA_41_HASH``, bound into the
 #: recorded C29) stays its historical anchor.
-EXPECTED_SCHEMA_HASH = "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177"  # noqa: E501  # pragma: allowlist secret
+#:
+#: Restamped at schema 43 (CRD Issue 15d C31; Owner Decision 2026-12-31):
+#: ``ApplicabilityKind.ends_turn_in_occupied_space``, which establishes the
+#: counterpart for its own scope. Schema 42 (``SCHEMA_42_HASH``, bound into
+#: the recorded C30) stays its historical anchor.
+EXPECTED_SCHEMA_HASH = "8c448039678479f9790a9a3170cbc611a6dd44ca9c152c18dd0ff7aaa9d8ba77"  # noqa: E501  # pragma: allowlist secret
 
 
 def test_the_committed_union_still_hashes_to_its_recorded_value() -> None:

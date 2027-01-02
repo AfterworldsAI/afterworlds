@@ -770,11 +770,13 @@ def _options(
     index: AuthorityIndex,
     kind: RestKind,
     answer: str | None,
+    chooser: str = "ask the player",
 ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
-    """The rest's optional changes for this character, once the player has
-    answered: (declined; the typed Weapon Mastery swaps taken, run as
-    decisions in :func:`resolve`, M2 D4; the untyped changes taken, held:
-    named in the record, not executed); a refusal asks."""
+    """The rest's optional changes for this character, once the player (a
+    companion's: the GameMaster, *chooser*) has answered: (declined; the
+    typed Weapon Mastery swaps taken, run as decisions in :func:`resolve`,
+    M2 D4; the untyped changes taken, held: named in the record, not
+    executed); a refusal asks."""
     held = _held(state, index)
     offered = [
         (key, f"{key} ({what})")
@@ -794,7 +796,7 @@ def _options(
     if answer is None:
         raise _refuse(
             RefusalKind.INVALID_SELECTION,
-            f"ask the player about this {_NAMES[kind]}'s optional changes, "
+            f"{chooser} about this {_NAMES[kind]}'s optional changes, "
             f"{'; '.join(named)} (rest_options: decline or take)",
         )
     if answer == "take":
@@ -996,11 +998,17 @@ def _benefits(
     exhausted: ConditionInstance | None = None
     restored: tuple[tuple[str, object], ...] = ()
     spends = False
+    # #231 M2 (K-06): a classed companion's rest choices are the GameMaster's.
+    chooser = (
+        "the GameMaster decides"
+        if character.zero_hit_point_treatment is not None
+        else "ask the player"
+    )
     if kind is RestKind.SHORT_REST:
         if proposal.hit_point_dice is None:
             raise _refuse(
                 RefusalKind.INVALID_SELECTION,
-                "ask the player whether the character spends Hit Point Dice on "
+                f"{chooser} whether the character spends Hit Point Dice on "
                 "this Short Rest (hit_point_dice: spend or decline)",
             )
         if proposal.hit_point_dice == "spend":
@@ -1040,7 +1048,9 @@ def _benefits(
                 index, state, "a Long Rest restores Hit Points to the Hit Point maximum"
             )
         hit_points_before = hp.current
-    declined, swaps, untyped = _options(state, index, kind, proposal.rest_options)
+    declined, swaps, untyped = _options(
+        state, index, kind, proposal.rest_options, chooser
+    )
     regained, uses = _regained(index, state, kind)
     return _Benefits(
         kind,

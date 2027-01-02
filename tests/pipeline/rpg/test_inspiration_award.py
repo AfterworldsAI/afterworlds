@@ -60,14 +60,14 @@ REASON = "Held the collapsing bridge so the villagers could cross"
 #: Recorded C25, which typed the award, and the award's pin on it (the
 #: certification owner's repin, ``review-15d-m1/m1-c25-cert/probe/probe-reads.json``).
 #: Recorded C26 carried the award unchanged (``review-15d-m1/m1-c26-cert/recert/``),
-#: and so do C27, C28, C29 and the selected C30 (#231 M2, ``.claude-pr/m2-scratch/
+#: and so do C27, C28, C29, C30 and the selected C31 (#231 M2, ``.claude-pr/m2-scratch/
 #: cert28.md``, ``cert29.md`` and ``cert30.md``: the award set holds), so the pin
 #: holds on it; ``c25``/``c25_selected`` keep their names for their importers
-#: and are the selected C30.
+#: and are the selected C31.
 C25_PROJECTION = UUID("bca371d8-c6cb-56de-a846-c5a08bf1e119")
 C26_PROJECTION = UUID("e2a302e9-ace9-542f-93cb-ba29ed6a16ca")
 C27_PROJECTION = UUID("25e1654b-2db5-5d8a-b340-f0a060407f29")
-C30_PROJECTION = UUID("47a65e5a-ddde-50d2-9429-46f00ee1d200")
+C31_PROJECTION = UUID("89a0913e-2c1d-5c0c-a9ad-f3fdb9884120")
 C25_AWARD_PIN = "e57636d00c0d1d2203f3fa048bfd3a996356a9a6aaf05a60a2ac8116850b52da"  # noqa: E501  # pragma: allowlist secret
 C25_ORACLE = "srd-5-2-1-corpus-8781d4e0-a3b-c25.json"
 #: Recorded C24, superseded by C25, and the award's pin on it.
@@ -85,7 +85,7 @@ def c25() -> AuthorityIndex:
     """The recorded, selected release (C29, the award as C25 typed it):
     nothing injected."""
     index = real_index()
-    assert index.binding.mechanical_projection_uuid == C30_PROJECTION
+    assert index.binding.mechanical_projection_uuid == C31_PROJECTION
     return index
 
 
@@ -98,7 +98,7 @@ def c24_lifted() -> AuthorityIndex:
 @pytest.fixture()
 def c25_selected() -> AuthorityIndex:
     """The selected release as certified: nothing patched."""
-    assert _release(C30_PROJECTION) == capability.CERTIFIED_RELEASE
+    assert _release(C31_PROJECTION) == capability.CERTIFIED_RELEASE
     assert capability.AWARD_FINGERPRINT == C25_AWARD_PIN
     return c25()
 
@@ -187,7 +187,7 @@ def test_c25_before_its_certification_is_refused(
     monkeypatch.setattr(capability, "CERTIFIED_RELEASE", _release(C24_PROJECTION))
     monkeypatch.setattr(capability, "AWARD_FINGERPRINT", C24_AWARD_PIN)
     _refused(RefusalKind.INCOMPATIBLE_CERTIFICATION, _hero(c25()))
-    monkeypatch.setattr(capability, "CERTIFIED_RELEASE", _release(C30_PROJECTION))
+    monkeypatch.setattr(capability, "CERTIFIED_RELEASE", _release(C31_PROJECTION))
     detail = _refused(RefusalKind.INCOMPATIBLE_CERTIFICATION, _hero(c25()))
     assert "Heroic Inspiration award rules differ" in detail
 
@@ -218,7 +218,7 @@ def test_a_typed_award_gives_it_once_with_its_provenance(c25_selected: Any) -> N
     }
     assert provenance["certification"]["rules"] == "heroic_inspiration_award"
     assert provenance["certification"]["fingerprint"] == C25_AWARD_PIN
-    assert UUID(provenance["binding"]["projection_uuid"]) == C30_PROJECTION
+    assert UUID(provenance["binding"]["projection_uuid"]) == C31_PROJECTION
     assert apply_effects(hero.stored.state, record.sheet_effects).heroic_inspiration
     view = inspiration.writer_view(record)
     assert REASON not in view.model_dump_json()

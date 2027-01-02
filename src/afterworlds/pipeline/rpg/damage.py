@@ -385,6 +385,7 @@ def preflight(
     creature: bool = True,
     kills_at_zero: bool = False,
     hit_types: Iterable[DamageType | None] | None = None,
+    endurance: bool | None = None,
 ) -> None:
     """Every refusal :func:`take_damage` could raise for *target* and
     *damage_type*, raised now, before any die is rolled: the recorded state the
@@ -407,7 +408,9 @@ def preflight(
     *kills_at_zero*: the attack's own clause kills the target at 0 Hit
     Points, whatever its zero-HP treatment. *hit_types*: every type the whole
     hit can deal, where it has several (``None`` in it: chosen at use); by
-    default only *damage_type*."""
+    default only *damage_type*. *endurance*: the route offers an Orc's
+    Relentless Endurance at a drop to 0 (default *relentless*); a classed
+    companion's is the GameMaster's (:func:`.orc.gm_asks`, #231 M2)."""
     familiars.no_zero_hp_path(target, "damage")
     index = target.index
     if index is None:
@@ -530,7 +533,9 @@ def preflight(
     if isinstance(target, TurnCharacter):
         # After the responses: a Vulnerable Orc's bound doubles, a Resistant
         # one's halves, before any die (its Turn sums these, ``orc.judging``).
-        orc.before_damage(target, taken_most, relentless)
+        orc.before_damage(
+            target, taken_most, relentless if endurance is None else endurance
+        )
         if DamageResponseKind.IMMUNITY not in responses:
             # #231 M1 AC2: no death read from a maximum an open increase may raise.
             open_maximum.before_damage(target, taken_most, kills_at_zero)

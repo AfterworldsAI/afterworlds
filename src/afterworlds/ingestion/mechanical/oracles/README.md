@@ -13,7 +13,25 @@ any of them.
 
 ## What is committed here
 
-**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c30.json`** (SHA-256 `b3f831e1…a848`)
+**Current: `srd-5-2-1-corpus-8781d4e0-a3b-c31.json`** (SHA-256 `5c662d23…5197`)
+— the CRD Issue 15d C31 successor for the same official-order release at
+representation schema 43 (`8c448039…ba77`, registered lift
+`5d-lift-schema-42-to-43`), oracle identity `9f038101…ceec`,
+projection `89a0913e-2c1d-5c0c-a9ad-f3fdb9884120`. It is recorded C30 with
+one batch, `combat-damage-breaking`, replaced: of 3956 components only
+`play.combat/ending_in_occupied_space` changes, gaining its trigger (the
+subject's own turn end in another creature's space) and its exception (Tiny,
+or larger than the other creature) under the Owner's shared-space counterpart
+option A. On 31 December 2026 (Pacific) Codex approved its local recording
+and selection (base `5d59a8f5`) under the Owner's delegation for verified SRD
+data; the Owner did not approve it personally, and the approval is not
+publication, activation, gameplay acceptance or merge.
+`review-15d-m2/recording-c31/record_c31.py` recorded it at
+2027-01-01T07:48:41Z (31 December Pacific).
+Record: `review-15d-m2/recording-c31/recorded-followup.json`.
+
+**Superseded by digest: `srd-5-2-1-corpus-8781d4e0-a3b-c30.json`** (SHA-256 `b3f831e1…a848`).
+What follows describes it as it was accepted
 — the CRD Issue 15d C30 successor for the same official-order release at
 representation schema 42 (`3bc009eb…d177`, registered lift
 `5d-lift-schema-41-to-42`), oracle identity `a4c01870…01ba`,

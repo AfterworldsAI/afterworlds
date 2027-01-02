@@ -1,6 +1,75 @@
 # M2 inventory accountability, AC3 (CRD Issue 15d, #231)
 
-## C30 rebind, 31 Dec 2026 (identity-only successor; supersedes the basis below)
+## C31 rebind, 1 Jan 2027 (supersedes the C30 binding below)
+
+The inventory is now bound to recorded and selected **C31**:
+- oracle `srd-5-2-1-corpus-8781d4e0-a3b-c31.json` `5c662d23…`, schema 43, projection `89a0913e-2c1d-5c0c-a9ad-f3fdb9884120`;
+- this equals `capability.CERTIFIED_RELEASE`, at adapter `15b-d20-35` and manifest `15b-manifest-25` (unchanged).
+
+C31 is C30 with `play.combat/ending_in_occupied_space` typed: its own-turn-end trigger and the Tiny / larger-by-one exception on its Prone (Owner option A, ADR-005d Decision 4; `review-15d-m2/native-c31/`, `recording-c31/`).
+
+What moved:
+- The header's oracle file, oracle sha, projection, schema and adapter version.
+- **One generated field of one row:** the digest of `play.combat/ending_in_occupied_space`.
+  - Its spans, facts, options and `certificate_inputs` did not move, and no other row's generated half moved.
+  - This is asserted by `.claude-pr/m2-next/inv31/rebind31.py` and computed independently from the two committed files by `delta31.py`.
+- The binding keys of all 594 proofs (72 guarded_refusal, 522 pending).
+- Dated C31 note clauses on 6 rows, all still unclaimed:
+  - `play.combat/ending_in_occupied_space`: **open**, with the shared-space witness files linked as pending (two at the rebind; the resume-turn file was added by the link refresh below);
+  - `glossary.flying/falling`, `glossary.fly_speed/fly_speed_use`, `glossary.hover/hovering` and `character_origins.dragonborn/draconic_flight`: **open**, with the live and held-fall flight files linked as pending (refreshed below);
+  - `character_origins.orc/relentless_endurance`: **guarded**, with the 17 companion Relentless Endurance nodes added to its proof.
+- **Shared landing** (the Owner confirmed the reading on 1 Jan; the code is `orchestrator/service.py` `_shared_landing_held`):
+  - it is lifted where `shared_space.read` certifies the clause (C31 only);
+  - it is still held where the clause doesn't read;
+  - it is still held in the one unsupported order: the Sojourner's own turn end among the records after a record that changed their sheet.
+
+What did not move: dispositions (72 guarded, 5,731 open), transitions, owners, milestones, and every other row's notes and links.
+
+Evidence (FOCUSED DIAGNOSTICS ONLY, `--no-cov`, on the certified tree; not the inventory development check, not CI):
+
+| Check (C31) | Result |
+|---|---|
+| Distinct linked nodes of the 72 guarded rows (1,226) and the 17 companion nodes, in 3 batches | 1,243 passed in the end; details below |
+| The 29 of them in 6 published-release modules | First failed because the shell's `CRD21_G1_STORE` named a C30-published store. They passed on the C31 store `.claude-pr/m2-owner/store31/` (disposable copies; the store's sha was unchanged). |
+| The 4 Heroic Inspiration nodes | Blocked at first by a stale `C30_PROJECTION` import, since fixed. Both modules passed on store31, 6/6. |
+| Collection, every linked file plus the new witness files | 6,651 nodes, 0 errors; no linked node is gone |
+| `m2_inventory.py check` after re-pin / `selftest` / `diff --ref 5d59a8f5` | 0 problems / 0 control failures / no row moves |
+| `test_srd_inventory.py` (development check deselected) plus `test_profile_initiative_evidence.py::test_the_evidence_runs_on_the_selected_c26` | 67 passed |
+
+### Pending-link refresh after the rebind (1 Jan 2027)
+
+After the rebind, `tests/pipeline/orchestrator/test_flight_live_turn.py` renamed two hold tests, because the shared landing was lifted. The inventory still linked both old IDs:
+- `test_a_fall_into_a_creatures_space_owing_the_untyped_prone_is_held`;
+- `test_a_resumed_fall_onto_an_unseen_creature_is_held_without_telling`.
+
+The file also added new tests. `.claude-pr/m2-next/inv31/refresh31.py` replaced only the 5 open rows' links to their witness files, taking them from a fresh scoped collection.
+- **Flight rows:** the 2 dead IDs were dropped and the file's 6 new tests were linked as pending. There are now 33 (draconic_flight), 45 (fly_speed), 46 (falling) and 45 (hover) links.
+- **`play.combat/ending_in_occupied_space`:** the 2 tests of `tests/pipeline/orchestrator/test_m2_shared_space_resume_turn.py` were linked as pending, giving 114 links.
+
+Nothing else moved: guarded rows, dispositions, notes, the header and every other link are unchanged (asserted by the script).
+
+A fresh full collection of every linked file finds no other linked ID gone, guarded or open. `expected.json` was re-pinned to inventory `dafc296d…`, and the reports were regenerated; only these 5 rows' link counts and the inventory sha changed. The refreshed links were collected only, not run.
+
+| Check (after refresh) | Result |
+|---|---|
+| `m2_inventory.py check` / `selftest` / `diff --ref 5d59a8f5` | 0 errors / 0 control failures / no row moves |
+| `test_srd_inventory.py` (development check deselected) plus `…::test_the_evidence_runs_on_the_selected_c26` | 67 passed |
+
+Pending links (open rows) were collected only, not run. Earlier review clauses and their C29/C30 labels are **history**: they are not claimed as rerun on C31.
+
+Re-pinned: `expected.json` `inventory_sha256` `aaf30bec…` → `9ea83263…`, `oracle_sha256` `b3f831e1…` → `5c662d23…`.
+
+Regenerated reports:
+- `m2-summary.txt`: the binding lines, and the combat area's one row moving from cert-input to linked-open;
+- `m2-planning.csv`: 7 rows;
+- `rows.md`: its "bound to" lines;
+- `open-options.md`: byte-identical.
+
+Full status and run records: `.claude-pr/m2-next/inv31/progress.md`.
+
+---
+
+## C30 rebind, 31 Dec 2026 (identity-only successor; history, superseded by C31 above)
 
 The inventory is now bound to recorded and selected **C30**:
 - oracle `srd-5-2-1-corpus-8781d4e0-a3b-c30.json` `b3f831e1…`, schema 42, projection `47a65e5a-ddde-50d2-9429-46f00ee1d200`;

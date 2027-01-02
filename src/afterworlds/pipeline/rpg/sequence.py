@@ -251,6 +251,10 @@ class Delivery:
     #: Set by the delivering Turn when it lands the fall itself (ADR-015b
     #: 15b-50): its checkpoint marks the flier down.
     fell: bool = False
+    #: ``_Plan.fell``: the fall asked, held by the Turn that landed the flier.
+    #: While that Turn is still owed (a retry), the move is walked as it
+    #: walked, the landing staged again with no die; after it, nothing more.
+    fallen: bool = False
 
     @property
     def checkpointed(self) -> bool:
@@ -309,6 +313,11 @@ class _Plan:
     #: #231 M2: ``SequenceStart.landed``: the operation after the proposals is
     #: a fall the announce Turn's checkpoint already resolved and applied.
     landed: bool = False
+    #: #231 M2 (15b-50): the flier fell at what was the final delivery, and
+    #: the fall asked the Sojourner (:meth:`ActionResolutionService.hold_fall`):
+    #: its landing is staged by the Turn that asks, the fall resolves as
+    #: :attr:`fall`, and the move is flown no further.
+    fell: bool = False
 
     @property
     def operations(self) -> int:
@@ -345,6 +354,7 @@ class _Plan:
                     else {}
                 ),
                 **({"landed": True} if self.landed else {}),
+                **({"fell": True} if self.fell else {}),
             }
         )
 
@@ -371,6 +381,7 @@ class _Plan:
             narrate=bool(data.get("narrate", False)),
             unpushable={int(i): str(w) for i, w in data.get("unpushable", {}).items()},
             landed=bool(data.get("landed", False)),
+            fell=bool(data.get("fell", False)),
         )
 
     @property
@@ -1015,7 +1026,8 @@ class ActionResolutionService:
             ),
         )
         continuation, stopped_by = plan.continuation, due
-        if continuation is not None and row_ready:
+        # A held fall's Turn, retried, walks where the final delivery walked.
+        if continuation is not None and (row_ready or plan.fell):
             mover = SubjectReference(kind="character", subject_id=identity[1])
             stopped_by = reactions.stopped_by(
                 records, mover, _kept(events), _ends(continuation)
@@ -1061,7 +1073,8 @@ class ActionResolutionService:
                 )
             ),
             narrate=plan.narrate,
-            landed=plan.landed and not pending,
+            landed=(plan.landed and not pending) or (plan.fell and not plan.narrate),
+            fallen=plan.fell,
             fall_op=fall_op,
             landing=tuple(
                 _accepted_roll(e)
@@ -1263,6 +1276,93 @@ class ActionResolutionService:
                 .values(plan_json=plan.dump())
             )
         return revision + 1
+
+    def hold_fall(
+        self,
+        sequence_id: UUID,
+        revision: int,
+        fall: dict[str, Any],
+        steps: list[NewStep],
+        pause: PlayerInputRequired,
+        *,
+        discovery: Any = None,
+    ) -> tuple[int, WriterAdjudicationView]:
+        """#231 M2 (ADR-015b 15b-50): a flier's fall at what was a ready
+        sequence's final delivery, where the fall asks the Sojourner (their
+        own die, a reroll, Slow Fall, Relentless Rage). In one intermediate
+        transaction before anything is narrated: the fall becomes the
+        sequence's operation after its proposals (``_Plan.fall``, as a
+        ``SequenceStart.fall``), the dice it drew before asking go on the
+        ledger, the question is its pending interaction, and the Turn is
+        owed (``_Plan.narrate``): that Turn is a delivery checkpoint that
+        narrates the proposals and the question, applies the proposals and
+        stages the landing (:meth:`checkpoint`). A retry serves those dice
+        and asks the same question; nothing is drawn or spent again. The
+        answer resolves the fall on the mover as the checkpoint left it, and
+        the final delivery narrates and applies it, once. *discovery*: the
+        story an aura scan before Relentless Rage's question read, so the
+        answer rests on it. Compare-and-set on *revision* of a ready
+        sequence; returns the new one and the question's Writer view."""
+        from afterworlds.persistence.orm.rpg import ActionResolutionSequenceORM
+
+        with self._factory() as session, session.begin():
+            claimed = session.execute(
+                sa.update(ActionResolutionSequenceORM)
+                .where(
+                    ActionResolutionSequenceORM.sequence_id == str(sequence_id),
+                    ActionResolutionSequenceORM.revision == revision,
+                    ActionResolutionSequenceORM.status
+                    == ActionResolutionStatus.READY_FOR_NARRATION.value,
+                )
+                .values(revision=revision + 1, updated_at=_now())
+            )
+            if claimed.rowcount != 1:  # type: ignore[attr-defined]
+                raise ActionSequenceStateConflictError(
+                    f"sequence {sequence_id} advanced concurrently"
+                )
+            row = session.get(ActionResolutionSequenceORM, str(sequence_id))
+            assert row is not None  # noqa: S101 — just claimed
+            session.refresh(row)
+            plan = _Plan.load(row.plan_json)
+            op = len(plan.proposals)
+            records = _records(row.records_json)
+            if (
+                plan.fall is not None
+                or plan.landed
+                or plan.fell
+                or plan.deliverable
+                or plan.route_choice is not None
+                or len(records) != op
+                or any(s.operation != op for s in steps)
+            ):
+                raise ActionSequenceIntegrityError(
+                    "a held fall is one operation after the proposals of a ready "
+                    "sequence, once"
+                )
+            plan.fall = fall
+            plan.fell = True
+            reads = json.loads(row.reads_json)
+            if discovery is not None and reads.get("discovery") is None:
+                # #261: the save rests on the story its aura scan read (as
+                # ``PreparedTurn.reads`` stores it); the checkpoint re-reads it.
+                reads["discovery"] = json.loads(_dump(sorted(discovery[1])))
+                row.reads_json = _dump(reads)
+            row.status = ActionResolutionStatus.ACTIVE.value
+            self._commit_run(
+                session,
+                row,
+                plan,
+                records=records,
+                steps=steps,
+                pause=pause,
+                projected=None,
+                claimed=True,
+                # Delivered before the Sojourner answers it (15b-50).
+                answered=True,
+            )
+            if not plan.narrate:
+                raise ActionSequenceIntegrityError("a held fall asks the Sojourner")
+            return revision + 1, _pending_announcement(session, row)
 
     def complete(self, session: Session, delivery: Delivery, turn_id: UUID) -> None:
         """Inside the delivery transaction: the final ``rpg_roll_audit`` rows
@@ -1472,6 +1572,7 @@ class ActionResolutionService:
                 unreached=frozenset(plan.unreached),
                 ends=_ends(plan.continuation),
                 unpushable=plan.unpushable,
+                aloft=frozenset(plan.continuation.aloft if plan.continuation else ()),
             )
             if plan.fall is not None and len(records) == len(plan.proposals):
                 # CRD Issue 15d: the fall, on the mover as it now stands; its

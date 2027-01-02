@@ -458,13 +458,18 @@ audit and is deliberately not decided here:
   negation the union already has, so the Mound is the only instance of the cross-record form. This is
   **base-projection semantics and is not a `RuleOverride`**: an override is authored suppression, while
   this is what the source itself says. Owner-confirmed as deferred; unresolved.
-* **Counterpart establishment outside transport.** Unarmed Strike's Grapple/Shove size restriction
-  establishes its counterpart through an attack/target relation, so it cannot use `COUNTERPART` until
-  the admitted set of counterpart-establishing structures is widened. That widening is a validation
-  change, not necessarily a schema mint.
+* **Counterpart establishment outside transport (partly resolved, Owner Decision 2026-12-31).**
+  * **Resolved for one structure.** Schema 43 (CRD Issue 15d C31; ADR-005d Decision 4) admits exactly one more establishing structure: an un-negated `ApplicabilityKind.ends_turn_in_occupied_space`.
+    * It establishes "the other creature" in the space at the end of the subject's own turn.
+    * It applies to its own scope only: the component, or one option.
+    * Negated, or inside `ANY_OF`, it establishes nothing.
+  * **Unchanged.** The establishing fact set is still `MovementTransportFact` alone.
+  * **Still unresolved.** Unarmed Strike's Grapple/Shove size restriction establishes its counterpart through an attack/target relation. It still cannot use `COUNTERPART` until that relation is admitted. That widening is a validation change, not necessarily a schema mint.
+  * **Not decided.** Any establishing structure other than the two above.
 * **Third-party size comparisons.** Black Pudding and Ochre Jelly Split compare a created creature to
   the originating one; neither operand is the record's subject, so the two-member role vocabulary does
   not reach them. Likely a creature-creation structure rather than an applicability condition.
+  Unchanged by the schema-43 decision, which is still unresolved here.
 * **Ratio-form movement costs.** Gust of Wind, Plant Growth, and Wall of Thorns state *"spend 4 feet of
   movement for every 1 foot"*. `MovementCostKind` has no ratio member, and converting the ratio to an
   equivalent surcharge would record a claim the source never makes.

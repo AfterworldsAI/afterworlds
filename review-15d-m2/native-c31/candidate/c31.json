@@ -1,0 +1,73 @@
+{
+ "artifact": "CRD Issue 15d (#231 M2) raw candidate C31: ending a turn in another creature's space. REVIEW MATERIAL ONLY; not an acceptance, recording, selection, publication or activation.",
+ "base": {
+  "file": "srd-5-2-1-corpus-8781d4e0-a3b-c30.json",
+  "sha256": "b3f831e140b9fbfb6324bf2d0507313490f7135f147e7a8b89bc12e07817a848",
+  "oracle_identity": "a4c018701674b18a748b12d7d93cc8fe9df72a0194b0428f13fbce3a775a01ba",
+  "projection": "47a65e5a-ddde-50d2-9429-46f00ee1d200",
+  "schema": ["5d-representation-schema-42", "3bc009ebe28bacb13d452862ca18b984b3e22e308d0a796671fb2cbbc573d177"],
+  "rev": "5d59a8f57d1f8dd0a8a42444cea6bcfc8adb213c"
+ },
+ "source": {
+  "file": "docs/sources/community/dnd-5e-srd-markdown/playing-the-game.md",
+  "line": 1015,
+  "heading": "Moving around Other Creatures",
+  "sentence": "If you somehow end a turn in a space with another creature, you have the Prone condition (see \"Rules Glossary\") unless you are Tiny or are of a larger size than the other creature.",
+  "trigger_clause": "If you somehow end a turn in a space with another creature",
+  "exception_clause": "unless you are Tiny or are of a larger size than the other creature"
+ },
+ "component": {
+  "record_key": "play.combat",
+  "component_key": "ending_in_occupied_space",
+  "batch": "combat-damage-breaking",
+  "span_id": "6db8d972-cebb-5d14-b32c-c305d0faaa02",
+  "accepted_in_base": {
+   "handling": "mixed",
+   "prose_retention_reason_code": "no_identified_structured_use",
+   "applies_when": null,
+   "fact_qualifiers": [],
+   "facts": [{"condition": "prone", "effect": "applies", "family": "condition_effect"}]
+  },
+  "applies_when": {
+   "any_of": [], "comparison": null, "kind": "ends_turn_in_occupied_space", "negated": false,
+   "phase": null, "quantity": null, "trigger": null, "value": null
+  },
+  "fact_qualifier": {
+   "fact": {"condition": "prone", "effect": "applies", "family": "condition_effect"},
+   "option_key": "",
+   "applies_when": {
+    "any_of": [
+     {"at_least": null, "at_most": null, "category": "tiny", "measured": "subject", "reference": null, "relation": null},
+     {"at_least": 1, "at_most": null, "category": null, "measured": "subject", "reference": "counterpart", "relation": "larger"}
+    ],
+    "comparison": null, "kind": "size_comparison", "negated": true,
+    "phase": null, "quantity": null, "trigger": null, "value": null
+   }
+  }
+ },
+ "render": {
+  "batch": "combat-damage-breaking",
+  "path": "review-15d-m2/native-c28/preview/combat-damage-breaking-C28-PROPOSAL.json",
+  "rendered_sha256": "9570cd2a07f4b26a414b56b0bf43c61c6885bc87bfd250bf5f8a424cc7148800",
+  "proposal_identity": "b818256ddd762ea4f2ec22a8c0d82ee127e53a91d14ef607e3fed76c78cc55f4",
+  "declared_schema": "5d-representation-schema-40",
+  "receipts": [
+   "review-15d-m2/native-c28/reports/c28-preview.unasserted.json",
+   "review-15d-m2/recording-c28/codex-approval.json"
+  ]
+ },
+ "schema_delta": {
+  "schema": ["5d-representation-schema-43", "8c448039678479f9790a9a3170cbc611a6dd44ca9c152c18dd0ff7aaa9d8ba77"],
+  "lift": "5d-lift-schema-42-to-43",
+  "new_vocabulary_members": {"ApplicabilityKind": ["ends_turn_in_occupied_space"]},
+  "rule_changes": ["component_participant_violations: an un-negated ends_turn_in_occupied_space applicability on the component (or an option) establishes the counterpart"],
+  "new_families": [],
+  "new_fields": []
+ },
+ "readings": {
+  "whose_turn": "The subject's own turn ('you ... end a turn'). The printed article is 'a turn', so 'any creature's turn' is a possible reading. The own-turn reading gives Prone in a subset of the cases the any-turn reading does, so it never makes the party's own creatures Prone where the other reading would not. Surfaced for Codex/Owner; not an Owner ruling.",
+  "larger": "'of a larger size than the other creature' is at least one CreatureSize category larger (Tiny < Small < Medium < Large < Huge < Gargantuan). Equal size gives Prone.",
+  "several_creatures": "The fact states one instance. The runtime evaluates each other creature whose space overlaps, as the Grappled several-grappler note does (Owner choice A, 30 Dec, for grapplers only). With a smaller creature and a not-smaller one in the space, the per-instance reading gives Prone. Surfaced, not decided.",
+  "bodies": "A dead creature's body holds no space (the existing runtime reading in movement._a_body / flight._sharer). Nothing typed here changes that."
+ }
+}

@@ -1491,26 +1491,62 @@ that may be several Turns away. So, for a sequence that carries a move continuat
 A sequence with no continuation and no Reaction has no checkpoint before its final delivery, so every
 sequence Groups 1 to 17 describe behaves exactly as today.
 
-*Implementation note (#231 M2, flight loss at a checkpoint; engineering under 15b-50, not a new
-decision).* A flier that a hit at a move's pause knocks down (Prone, Incapacitated, death, or a lost Fly
-Speed) falls on that same checkpoint Turn, never the next. The fall is one more operation in the same
-sequence's ledger: the operation after the move's resolved proposals (`SequenceStart.landed`, stored as
-the plan's `landed` flag). Its die, if any, is drawn once, under that operation, when the pause is
-recorded. The checkpoint applies and audits it with the move's events, before the Writer narrates the
-hit, the fall and "Keep going?". No second sequence is opened and no Turn is charged. The rest of the
-move lapses: the resume it asks for delivers nothing further (no move while grounded), and a retry,
-reload or second resume finds the fall applied and draws no die again. A fall at the pause that would
-itself ask the Sojourner a question (their own die in player-rolls mode, or a reroll offer) refuses
-by name, because the pause already asks one.
+*Implementation note (#231 M2, flight loss on a delivered Turn; engineering under 15b-45 and 15b-50,
+not a new decision).* A hit that knocks a flier down (Prone, Incapacitated, death, or a lost Fly Speed)
+at a trigger it meets aloft asks no "Keep going?": the rest of the route was a flight, so none is left
+(15b-45). The trigger is marked aloft when the move is planned (`OpportunityTrigger.aloft`), and the
+mark is kept in the move continuation (`MoveContinuation.aloft`, written only when set), so a resumed
+move asks no moot question either. A continuation stored before the mark reads with none and asks as
+it did. With no question, the hit's Turn is an ordinary delivery: it narrates the hit, then the fall,
+recorded after the hit on the sheet the hit leaves (R7), and the move ends there.
 
-The same applies at every later delivery of the sequence. A later hit, on a resumed move's later
-pause or on its final delivery, that brings the flier down lands it on that Turn, as the same
-operation. Its die is put on the ledger in one intermediate transaction before narration
-(`ActionResolutionService.land`, compare-and-set on the sequence revision). A blocked or failed
-narration rolls back the Turn's effects but keeps the die, as an event outside any applied mark, and
-the retry serves it and draws nothing. The Turn's checkpoint (marking the plan `landed`) or the
-final delivery applies and audits it once. A fall with no die leaves no event; its Turn applies it,
-and the checkpoint's mark records that the flier is down.
+The fall's die follows the fall's roller, the mover (`movement.fall_request`). In a player-rolled story
+the Sojourner rolls a shown fall of their own character (`SequenceDice.player_owned`), and their reroll
+of it follows the original (post-roll rerolls, item 5: "Dice ownership follows the original"). The die
+is left undrawn (`aloft_fall(own_die=True)`, its pre-die
+guards still checked), and the fall becomes its own sequence asking for it, as any fall that asks does.
+A hidden or backend die, and another actor's, is unchanged. A move's walking fall is unchanged as well:
+its die is accepted before the sequence draws it (post-roll rerolls, item 11).
+
+A fall at a pause that asks another question still lands on that pause's Turn, as the operation after
+the move's resolved proposals (`SequenceStart.landed`, the plan's `landed` flag). Its die, if any, is
+drawn once under that operation and applied and audited by the checkpoint. If that fall would itself ask
+(the Sojourner's die, a reroll, Slow Fall or Relentless Rage), the Turn refuses by name, because the pause
+already asks one. The same holds on a resumed move's later pause.
+
+A later hit that lands the flier on a resumed move's later pause, or on its final delivery, is the same
+operation. A die that asks nothing goes on the ledger in one intermediate transaction before narration
+(`ActionResolutionService.land`, compare-and-set on the sequence revision). A blocked or failed narration
+keeps that die, and the retry serves it. The Turn's checkpoint or the final delivery applies and audits
+it once.
+
+On what was the final delivery, a fall that asks is held instead (`ActionResolutionService.hold_fall`).
+In one intermediate transaction before narration, compare-and-set on a ready sequence, the fall becomes
+the operation after the proposals (`_Plan.fall`, with `_Plan.fell`, written only when set):
+- The dice it drew before asking go on the ledger, and the question becomes the pending interaction.
+- The Turn is owed. It becomes a delivery checkpoint that narrates the proposals and the question,
+  applies the proposals and stages the landing.
+- A blocked or failed narration keeps the held fall. The retry walks the move as it walked, stages the
+  landing again with no die, and asks the same question. Nothing is drawn or spent twice.
+- The question can't be answered before its Turn is delivered, so a second resume is refused.
+- The answer resolves the fall on the sheet that checkpoint left, and the final delivery applies it
+  once, flying nothing further.
+
+The held fall stays in the resumed sequence's own ledger: no second sequence is opened for it. Its
+question adds one delivered Turn, the checkpoint that asks it.
+
+At every site that lands a flier, a landing in a creature's space that could owe the untyped turn-end
+Prone is held (`spatial_turn.shared_landing_owed`). It is judged on the Prone the landing Turn's records
+leave. A fall still to be resolved is not counted, since its answer (Slow Fall, a low die) may leave the
+flier standing.
+
+A flight lost before the Turn, by state entering between Turns (a settled sheet correction, an older
+store), falls first, before the Turn's records. Its fall is judged on the sheet as read, and the records
+follow on the sheet it leaves. A predated fall that asks (in a player-rolled story, always) becomes its
+own sequence, whose operation comes after the Turn's records. A Turn whose records change the flier's Hit
+Points is then refused by name before any die, because the fall's damage would be judged on Hit Points
+they set. A Turn that changes none delivers the landing and asks. The timed end of a flight, attested on
+a Turn, is one of that Turn's records, so its fall follows them as any record-caused loss does.
 
 **Decision (15b-51): what a GameMaster-controlled creature knows when it moves (Owner, 2026-12-01).**
 A GameMaster-controlled creature moving on the map knows the terrain of its own domain: it plans its
@@ -1809,6 +1845,89 @@ history keeps v57 (v56, plus the engine-added Unarmed Strike ways of a Retaliati
 changes the prompt from `main`. No 15b decision is amended by this note. The
 amendments M-2 above remain proposed pending Owner merge. See `issue-15d-srd-playability.md`, "M2
 (issue #231, milestone 2): martial party".
+
+**Version note (#231 M2 after #268: C31 and the adapter; no decision change).** `15b-manifest-25`
+and `15b-d20-34` are on `main` (#268), so this PR's runtime moves the adapter to `15b-d20-35`. The
+manifest stays `15b-manifest-25`: no operation's governing set, pin, exclusion or description moves.
+The certified release moves to the locally recorded and selected C31 (schema 43, projection
+`89a0913e-2c1d-5c0c-a9ad-f3fdb9884120`), Codex-approved under the Owner's standing delegation for
+verified SRD data, with the Owner's option A for the counterpart Known Unknown. C31 types
+`play.combat/ending_in_occupied_space`'s trigger (`ends_turn_in_occupied_space`) and its exception
+(a negated size comparison: Tiny, or larger than the other creature) as `applies_when` and one fact
+qualifier. `component_schema_id` hashes neither, so no component id, template digest, operation,
+fall, award, grapple, flight or S1 pin moves; `end_turn`'s pin does not name the component. What
+identifies the clause is the release pin (the projection hashes both) and the consumer's exact
+read of the clause per use, which refuses any other shape, an override or a suppression; its
+`rule:play.combat/ending_in_occupied_space` value is therefore evidence only beside the story's
+bound projection. A store bound to C30 (`47a65e5a-…`) is refused on its projection. The adapter
+moves for: Prone at the end of a creature's own turn in another creature's space (unless Tiny or
+larger), which lifts the shared-landing hold; a flier's fall die belongs to its owner, and a resumed
+fall that asks is held to a checkpoint (see 15b-50); a GameMaster-run Orc companion's Relentless
+Endurance is the GameMaster's choice, and a companion bound as a monster holds none unless
+treated as a character. The flight
+pinned set is unmoved (`5c9e7804…`). Nothing is published or activated. No 15b decision is
+amended.
+
+**Decision (15b-56): a bystander's size, established by the GameMaster when needed (#231 M2 after
+#268; Owner decision A, 1 January 2027: "Have the GM privately establish and remember the
+bystander's size when needed"; proposed, pending Codex review and merge).** Release stays C31. No
+manifest operation, governing set, pin or schema-43 fact moves.
+
+*Problem.* The rule at `playing-the-game.md:1015` leaves a creature Prone at the end of its own turn
+in another creature's space, unless it is Tiny or larger than the other creature. It judges only
+creatures the Turn read. Three sharers left every end unsettled, refused `MISSING_STATE` on every
+attempt:
+- a token the narration placed (`story:<token>`, ADR-015 Decision 12: a position with no stat
+  block);
+- a real instance standing on the map outside the fight's order;
+- a stat block printing more than one size ("Medium or Small").
+
+A Paralyzed flier that fell onto one could never end its turn, so its end-of-turn save never came.
+
+- **The GameMaster decides only the size.** Before any die, code finds each `end_turn` whose
+  Prone still turns on a size nothing typed or remembered settles:
+  - the maps checked are those the end may be judged on (before the Turn's moves, with all or each
+    of them landed, and, for an end a resume resolves, each place a mover may stop);
+  - an end whose rule can't be read, or whose subject is already Prone or immune, needs no size;
+  - a map where another creature already settles the Prone needs none.
+
+  What may be asked:
+  - a story token's size, any of the six;
+  - the size of a creature, the end's own included, whose stat block prints several, within those
+    sizes.
+
+  The GameMaster is asked once, privately (`determine_sizes`, a forced tool on the context it just
+  read), for those tokens alone. The Sojourner is never asked. Code applies the rule: the verdict,
+  the Prone effect and the record. A story token with a stated size counts as a living creature.
+- **Code owns the rest.** A size is never proposed: `bystander_sizes` and `bystanders` on a proposal
+  are discarded. The map and the token's ref are stamped on each answer. An answer that is absent,
+  malformed, for a token not listed, given twice, or outside the listed sizes is the pass's typed
+  failure; it never becomes a default and never names a token.
+- **Remembered where it belongs.** The Turn that resolves the end commits each new size to the
+  story's coordination as a `size` event (migration 0064). The remembered size holds for that token
+  on that map for as long as the token keeps the ref it was stated for. Bound to an instance since,
+  the instance's own size governs. It lives outside the encounter, so it outlasts one, and replay
+  rebuilds it (CLAUDE.md invariant 11). A remembered size is reused and never asked again; a
+  different one refuses. A refused Turn commits nothing, so the next one asks again. A Turn that
+  pauses carries the answer on its persisted `end_turn`, so the resume, which has no GameMaster
+  pass, judges on it without a second question. The preflight refuses first any resumed end a
+  size would still decide.
+- **A real instance is read, not guessed.** Each `end_turn` on a map names the story's creature and
+  character instances standing on it (`bystanders`, code-owned, set before anything is read and kept
+  with the Turn). They are read like the fight's roster, so their own size and life decide, and
+  their revisions are rechecked at commit. A token whose ref names no instance of the story stays
+  unknown and refuses, fail closed.
+- **Private.** The size and its basis are backend and GameMaster only. No party surface, Writer
+  view, log line or error names the token, its size or the basis. The record's shared-space
+  provenance names no creature (unchanged). A refusal where a hidden creature shares the space
+  keeps 15b-55's generic words.
+- **Not changed.** No instance is created, no token is bound and no initiative place is given: ADR-015
+  Decision 12 stands, and the story token stays a position. Turning it into a game creature remains
+  `join_encounter`'s `TokenBinding`. The clause read (C31, exact), the landing hold and 15b-55 are
+  unchanged. Prompt v60: `docs/prompts/rpg_adjudication.md`, "When a creature's size is asked of
+  you". The adapter version is not bumped by this note: the `15b-d20-35` move of the C31 version
+  note above is unmerged and covers this branch's runtime. Whether this deserves its own bump is
+  for review.
 
 **Parity.** Given the same inputs and dice seeds, play with the map view open and closed produces
 identical revisions, ledger events and outcomes. Opening the view reads the player view only.

@@ -33,6 +33,10 @@ Outside an encounter nothing decides whose turn is next. Inside one (ADR-015b
   response, until the start of its next turn (:func:`ready`);
 * ``end_encounter`` clears the encounter state; a turn must not be active.
 
+In or out of a fight, ``size`` remembers the map tokens' sizes the
+GameMaster determined for a turn's end in a shared space (#231 M2, ADR-015b
+15b-56), each fixed once remembered (:func:`remember_sizes`).
+
 A turn's events commit in its delivery transaction by compare-and-swap on the
 revision it read (:func:`commit`), and each is appended to ``rpg_turn_edges``
 with its payload, from which the document is reconstructable (:func:`replay`).
@@ -54,6 +58,7 @@ from afterworlds.models.dnd5e_state import (
     PlacedAfter,
     ReactionSpent,
     ReadiedAction,
+    SizeFinding,
     SubjectReference,
     SunlightFinding,
     TurnBoundEnd,
@@ -76,6 +81,7 @@ __all__ = [
     "join",
     "leave",
     "reassess",
+    "remember_sizes",
     "logged",
     "place_after",
     "read",
@@ -113,9 +119,9 @@ class AppliedEdge:
     """One applied turn event: a ``begin``/``end`` edge, a once-per-turn
     ``use`` of ``key``, or an encounter event (``start_encounter``,
     ``end_encounter``, ``join``, ``leave``, ``move``, ``reaction``, ``ready``,
-    ``attacked``, ``sunlight``). ``subject`` is
-    ``None`` only for the encounter's start, end, a join and a sunlight
-    reassessment; ``instance`` is the
+    ``attacked``, ``sunlight``), or a ``size`` remembered. ``subject`` is
+    ``None`` only for the encounter's start, end, a join, a sunlight
+    reassessment and a size; ``instance`` is the
     active turn's, or 0 when none is active; ``payload`` carries what replay
     needs beyond that (the order, the feet moved and squares travelled)."""
 
@@ -327,6 +333,31 @@ def reassess(
     return document.model_copy(update={"encounter": after}), AppliedEdge(
         "sunlight", None, _instance(document), payload=_with_sunlight({}, sunlight)
     )
+
+
+def remember_sizes(
+    document: TurnCoordination, found: tuple[SizeFinding, ...]
+) -> tuple[TurnCoordination, AppliedEdge | None]:
+    """*document* with each of *found* remembered, and its ``size`` event
+    (``None``: every one was already remembered), or :class:`EdgeRefused`
+    where one differs from the size remembered for its token. Pure; needs
+    no encounter (#231 M2, ADR-015b 15b-56)."""
+    held = {(f.map_id, f.token, f.ref): f for f in document.sizes}
+    new: list[SizeFinding] = []
+    for f in found:
+        was = held.get((f.map_id, f.token, f.ref))
+        if was is not None:
+            if was.size != f.size:
+                # Names no token: it may be one the party can't see.
+                raise EdgeRefused("a remembered size does not change")
+            continue
+        held[(f.map_id, f.token, f.ref)] = f
+        new.append(f)
+    if not new:
+        return document, None
+    after = document.model_copy(update={"sizes": (*document.sizes, *new)})
+    payload = {"sizes": [f.model_dump(mode="json") for f in new]}
+    return after, AppliedEdge("size", None, _instance(document), payload=payload)
 
 
 def place_after(
@@ -796,6 +827,13 @@ def replay(events: list[tuple[str, AppliedEdge]]) -> TurnCoordination:
         if event.kind == "sunlight":
             assert event.payload is not None
             document, _ = reassess(document, _logged_sunlight(event.payload))
+            continue
+        if event.kind == "size":
+            assert event.payload is not None
+            document, _ = remember_sizes(
+                document,
+                tuple(SizeFinding.model_validate(f) for f in event.payload["sizes"]),
+            )
             continue
         assert event.subject is not None
         if event.kind == "leave":

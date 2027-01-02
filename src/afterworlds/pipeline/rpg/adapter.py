@@ -1374,7 +1374,8 @@ class D20RulesSystemAdapter:
         Turn may already have lowered (#231 M1): untyped, or typed with a use
         left on a route that cannot ask (:func:`.orc.judged_on_hit_points`).
         A creature's damage to the acting character offers it, whatever the
-        Hit Points."""
+        Hit Points, and to a classed companion the GameMaster's (#231 M2,
+        :func:`.orc.gm_asks`, as the damage preflight reads it)."""
         sel = proposal.weapon_attack or proposal.creature_attack
         effect = proposal.creature_save_effect
         refs = [sel.target] if sel is not None else []
@@ -1384,8 +1385,12 @@ class D20RulesSystemAdapter:
         for ref in refs:
             key = (ref.kind, str(ref.subject_id))
             subject = character if key == me else subjects.get(key)
-            offered = key == me and proposal.weapon_attack is None
-            if subject is not None and orc.judged_on_hit_points(subject, offered):
+            if subject is None:
+                continue
+            offered = proposal.weapon_attack is None and (
+                key == me or orc.gm_asks(subject)
+            )
+            if orc.judged_on_hit_points(subject, offered):
                 found.add(key)
         return found
 

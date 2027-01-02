@@ -1183,10 +1183,15 @@ class MoveContinuation:
     #: #231 M2: a flight's height at each of *travelled* (``MoveIntent.z_ft``),
     #: as intent only; empty for a walk.
     z_ft: tuple[int, ...] = ()
+    #: #231 M2 (ADR-015b 15b-45): the triggers the flight meets aloft
+    #: (``OpportunityTrigger.aloft``): a hit there that grounds the flier asks
+    #: no "keep going?" on resume either.
+    aloft: tuple[str, ...] = ()
 
     def dump(self) -> dict[str, Any]:
         return {
             # Only when set, so a continuation saved before them reads the same.
+            **({"aloft": list(self.aloft)} if self.aloft else {}),
             **({"bonus_action": True} if self.bonus_action else {}),
             **({"surfaces": [list(s) for s in self.surfaces]} if self.surfaces else {}),
             **({"z_ft": list(self.z_ft)} if self.z_ft else {}),
@@ -1218,6 +1223,7 @@ class MoveContinuation:
             bonus_action=bool(data.get("bonus_action", False)),
             surfaces=tuple((str(s), int(z)) for s, z in data.get("surfaces", ())),
             z_ft=tuple(int(z) for z in data.get("z_ft", ())),
+            aloft=tuple(str(t) for t in data.get("aloft", ())),
         )
 
     def rest_z(self) -> tuple[int, ...] | None:

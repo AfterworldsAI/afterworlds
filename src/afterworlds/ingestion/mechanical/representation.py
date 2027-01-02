@@ -819,8 +819,11 @@ class ParticipantRole(StrEnum):
     list, and never a semantic key standing in for an entity.
 
     ``COUNTERPART`` is admissible only where a closed structure in the same
-    component establishes it — in this version, :class:`MovementTransportFact`
-    and nothing else (see :func:`component_participant_violations`). That
+    component establishes it — :class:`MovementTransportFact`, and from schema
+    43 an un-negated :attr:`ApplicabilityKind.ENDS_TURN_IN_OCCUPIED_SPACE` on
+    the component or on one option for that option only (Owner Decision
+    2026-12-31, ADR-005d Decision 4); nothing else (see
+    :func:`component_participant_violations`). That
     restriction is the whole reason this is not "some other entity the prose
     mentions": the counterpart is recovered from typed structure, never by
     reading a noun phrase out of the source.
@@ -2064,6 +2067,15 @@ class ApplicabilityKind(StrEnum):
     #: tool."* Over the runtime's record of the Help, not the scene; no choice
     #: recorded, or one the helper lacks, is False (fail closed).
     ROLL_WITH_HELPERS_CHOSEN_PROFICIENCY = "roll_with_helpers_chosen_proficiency"
+    #: Schema 43 (CRD Issue 15d C31). *"If you somehow end a turn in a space
+    #: with another creature"* (Playing the Game > Moving around Other
+    #: Creatures): the subject's own turn ends while its space and another
+    #: creature's overlap. That other creature is the component's
+    #: counterpart, which this kind establishes
+    #: (:func:`component_participant_violations`), so *"the other creature"*
+    #: of the same sentence is a size comparison against it. A bare kind: the
+    #: runtime reads the map, and evaluates each such creature separately.
+    ENDS_TURN_IN_OCCUPIED_SPACE = "ends_turn_in_occupied_space"
 
 
 class PerceptionRelation(StrEnum):
@@ -9561,9 +9573,10 @@ class UnarmedStrikeOptionFact:
     is the shover's choice of ``shove_outcomes``, a push of ``push_ft``. Exactly
     one of the two shapes is stated. **The size limit** compares the two
     creatures' sizes; reading each size is the consumer's, so no counterpart is
-    typed (Known Unknown "Counterpart establishment outside transport" is not
-    touched). Consumer: ``attacks`` (lifts the Grapple/Shove refusal); the push
-    is #211 forced movement. Sits only on a glossary rule."""
+    typed (Known Unknown "Counterpart establishment outside transport": its
+    attack/target relation stays unresolved; schema 43's shared-space trigger
+    does not reach it). Consumer: ``attacks`` (lifts the Grapple/Shove
+    refusal); the push is #211 forced movement. Sits only on a glossary rule."""
 
     FAMILY: ClassVar[FactFamily] = FactFamily.UNARMED_STRIKE_OPTION
 
@@ -19858,7 +19871,14 @@ assert (
 #: vocabulary (:data:`_SCHEMA_40_VOCABULARY_ALL`). No family, member,
 #: field, value object or component key moves, so every accepted fact key
 #: and provenance coordinate has the same canonical form under 41 and 42.
-REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-42"
+#:
+#: Version ``43`` (CRD Issue 15d C31, #231 M2) admits one member,
+#: ``ApplicabilityKind.ends_turn_in_occupied_space`` (Playing the Game >
+#: Moving around Other Creatures), which establishes its component's
+#: counterpart. No family, field, value object or component key, so every
+#: accepted fact key and provenance coordinate has the same canonical form
+#: under 42 and 43.
+REPRESENTATION_SCHEMA_VERSION = "5d-representation-schema-43"
 
 
 class UnsupportedRepresentationShapeError(TypeError):
@@ -20623,6 +20643,12 @@ def _introductions() -> tuple[_Introduction, ...]:
             _Introduction("vocabulary_member", vocabulary, member, SCHEMA_41)
             for member in members
         )
+    # Schema 43 adds one ApplicabilityKind member and no field.
+    for vocabulary, members in _SCHEMA_43_VOCABULARY_MEMBERS.items():
+        rows.extend(
+            _Introduction("vocabulary_member", vocabulary, member, SCHEMA_43)
+            for member in members
+        )
     rows.extend(
         _Introduction("nullable_field", _OPTIONAL_SINCE_WIRE_NAMES[owner], key, arrived)
         for owner, keys in _OPTIONAL_SINCE.items()
@@ -20808,6 +20834,7 @@ def _collect_post_schema_3(
             (_SCHEMA_35_MEMBER_INDEX, SCHEMA_35),
             (_SCHEMA_40_MEMBER_INDEX, SCHEMA_40),
             (_SCHEMA_41_MEMBER_INDEX, SCHEMA_41),
+            (_SCHEMA_43_MEMBER_INDEX, SCHEMA_43),
         ):
             if (
                 type(value).__name__,
@@ -21859,6 +21886,22 @@ _SCHEMA_40_VOCABULARY_ALL: dict[str, tuple[str, ...]] = {
 
 SCHEMA_42 = "5d-representation-schema-42"
 
+SCHEMA_43 = "5d-representation-schema-43"
+
+#: Schema 43 (CRD Issue 15d C31, ending a turn in another creature's space)
+#: adds one member to an accepted vocabulary; no family, field or value
+#: object. Its manifest row renders through :data:`_SCHEMA_40_VOCABULARY_ALL`,
+#: which names the whole live ``ApplicabilityKind``.
+_SCHEMA_43_VOCABULARY_MEMBERS: dict[str, tuple[str, ...]] = {
+    "ApplicabilityKind": (ApplicabilityKind.ENDS_TURN_IN_OCCUPIED_SPACE.value,),
+}
+
+_SCHEMA_43_MEMBER_INDEX: frozenset[tuple[str, str]] = frozenset(
+    (vocabulary, member)
+    for vocabulary, members in _SCHEMA_43_VOCABULARY_MEMBERS.items()
+    for member in members
+)
+
 #: The seven families schema 11 admitted, for batch ``speed-1``. One per
 #: distinct rule the Rules Glossary Speed entry and Playing the Game > Combat >
 #: Movement and Position print between them, named by member for the same
@@ -22872,6 +22915,12 @@ _VERSION_STATES: dict[str, frozenset[str]] = {
             *(f"5d-representation-schema-{n}" for n in range(5, 43)),
         }
     ),
+    SCHEMA_43: frozenset(
+        {
+            "5d-representation-schema-4",
+            *(f"5d-representation-schema-{n}" for n in range(5, 44)),
+        }
+    ),
 }
 
 _register_post_schema_3(
@@ -23832,6 +23881,8 @@ _APPLICABILITY_FIELDS: Mapping[ApplicabilityKind, frozenset[str]] = {
     ApplicabilityKind.ROLLER_WITHIN_FEET: frozenset({"value"}),
     # Schema 40: a bare kind; the chosen proficiency is the runtime's record.
     ApplicabilityKind.ROLL_WITH_HELPERS_CHOSEN_PROFICIENCY: frozenset(),
+    # Schema 43: a bare kind; the shared space is the map's.
+    ApplicabilityKind.ENDS_TURN_IN_OCCUPIED_SPACE: frozenset(),
 }
 
 #: Kinds whose ``value`` is a count rather than an arbitrary integer. Keyed by
@@ -24087,6 +24138,8 @@ def size_comparison_violations(comparison: SizeComparison) -> list[str]:
 #: noun phrase in the prose. Stated as a set because widening it is a deliberate
 #: act with its own evidence — an attack/target relation would be a second
 #: member, and until one is admitted the spans needing it stay UNRESOLVED.
+#: Schema 43 widens establishment through applicability, not through this set:
+#: see :func:`_applicability_establishes_counterpart`.
 _COUNTERPART_ESTABLISHING_FACTS: tuple[type, ...] = (MovementTransportFact,)
 
 #: Every declared fact type, by exact identity. The participant scan runs after
@@ -24147,6 +24200,24 @@ def _establishes_counterpart(facts: Sequence[object]) -> bool:
     return any(
         _is_declared_fact(f) and isinstance(f, _COUNTERPART_ESTABLISHING_FACTS)
         for f in facts
+    )
+
+
+def _applicability_establishes_counterpart(applies_when: object) -> bool:
+    """Whether a scope's own applicability establishes the binary relation.
+
+    Schema 43: :attr:`ApplicabilityKind.ENDS_TURN_IN_OCCUPIED_SPACE`, stated
+    un-negated, names the one other creature whose space the subject shares.
+    Negated it names none. Exact type, as for facts; a value outside the
+    closed type is ``applicability_violations``' finding. Read at the scope's
+    top level only: inside an ``ANY_OF`` it establishes nothing (fail closed).
+    Owner Decision 2026-12-31 (ADR-005d Decision 4) admits exactly this;
+    attack/target and third-party relations stay unresolved.
+    """
+    return (
+        type(applies_when) is Applicability
+        and applies_when.kind is ApplicabilityKind.ENDS_TURN_IN_OCCUPIED_SPACE
+        and applies_when.negated is False
     )
 
 
@@ -24410,7 +24481,9 @@ def component_participant_violations(
     letting it establish the counterpart there would license a reference to a
     creature that scope never named.
     """
-    component_establishes = _establishes_counterpart(facts)
+    component_establishes = _establishes_counterpart(
+        facts
+    ) or _applicability_establishes_counterpart(applies_when)
     # A qualifier is counterpart-bearing authority exactly as an applicability
     # on the component is, and it is scoped the same way: one attached to a
     # direct fact answers to the component, one attached to an option's fact
@@ -24447,7 +24520,9 @@ def component_participant_violations(
                     option.applies_when,
                     *scoped_qualifiers.get(option.semantic_key, []),
                 ],
-                component_establishes or _establishes_counterpart(option.facts),
+                component_establishes
+                or _establishes_counterpart(option.facts)
+                or _applicability_establishes_counterpart(option.applies_when),
                 "the component or this option",
             )
         )

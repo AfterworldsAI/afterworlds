@@ -1,0 +1,81 @@
+{
+ "mode": "verify",
+ "recorded_at": "2027-01-01T07:48:41Z",
+ "approver": "Codex",
+ "approval_copy": "approval-c31.json",
+ "approval_copy_sha256": "5b0ebd40e660d4f360578529ec237815a593abe0f3bcd3d12107b17cd04998d2",
+ "receipt": "review-15d-m2/recording-c31/codex-approval-2026-12-31.md",
+ "receipt_sha256": "4d7aaba4220823863c1b6837afd88bc18782597ffc4093e1e503b056d5fcccc9",
+ "base_commit": "5d59a8f57d1f8dd0a8a42444cea6bcfc8adb213c",
+ "landed_schema_files": {
+  "afterworlds/ingestion/mechanical/representation.py": "7cfdd32a826d104d60adc53ae0ec414301aa5c629220490f81d10b0f7be29448",
+  "afterworlds/ingestion/mechanical/projection.py": "78f8535410363a13fdfb44e865be61a3450458800a2ccbcbb8c3d8010812feb4",
+  "afterworlds/ingestion/mechanical/schema_lift.py": "005b03656f451a4a82c8df57b068926b70c1811deae3b28e3bdc1fc9c69adc95"
+ },
+ "prior": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c30.json",
+ "prior_sha256_after": "b3f831e140b9fbfb6324bf2d0507313490f7135f147e7a8b89bc12e07817a848",
+ "successor": "src/afterworlds/ingestion/mechanical/oracles/srd-5-2-1-corpus-8781d4e0-a3b-c31.json",
+ "successor_sha256": "5c662d2366256f7f76edd1243271fe5608e5c881668ceac5c34e349be8d35197",
+ "successor_bytes": 46758243,
+ "reviewed_preview_sha256": "bc3edacda9c69a0332ccaec635304339fc2f05ea06c6ce621495e089523013e2",
+ "native_report_sha256": "f6b9e030d9603f6d9e8cd7478431702266bfa92086fb255fedd9971b6e78fdda",
+ "proposal_identity": "f7609a218a2c481c35ad3937d134f1d8e98a184dc1255e829759fe2e7df35cd8",
+ "schema": [
+  "5d-representation-schema-43",
+  "8c448039678479f9790a9a3170cbc611a6dd44ca9c152c18dd0ff7aaa9d8ba77"
+ ],
+ "lifts_last": [
+  "5d-lift-schema-40-to-41",
+  "5d-lift-schema-41-to-42",
+  "5d-lift-schema-42-to-43"
+ ],
+ "oracle_identity": "9f03810190ba4dc7697fc00f79cec54d477b05b8d534f0e794a66ecf4d34ceec",
+ "projection": "89a0913e-2c1d-5c0c-a9ad-f3fdb9884120",
+ "payload_hash": "dccab97267091d6af55b796284224ce544c77f02e20d6ab2f06fb212f8ce0203",
+ "comparison_with_reviewed_preview": {
+  "outside_acceptance_differences": [],
+  "acceptance_equal_after_blanking_evidence": true,
+  "other_acceptance_collections_equal": [
+   "lifts",
+   "reference_resolution_records",
+   "schema_anchors"
+  ],
+  "non_evidence_differences": [],
+  "untouched_rows_in_same_order": {
+   "batches": true,
+   "records": true,
+   "review_unit_records": true
+  },
+  "evidence_changed": {
+   "batches.rule": 1,
+   "records.reviewer": 163,
+   "records.accepted_at": 163,
+   "review_unit_records.reviewer": 5,
+   "review_unit_records.accepted_at": 5
+  },
+  "evidence_rows_changed": {
+   "batches": 1,
+   "records": 163,
+   "review_unit_records": 5
+  },
+  "evidence_changed_outside_touched": []
+ },
+ "untouched_rows_equal_c30": {
+  "untouched_batches": 23,
+  "batches": true,
+  "records": true,
+  "review_unit_records": true,
+  "schema_anchors": true
+ },
+ "native": {
+  "validate_candidate_finding_count": 0,
+  "validate_candidate_findings": [],
+  "verify_reconstruction": [],
+  "reconstructed_payload_identical": true,
+  "reidentified_projection": "89a0913e-2c1d-5c0c-a9ad-f3fdb9884120",
+  "projection": "89a0913e-2c1d-5c0c-a9ad-f3fdb9884120",
+  "payload_hash": "dccab97267091d6af55b796284224ce544c77f02e20d6ab2f06fb212f8ce0203",
+  "gate_passed": true,
+  "gate_failures": []
+ }
+}

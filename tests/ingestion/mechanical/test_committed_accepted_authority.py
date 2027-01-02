@@ -68,6 +68,7 @@ from tests.ingestion.mechanical.test_oracle_succession import (
     _ACCEPTED_C27_PROPOSALS,
     _ACCEPTED_C28_PROPOSALS,
     _ACCEPTED_C29_PROPOSALS,
+    _ACCEPTED_C31_PROPOSALS,
 )
 
 #: The retired original release, refused rather than resolved.
@@ -397,6 +398,13 @@ def test_no_refused_candidate_is_selectable() -> None:
         # Owner's standing delegation), the native C29 packet committed at
         # ``b2bad9b2`` (run on ``ec968d34``).
         *_ACCEPTED_C29_PROPOSALS.values(),
+        # (C30 records the 41 -> 42 lift and names no new proposal.)
+        # The same-release CRD Issue 15d C31 successor: the one proposal
+        # (``combat-damage-breaking``) whose preview Codex approved
+        # (2026-12-31 Pacific, under the Owner's delegation) on base
+        # ``5d59a8f5``, receipt ``review-15d-m2/recording-c31/
+        # codex-approval-2026-12-31.md``.
+        *_ACCEPTED_C31_PROPOSALS.values(),
     }
     assert proposal_identity(load_proposal(G1_PROPOSAL)) == G1_PROPOSAL_IDENTITY
     # The identity is the one the Owner's recorded receipt accepted.

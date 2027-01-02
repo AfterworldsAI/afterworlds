@@ -15,7 +15,10 @@ reports the refusal by name.
 
 The rest of the sheet (skill picks, Weapon Mastery kinds, holdings) is the
 test builders' legal cohort (``legal_character``, ``with_legal_grants``), not
-the vector's: the runner reads every number it checks back from the app.
+the vector's. The runner reads every number it checks back from the app. One
+exception: class skill picks that repeat another source's skill take the
+vector's picks instead (``_planned_class_skills``; today only B). The actual
+level-1 skills are listed in ``review-15d-m2/m2-owner-play/README.md``.
 """
 
 from __future__ import annotations
@@ -25,7 +28,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from afterworlds.ingestion.mechanical.representation import AbilityScore, DieSize
+from afterworlds.ingestion.mechanical.representation import (
+    AbilityScore,
+    DieSize,
+    Skill,
+)
 from afterworlds.models.dnd5e_state import (
     AbilityAdjustment,
     Dnd5eAbilityScores,
@@ -127,7 +134,7 @@ def sheet(member: str) -> Dnd5eCharacterState:
             ),
         }
     )
-    moved = with_legal_grants(index, moved)
+    moved = _planned_class_skills(with_legal_grants(index, moved), v)
     maximum = level_1_maximum(member)
     return moved.model_copy(
         update={
@@ -135,6 +142,28 @@ def sheet(member: str) -> Dnd5eCharacterState:
             "hit_points": HitPoints(current=maximum, maximum=maximum, temporary=0),
         }
     )
+
+
+def _planned_class_skills(
+    state: Dnd5eCharacterState, v: dict[str, Any]
+) -> Dnd5eCharacterState:
+    """The vector's class skill picks, where the cohort's class picks repeat a
+    skill another source already gives. The SRD doesn't forbid it, but the
+    repeat gains nothing (``playing-the-game.md``:474): the cohort gave B
+    (Orc Soldier Barbarian) Athletics beside the Soldier's. The product still
+    judges the picks (they must be on the class's list)."""
+    skills = tuple(state.skill_proficiencies or ())
+    mine = [g for g in skills if g.source.record_key == v["class_key"]]
+    others = {g.skill for g in skills if g not in mine and not g.expertise}
+    if not any(g.skill in others for g in mine):
+        return state
+    plan = v["skills"]["class"]
+    picked = [
+        g.model_copy(update={"skill": Skill(p)})
+        for g, p in zip(mine, plan, strict=True)
+    ]
+    rest = tuple(g for g in skills if g not in mine)
+    return state.model_copy(update={"skill_proficiencies": (*picked, *rest)})
 
 
 def dumped(state: Dnd5eCharacterState) -> dict[str, Any]:

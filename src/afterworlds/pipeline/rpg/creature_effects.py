@@ -54,7 +54,7 @@ from afterworlds.models.rpg import (
     RollProposal,
     SheetEffect,
 )
-from afterworlds.pipeline.rpg import familiars, prose_holds
+from afterworlds.pipeline.rpg import familiars, orc, prose_holds
 from afterworlds.pipeline.rpg.attacks import _SIZES_UP_TO, _size, subject_key
 from afterworlds.pipeline.rpg.capability import (
     AdjudicationRefusal,
@@ -729,6 +729,8 @@ def prepare(
                 # Typed, offered after the damage (#231 Owner choice A).
                 retaliation=relentless and retaliation.typed(target.index),
                 hit_types=[t.damage_type for t in fact.failure_damage],
+                # #231 M2: a classed companion's is the GameMaster's (K-06).
+                endurance=relentless or orc.gm_asks(target),
             )
         # A bystander's Dark One's Blessing (#231 M1, C24), before any die,
         # after the target's own preflight: it reads the target's damage

@@ -456,16 +456,23 @@ class FallGuard:
     def roll(self, expression: str) -> DiceResult:
         return self._dice.roll(expression)
 
-    def roll_described(self, expression: str, described: RollRequest) -> DiceResult:
+    def check(self, expression: str, described: RollRequest) -> None:
+        """The checks :meth:`roll_described` runs before a fall's die, alone:
+        for a fall whose die is drawn later, on a sequence's ledger (#231 M2,
+        the Sojourner's own die in a player-rolled story)."""
         depth = fall_depth(described)
-        if depth is not None:
-            try:
-                self._check(described.roller, depth, expression)
-            except AdjudicationRefusal as exc:
-                _log.warning("a fall was refused before its die: %s", exc)
-                raise FallRefused(
-                    exc.kind, "the move could not be resolved; nothing was rolled"
-                ) from exc
+        if depth is None:
+            return
+        try:
+            self._check(described.roller, depth, expression)
+        except AdjudicationRefusal as exc:
+            _log.warning("a fall was refused before its die: %s", exc)
+            raise FallRefused(
+                exc.kind, "the move could not be resolved; nothing was rolled"
+            ) from exc
+
+    def roll_described(self, expression: str, described: RollRequest) -> DiceResult:
+        self.check(expression, described)
         return request(self._dice, expression, described)
 
 
@@ -564,16 +571,24 @@ def relentless_asked(fall: FallRoll, mover: TurnCharacter) -> bool:
     die (Heroic Inspiration: one die, :func:`.rerolls.choices`) is asked
     before the damage, and the save a resumed sequence reaches is never
     scanned again (``sequence._replay``), so every total one reroll of an
-    eligible die can leave counts too."""
+    eligible die can leave counts too.
+
+    #231 M2: a die not drawn yet (the Sojourner's own, in a player-rolled
+    story) can show any total its expression can, so each of them counts."""
     from afterworlds.pipeline.rpg import rage
 
     index = mover.index
-    if fall.total <= 0 or not rage.relentless_holder(mover):
+    unrolled = bool(fall.expression) and not fall.raw_rolls
+    if (fall.total <= 0 and not unrolled) or not rage.relentless_holder(mover):
         return False
     assert index is not None  # noqa: S101 — a holder's authority is resolved
     if fall.expression and _descent(mover, index) is not None:
         return False
-    amounts = {fall.total, *(_rerolled(fall, mover) if fall.expression else ())}
+    if unrolled:
+        count, sides, _, _ = parse_expression(fall.expression)
+        amounts = set(range(count, count * sides + 1))
+    else:
+        amounts = {fall.total, *(_rerolled(fall, mover) if fall.expression else ())}
     slow = _slow_fall(mover, index) if fall.expression else None
     if slow is not None:  # either answer may be the one that drops it to 0
         amounts |= {max(0, a - slow[0]) for a in amounts}
